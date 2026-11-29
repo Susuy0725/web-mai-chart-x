@@ -51,6 +51,7 @@ export const PLAY_SETTING_KEYS = [
     'playbackSpeed',
     'playHoldEnd',
     'hanabiEffectDecayTime',
+    'pairServerUrl',
 ];
 
 /**
@@ -91,6 +92,7 @@ export function createPlaySettingsConfig({
     updatePlayCapsules,
     updateTimeControlUI,
     toggleSlideDebug,
+    syncManager,
 } = {}) {
     const playDefaults = getPlayDefaultSettings();
     const shared = (id, overrides = {}) => getSettingsItemById(id, overrides);
@@ -409,6 +411,24 @@ export function createPlaySettingsConfig({
                         if (settings) settings.playHoldEnd = val;
                     },
                 }),
+            ],
+        },
+        {
+            id: 'other',
+            label: 'settings.tabs.other',
+            items: [
+                { type: 'header', label: 'settings.sections.pairSync' },
+                {
+                    id: 'pairServerUrl',
+                    type: 'text',
+                    label: 'settings.items.pairServerUrl',
+                    def: playDefaults.pairServerUrl,
+                    get: () => syncManager?.getPairServerUrl?.() ?? settings?.pairServerUrl ?? playDefaults.pairServerUrl,
+                    apply: (val) => {
+                        const nextUrl = syncManager ? syncManager.setPairServerUrl(val) : val;
+                        if (settings) settings.pairServerUrl = nextUrl;
+                    },
+                },
             ],
         },
     ];

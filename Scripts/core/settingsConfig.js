@@ -19,6 +19,22 @@ export const defaultSettings = {
     showJudge: true, // 顯示判定
     showCriticalPerfect: true, // 顯示 critical perfect
     showBreakCriticalPerfect: true, // 顯示 break critical perfect
+    showFastLate: true, // 顯示 fast / late
+    autoPlay: 'computer', // Play 遊玩模式：'computer' | 'simulate' | 'off'
+    fatFinger: true, // 擴大觸控判定範圍
+    fatFingerRadius: 4.2, // 觸控判定半徑
+    slideDebug: false, // Slide 判定隊列 Debug 視圖
+    adjustTiming: 0, // 音訊延遲 (A判，單位：幀 1/60s，-2.0 ~ +2.0)
+    judgeTiming: 0, // 判定延遲 (B判，單位：幀 1/60s，-2.0 ~ +2.0)
+    simplayCheckMode: false, // 主編輯器 SimPlay 檢查模式（檢查 Slide 撞尾與配置）
+    judgePolicy: 'permissive', // 判定策略：'permissive' (寬鬆 CP) | 'strict' (嚴格 1 幀基準)
+    simplayPerfect: true, // 模擬輸入採用完美判定
+    simplayTouchFirst: false, // 模擬輸入內框優先 (A1~A8)
+    simplayVirtualFinger: true, // 顯示與模擬虛擬手指
+    simplayVirtualFingerRadius: 3.6, // 虛擬手指擴張判定半徑
+    simplayUnlockHoldLock: false, // 遊玩模擬時解除其他難度的 Hold 按鍵鎖
+    randomOffset: 0, // 模擬輸入最大時間偏移（秒）
+    sensorHighlight: true, // 感應區觸發高亮
     // Misc
     displayMode: 'simai', // simai 或 visual
     middleDistance: 0.25,
@@ -184,6 +200,7 @@ export const settingsConfig = [
                     { value: '-1', label: 'settings.items.normal' },
                     { value: '-2', label: 'settings.items.dark' },
                     { value: '-3', label: 'settings.items.veryDark' },
+                    { value: '-4', label: 'settings.items.minimumBrightness' },
                 ],
                 def: defaultSettings.moviebrightness ?? -3,
                 apply: (val) => {
@@ -214,6 +231,12 @@ export const settingsConfig = [
                 def: defaultSettings.slideArrowHideBySensor ?? true
             },
             {
+                id: 'slideIllegalRed',
+                type: 'checkbox',
+                label: 'settings.items.slideIllegalRed',
+                def: defaultSettings.slideIllegalRed ?? false
+            },
+            {
                 id: 'showOutline',
                 type: 'checkbox',
                 label: 'settings.items.showOutline',
@@ -229,7 +252,7 @@ export const settingsConfig = [
                     { value: 'wmcx', label: 'settings.richHitEffectOpts.wmcx' },
                     { value: 'standard', label: 'settings.richHitEffectOpts.standard' },
                 ],
-                def: defaultSettings.richHitEffect || 'wmcx'
+                def: defaultSettings.richHitEffect || 'standard'
             },
             {
                 id: 'drawHanabiEffect',
@@ -278,6 +301,7 @@ export const settingsConfig = [
                 id: 'showCoverWhenPaused',
                 type: 'checkbox',
                 label: 'settings.items.showCoverWhenPaused',
+                visibleWhen: (s) => Boolean(s.showBackgroundWhenPaused),
                 def: defaultSettings.showCoverWhenPaused || false,
             },
             {
@@ -452,6 +476,87 @@ export const settingsConfig = [
                 max: 1,
                 step: 0.05,
                 def: defaultSettings.previewBpmLineOpacity ?? 1
+            },
+        ]
+    },
+    {
+        id: 'simplay',
+        label: 'settings.tabs.simplay',
+        items: [
+            {
+                id: 'simplayCheckMode',
+                type: 'checkbox',
+                label: 'settings.items.simplayCheckMode',
+                def: defaultSettings.simplayCheckMode ?? false,
+            },
+            {
+                id: 'showFastLate',
+                type: 'checkbox',
+                label: 'settings.items.showFastLate',
+                visibleWhen: (s) => Boolean(s.showJudge),
+                def: defaultSettings.showFastLate ?? true,
+            },
+            {
+                id: 'sensorHighlight',
+                type: 'checkbox',
+                label: 'settings.items.sensorHighlight',
+                def: defaultSettings.sensorHighlight ?? true,
+            },
+            {
+                id: 'judgePolicy',
+                type: 'dropdown',
+                label: 'settings.items.judgePolicy',
+                tooltip: 'settings.itemTooltips.judgePolicy',
+                options: [
+                    { value: 'permissive', label: 'settings.judgePolicyOpts.permissive' },
+                    { value: 'strict', label: 'settings.judgePolicyOpts.strict' },
+                ],
+                def: defaultSettings.judgePolicy ?? 'permissive',
+            },
+            {
+                id: 'simplayPerfect',
+                type: 'checkbox',
+                label: 'settings.items.simplayPerfect',
+                def: defaultSettings.simplayPerfect ?? true,
+            },
+            {
+                id: 'simplayTouchFirst',
+                type: 'checkbox',
+                label: 'settings.items.simplayTouchFirst',
+                def: defaultSettings.simplayTouchFirst ?? false,
+            },
+            {
+                id: 'simplayUnlockHoldLock',
+                type: 'checkbox',
+                label: 'settings.items.simplayUnlockHoldLock',
+                tooltip: 'settings.itemTooltips.simplayUnlockHoldLock',
+                def: defaultSettings.simplayUnlockHoldLock ?? false,
+            },
+            {
+                id: 'simplayVirtualFinger',
+                type: 'checkbox',
+                label: 'settings.items.simplayVirtualFinger',
+                def: defaultSettings.simplayVirtualFinger ?? true,
+            },
+            {
+                id: 'simplayVirtualFingerRadius',
+                type: 'range',
+                min: 0,
+                max: 10,
+                step: 0.2,
+                label: 'settings.items.simplayVirtualFingerRadius',
+                visibleWhen: (s) => Boolean(s.simplayVirtualFinger),
+                def: defaultSettings.simplayVirtualFingerRadius ?? 3.6,
+            },
+            {
+                id: 'randomOffset',
+                type: 'range',
+                min: 0,
+                max: 0.75,
+                step: 0.01,
+                label: 'settings.items.randomOffset',
+                visibleWhen: (s) => !s.simplayPerfect,
+                def: defaultSettings.randomOffset ?? 0,
             },
         ]
     },
@@ -667,6 +772,160 @@ export const settingsConfig = [
         ]
     }
 ];
+
+export const PLAY_DEFAULT_OVERRIDES = {
+    moviebrightness: -4,
+    hanabiEffectDecayTime: 0.8,
+    richHitEffect: 'standard',
+};
+
+export const LEGACY_INVERTED_SETTINGS_MAP = [
+    ['hideOutline', 'showOutline'],
+    ['noBorder', 'showBorder'],
+    ['disableVideo', 'enableVideo'],
+    ['hideBackgroundWhenPaused', 'showBackgroundWhenPaused'],
+    ['notPlayHoldEnd', 'playHoldEnd'],
+    ['disableSyntaxCheck', 'enableSyntaxCheck'],
+    ['disablePreviewWaveform', 'enablePreviewWaveform'],
+    ['simplayUseButton', 'simplayTouchFirst'],
+];
+
+/**
+ * 合併預設值並遷移舊版設定鍵（供主編輯器與 Play 共用，確保單一設定來源）
+ * @param {Object|null} parsedSettings
+ * @param {Object} [options={}]
+ * @param {Object} [options.defaults=defaultSettings]
+ * @returns {{ settings: Object, hasNewKeys: boolean }}
+ */
+export function normalizeAndMigrateSettings(parsedSettings, { defaults = defaultSettings } = {}) {
+    const base = defaults || defaultSettings;
+    const merged = {
+        ...base,
+        ...(parsedSettings && typeof parsedSettings === 'object' ? parsedSettings : {}),
+    };
+
+    if (base.sfxVolumes) {
+        merged.sfxVolumes = {
+            ...base.sfxVolumes,
+            ...(parsedSettings?.sfxVolumes || {}),
+        };
+        delete merged.sfxVolumes.judge_great;
+        delete merged.sfxVolumes.judge_good;
+    }
+
+    if (base.syntaxColors) {
+        merged.syntaxColors = {
+            ...base.syntaxColors,
+            ...(parsedSettings?.syntaxColors || {}),
+        };
+    }
+
+    if (base.customKeybindings) {
+        merged.customKeybindings = {
+            ...base.customKeybindings,
+            ...(parsedSettings?.customKeybindings || {}),
+        };
+    }
+
+    let hasNewKeys = false;
+    if (parsedSettings && typeof parsedSettings === 'object') {
+        if (merged.autoPlay === true) {
+            merged.autoPlay = 'computer';
+            hasNewKeys = true;
+        } else if (merged.autoPlay === false) {
+            merged.autoPlay = 'off';
+            hasNewKeys = true;
+        }
+
+        if (!('previewAudioVisualMode' in parsedSettings)) {
+            if (parsedSettings.disablePreviewWaveform === true || parsedSettings.enablePreviewWaveform === false) {
+                merged.previewAudioVisualMode = 'off';
+                hasNewKeys = true;
+            }
+        }
+        for (const oldPreviewKey of ['disablePreviewWaveform', 'enablePreviewWaveform']) {
+            if (oldPreviewKey in merged) {
+                delete merged[oldPreviewKey];
+                hasNewKeys = true;
+            }
+        }
+
+        if (!('richHitEffect' in parsedSettings)) {
+            if (parsedSettings.drawHitEffect === false) {
+                merged.richHitEffect = 'off';
+                hasNewKeys = true;
+            } else if (parsedSettings.richHitEffectBeta === true) {
+                merged.richHitEffect = 'standard';
+                hasNewKeys = true;
+            } else if ('drawHitEffect' in parsedSettings || 'richHitEffectBeta' in parsedSettings) {
+                merged.richHitEffect = base.richHitEffect || 'wmcx';
+                hasNewKeys = true;
+            }
+        }
+        for (const oldEffectKey of ['drawHitEffect', 'richHitEffectBeta']) {
+            if (oldEffectKey in merged) {
+                delete merged[oldEffectKey];
+                hasNewKeys = true;
+            }
+        }
+
+        if (!('showUIPosition' in parsedSettings) && ('showUIHorizontalPosition' in parsedSettings || 'showUIVerticalPosition' in parsedSettings)) {
+            const horiz = parsedSettings.showUIHorizontalPosition === 'right' ? 'right' : 'left';
+            const vert = parsedSettings.showUIVerticalPosition === 'bottom' ? 'bottom' : 'top';
+            merged.showUIPosition = `${vert}-${horiz}`;
+            hasNewKeys = true;
+        }
+        for (const oldPosKey of ['showUIHorizontalPosition', 'showUIVerticalPosition']) {
+            if (oldPosKey in merged) {
+                delete merged[oldPosKey];
+                hasNewKeys = true;
+            }
+        }
+
+        for (const [oldKey, newKey] of LEGACY_INVERTED_SETTINGS_MAP) {
+            if (oldKey in parsedSettings) {
+                if (!(newKey in parsedSettings)) {
+                    merged[newKey] = !parsedSettings[oldKey];
+                }
+                delete merged[oldKey];
+                hasNewKeys = true;
+            }
+        }
+    }
+
+    for (const key in base) {
+        if (!parsedSettings || !(key in parsedSettings)) {
+            hasNewKeys = true;
+            break;
+        }
+    }
+
+    return { settings: merged, hasNewKeys };
+}
+
+/**
+ * 依設定項 ID 從主設定表取得共用項目定義（保留 getter 與選項結構）並可覆寫特定屬性
+ * @param {string} id
+ * @param {Object} [overrides={}]
+ * @returns {Object|null}
+ */
+export function getSettingsItemById(id, overrides = {}) {
+    for (const category of settingsConfig) {
+        const items = category?.items;
+        if (!Array.isArray(items)) continue;
+        const found = items.find((item) => item && item.id === id);
+        if (found) {
+            const baseDesc = Object.getOwnPropertyDescriptors(found);
+            const overrideDesc = Object.getOwnPropertyDescriptors(overrides || {});
+            const cloned = Object.defineProperties({}, { ...baseDesc, ...overrideDesc });
+            if (Array.isArray(found.options) && !('options' in (overrides || {})) && !baseDesc.options?.get) {
+                cloned.options = found.options.map((opt) => ({ ...opt }));
+            }
+            return cloned;
+        }
+    }
+    return null;
+}
 
 export const isEasterEggUnlocked = () => {
     try {

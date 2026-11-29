@@ -109,6 +109,9 @@
     "changelog": "更新履歴",
     "about": "このアプリについて",
     "gotoPlay": "Playを起動する",
+    "simplayCheck": "プレイ模擬",
+    "simplayCheckDesc": "プレイ模擬モードを切り替え（スライドの終点衝突や配置の違和感をセンサー強調と判定で確認）",
+    "simplaySettings": "プレイ模擬設定",
     "toolsSmoothBpm": "スムーズBPM",
     "extensions": "拡張機能",
     "manageExtensions": "拡張機能を管理",
@@ -392,6 +395,7 @@
     "tabs": {
       "basic": "基本",
       "display": "表示",
+      "simplay": "プレイ模擬",
       "sfx": "音声",
       "operation": "操作",
       "other": "その他",
@@ -455,7 +459,12 @@
       "timeDisplayCapsule": "フローティング時間カプセルを表示",
       "enableQuickPanel": "クイックパネルを有効にする",
       "simplayPerfect": "模擬入力を判定時刻に合わせる",
-      "simplayUseButton": "模擬入力に外周ボタンを使用する",
+      "simplayTouchFirst": "模擬入力で内パネルを優先する",
+      "simplayUnlockHoldLock": "他難易度でもホールドのボタンロックを解除",
+      "simplayVirtualFinger": "仮想指",
+      "simplayVirtualFingerRadius": "仮想指の拡張範囲",
+      "simplayCheckMode": "プレイ模擬モード（スライド終点衝突・配置確認）",
+      "judgePolicy": "判定ポリシー",
       "randomOffset": "模擬入力の最大時間差（秒）",
       "adjustTiming": "音声遅延（判定調整A、フレーム）",
       "judgeTiming": "判定遅延（判定調整B、フレーム）",
@@ -511,6 +520,10 @@
       "previewTagOpacity": "Tag ライン不透明度",
       "previewBpmLineOpacity": "BPM ライン不透明度"
     },
+    "itemTooltips": {
+      "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
+      "simplayUnlockHoldLock": "ORIGINAL 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイ模擬では他の難易度でも解除されます。"
+    },
     "previewAudioVisualOpts": {
       "waveform": "波形グラフ",
       "spectrogram": "スペクトログラム",
@@ -527,6 +540,10 @@
       "computer": "オートプレイ（自動判定）",
       "simulate": "オートプレイ（模擬入力）",
       "off": "手動プレイ"
+    },
+    "judgePolicyOpts": {
+      "permissive": "緩和",
+      "strict": "厳格"
     },
     "aspectRatioOpts": {
       "auto": "自動（フィット）",

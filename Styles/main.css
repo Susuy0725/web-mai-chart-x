@@ -775,6 +775,40 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     padding: 5px 10px;
 }
 
+.utilityButton.simplay-check-toggle {
+    gap: 5px;
+    border: 1px solid transparent;
+}
+
+.utilityButton.simplay-check-toggle.active {
+    background-color: color-mix(in srgb, var(--accent-color, #4da6ff) 24%, transparent);
+    border-color: var(--accent-color, #4da6ff);
+    color: var(--ui-text, #ffffff);
+}
+
+.utilityButton.simplay-check-toggle.active:hover {
+    background-color: color-mix(in srgb, var(--accent-color, #4da6ff) 34%, transparent);
+}
+
+.utilityButton.simplay-check-toggle.active span.material-symbols-outlined {
+    font-variation-settings:
+        'FILL' 1,
+        'wght' 400,
+        'GRAD' 0,
+        'opsz' 22;
+}
+
+.utilityButton.simplay-settings-btn {
+    width: 28px;
+    min-width: 28px;
+    padding: 5px 4px;
+    margin-left: 2px;
+}
+
+.utilityButton.simplay-settings-btn span.material-symbols-outlined {
+    font-size: 18px;
+}
+
 .utilityButton span.material-symbols-outlined {
     font-size: 22px;
     font-variation-settings:

@@ -1306,6 +1306,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             pos: seg.head,
                             firstSlide: index === 0,
                             lastSlide: index === segments.length - 1,
+                            noHead: noHeadSlide,
                             hideHead: hideHeadSlide ? true : index !== 0,
                             isDouble: sameTimeSlide || doubleSlide,
                             isBreak: isSlideBreak,

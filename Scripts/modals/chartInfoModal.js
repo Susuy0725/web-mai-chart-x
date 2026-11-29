@@ -133,7 +133,7 @@ export function openChartInfoModal(options = {}) {
             try {
                 img.src = URL.createObjectURL(currentBg);
                 isImageSet = true;
-            } catch (_) {}
+            } catch (_) { }
         } else if (typeof currentBg === 'string' && currentBg.trim()) {
             img.src = currentBg;
             isImageSet = true;
@@ -157,9 +157,9 @@ export function openChartInfoModal(options = {}) {
                             if (editorBackgroundImage) {
                                 editorBackgroundImage.src = url;
                             }
-                        } catch (_) {}
+                        } catch (_) { }
                     }
-                }).catch(() => {});
+                }).catch(() => { });
             }
         }
 

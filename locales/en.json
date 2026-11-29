@@ -169,6 +169,10 @@
         "title": "Read decoded chart data",
         "desc": "Access a read-only snapshot of the decoded chart and the track cover image."
       },
+      "project_read": {
+        "title": "Read current project data",
+        "desc": "Access a read-only snapshot, serialized maidata, and audio, image, or video assets of the currently open project."
+      },
       "view_read": {
         "title": "Read view mode",
         "desc": "Read the current view mode state of the editor."

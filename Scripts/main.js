@@ -4321,6 +4321,18 @@ const playbackEngine = new PlaybackEngine({
 
 appContext.register('playbackEngine', playbackEngine);
 const syncButton = getButton('syncPlay', 'utility');
+let lastSyncedChartSignature = null;
+const getChartSyncSignature = () => {
+    const snapshot = appContext.getProjectSnapshot();
+    return JSON.stringify([
+        snapshot.projectId,
+        snapshot.selectedDifficulty,
+        snapshot.fumen,
+        snapshot.title,
+        snapshot.artist,
+        snapshot.musicDelay
+    ]);
+};
 const editorSync = new SyncManager({
     lockRole: 'host',
     pairServerUrl: settings?.pairServerUrl,
@@ -4330,7 +4342,12 @@ const editorSync = new SyncManager({
         speed: settings.playbackSpeed || 1
     }),
     waitForAudio: () => audioManager.bgmReady,
-    onStatusChange: () => editorSync.updateButtonUI(syncButton),
+    onStatusChange: () => {
+        editorSync.updateButtonUI(syncButton);
+        if (!editorSync.isConnected()) {
+            lastSyncedChartSignature = null;
+        }
+    },
     getProjectData: () => {
         const snapshot = appContext.getProjectSnapshot();
         return {
@@ -4343,7 +4360,7 @@ const editorSync = new SyncManager({
                 musicDelay: snapshot.musicDelay,
                 selectedDifficulty: snapshot.selectedDifficulty
             },
-            audio: appContext.getProjectMedia('audio')
+            audio: appContext.getProjectAsset('audio')
         };
     },
     onPlay: (time, speed) => {
@@ -4361,14 +4378,17 @@ if (syncButton) {
         editorSync.openSyncModal({ title: t('menu.toolsSyncPlay') || '同步至Play' });
     });
 }
-if (editorInput) {
-    const debouncedSyncChart = debounce(() => {
-        if (editorSync.isConnected()) {
-            editorSync.pushChart().catch(error => console.warn('[Sync] Chart transfer failed', error));
-        }
-    }, 500);
-    editorInput.addEventListener('input', debouncedSyncChart);
-}
+const syncChartIfChanged = () => {
+    if (!editorSync.isConnected()) return;
+    const signature = getChartSyncSignature();
+    if (signature === lastSyncedChartSignature) return;
+    editorSync.pushChart()
+        .then(() => {
+            lastSyncedChartSignature = signature;
+        })
+        .catch(error => console.warn('[Sync] Chart transfer failed', error));
+};
+eventBus.on(EVENTS.MAIDATA_CHANGED, syncChartIfChanged);
 if (settings?.pairServerUrl) {
     editorSync.setPairServerUrl(settings.pairServerUrl);
 }
@@ -4382,7 +4402,14 @@ eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
     }
 });
 eventBus.on(EVENTS.PROJECT_LOADED, () => {
-    editorSync.pushProject().catch(error => console.warn('[Sync] Project transfer failed', error));
+    lastSyncedChartSignature = null;
+    editorSync.pushProject()
+        .then(() => {
+            if (editorSync.isConnected()) {
+                lastSyncedChartSignature = getChartSyncSignature();
+            }
+        })
+        .catch(error => console.warn('[Sync] Project transfer failed', error));
 });
 appContext.register('getIsImagesLoaded', () => isImagesLoaded);
 appContext.register('getIsInitComplete', () => isInitComplete);
@@ -5723,10 +5750,10 @@ appContext.register('getProjectSnapshot', () => {
         hasVideo: Boolean(backgroundVideo)
     };
 });
-appContext.register('getProjectMedia', (kind) => {
-    if (kind === 'audio') return audioManager.getBGMFile() || null;
-    if (kind === 'image') return backgroundImage || null;
-    if (kind === 'video') return backgroundVideo || null;
+appContext.register('getProjectAsset', (type) => {
+    if (type === 'audio') return audioManager.getBGMFile() || null;
+    if (type === 'image') return backgroundImage || null;
+    if (type === 'video') return backgroundVideo || null;
     return null;
 });
 appContext.register('getEditorText', () => (editorInput ? editorInput.value : ''));

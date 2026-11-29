@@ -27,6 +27,7 @@ export const EXTENSION_PERMISSIONS = Object.freeze({
     EDITOR_READ: 'editor:read',
     EDITOR_WRITE: 'editor:write',
     CHART_READ: 'chart:read',
+    PROJECT_READ: 'project:read',
     VIEW_READ: 'view:read',
     PLAYBACK_READ: 'playback:read',
     PLAYBACK_SEEK: 'playback:seek',
@@ -219,6 +220,13 @@ class ExtensionManager {
             scoped.chart = Object.freeze({
                 getSnapshot: () => appContext.getChartSnapshot(),
                 getCoverImageUrl: () => appContext.getCoverImageUrl()
+            });
+        }
+
+        if (permSet.has(EXTENSION_PERMISSIONS.PROJECT_READ)) {
+            scoped.project = Object.freeze({
+                getSnapshot: () => Object.freeze({ ...appContext.getProjectSnapshot() }),
+                getAsset: (type) => appContext.getProjectAsset(type)
             });
         }
 

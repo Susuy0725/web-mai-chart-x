@@ -366,15 +366,15 @@ class AppContext {
 
     /**
      * 按需取得目前專案的媒體原始檔（避免未用到影片時預載大量資料）
-     * @param {'audio'|'image'|'video'} kind
+     * @param {'audio'|'image'|'video'} type
      * @returns {Blob|File|string|null}
      */
-    getProjectMedia(kind) {
-        if (!['audio', 'image', 'video'].includes(kind)) {
+    getProjectAsset(type) {
+        if (!['audio', 'image', 'video'].includes(type)) {
             return null;
         }
-        const fn = this.services.get('getProjectMedia');
-        return typeof fn === 'function' ? (fn(kind) ?? null) : null;
+        const fn = this.services.get('getProjectAsset');
+        return typeof fn === 'function' ? (fn(type) ?? null) : null;
     }
 }
 

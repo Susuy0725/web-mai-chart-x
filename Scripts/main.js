@@ -212,7 +212,6 @@ const playButton = getButton("play/pause", "control");
 const hideButton = getButton("hide", "control");
 const stopButton = getButton("stop", "control");
 const resetButton = getButton("reset", "control");
-const focusButton = getButton("focus", "control");
 const quickGenerateButton = getButton("quickGenerate", "utility");
 const hideEditorButton = getButton("hideEditor", "utility");
 const hideUtilityButton = getButton("hideUtility", "utility");
@@ -261,8 +260,7 @@ const setVisualToolUI = (mode) => {
 };
 const displayModeBtn = document.querySelector('.utilityButton[data-buttonAction="displayMode"]');
 const displayModeSelect = displayModeBtn ? displayModeBtn.querySelector('select[name="displayMode"]') : null;
-const simplayCheckBtn = document.querySelector('.utilityButton[data-buttonAction="simplayCheck"]');
-const simplaySettingsBtn = document.querySelector('.utilityButton[data-buttonAction="simplaySettings"]');
+const simplayCheckBtn = getButton("simplayCheck", "control");
 const simPlayCheckController = new SimPlayCheckController();
 const applySimplayCheckMode = (enabled) => {
     const next = Boolean(enabled);
@@ -916,6 +914,7 @@ if (simplayCheckBtn) {
         applySimplayCheckMode(nextVal);
         saveSettingsDebounce();
         eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'simplayCheckMode', value: nextVal, source: 'toolbar' });
+        simpleToast({ content: t(`settings.autoPlayOpts.${nextVal ? 'simulate' : 'computer'}`), type: 'info', timeout: 1000 });
     };
     simplayCheckBtn.addEventListener('click', handleSimplayToggle);
     simplayCheckBtn.addEventListener('keydown', (e) => {
@@ -924,16 +923,8 @@ if (simplayCheckBtn) {
             handleSimplayToggle();
         }
     });
-}
-
-if (simplaySettingsBtn) {
-    const handleOpenSimplaySettings = () => openSettingsModal({ initialTab: 'simplay' });
-    simplaySettingsBtn.addEventListener('click', handleOpenSimplaySettings);
-    simplaySettingsBtn.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleOpenSimplaySettings();
-        }
+    onLanguageChange(() => {
+        simPlayCheckController.syncButtonUI(simplayCheckBtn, settings.simplayCheckMode);
     });
 }
 
@@ -4666,10 +4657,6 @@ function scrollEditorToIndex(noteIdx) {
 
 getNowNoteIndex.addEventListener('click', () => {
     scrollEditorToIndex(nowIndex);
-});
-
-focusButton.addEventListener('click', () => {
-    getNowNoteIndex.click();
 });
 
 function seekToTime(targetTime) {

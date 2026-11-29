@@ -1,5 +1,6 @@
 import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
 import { SimulatedPlayController } from '../../_play/simplay.js';
+import { t } from '../i18n.js';
 import {
     prepareChartForPlayJudge,
     resetNotesForSeek,
@@ -96,8 +97,18 @@ export class SimPlayCheckController {
     syncButtonUI(buttonEl, enabled) {
         if (!buttonEl) return;
         const active = Boolean(enabled);
+        const mode = active ? 'simulate' : 'computer';
+        buttonEl.dataset.autoplay = mode;
+        buttonEl.classList.toggle('is-active', active);
         buttonEl.classList.toggle('active', active);
         buttonEl.setAttribute('aria-pressed', active ? 'true' : 'false');
+        const iconEl = buttonEl.querySelector('.material-symbols-outlined') || buttonEl.firstElementChild;
+        if (iconEl) {
+            iconEl.textContent = active ? 'smart_toy' : 'computer';
+        }
+        const label = t(`settings.autoPlayOpts.${mode}`);
+        buttonEl.title = label;
+        buttonEl.setAttribute('aria-label', label);
     }
 
     setEnabled(enabled, {

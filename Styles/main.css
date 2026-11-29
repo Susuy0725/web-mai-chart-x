@@ -175,6 +175,7 @@ body {
     left: 0;
     user-select: none;
     -webkit-user-select: none;
+    contain: layout style;
 }
 
 body.panels-swapped #canvasContainer {
@@ -231,7 +232,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     height: 100%;
     top: 0;
     left: 0;
-    background: #111;
+    background: #000;
 }
 
 #canvasContainer #backgroundImage {
@@ -256,7 +257,9 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     left: 0;
     object-fit: contain;
     scale: 0.98;
-    background: black;
+    background: transparent;
+    will-change: transform;
+    transform: translateZ(0);
     pointer-events: none;
     -webkit-touch-callout: none;
 }
@@ -772,6 +775,40 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     padding: 5px 10px;
 }
 
+.utilityButton.simplay-check-toggle {
+    gap: 5px;
+    border: 1px solid transparent;
+}
+
+.utilityButton.simplay-check-toggle.active {
+    background-color: color-mix(in srgb, var(--accent-color, #4da6ff) 24%, transparent);
+    border-color: var(--accent-color, #4da6ff);
+    color: var(--ui-text, #ffffff);
+}
+
+.utilityButton.simplay-check-toggle.active:hover {
+    background-color: color-mix(in srgb, var(--accent-color, #4da6ff) 34%, transparent);
+}
+
+.utilityButton.simplay-check-toggle.active span.material-symbols-outlined {
+    font-variation-settings:
+        'FILL' 1,
+        'wght' 400,
+        'GRAD' 0,
+        'opsz' 22;
+}
+
+.utilityButton.simplay-settings-btn {
+    width: 28px;
+    min-width: 28px;
+    padding: 5px 4px;
+    margin-left: 2px;
+}
+
+.utilityButton.simplay-settings-btn span.material-symbols-outlined {
+    font-size: 18px;
+}
+
 .utilityButton span.material-symbols-outlined {
     font-size: 22px;
     font-variation-settings:
@@ -832,6 +869,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     background: var(--editor-background);
     /* 背景深色 */
     overflow: hidden;
+    contain: layout style paint;
 }
 
 body.panels-swapped #editorContainer {
@@ -1202,7 +1240,8 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     color: var(--hl-note, #d4d4d4);
     /* 預設文字顏色 */
     z-index: 1;
-    contain: layout style;
+    contain: strict;
+    will-change: scroll-position;
 }
 
 #highlight-layer .hl-comment {

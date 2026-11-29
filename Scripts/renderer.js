@@ -49,6 +49,43 @@ const INV_TWO_PI = 1 / TWO_PI;
 
 const _customImgIds = new WeakMap();
 let _nextCustomImgId = 1;
+let _nextTrackCacheId = 1;
+const _fastSpriteCache = new WeakMap();
+
+/**
+ * 將已載入完成的瀏覽器 HTMLImageElement 預先解碼至同尺寸離屏 Canvas，
+ * 避免 Skia/Chrome 每幀對數百個箭頭與音符觸發 LazyPixelRef 重複檢查與同步解碼。
+ */
+function getFastSprite(img) {
+    if (!img || typeof HTMLImageElement === 'undefined' || !(img instanceof HTMLImageElement)) {
+        return img;
+    }
+    const cached = _fastSpriteCache.get(img);
+    if (cached) return cached;
+    if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+        return img;
+    }
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    let canvas = null;
+    if (typeof OffscreenCanvas !== 'undefined') {
+        canvas = new OffscreenCanvas(w, h);
+    } else if (typeof document !== 'undefined') {
+        canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+    }
+    if (!canvas) return img;
+    try {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return img;
+        ctx.drawImage(img, 0, 0, w, h);
+        _fastSpriteCache.set(img, canvas);
+        return canvas;
+    } catch (_) {
+        return img;
+    }
+}
 
 function resolveImageInput(images, imgKeyOrImg) {
     if (typeof imgKeyOrImg === 'string') {
@@ -132,27 +169,54 @@ const RICH_HANABI_COLOR_DATA = RICH_HANABI_COLOR_MAP.map(color => {
     };
 });
 
-// 預計算半徑 50 內部的靜態點陣幾何資料（座標、半徑、夾角）
+// 預計算半徑 50 內部的靜態點陣幾何資料（依距離排序便於範圍早退，並預存單位角 u0 與 sin/cos 相位基底）
 const HANABI_SLICES = 30;
 const HANABI_HALF_SECTOR = Math.PI / HANABI_SLICES;
 const HANABI_GRID_STEP = 1.85;
+const HANABI_DOT_DIST_FACTOR = Math.PI * 0.08;
 const HANABI_GRID_DOTS = [];
 for (let y = -50; y <= 50; y += HANABI_GRID_STEP) {
     for (let x = -50; x <= 50; x += HANABI_GRID_STEP) {
         const dist = Math.hypot(x, y);
         if (dist <= 50) {
+            const dArg = dist * HANABI_DOT_DIST_FACTOR;
+            let u0 = (Math.atan2(y, x) * INV_TWO_PI) % 1;
+            if (u0 < 0) u0 += 1;
             HANABI_GRID_DOTS.push({
                 x,
                 y,
                 dist,
-                angle: Math.atan2(y, x)
+                u0,
+                sinD: Math.sin(dArg),
+                cosD: Math.cos(dArg),
             });
         }
     }
 }
+HANABI_GRID_DOTS.sort((a, b) => a.dist - b.dist);
 const HANABI_GRID_BUCKETS = [[], [], [], [], []];
 const HANABI_SECTOR_COLOR_IDX = new Int32Array(15);
+const HANABI_SECTOR_COLOR_GROUPS = [[], [], [], [], []];
 const HANABI_COLOR_GRADIENTS = new Array(5);
+const HANABI_UNIT_SECTORS = Array.from({ length: 15 }, (_, sIdx) => {
+    const centerAngle = ((sIdx * 2 + 1) / HANABI_SLICES) * TWO_PI;
+    const a0 = centerAngle - HANABI_HALF_SECTOR;
+    const a1 = centerAngle + HANABI_HALF_SECTOR;
+    return { cos0: Math.cos(a0), sin0: Math.sin(a0), cos1: Math.cos(a1), sin1: Math.sin(a1) };
+});
+
+function createHanabiCacheCanvas(size) {
+    if (typeof OffscreenCanvas !== 'undefined') {
+        return new OffscreenCanvas(size, size);
+    }
+    if (typeof document !== 'undefined') {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        return c;
+    }
+    return null;
+}
 
 // 確定性 PRNG 預生成煙霧、四角星與星塵表（確保時間軸拖曳/影片匯出幀一致）
 function createHanabiPrng(seed) {
@@ -169,11 +233,9 @@ function createHanabiPrng(seed) {
 let _hanabiMistCanvas = null;
 function getHanabiMistCanvas() {
     if (_hanabiMistCanvas) return _hanabiMistCanvas;
-    if (typeof document === 'undefined') return null;
     const size = 256;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
     const mctx = c.getContext('2d');
     if (!mctx) return null;
 
@@ -208,6 +270,91 @@ function getHanabiMistCanvas() {
     mctx.fillRect(0, 0, size, size);
 
     _hanabiMistCanvas = c;
+    return c;
+}
+
+let _hanabiMistHaloCanvas = null;
+function getHanabiMistHaloCanvas() {
+    if (_hanabiMistHaloCanvas) return _hanabiMistHaloCanvas;
+    const size = 256;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
+    const mctx = c.getContext('2d');
+    if (!mctx) return null;
+
+    const half = size * 0.5;
+    const g = mctx.createRadialGradient(half, half, 0, half, half, half);
+    g.addColorStop(0, 'rgba(200, 210, 225, 0)');
+    g.addColorStop(0.18, 'rgba(165, 175, 190, 0.16)');
+    g.addColorStop(0.86, 'rgba(220, 228, 240, 0.20)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    mctx.fillStyle = g;
+    mctx.beginPath();
+    mctx.arc(half, half, half, 0, TWO_PI);
+    mctx.fill();
+
+    _hanabiMistHaloCanvas = c;
+    return c;
+}
+
+let _hanabiWheelCanvas = null;
+function getHanabiWheelCanvas() {
+    if (_hanabiWheelCanvas) return _hanabiWheelCanvas;
+    const size = 256;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
+    const wctx = c.getContext('2d');
+    if (!wctx) return null;
+
+    const half = size * 0.5;
+    const p2 = 10 / 53;
+    const p3 = 0.76;
+
+    for (let ci = 0; ci < 5; ci++) {
+        const col = RICH_HANABI_COLOR_DATA[ci];
+        const grad = wctx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, col.baseInner);
+        grad.addColorStop(p2, col.baseMid);
+        grad.addColorStop(p3, col.baseMid);
+        grad.addColorStop(1, col.transparent);
+
+        wctx.fillStyle = grad;
+        wctx.beginPath();
+        for (let sIdx = ci; sIdx < 15; sIdx += 5) {
+            const sec = HANABI_UNIT_SECTORS[sIdx];
+            wctx.moveTo(half, half);
+            wctx.lineTo(half + sec.cos0 * half, half + sec.sin0 * half);
+            wctx.lineTo(half + sec.cos1 * half, half + sec.sin1 * half);
+            wctx.closePath();
+        }
+        wctx.fill();
+    }
+
+    _hanabiWheelCanvas = c;
+    return c;
+}
+
+let _hanabiCoreCanvas = null;
+function getHanabiCoreCanvas() {
+    if (_hanabiCoreCanvas) return _hanabiCoreCanvas;
+    const size = 128;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
+    const gctx = c.getContext('2d');
+    if (!gctx) return null;
+
+    const half = size * 0.5;
+    const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.28, 'rgba(255, 246, 175, 0.92)');
+    grad.addColorStop(0.62, 'rgba(255, 195, 220, 0.40)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    gctx.fillStyle = grad;
+    gctx.beginPath();
+    gctx.arc(half, half, half, 0, TWO_PI);
+    gctx.fill();
+
+    _hanabiCoreCanvas = c;
     return c;
 }
 
@@ -400,11 +547,11 @@ export class SimaiRenderer {
     constructor(canvas, settings) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
+        this.settings = settings;
         if (this.ctx) {
             this.ctx.imageSmoothingEnabled = true;
-            this.ctx.imageSmoothingQuality = 'high';
+            this.ctx.imageSmoothingQuality = this.getSmoothingQuality();
         }
-        this.settings = settings;
         this.images = null;
         this.globalTime = 0;
         this._outlineImage = null;
@@ -413,6 +560,8 @@ export class SimaiRenderer {
 
         this._tintCache = new Map();
         this._brightnessCache = new Map();
+        this._slideTrackCache = new Map();
+        this._middleGlyphCache = new Map();
 
         // EX 顏色定義 (shared)
         this.exColor = exColor;
@@ -482,6 +631,11 @@ export class SimaiRenderer {
     }
 
 
+    getSmoothingQuality() {
+        if (this._isRenderingVideo) return 'high';
+        return this.settings?.lowRes ? 'low' : 'medium';
+    }
+
     getCanvasWH() {
         const w = this.canvas ? this.canvas.width : 0;
         const h = this.canvas ? this.canvas.height : 0;
@@ -530,6 +684,20 @@ export class SimaiRenderer {
         this._touchBorderCache = null;
         this._tintCache?.clear();
         this._brightnessCache?.clear();
+        this._slideTrackCache?.clear();
+        this._middleGlyphCache?.clear();
+        this._hanabiSparkleCache?.clear();
+        this._hanabiColorBallFast = null;
+
+        // 非同步預解碼 WiFi Break 等多片式貼圖，避免首次播放進入畫面時同步解碼卡頓
+        if (images) {
+            for (let i = 0; i <= 10; i++) {
+                const img = images[`wifi_break_${i}`];
+                if (img && typeof img.decode === 'function') {
+                    img.decode().catch(() => { });
+                }
+            }
+        }
     }
 
     /**
@@ -790,7 +958,7 @@ export class SimaiRenderer {
         }
 
         this.ctx.imageSmoothingEnabled = true;
-        this.ctx.imageSmoothingQuality = 'high';
+        this.ctx.imageSmoothingQuality = this.getSmoothingQuality();
 
         const minDim = Math.min(w, h);
         const p = (minDim > 0 && this.scale > 0) ? (minDim / scaleBase * this.scale) : 1;
@@ -808,6 +976,10 @@ export class SimaiRenderer {
         this._sensorTextCache = null;
         this._sensorCacheParams = null;
         this._middleDisplayCanvas = null;
+        this._auxPanelCanvas = null;
+        this._auxPanelParams = null;
+        this._slideTrackCache?.clear();
+        this._middleGlyphCache?.clear();
         this._canvasWH = null;
         this._cachedDomOutline = null;
     }
@@ -815,7 +987,7 @@ export class SimaiRenderer {
     // --- 核心工具函式 ---
 
     drawImgAtcenter(img, size, offsetX = 0, offsetY = 0, imgWidthMul = 1, imgHeightMul = 1) {
-        return drawImgAtcenter(this.ctx, img, size, offsetX, offsetY, imgWidthMul, imgHeightMul);
+        return drawImgAtcenter(this.ctx, getFastSprite(img), size, offsetX, offsetY, imgWidthMul, imgHeightMul);
     }
 
     timeFunction(x) {
@@ -868,6 +1040,46 @@ export class SimaiRenderer {
 
     drawActiveSensorOverlay() {
         // 供子類（如遊玩模式）覆寫繪製即時輸入感應區高亮
+    }
+
+    /**
+     * 繪製模擬遊玩虛擬手指及其擴張判定半徑
+     */
+    drawVirtualFingers(virtualFingers) {
+        if (!this.settings?.simplayVirtualFinger || !Array.isArray(virtualFingers) || virtualFingers.length === 0) return;
+        const { ctx, canvas } = this;
+        const wPx = canvas?.width || 0;
+        const hPx = canvas?.height || 0;
+        if (wPx <= 0 || hPx <= 0) return;
+
+        const p = Math.min(wPx, hPx) / scaleBase * this.scale;
+        ctx.save();
+        try {
+            ctx.setTransform(p, 0, 0, p, wPx * 0.5, hPx * 0.5);
+            for (let i = 0; i < virtualFingers.length; i++) {
+                const finger = virtualFingers[i];
+                if (!finger || !Number.isFinite(finger.x) || !Number.isFinite(finger.y)) continue;
+                const r = Math.max(0.8, Number.isFinite(finger.radius) ? finger.radius : 3.6);
+                const isButton = Boolean(finger.isButton);
+                if (!isButton) {
+                    ctx.beginPath();
+                    ctx.arc(finger.x, finger.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                    ctx.fill();
+                    ctx.lineWidth = 0.55;
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+                    ctx.stroke();
+                }
+
+                const dotR = Math.min(1.1, Math.max(0.55, r * 0.3));
+                ctx.beginPath();
+                ctx.arc(finger.x, finger.y, dotR, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.fill();
+            }
+        } finally {
+            ctx.restore();
+        }
     }
 
     /**
@@ -1883,39 +2095,32 @@ export class SimaiRenderer {
             }
 
             ctx.globalAlpha = rayVisibleAlpha * 0.45;
-            const pMistOuter = Math.max(pHole, 0.86);
-            const pMistMid = Math.min(pMistOuter, pHole + 0.18);
-            const mistGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
-            mistGrad.addColorStop(0, 'rgba(200, 210, 225, 0)');
-            if (pHole > 0.02) {
-                mistGrad.addColorStop(pHole, 'rgba(180, 190, 205, 0)');
+            const mistHaloCanvas = pHole <= 0.02 ? getHanabiMistHaloCanvas() : null;
+            if (mistHaloCanvas) {
+                const mistSize = rayRadius * 2;
+                ctx.drawImage(mistHaloCanvas, -rayRadius, -rayRadius, mistSize, mistSize);
+            } else {
+                const pMistOuter = Math.max(pHole, 0.86);
+                const pMistMid = Math.min(pMistOuter, pHole + 0.18);
+                const mistGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
+                mistGrad.addColorStop(0, 'rgba(200, 210, 225, 0)');
+                if (pHole > 0.02) {
+                    mistGrad.addColorStop(pHole, 'rgba(180, 190, 205, 0)');
+                }
+                mistGrad.addColorStop(pMistMid, 'rgba(165, 175, 190, 0.16)');
+                mistGrad.addColorStop(pMistOuter, 'rgba(220, 228, 240, 0.20)');
+                mistGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = mistGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, rayRadius, 0, TWO_PI);
+                ctx.fill();
             }
-            mistGrad.addColorStop(pMistMid, 'rgba(165, 175, 190, 0.16)');
-            mistGrad.addColorStop(pMistOuter, 'rgba(220, 228, 240, 0.20)');
-            mistGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-            ctx.fillStyle = mistGrad;
-            ctx.beginPath();
-            ctx.arc(0, 0, rayRadius, 0, TWO_PI);
-            ctx.fill();
 
             // --- 2. 15 道高飽和彩虹放射扇條（藍→綠→黃→橘→洋紅 順時針旋轉） ---
             const innerStart = Math.min(rayRadius, innerHole);
             const p1 = clamp(innerStart / rayRadius, 0, 0.96);
             const p2 = Math.min(0.98, Math.max(p1, (innerStart + 10) / rayRadius));
             const p3 = Math.min(0.99, Math.max(p2, 0.76));
-
-            for (let ci = 0; ci < 5; ci++) {
-                const c = RICH_HANABI_COLOR_DATA[ci];
-                const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
-                grad.addColorStop(0, p1 > 0.01 ? c.transparent : c.baseInner);
-                if (p1 > 0.01) {
-                    grad.addColorStop(p1, c.transparent);
-                }
-                grad.addColorStop(p2, c.baseMid);
-                grad.addColorStop(p3, c.baseMid);
-                grad.addColorStop(1, c.transparent);
-                HANABI_COLOR_GRADIENTS[ci] = grad;
-            }
 
             const slices = HANABI_SLICES;
             const tOffset = invt * 0.1;
@@ -1924,23 +2129,53 @@ export class SimaiRenderer {
             ctx.globalAlpha = rayVisibleAlpha * 0.92;
 
             const colorStep = Math.floor(noteT * 6.66);
-
             for (let sIdx = 0; sIdx < 15; sIdx++) {
-                const slice = sIdx * 2 + 1;
-                const centerAngle = (slice / slices + tOffset) * TWO_PI;
-                const a0 = centerAngle - halfSector;
-                const a1 = centerAngle + halfSector;
-                const cIdx = (((sIdx - colorStep) % 5) + 5) % 5;
+                HANABI_SECTOR_COLOR_IDX[sIdx] = (((sIdx - colorStep) % 5) + 5) % 5;
+            }
 
-                HANABI_SECTOR_COLOR_IDX[sIdx] = cIdx;
+            const wheelCanvas = (p1 <= 0.01 && rayRadius >= 52.99) ? getHanabiWheelCanvas() : null;
+            if (wheelCanvas) {
+                const wheelRot = (tOffset + colorStep / 15) * TWO_PI;
+                ctx.save();
+                ctx.rotate(wheelRot);
+                ctx.drawImage(wheelCanvas, -rayRadius, -rayRadius, rayRadius * 2, rayRadius * 2);
+                ctx.restore();
+            } else {
+                for (let ci = 0; ci < 5; ci++) {
+                    const c = RICH_HANABI_COLOR_DATA[ci];
+                    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
+                    grad.addColorStop(0, p1 > 0.01 ? c.transparent : c.baseInner);
+                    if (p1 > 0.01) {
+                        grad.addColorStop(p1, c.transparent);
+                    }
+                    grad.addColorStop(p2, c.baseMid);
+                    grad.addColorStop(p3, c.baseMid);
+                    grad.addColorStop(1, c.transparent);
+                    HANABI_COLOR_GRADIENTS[ci] = grad;
+                    HANABI_SECTOR_COLOR_GROUPS[ci].length = 0;
+                }
 
-                ctx.beginPath();
-                ctx.fillStyle = HANABI_COLOR_GRADIENTS[cIdx];
-                ctx.moveTo(0, 0);
-                ctx.lineTo(Math.cos(a0) * rayRadius, Math.sin(a0) * rayRadius);
-                ctx.lineTo(Math.cos(a1) * rayRadius, Math.sin(a1) * rayRadius);
-                ctx.closePath();
-                ctx.fill();
+                for (let sIdx = 0; sIdx < 15; sIdx++) {
+                    HANABI_SECTOR_COLOR_GROUPS[HANABI_SECTOR_COLOR_IDX[sIdx]].push(sIdx);
+                }
+
+                const rotOffset = tOffset * TWO_PI;
+                const cosRot = Math.cos(rotOffset);
+                const sinRot = Math.sin(rotOffset);
+                for (let ci = 0; ci < 5; ci++) {
+                    const group = HANABI_SECTOR_COLOR_GROUPS[ci];
+                    if (group.length === 0) continue;
+                    ctx.fillStyle = HANABI_COLOR_GRADIENTS[ci];
+                    ctx.beginPath();
+                    for (let gi = 0; gi < group.length; gi++) {
+                        const sec = HANABI_UNIT_SECTORS[group[gi]];
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo((sec.cos0 * cosRot - sec.sin0 * sinRot) * rayRadius, (sec.cos0 * sinRot + sec.sin0 * cosRot) * rayRadius);
+                        ctx.lineTo((sec.cos1 * cosRot - sec.sin1 * sinRot) * rayRadius, (sec.cos1 * sinRot + sec.sin1 * cosRot) * rayRadius);
+                        ctx.closePath();
+                    }
+                    ctx.fill();
+                }
             }
 
             // --- 3. 扇瓣內部點陣波紋（保留原本直角網格 + 正弦波紋大小控制，並按 5 色分批繪製） ---
@@ -1950,33 +2185,41 @@ export class SimaiRenderer {
                 const outerFeatherStart = rayRadius * 0.68;
                 const innerRange = innerFeatherEnd - innerHole;
                 const outerRange = rayRadius - outerFeatherStart;
+                const invInnerRange = innerRange > 0 ? (1 / innerRange) : 0;
+                const invOuterRange = outerRange > 0 ? (1 / outerRange) : 0;
 
                 const tPhase = t * Math.PI * 2.2;
-                const distFactor = Math.PI * 0.08;
+                const cosT = Math.cos(tPhase);
+                const sinT = Math.sin(tPhase);
                 const shiftOffset = (0.5 / slices) - tOffset;
 
                 for (let c = 0; c < 5; c++) {
                     HANABI_GRID_BUCKETS[c].length = 0;
                 }
 
-                for (let i = 0; i < HANABI_GRID_DOTS.length; i++) {
-                    const dot = HANABI_GRID_DOTS[i];
+                const dots = HANABI_GRID_DOTS;
+                const dotsLen = dots.length;
+                for (let i = 0; i < dotsLen; i++) {
+                    const dot = dots[i];
                     const dist = dot.dist;
-                    if (dist < innerHole || dist > rayRadius) continue;
+                    if (dist < innerHole) continue;
+                    if (dist > rayRadius) break;
 
                     // 扇瓣切片奇偶過濾：奇數切片（有扇瓣）依對應條紋色分組，偶數切片（空白）跳過
-                    let u = dot.angle * INV_TWO_PI + shiftOffset;
-                    u = (u % 1 + 1) % 1;
-                    const sliceIdx = Math.min(slices - 1, Math.floor(u * slices));
+                    let u = dot.u0 + shiftOffset;
+                    if (u < 0) u += 1;
+                    else if (u >= 1) u -= 1;
+                    else if (u < 0 || u >= 1) u = ((u % 1) + 1) % 1;
+                    const sliceIdx = Math.min(slices - 1, (u * slices) | 0);
                     if ((sliceIdx & 1) === 0) continue;
 
-                    let size = (Math.sin(dist * distFactor + tPhase) + 1.2) / 2;
-                    if (size <= 0) continue;
+                    let size = ((dot.sinD * cosT + dot.cosD * sinT) + 1.2) * 0.5;
+                    if (size <= 0.05) continue;
 
-                    if (dist < innerFeatherEnd && innerRange > 0) {
-                        size *= (dist - innerHole) / innerRange; // 內部羽化微縮
-                    } else if (dist > outerFeatherStart && outerRange > 0) {
-                        size *= (rayRadius - dist) / outerRange; // 外部羽化微縮
+                    if (dist < innerFeatherEnd && invInnerRange > 0) {
+                        size *= (dist - innerHole) * invInnerRange; // 內部羽化微縮
+                    } else if (dist > outerFeatherStart && invOuterRange > 0) {
+                        size *= (rayRadius - dist) * invOuterRange; // 外部羽化微縮
                     }
 
                     if (size > 0.05) {
@@ -2013,7 +2256,11 @@ export class SimaiRenderer {
                 ? clamp(invt / 0.04, 0, 1)
                 : clamp(1 - Math.pow((invt - 0.12) / 0.46, 1.35), 0, 1);
             const ballBrightness = invt < 0.25 ? (1.35 - invt * 1.0) : 1.05;
-            const ballImg = this.getMemoizedBrightnessImage('ColorBall', ballBrightness) || this.images.ColorBall;
+            if (!this._hanabiColorBallFast) {
+                this._hanabiColorBallFast = getFastSprite(this.images.ColorBall);
+            }
+            const baseBallImg = this._hanabiColorBallFast || this.images.ColorBall;
+            const ballImg = this.getMemoizedBrightnessImage(baseBallImg, ballBrightness) || baseBallImg;
 
             if (outerBallFade > 0.01) {
                 const outerBallSize = fullRadius * (1.02 + invt * 0.10) * (0.68 + 0.32 * ballPop);
@@ -2044,15 +2291,21 @@ export class SimaiRenderer {
             if (coreFade > 0.01 && coreRadius > 0.5) {
                 ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
                 ctx.globalAlpha = coreFade * decayAlpha;
-                const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreRadius);
-                coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-                coreGrad.addColorStop(0.28, 'rgba(255, 246, 175, 0.92)');
-                coreGrad.addColorStop(0.62, 'rgba(255, 195, 220, 0.40)');
-                coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-                ctx.fillStyle = coreGrad;
-                ctx.beginPath();
-                ctx.arc(0, 0, coreRadius, 0, TWO_PI);
-                ctx.fill();
+                const coreCanvas = getHanabiCoreCanvas();
+                if (coreCanvas) {
+                    const coreDiameter = coreRadius * 2;
+                    ctx.drawImage(coreCanvas, -coreRadius, -coreRadius, coreDiameter, coreDiameter);
+                } else {
+                    const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreRadius);
+                    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                    coreGrad.addColorStop(0.28, 'rgba(255, 246, 175, 0.92)');
+                    coreGrad.addColorStop(0.62, 'rgba(255, 195, 220, 0.40)');
+                    coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = coreGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, coreRadius, 0, TWO_PI);
+                    ctx.fill();
+                }
             }
         }
 
@@ -2060,6 +2313,12 @@ export class SimaiRenderer {
         const solidStarKey = !imgNotExists(this.images?.TouchEffparts_02) ? 'TouchEffparts_02' : null;
         const hollowStarKey = !imgNotExists(this.images?.TouchEffparts_01) ? 'TouchEffparts_01' : solidStarKey;
         ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
+
+        let sparkleCache = this._hanabiSparkleCache;
+        if (solidStarKey && !sparkleCache) {
+            sparkleCache = new Map();
+            this._hanabiSparkleCache = sparkleCache;
+        }
 
         for (let i = 0; i < HANABI_SPARKLES.length; i++) {
             const sp = HANABI_SPARKLES[i];
@@ -2085,20 +2344,29 @@ export class SimaiRenderer {
             const baseKey = sp.hollow ? hollowStarKey : solidStarKey;
             let starImg = null;
             if (baseKey) {
-                starImg = sp.tint
-                    ? this.getMemoizedTintedImage(baseKey, 0.72, sp.tint)
-                    : this.images[baseKey];
-                if (starImg && twinkle > 0.9) {
-                    starImg = this.getMemoizedBrightnessImage(starImg, 1.2) || starImg;
+                const wantBright = twinkle > 0.9;
+                const cacheKey = `${baseKey}|${sp.tint || ''}|${wantBright ? 1 : 0}`;
+                starImg = sparkleCache.get(cacheKey);
+                if (starImg === undefined) {
+                    const tintedOrBase = sp.tint
+                        ? this.getMemoizedTintedImage(baseKey, 0.72, sp.tint)
+                        : getFastSprite(this.images[baseKey]);
+                    if (tintedOrBase) {
+                        starImg = wantBright
+                            ? (this.getMemoizedBrightnessImage(tintedOrBase, 1.2) || tintedOrBase)
+                            : tintedOrBase;
+                        starImg = getFastSprite(starImg);
+                    } else {
+                        starImg = null;
+                    }
+                    sparkleCache.set(cacheKey, starImg);
                 }
             }
 
             ctx.globalAlpha = starAlpha;
             if (starImg && !imgNotExists(starImg)) {
-                ctx.save();
-                ctx.translate(sx, sy);
-                this.drawImgAtcenter(starImg, starSize, 0, 0);
-                ctx.restore();
+                const halfStar = starSize * 0.5;
+                ctx.drawImage(starImg, sx - halfStar, sy - halfStar, starSize, starSize);
             } else {
                 ctx.fillStyle = sp.tint || '#ffffff';
                 drawFallbackFourPointStar(ctx, sx, sy, starSize * 0.5);
@@ -2184,6 +2452,7 @@ export class SimaiRenderer {
             showSensor,
             showSensorText,
             activeSensors = null,
+            virtualFingers = null,
             playCombo,
             playScore,
             playScoreMinus,
@@ -2285,7 +2554,14 @@ export class SimaiRenderer {
         }
         runOverlay('afterClear');
 
-        // 3. 繪製外框輪廓 (若啟用顯示判定線)
+        // 3. 煙火特效置於判定線 (Outline)、感應器與音符後方
+        if (this.shouldDrawHanabiEffects()) {
+            const touchBucket = buckets.touch;
+            for (let i = 0; i < touchBucket.length; i++) this.getTouchHanabi(touchBucket[i]);
+            this.drawHanabiEffects();
+        }
+
+        // 4. 繪製外框輪廓 (若啟用顯示判定線)
         if (this.settings?.showOutline !== false) {
             this.drawOutline();
         }
@@ -2302,7 +2578,7 @@ export class SimaiRenderer {
         ft.active = true;
 
         try {
-            // 4. 繪製順序優化
+            // 5. 繪製順序優化
             const hasSensorHighlight = this.hasActiveSensorOverlay(activeSensors);
             if (showSensor || showSensorText || hasSensorHighlight) {
                 this.drawSensors(showSensor, showSensorText, activeSensors);
@@ -2312,12 +2588,6 @@ export class SimaiRenderer {
             // 分數與 Combo 建議改為「動態繪製」而非「快取繪製」，因為變動頻率太高
             this.drawMiddleDisplay();
             runOverlay('afterMiddleDisplay');
-
-            if (this.shouldDrawHanabiEffects()) {
-                const touchBucket = buckets.touch;
-                for (let i = 0; i < touchBucket.length; i++) this.getTouchHanabi(touchBucket[i]);
-                this.drawHanabiEffects();
-            }
 
             const slideBucket = buckets.slide;
 
@@ -2344,6 +2614,8 @@ export class SimaiRenderer {
 
             if (this.settings.showBorder !== false) this.drawStaticBackground();
             runOverlay('afterBorder');
+
+            this.drawVirtualFingers(virtualFingers);
 
             if (this.settings.renderSurroundingAuxiliaryText) this.drawAuxiliaryText(dt, globalTime, noteQuantity, playScoreRes, playCombo, playScore);
             if (this.settings.showUI) this.drawUI(dt, globalTime);
@@ -2729,8 +3001,8 @@ export class SimaiRenderer {
         ctx.drawImage(this._uiCacheCanvas, startX, startY, uiWidth, uiHeight);
     }
 
-    drawAuxiliaryCredit(x, bottom, align) {
-        const { ctx } = this;
+    drawAuxiliaryCredit(x, bottom, align, targetCtx = this.ctx) {
+        const ctx = targetCtx;
         ctx.textAlign = align;
         ctx.textBaseline = "bottom";
         ctx.letterSpacing = "0px";
@@ -2740,8 +3012,8 @@ export class SimaiRenderer {
         ctx.fillText('Web mai Chart X', x, bottom - 2);
     }
 
-    drawAuxiliaryCount(count, x, baseline, maxWidth, centered = false) {
-        const { ctx } = this;
+    drawAuxiliaryCount(count, x, baseline, maxWidth, centered = false, targetCtx = this.ctx) {
+        const ctx = targetCtx;
         ctx.font = "5px mono";
         const slash = count.indexOf('/');
         const current = count.slice(0, slash);
@@ -2772,86 +3044,153 @@ export class SimaiRenderer {
         const { ctx } = this;
         const allRes = playScoreRes.tap + playScoreRes.hold + playScoreRes.slide + playScoreRes.touch + playScoreRes.break;
 
+        const timeKey = (globalTime < 0 ? -1 : 1) * (Math.round(Math.abs(globalTime) * 100) + 1);
+        if (this._lastAuxTimeKey !== timeKey || !this._lastAuxTimeStr) {
+            this._lastAuxTimeKey = timeKey;
+            this._lastAuxTimeStr = `${globalTime < 0 ? '-' + Math.abs(Math.ceil(globalTime / 60)) : Math.floor(globalTime / 60)}:${Math.abs(globalTime % 60).toFixed(2).padStart(5, '0')}`;
+        }
+
+        const radius = scaleBase / 2;
+        const top = vertical ? Math.max(-radius - 3 - 15, -h / 2 + 2) : 0;
+
+        const drawStaticPanelTo = (pctx) => {
+            pctx.fillStyle = "white";
+            this._auxTextList[0] = `${playCombo}/${allRes}`;
+            this._auxTextList[1] = "ALL";
+            this._auxTextList[2] = `${noteQuantity.break}/${playScoreRes.break}`;
+            this._auxTextList[3] = vertical ? "BRK" : "BREAK";
+            this._auxTextList[4] = `${noteQuantity.touch}/${playScoreRes.touch}`;
+            this._auxTextList[5] = vertical ? "TOH" : "TOUCH";
+            this._auxTextList[6] = `${noteQuantity.slide}/${playScoreRes.slide}`;
+            this._auxTextList[7] = vertical ? "SLD" : "SLIDE";
+            this._auxTextList[8] = `${noteQuantity.hold}/${playScoreRes.hold}`;
+            this._auxTextList[9] = vertical ? "HOD" : "HOLD";
+            this._auxTextList[10] = `${noteQuantity.tap}/${playScoreRes.tap}`;
+            this._auxTextList[11] = "TAP";
+
+            if (vertical) {
+                const bottom = Math.min(radius + 3, h / 2 - 23);
+                pctx.textAlign = "center";
+                pctx.textBaseline = "top";
+                pctx.letterSpacing = "0px";
+                pctx.font = "4px mono";
+                pctx.fillText(`DELUXE Rate: ${playScore.toFixed(4)}%`, 0, top + 10, w - 4);
+
+                const columnWidth = Math.min(w / 6, 24);
+                for (let column = 0; column < 6; column++) {
+                    const index = 10 - column * 2;
+                    const x = (column - 2.5) * columnWidth;
+                    pctx.textAlign = "center";
+                    pctx.textBaseline = "top";
+                    pctx.font = "4px mono";
+                    pctx.fillText(this._auxTextList[index + 1], x, bottom, columnWidth - 1);
+
+                    this.drawAuxiliaryCount(this._auxTextList[index], x, bottom + 10, columnWidth - 1, true, pctx);
+                }
+                this.drawAuxiliaryCredit(0, h / 2, "center", pctx);
+                return;
+            }
+
+            this.drawAuxiliaryCredit(scaleBase / -2 - 3, h / 2, "right", pctx);
+
+            pctx.textAlign = "left";
+            const sp = 6;
+            const lil = (this._auxTextList.length * sp - Math.floor(this._auxTextList.length / 2)) / 2 + sp;
+            // 分組批次繪製，減少每幀 12 次 ctx.font 切換重解析的開銷
+            pctx.font = "bold 4px mono";
+            for (let i = 1; i < this._auxTextList.length; i += 2) {
+                pctx.fillText(this._auxTextList[i], scaleBase / 2 + 3, lil - i * sp);
+            }
+            const counterX = scaleBase / 2 + 3;
+            const availableWidth = Math.max(1, w / 2 - counterX);
+            for (let i = 0; i < this._auxTextList.length; i += 2) {
+                this.drawAuxiliaryCount(this._auxTextList[i], counterX, lil - i * sp - 2, availableWidth, false, pctx);
+            }
+            pctx.textBaseline = "top";
+            pctx.textAlign = "right";
+
+            pctx.font = "bold 4px mono";
+            pctx.fillText('DX Rate:', scaleBase / -2 - 3, 1);
+            pctx.font = "7px mono";
+            pctx.fillText(playScore.toFixed(4) + "%", scaleBase / -2 - 3, 8);
+        };
+
         ctx.save();
         ctx.beginPath();
         ctx.rect(-w / 2, -h / 2, w, h);
         ctx.clip();
-        if ('textRendering' in ctx) {
+        if (this._isRenderingVideo && 'textRendering' in ctx) {
             try { ctx.textRendering = 'geometricPrecision'; } catch (_) { }
         }
         ctx.fillStyle = "white";
-        ctx.textAlign = "right";
-        ctx.textBaseline = "bottom";
         ctx.font = "bold 9px mono";
-        ctx.letterSpacing = "-1px";
-
-        const timeText = `${globalTime < 0 ? '-' + Math.abs(Math.ceil(globalTime / 60)) : Math.floor(globalTime / 60)}:${Math.abs(globalTime % 60).toFixed(2).padStart(5, '0')}`;
-        this._auxTextList[0] = `${playCombo}/${allRes}`;
-        this._auxTextList[1] = "ALL";
-        this._auxTextList[2] = `${noteQuantity.break}/${playScoreRes.break}`;
-        this._auxTextList[3] = vertical ? "BRK" : "BREAK";
-        this._auxTextList[4] = `${noteQuantity.touch}/${playScoreRes.touch}`;
-        this._auxTextList[5] = vertical ? "TOH" : "TOUCH";
-        this._auxTextList[6] = `${noteQuantity.slide}/${playScoreRes.slide}`;
-        this._auxTextList[7] = vertical ? "SLD" : "SLIDE";
-        this._auxTextList[8] = `${noteQuantity.hold}/${playScoreRes.hold}`;
-        this._auxTextList[9] = vertical ? "HOD" : "HOLD";
-        this._auxTextList[10] = `${noteQuantity.tap}/${playScoreRes.tap}`;
-        this._auxTextList[11] = "TAP";
-
         if (vertical) {
-            const radius = scaleBase / 2;
-            const top = Math.max(-radius - 3 - 15, -h / 2 + 2);
-            const bottom = Math.min(radius + 3, h / 2 - 23);
             ctx.textAlign = "center";
             ctx.textBaseline = "top";
-            ctx.font = "bold 9px mono";
             ctx.letterSpacing = "0px";
-            ctx.fillText(timeText, 0, top, w - 4);
-            ctx.font = "4px mono";
-            ctx.fillText(`DELUXE Rate: ${playScore.toFixed(4)}%`, 0, top + 10, w - 4);
+            ctx.fillText(this._lastAuxTimeStr, 0, top, w - 4);
+        } else {
+            ctx.textAlign = "right";
+            ctx.textBaseline = "bottom";
+            ctx.letterSpacing = "-1px";
+            ctx.fillText(this._lastAuxTimeStr, scaleBase / -2 - 5, -1);
+        }
 
-            const columnWidth = Math.min(w / 6, 24);
-            for (let column = 0; column < 6; column++) {
-                const index = 10 - column * 2;
-                const x = (column - 2.5) * columnWidth;
-                ctx.textAlign = "center";
-                ctx.textBaseline = "top";
-                ctx.font = "4px mono";
-                ctx.fillText(this._auxTextList[index + 1], x, bottom, columnWidth - 1);
+        const wPx = this.canvas ? this.canvas.width : 0;
+        const hPx = this.canvas ? this.canvas.height : 0;
+        const scoreInt = Math.round((playScore ?? 0) * 10000);
+        const canUsePanelCache = !this._isRenderingVideo && wPx > 0 && hPx > 0 && typeof document !== 'undefined';
 
-                this.drawAuxiliaryCount(this._auxTextList[index], x, bottom + 10, columnWidth - 1, true);
+        if (canUsePanelCache) {
+            const p = Math.min(wPx, hPx) / scaleBase * this.scale;
+            const ap = this._auxPanelParams;
+            const panelDirty = !this._auxPanelCanvas || !ap ||
+                ap.w !== wPx || ap.h !== hPx || ap.scale !== this.scale ||
+                ap.vertical !== vertical || ap.layW !== w || ap.layH !== h ||
+                ap.playCombo !== playCombo || ap.allRes !== allRes ||
+                ap.tap !== noteQuantity.tap || ap.hold !== noteQuantity.hold ||
+                ap.slide !== noteQuantity.slide || ap.touch !== noteQuantity.touch ||
+                ap.brk !== noteQuantity.break || ap.scoreInt !== scoreInt ||
+                ap.rTap !== playScoreRes.tap || ap.rHold !== playScoreRes.hold ||
+                ap.rSlide !== playScoreRes.slide || ap.rTouch !== playScoreRes.touch ||
+                ap.rBrk !== playScoreRes.break;
+
+            if (panelDirty) {
+                if (!this._auxPanelCanvas) {
+                    this._auxPanelCanvas = document.createElement('canvas');
+                    this._auxPanelCtx = this._auxPanelCanvas.getContext('2d');
+                }
+                if (this._auxPanelCanvas.width !== wPx || this._auxPanelCanvas.height !== hPx) {
+                    this._auxPanelCanvas.width = wPx;
+                    this._auxPanelCanvas.height = hPx;
+                }
+                const pctx = this._auxPanelCtx;
+                if (pctx) {
+                    pctx.setTransform(1, 0, 0, 1, 0, 0);
+                    pctx.clearRect(0, 0, wPx, hPx);
+                    pctx.save();
+                    pctx.setTransform(p, 0, 0, p, wPx / 2, hPx / 2);
+                    drawStaticPanelTo(pctx);
+                    pctx.restore();
+                }
+                this._auxPanelParams = {
+                    w: wPx, h: hPx, scale: this.scale,
+                    vertical, layW: w, layH: h,
+                    playCombo, allRes,
+                    tap: noteQuantity.tap, hold: noteQuantity.hold,
+                    slide: noteQuantity.slide, touch: noteQuantity.touch, brk: noteQuantity.break,
+                    scoreInt,
+                    rTap: playScoreRes.tap, rHold: playScoreRes.hold,
+                    rSlide: playScoreRes.slide, rTouch: playScoreRes.touch, rBrk: playScoreRes.break,
+                };
             }
-            this.drawAuxiliaryCredit(0, h / 2, "center");
-            ctx.restore();
-            return;
+            if (this._auxPanelCanvas && this._auxPanelCanvas.width > 0 && this._auxPanelCanvas.height > 0) {
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.drawImage(this._auxPanelCanvas, 0, 0);
+            }
+        } else {
+            drawStaticPanelTo(ctx);
         }
-
-        ctx.fillText(timeText,
-            scaleBase / -2 - 5, -1);
-
-        this.drawAuxiliaryCredit(scaleBase / -2 - 3, h / 2, "right");
-
-        ctx.textAlign = "left";
-        const sp = 6;
-        const lil = (this._auxTextList.length * sp - Math.floor(this._auxTextList.length / 2)) / 2 + sp;
-        // 分組批次繪製，減少每幀 12 次 ctx.font 切換重解析的開銷
-        ctx.font = "bold 4px mono";
-        for (let i = 1; i < this._auxTextList.length; i += 2) {
-            ctx.fillText(this._auxTextList[i], scaleBase / 2 + 3, lil - i * sp);
-        }
-        const counterX = scaleBase / 2 + 3;
-        const availableWidth = Math.max(1, w / 2 - counterX);
-        for (let i = 0; i < this._auxTextList.length; i += 2) {
-            this.drawAuxiliaryCount(this._auxTextList[i], counterX, lil - i * sp - 2, availableWidth);
-        }
-        ctx.textBaseline = "top";
-        ctx.textAlign = "right";
-
-        ctx.font = "bold 4px mono";
-        ctx.fillText('DX Rate:', scaleBase / -2 - 3, 1);
-        ctx.font = "7px mono";
-        ctx.fillText(playScore.toFixed(4) + "%", scaleBase / -2 - 3, 8);
 
         ctx.restore();
     }
@@ -2877,7 +3216,7 @@ export class SimaiRenderer {
             cctx.setTransform(1, 0, 0, 1, 0, 0);
             cctx.clearRect(0, 0, wPx, hPx);
             cctx.imageSmoothingEnabled = true;
-            cctx.imageSmoothingQuality = 'high';
+            cctx.imageSmoothingQuality = this.getSmoothingQuality();
         }
         const p = Math.min(wPx, hPx) / scaleBase * scale;
         cctx.setTransform(p, 0, 0, p, wPx / 2, hPx / 2);
@@ -2901,7 +3240,7 @@ export class SimaiRenderer {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality = this.getSmoothingQuality();
         ctx.drawImage(this._staticBackgroundCache, 0, 0);
         ctx.restore();
     }
@@ -2939,7 +3278,7 @@ export class SimaiRenderer {
         ctx.save();
         this.resetBaseTransform();
         ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality = this.getSmoothingQuality();
         const size = scaleBase * 0.905;
         ctx.drawImage(img, -size * 0.5, -size * 0.5, size, size);
         ctx.restore();
@@ -2968,10 +3307,13 @@ export class SimaiRenderer {
             : (this.playScore ?? 0);
         const scoreInt = Math.round(scoreValue * 10000);
 
+        const valueChanged = (mode === 1)
+            ? (this._lastMiddleCombo !== combo)
+            : (this._lastMiddleScoreInt !== scoreInt);
+
         const isDirty = !this._middleDisplayCanvas ||
             this._lastMiddleMode !== mode ||
-            this._lastMiddleCombo !== combo ||
-            this._lastMiddleScoreInt !== scoreInt ||
+            valueChanged ||
             this._lastMiddlePxW !== pxW ||
             this._lastMiddlePxH !== pxH;
 
@@ -2995,7 +3337,7 @@ export class SimaiRenderer {
             const mctx = this._middleDisplayCtx;
             if (mctx) {
                 mctx.imageSmoothingEnabled = true;
-                mctx.imageSmoothingQuality = 'high';
+                mctx.imageSmoothingQuality = this.getSmoothingQuality();
             }
             mctx.clearRect(0, 0, pxW, pxH);
             mctx.save();
@@ -3016,13 +3358,107 @@ export class SimaiRenderer {
         this.ctx.drawImage(this._middleDisplayCanvas, -hw, -hh, this._middleBoxWUnits || boxWUnits, this._middleBoxHUnits || boxHUnits);
     }
 
+    _getMiddleGlyph(text, fontSize, config, cellWidth, p) {
+        if (!this._middleGlyphCache) this._middleGlyphCache = new Map();
+        const fillStyle = config?.fillStyle || '#FFFFFF';
+        const strokeStyle = config?.strokeStyle || '#000000';
+        const fontWeight = config?.fontWeight || 'bold';
+        const fontFamily = config?.fontFamily || 'combo';
+        const fontLoaded = (typeof document !== 'undefined' && document.fonts && document.fonts.status === 'loaded') ? 1 : 0;
+        const pQuant = Math.round(p * 10);
+        const cwQuant = Math.round(cellWidth * 100);
+        const key = `${text}|${fontSize}|${fillStyle}|${strokeStyle}|${fontWeight}|${fontFamily}|${cwQuant}|${pQuant}|${fontLoaded}`;
+
+        let cached = this._middleGlyphCache.get(key);
+        if (cached) return cached;
+
+        const wUnits = text.length > 1
+            ? (text.length * cellWidth + fontSize * 1.2)
+            : Math.max(fontSize * 1.4, cellWidth + 2);
+        const hUnits = fontSize * 1.7;
+        const pxW = Math.max(1, Math.ceil(wUnits * p));
+        const pxH = Math.max(1, Math.ceil(hUnits * p));
+        const realWUnits = pxW / p;
+        const realHUnits = pxH / p;
+
+        let canvas = null;
+        if (typeof OffscreenCanvas !== 'undefined') {
+            canvas = new OffscreenCanvas(pxW, pxH);
+        } else if (typeof document !== 'undefined') {
+            canvas = document.createElement('canvas');
+            canvas.width = pxW;
+            canvas.height = pxH;
+        }
+        if (!canvas) return null;
+
+        const gctx = canvas.getContext('2d');
+        if (!gctx) return null;
+        gctx.setTransform(p, 0, 0, p, pxW / 2, pxH / 2);
+        outlineText(gctx, text, 0, 0, fontSize, 0.5, {
+            fillStyle,
+            strokeStyle,
+            fontWeight,
+            fontFamily,
+            textAlign: 'center',
+            textBaseline: 'middle',
+            letterSpacing: '0px',
+            cellWidth,
+        });
+
+        if (this._middleGlyphCache.size >= 128) {
+            const oldestKey = this._middleGlyphCache.keys().next().value;
+            this._middleGlyphCache.delete(oldestKey);
+        }
+        cached = { canvas, wUnits: realWUnits, hUnits: realHUnits };
+        this._middleGlyphCache.set(key, cached);
+        return cached;
+    }
+
+    _drawMiddleStringWithSprites(ctx, text, x, y, fontSize, config, p) {
+        if (!text) return false;
+        const ls = config?.letterSpacing ?? '0px';
+        let cellWidth = fontSize * 0.8 + (ls ? fontSize * parseFloat(ls) : 0);
+        cellWidth = Math.max(cellWidth, 0);
+
+        if (text === 'COMBO') {
+            const sprite = this._getMiddleGlyph('COMBO', fontSize, config, cellWidth, p);
+            if (!sprite) return false;
+            ctx.drawImage(sprite.canvas, x - sprite.wUnits * 0.5, y - sprite.hUnits * 0.5, sprite.wUnits, sprite.hUnits);
+            return true;
+        }
+
+        const textAlign = config?.textAlign || 'center';
+        let calX = x;
+        if (textAlign === 'center') {
+            calX = x - ((text.length * cellWidth) / 2);
+        } else if (textAlign === 'right') {
+            calX = x - (text.length * cellWidth);
+        }
+
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            const sprite = this._getMiddleGlyph(ch, fontSize, config, cellWidth, p);
+            if (!sprite) return false;
+            const centerX = calX + (i + 0.5) * cellWidth;
+            ctx.drawImage(sprite.canvas, centerX - sprite.wUnits * 0.5, y - sprite.hUnits * 0.5, sprite.wUnits, sprite.hUnits);
+        }
+        return true;
+    }
+
     renderMiddleDisplayToContext(ctx) {
+        const useSprites = !this._isRenderingVideo && this._p > 0 && (typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined');
+        const p = this._p;
         ctx.save();
         switch (this.settings.middleDisplay) {
             case 1:
                 if (this.playCombo != 0) {
-                    outlineText(ctx, "COMBO", 0, -7, 4.4, 0.5, this._middleDisplayConfig1);
-                    outlineText(ctx, `${this.playCombo}`, 0, 0, 7.4, 0.5, this._middleDisplayConfig2);
+                    const comboStr = `${this.playCombo}`;
+                    if (!useSprites || !this._drawMiddleStringWithSprites(ctx, 'COMBO', 0, -7, 4.4, this._middleDisplayConfig1, p)) {
+                        outlineText(ctx, 'COMBO', 0, -7, 4.4, 0.5, this._middleDisplayConfig1);
+                    }
+                    if (!useSprites || !this._drawMiddleStringWithSprites(ctx, comboStr, 0, 0, 7.4, this._middleDisplayConfig2, p)) {
+                        outlineText(ctx, comboStr, 0, 0, 7.4, 0.5, this._middleDisplayConfig2);
+                    }
                 }
                 break;
             case 2: // 分數 (101%+)
@@ -3031,26 +3467,34 @@ export class SimaiRenderer {
                     ? (this.playScoreMinus !== undefined ? this.playScoreMinus : 101)
                     : (this.playScore ?? 0);
                 const trueScore = Math.max(scoreValue, 0).toFixed(4);
-                const dotIdx = trueScore.indexOf(".");
+                const dotIdx = trueScore.indexOf('.');
                 const part0 = dotIdx === -1 ? trueScore : trueScore.substring(0, dotIdx);
-                const part1 = dotIdx === -1 ? "" : trueScore.substring(dotIdx + 1);
+                const part1 = dotIdx === -1 ? '' : trueScore.substring(dotIdx + 1);
 
-                let scoreColor = "#4061A8";
+                let scoreColor = '#4061A8';
                 if (trueScore > 80) {
-                    scoreColor = "#9E3D2E";
+                    scoreColor = '#9E3D2E';
                 }
                 if (trueScore > 100) {
-                    scoreColor = "#99853A";
+                    scoreColor = '#99853A';
                 }
                 this._middleDisplayConfigScore.fillStyle = scoreColor;
                 this._middleDisplayConfigDot.fillStyle = scoreColor;
                 this._middleDisplayConfigFrac.fillStyle = scoreColor;
                 this._middleDisplayConfigPercent.fillStyle = scoreColor;
 
-                outlineText(ctx, part0, -1.8, 0, 7.4, 0.5, this._middleDisplayConfigScore);
-                outlineText(ctx, ".", -2.3, 0.6, 5, 0.5, this._middleDisplayConfigDot);
-                outlineText(ctx, part1, 0, 0.5, 5, 0.5, this._middleDisplayConfigFrac);
-                outlineText(ctx, "%", 14.4, 1.2, 3, 0.5, this._middleDisplayConfigPercent);
+                if (!useSprites || !this._drawMiddleStringWithSprites(ctx, part0, -1.8, 0, 7.4, this._middleDisplayConfigScore, p)) {
+                    outlineText(ctx, part0, -1.8, 0, 7.4, 0.5, this._middleDisplayConfigScore);
+                }
+                if (!useSprites || !this._drawMiddleStringWithSprites(ctx, '.', -2.3, 0.6, 5, this._middleDisplayConfigDot, p)) {
+                    outlineText(ctx, '.', -2.3, 0.6, 5, 0.5, this._middleDisplayConfigDot);
+                }
+                if (!useSprites || !this._drawMiddleStringWithSprites(ctx, part1, 0, 0.5, 5, this._middleDisplayConfigFrac, p)) {
+                    outlineText(ctx, part1, 0, 0.5, 5, 0.5, this._middleDisplayConfigFrac);
+                }
+                if (!useSprites || !this._drawMiddleStringWithSprites(ctx, '%', 14.4, 1.2, 3, this._middleDisplayConfigPercent, p)) {
+                    outlineText(ctx, '%', 14.4, 1.2, 3, 0.5, this._middleDisplayConfigPercent);
+                }
                 break;
             default:
                 break;
@@ -3087,7 +3531,7 @@ export class SimaiRenderer {
                 sctx.setTransform(1, 0, 0, 1, 0, 0);
                 sctx.clearRect(0, 0, dimPx, dimPx);
                 sctx.imageSmoothingEnabled = true;
-                sctx.imageSmoothingQuality = 'high';
+                sctx.imageSmoothingQuality = this.getSmoothingQuality();
             }
             sctx.setTransform(p, 0, 0, p, dimPx / 2, dimPx / 2);
             sctx.save();
@@ -3124,7 +3568,7 @@ export class SimaiRenderer {
                 tctx.setTransform(1, 0, 0, 1, 0, 0);
                 tctx.clearRect(0, 0, dimPx, dimPx);
                 tctx.imageSmoothingEnabled = true;
-                tctx.imageSmoothingQuality = 'high';
+                tctx.imageSmoothingQuality = this.getSmoothingQuality();
                 if ('textRendering' in tctx) {
                     try { tctx.textRendering = 'geometricPrecision'; } catch (_) { }
                 }
@@ -3873,8 +4317,8 @@ export class SimaiRenderer {
     }
 
     _resolveSensorIdAtPoint(x, y, ignoreD = false, outerPrefix = 'A') {
-        const ix = (x * 10) | 0;
-        const iy = (y * 10) | 0;
+        const ix = Math.round(x * 2);
+        const iy = Math.round(y * 2);
         const isK = outerPrefix === 'K';
         const cacheKey = ((ix + 4096) * 32768) + ((iy + 4096) * 4) + (ignoreD ? 2 : 0) + (isK ? 1 : 0);
         if (!this._sensorPointCache) this._sensorPointCache = new Map();
@@ -3892,7 +4336,7 @@ export class SimaiRenderer {
             const keyNum = Math.floor(normAngle / (Math.PI / 4)) + 1;
             if (keyNum >= 1 && keyNum <= 8) {
                 const outerKeyId = outerPrefix + keyNum;
-                if (this._sensorPointCache.size > 1000) this._sensorPointCache.clear();
+                if (this._sensorPointCache.size > 4096) this._sensorPointCache.clear();
                 this._sensorPointCache.set(cacheKey, outerKeyId);
                 return outerKeyId;
             }
@@ -3902,29 +4346,32 @@ export class SimaiRenderer {
             const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : (typeof document !== 'undefined' ? document.createElement('canvas') : null);
             this._dummyCtx = c ? c.getContext('2d') : null;
         }
-        if (!this._dummyCtx) return null;
+        if (!this._dummyCtx || typeof this._dummyCtx.isPointInPath !== 'function') return null;
         this._dummyCtx.setTransform(1, 0, 0, 1, 0, 0);
 
         let insideId = null;
         let strokeId = null;
 
+        // Pass 1: 優先檢查 isPointInPath，命中即跳出，徹底略過昂貴的 isPointInStroke
         for (let j = 0; j < touchPaths.length; j++) {
             const shape = touchPaths[j];
             if (ignoreD && shape.id.startsWith('D')) continue;
-
-            const isA = shape.id.startsWith('A');
-            this._dummyCtx.lineWidth = isA ? 15 : 3;
-
-            const isInside = this._dummyCtx.isPointInPath(shape.path, x, y);
-            if (isInside && !insideId) {
+            if (this._dummyCtx.isPointInPath(shape.path, x, y)) {
                 insideId = (shape.id === 'C1' || shape.id === 'C2') ? 'C' : shape.id;
                 break;
             }
+        }
 
-            if (!strokeId) {
-                const isNearEdge = this._dummyCtx.isPointInStroke(shape.path, x, y);
-                if (isNearEdge) {
+        // Pass 2: 僅在所有內部皆未命中時，才檢查邊線命中
+        if (!insideId) {
+            for (let j = 0; j < touchPaths.length; j++) {
+                const shape = touchPaths[j];
+                if (ignoreD && shape.id.startsWith('D')) continue;
+                const isA = shape.id.startsWith('A');
+                this._dummyCtx.lineWidth = isA ? 15 : 3;
+                if (this._dummyCtx.isPointInStroke(shape.path, x, y)) {
                     strokeId = (shape.id === 'C1' || shape.id === 'C2') ? 'C' : shape.id;
+                    break;
                 }
             }
         }
@@ -3941,7 +4388,7 @@ export class SimaiRenderer {
             }
         }
 
-        if (this._sensorPointCache.size > 1000) {
+        if (this._sensorPointCache.size > 4096) {
             this._sensorPointCache.clear();
         }
         this._sensorPointCache.set(cacheKey, resultId);
@@ -3957,6 +4404,48 @@ export class SimaiRenderer {
      */
     getTouchSensorIdAtPoint(x, y, ignoreD = true) {
         return this._resolveSensorIdAtPoint(x, y, ignoreD, 'A');
+    }
+
+    _collectSensorsAtPointWithRadius(x, y, radius, ignoreD, lookupFn) {
+        const sensors = new Set();
+        const centerId = lookupFn(x, y, ignoreD);
+        if (centerId) sensors.add(centerId);
+
+        if (!(radius > 0)) return sensors;
+
+        const outerR = radius;
+        const innerR = radius * 0.55;
+
+        const angles8 = [0, 0.785398, 1.570796, 2.356194, 3.141593, 3.926991, 4.712389, 5.497787];
+        for (let i = 0; i < 8; i++) {
+            const a = angles8[i];
+            const sid = lookupFn(x + Math.cos(a) * outerR, y + Math.sin(a) * outerR, ignoreD);
+            if (sid) sensors.add(sid);
+        }
+
+        const angles4 = [0.392699, 1.963495, 3.534292, 5.105088];
+        for (let i = 0; i < 4; i++) {
+            const a = angles4[i];
+            const sid = lookupFn(x + Math.cos(a) * innerR, y + Math.sin(a) * innerR, ignoreD);
+            if (sid) sensors.add(sid);
+        }
+
+        return sensors;
+    }
+
+    /**
+     * 肥手指 / 虛擬手指區域擴張採樣（包含外鍵前綴）：
+     * 以 (x, y) 為中心在半徑 radius 範圍內進行多點圓形取樣
+     */
+    getSensorsAtPointWithRadius(x, y, radius = 4.2, ignoreD = false) {
+        return this._collectSensorsAtPointWithRadius(x, y, radius, ignoreD, (px, py, igD) => this.getSensorIdAtPoint(px, py, igD));
+    }
+
+    /**
+     * 觸控螢幕區域擴張採樣（外圈一律返回 A1~A8，供 Slide 與內框模擬判定使用）
+     */
+    getTouchSensorsAtPointWithRadius(x, y, radius = 3.6, ignoreD = false) {
+        return this._collectSensorsAtPointWithRadius(x, y, radius, ignoreD, (px, py, igD) => this.getTouchSensorIdAtPoint(px, py, igD));
     }
 
     ensurePathSensorMap(recorder) {
@@ -4048,22 +4537,38 @@ export class SimaiRenderer {
         let currentStarSensorId = null;
 
         if (starProgress > 0 && hideBySensor) {
-            const pt = recorder.getPointAt(starProgress);
-            currentStarSensorId = this.getTouchSensorIdAtPoint(pt.x, pt.y, true);
+            let bestDiff = Infinity;
+            let bestSensorId = null;
+            for (let i = 0; i < arrows.length; i++) {
+                const arr = arrows[i];
+                if (arr.sensorId == null) continue;
+                const d = Math.abs(arr.dist - starDist);
+                if (d < bestDiff) {
+                    bestDiff = d;
+                    bestSensorId = arr.sensorId;
+                }
+            }
+            if (bestSensorId !== null && bestDiff <= 8) {
+                currentStarSensorId = bestSensorId;
+            } else {
+                const pt = recorder.getPointAt(starProgress);
+                currentStarSensorId = this.getTouchSensorIdAtPoint(pt.x, pt.y, true);
+            }
         }
 
         const opacity = isIllegal ? 1 : br;
         const colorCode = isIllegal ? "#ff3838" : "#fff8a6";
         const isTinted = isIllegal;
 
+        let baseSingleImg = null;
         let singleImg = null;
         if (!typew) {
             if (isTinted) {
                 this._tempColorConfig.colorCode = colorCode;
                 singleImg = this.getMemoizedTintedImage(prefixOrKey, opacity, this._tempColorConfig);
             } else {
-                singleImg = this.images[prefixOrKey];
-                if (br > 0) singleImg = getBrightenedImage(singleImg, 1 + br);
+                baseSingleImg = this.images[prefixOrKey];
+                singleImg = baseSingleImg;
             }
             if (!singleImg) return;
         }
@@ -4077,11 +4582,123 @@ export class SimaiRenderer {
             a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
         }
 
+        const ctx = this.ctx;
+
+        // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍期間）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
+        const canBakeStatic = starProgress <= 0 && !isIllegal && !this._isRenderingVideo
+            && arrows.length >= 4 && (typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined');
+        if (canBakeStatic) {
+            const bakeP = this._p > 0 ? this._p : Math.hypot(a, b);
+            if (bakeP > 0 && Number.isFinite(bakeP)) {
+                if (!recorder._trackCacheId) recorder._trackCacheId = _nextTrackCacheId++;
+                if (!this._slideTrackCache) this._slideTrackCache = new Map();
+                const bakeKey = `${recorder._trackCacheId}|${prefixOrKey}|${typew ? 1 : 0}|${Math.round(size * 100)}|${Math.round(spacing * 100)}|${Math.round(bakeP * 10)}`;
+                let baked = this._slideTrackCache.get(bakeKey);
+                if (baked) {
+                    this._slideTrackCache.delete(bakeKey);
+                    this._slideTrackCache.set(bakeKey, baked);
+                    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                    if (br > 0) {
+                        ctx.save();
+                        ctx.globalCompositeOperation = 'lighter';
+                        ctx.globalAlpha *= Math.min(1, br);
+                        ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                        ctx.restore();
+                    }
+                    return;
+                }
+
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                for (let i = 0; i < arrows.length; i++) {
+                    const arr = arrows[i];
+                    const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
+                    if (arr.x - r < minX) minX = arr.x - r;
+                    if (arr.x + r > maxX) maxX = arr.x + r;
+                    if (arr.y - r < minY) minY = arr.y - r;
+                    if (arr.y + r > maxY) maxY = arr.y + r;
+                }
+                const pxW = Math.ceil((maxX - minX) * bakeP);
+                const pxH = Math.ceil((maxY - minY) * bakeP);
+                if (pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048) {
+                    const allImgsReady = typew
+                        ? arrows.every(arr => {
+                            const raw = this.images[prefixOrKey + arr.imgIndex];
+                            return raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0;
+                        })
+                        : (baseSingleImg && typeof baseSingleImg !== 'string' && baseSingleImg.complete !== false && baseSingleImg.naturalWidth !== 0);
+
+                    if (allImgsReady) {
+                        const bakeCanvas = typeof OffscreenCanvas !== 'undefined'
+                            ? new OffscreenCanvas(pxW, pxH)
+                            : document.createElement('canvas');
+                        if (bakeCanvas.width !== pxW || bakeCanvas.height !== pxH) {
+                            bakeCanvas.width = pxW;
+                            bakeCanvas.height = pxH;
+                        }
+                        const bctx = bakeCanvas.getContext('2d');
+                        if (bctx) {
+                            bctx.imageSmoothingEnabled = true;
+                            bctx.imageSmoothingQuality = this.getSmoothingQuality();
+                            const cachedSingle = !typew ? getFastSprite(baseSingleImg) : null;
+                            for (let i = 0; i < arrows.length; i++) {
+                                const arr = arrows[i];
+                                const img = typew ? getFastSprite(this.images[prefixOrKey + arr.imgIndex]) : cachedSingle;
+                                if (!img || typeof img === 'string') continue;
+                                const cos = arr.cos;
+                                const sin = arr.sin;
+                                const dw = arr.dw * size;
+                                const dh = arr.dh * size;
+                                bctx.setTransform(
+                                    bakeP * cos,
+                                    bakeP * sin,
+                                    -bakeP * sin,
+                                    bakeP * cos,
+                                    (arr.x - minX) * bakeP,
+                                    (arr.y - minY) * bakeP
+                                );
+                                try {
+                                    bctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+                                } catch (_) { }
+                            }
+                            if (this._slideTrackCache.size >= 48) {
+                                const oldestKey = this._slideTrackCache.keys().next().value;
+                                this._slideTrackCache.delete(oldestKey);
+                            }
+                            baked = { canvas: bakeCanvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP };
+                            this._slideTrackCache.set(bakeKey, baked);
+                            ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                            if (br > 0) {
+                                ctx.save();
+                                ctx.globalCompositeOperation = 'lighter';
+                                ctx.globalAlpha *= Math.min(1, br);
+                                ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                                ctx.restore();
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        const quantBri = br > 0 ? Math.round((1 + br) * 20) / 20 : 1;
+        if (!typew && singleImg) {
+            singleImg = getFastSprite(singleImg);
+            if (!isTinted && br > 0) {
+                singleImg = getBrightenedImage(singleImg, quantBri);
+            }
+        }
+
+        let drewAny = false;
         for (let i = 0; i < arrows.length; i++) {
             const arr = arrows[i];
 
             if (starProgress > 0) {
-                if (arr.dist <= starDist) continue;
+                if (arr.dist <= starDist) {
+                    // 非 WiFi 箭頭採嚴格距離降序排列，遇到已越過起點即可提前結束
+                    if (!typew) break;
+                    continue;
+                }
                 if (currentStarSensorId && (arr.dist - starDist <= 35) && arr.sensorId && arr.sensorId === currentStarSensorId) {
                     continue;
                 }
@@ -4094,19 +4711,34 @@ export class SimaiRenderer {
                     this._tempColorConfig.colorCode = colorCode;
                     img = this.getMemoizedTintedImage(imgKey, opacity, this._tempColorConfig);
                 } else {
-                    img = this.images[imgKey];
-                    if (br > 0) img = getBrightenedImage(img, 1 + br);
+                    img = getFastSprite(this.images[imgKey]);
+                    if (br > 0) img = getBrightenedImage(img, quantBri);
                 }
             } else {
                 img = singleImg;
             }
 
-            if (!img) continue;
+            if (!img || typeof img === 'string') continue;
 
-            this.ctx.translate(arr.x, arr.y);
-            this.ctx.rotate(arr.rad);
-            this.drawImgAtcenter(img, 1, 0, 0, arr.dw * size, arr.dh * size);
-            this.ctx.setTransform(a, b, c, d, e, f);
+            const cos = arr.cos;
+            const sin = arr.sin;
+            const dw = arr.dw * size;
+            const dh = arr.dh * size;
+            ctx.setTransform(
+                a * cos + c * sin,
+                b * cos + d * sin,
+                c * cos - a * sin,
+                d * cos - b * sin,
+                a * arr.x + c * arr.y + e,
+                b * arr.x + d * arr.y + f
+            );
+            try {
+                ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+            } catch (_) { }
+            drewAny = true;
+        }
+        if (drewAny) {
+            ctx.setTransform(a, b, c, d, e, f);
         }
     }
 
@@ -4224,6 +4856,8 @@ export class SimaiVisualEditor {
 
         this._tintCache = new Map();
         this._brightnessCache = new Map();
+        this._slideTrackCache = new Map();
+        this._middleGlyphCache = new Map();
         this._tempColorConfig = { colorCode: '' };
 
         // Callbacks & Snapping for editing
@@ -4454,7 +5088,7 @@ export class SimaiVisualEditor {
     }
 
     drawImgAtcenter(img, size, offsetX = 0, offsetY = 0, imgWidthMul = 1, imgHeightMul = 1) {
-        return drawImgAtcenter(this.ctx, img, size, offsetX, offsetY, imgWidthMul, imgHeightMul);
+        return drawImgAtcenter(this.ctx, getFastSprite(img), size, offsetX, offsetY, imgWidthMul, imgHeightMul);
     }
 
     drawTap(s) {
@@ -6233,6 +6867,12 @@ export class SimaiPreviewRenderer {
         this.tb1 = 4;
         this.tb2 = 4;
         this.selectionRange = null;
+
+        this._slideDash = [0, 0];
+        this._slideBatch = [[], [], [], []];
+        this._tapBatch = [[], [], [], []];
+        this._starBatch = [[], [], [], []];
+        this._holdBatch = [[], [], [], []];
     }
 
     setZoom(zoom) {
@@ -6320,8 +6960,11 @@ export class SimaiPreviewRenderer {
             : clamp(this.settings?.previewTagOpacity ?? 1, 0, 1);
         if (opacity <= 0) return;
 
-        ctx.save();
-        ctx.globalAlpha *= opacity;
+        const useAlpha = opacity < 0.999;
+        if (useAlpha) {
+            ctx.save();
+            ctx.globalAlpha *= opacity;
+        }
 
         if (tag.type === 'bpm') {
             const parts = (this.tb1 * this.tb2) / 4;
@@ -6375,7 +7018,9 @@ export class SimaiPreviewRenderer {
             }
         }
 
-        ctx.restore();
+        if (useAlpha) {
+            ctx.restore();
+        }
     }
 
     drawTap(s) {
@@ -6556,22 +7201,109 @@ export class SimaiPreviewRenderer {
 
         const zoom = this.zoom || 200;
         const gt = this.globalTime + offset;
-        const waveMaxHeight = h * (this.settings.audioWaveformHeightRatio || 0.4);
+        const heightRatio = this.settings.audioWaveformHeightRatio || 0.4;
+        const waveMaxHeight = h * heightRatio;
         const audioAmp = this.settings.audioAmp || 1.0;
+        const strokeColor = this.settings?.previewWaveformColor || '#888888';
 
         const leftTime = gt - (hw / zoom);
         const rightTime = gt + (hw / zoom);
         if (rightTime < 0 || leftTime > duration) return;
 
-        ctx.save();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = this.settings?.previewWaveformColor || '#888888';
-        ctx.globalAlpha *= 0.32;
-        ctx.beginPath();
-
         const stepX = 2;
         const timePerStep = stepX / zoom;
         const bucketsPerStep = timePerStep * bucketRate;
+
+        const canUseTiles = typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined';
+        if (canUseTiles) {
+            const chunkSec = zoom * 4 <= 2048 ? 4 : Math.max(0.5, Math.floor((2048 / zoom) * 4) / 4);
+            const tileParams = this._waveformTileParams;
+            const cacheInvalid = !this._waveformTiles || !tileParams ||
+                tileParams.audioBuffer !== audioBuffer ||
+                tileParams.zoom !== zoom ||
+                tileParams.h !== h ||
+                tileParams.heightRatio !== heightRatio ||
+                tileParams.audioAmp !== audioAmp ||
+                tileParams.strokeColor !== strokeColor ||
+                tileParams.chunkSec !== chunkSec;
+
+            if (cacheInvalid) {
+                this._waveformTiles = new Map();
+                this._waveformTileParams = { audioBuffer, zoom, h, heightRatio, audioAmp, strokeColor, chunkSec };
+            }
+
+            const startChunk = Math.max(0, Math.floor(Math.max(0, leftTime) / chunkSec));
+            const endChunk = Math.min(Math.floor(duration / chunkSec), Math.floor(Math.min(duration, rightTime) / chunkSec));
+
+            ctx.save();
+            ctx.globalAlpha *= 0.32;
+            for (let cIdx = startChunk; cIdx <= endChunk; cIdx++) {
+                const chunkStart = cIdx * chunkSec;
+                let tile = this._waveformTiles.get(cIdx);
+                if (tile !== undefined) {
+                    // LRU refresh
+                    this._waveformTiles.delete(cIdx);
+                    this._waveformTiles.set(cIdx, tile);
+                } else {
+                    const chunkEnd = Math.min(duration, chunkStart + chunkSec);
+                    const rawTileW = Math.max(stepX, Math.ceil((chunkEnd - chunkStart) * zoom));
+                    const tileCanvas = typeof document !== 'undefined'
+                        ? document.createElement('canvas')
+                        : new OffscreenCanvas(rawTileW, h);
+                    if (tileCanvas.width !== rawTileW || tileCanvas.height !== h) {
+                        tileCanvas.width = rawTileW;
+                        tileCanvas.height = h;
+                    }
+                    const tctx = tileCanvas.getContext('2d');
+                    if (tctx) {
+                        tctx.lineWidth = 2;
+                        tctx.strokeStyle = strokeColor;
+                        tctx.beginPath();
+                        for (let x = 0; x <= rawTileW; x += stepX) {
+                            const t = chunkStart + (x / zoom);
+                            if (t < 0 || t > duration) continue;
+                            const bStart = Math.floor(t * bucketRate);
+                            let peak = 0;
+                            if (bucketsPerStep <= 1) {
+                                if (bStart >= 0 && bStart < totalBuckets) {
+                                    peak = peaks[bStart];
+                                }
+                            } else {
+                                const bEnd = Math.min(totalBuckets, Math.floor((t + timePerStep) * bucketRate) + 1);
+                                for (let b = Math.max(0, bStart); b < bEnd; b++) {
+                                    const v = peaks[b];
+                                    if (v > peak) peak = v;
+                                }
+                            }
+                            if (peak <= 0.002) continue;
+                            const amp = Math.min(1, peak * audioAmp);
+                            const pxH = amp * waveMaxHeight;
+                            if (pxH < 0.5) continue;
+                            tctx.moveTo(x, hh - pxH);
+                            tctx.lineTo(x, hh + pxH);
+                        }
+                        tctx.stroke();
+                    }
+                    tile = tileCanvas;
+                    if (this._waveformTiles.size >= 24) {
+                        const oldestKey = this._waveformTiles.keys().next().value;
+                        this._waveformTiles.delete(oldestKey);
+                    }
+                    this._waveformTiles.set(cIdx, tile);
+                }
+                if (tile && tile.width > 0 && tile.height > 0) {
+                    ctx.drawImage(tile, (chunkStart - leftTime) * zoom, 0);
+                }
+            }
+            ctx.restore();
+            return;
+        }
+
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = strokeColor;
+        ctx.globalAlpha *= 0.32;
+        ctx.beginPath();
 
         for (let x = 0; x <= w; x += stepX) {
             const t = leftTime + (x / zoom);
@@ -6760,6 +7492,173 @@ export class SimaiPreviewRenderer {
         ctx.restore();
     }
 
+    drawSlidesBatched(slides) {
+        if (!slides || slides.length === 0) return;
+        const ctx = this.ctx;
+        const size = this.noteBaseSize * this.h;
+        const zoom = this.zoom;
+        const hw = this.hw;
+        const h = this.h;
+        const gt = this.globalTime;
+
+        const batches = this._slideBatch;
+        for (let b = 0; b < 4; b++) batches[b].length = 0;
+
+        for (let i = 0; i < slides.length; i++) {
+            const s = slides[i];
+            if (s.slideDuration * zoom < 1e-4) continue;
+            const bucketIdx = s.isMine ? 0 : (s.isBreak ? 1 : (s.isDouble ? 2 : 3));
+            batches[bucketIdx].push(s);
+        }
+
+        const colors = [this.color.mine, this.color.break, this.color.double, this.color.slide];
+        let didSave = false;
+        for (let b = 0; b < 4; b++) {
+            const list = batches[b];
+            if (list.length === 0) continue;
+            if (!didSave) {
+                ctx.save();
+                ctx.lineWidth = size;
+                this._slideDash[0] = size * 0.4;
+                this._slideDash[1] = size * 0.3;
+                ctx.setLineDash(this._slideDash);
+                didSave = true;
+            }
+            ctx.strokeStyle = colors[b];
+            ctx.beginPath();
+            for (let i = 0; i < list.length; i++) {
+                const s = list[i];
+                const x1 = hw + (s.time + s.slideDelay - gt) * zoom;
+                const y = (s.pos - 0.5) / 8 * h;
+                ctx.moveTo(x1, y);
+                ctx.lineTo(x1 + s.slideDuration * zoom, y);
+            }
+            ctx.stroke();
+            list.length = 0;
+        }
+        if (didSave) {
+            ctx.restore();
+        }
+    }
+
+    drawTapHoldBatched(notes) {
+        if (!notes || notes.length === 0) return;
+        const ctx = this.ctx;
+        const h = this.h;
+        const hw = this.hw;
+        const gt = this.globalTime;
+        const zoom = this.zoom;
+
+        const tapBatches = this._tapBatch;
+        const starBatches = this._starBatch;
+        const holdBatches = this._holdBatch;
+        for (let b = 0; b < 4; b++) {
+            tapBatches[b].length = 0;
+            starBatches[b].length = 0;
+            holdBatches[b].length = 0;
+        }
+
+        for (let i = 0; i < notes.length; i++) {
+            const n = notes[i];
+            const bucketIdx = n.isMine ? 0 : (n.isBreak ? 1 : (n.isDouble ? 2 : 3));
+            if (n.type === 'hold') {
+                holdBatches[bucketIdx].push(n);
+            } else if (n.isStar) {
+                starBatches[bucketIdx].push(n);
+            } else {
+                tapBatches[bucketIdx].push(n);
+            }
+        }
+
+        // 1. Batched Holds
+        const holdSize = this.settings.noteBaseSize * h * 0.01;
+        const holdR = holdSize * 0.5;
+        const holdColors = [this.color.mine, this.color.break, this.color.double, this.color.tap];
+        let hasHold = false;
+        for (let b = 0; b < 4; b++) {
+            const list = holdBatches[b];
+            if (list.length === 0) continue;
+            if (!hasHold) {
+                ctx.lineWidth = holdSize * 0.35;
+                hasHold = true;
+            }
+            ctx.strokeStyle = holdColors[b];
+            ctx.beginPath();
+            for (let i = 0; i < list.length; i++) {
+                const n = list[i];
+                const y = (n.pos - 0.5) / 8 * h;
+                const cx = hw + (n.time - gt) * zoom;
+                const holdWidth = n.holdDuration * zoom;
+                for (let j = 0; j < 6; j++) {
+                    const geom = HEXAGON_GEOMETRY[j];
+                    const of = geom.isRightSide ? holdWidth : 0;
+                    const px = cx + geom.cos * holdR + of;
+                    const py = y + geom.sin * holdR;
+                    if (j === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+            }
+            ctx.stroke();
+            list.length = 0;
+        }
+
+        // 2. Batched Stars
+        const starSize = this.noteBaseSize * h * 0.9;
+        const starColors = [this.color.mine, this.color.break, this.color.double, this.color.star];
+        let hasStar = false;
+        for (let b = 0; b < 4; b++) {
+            const list = starBatches[b];
+            if (list.length === 0) continue;
+            if (!hasStar) {
+                ctx.lineWidth = starSize * 0.35;
+                hasStar = true;
+            }
+            ctx.strokeStyle = starColors[b];
+            ctx.beginPath();
+            for (let i = 0; i < list.length; i++) {
+                const n = list[i];
+                const y = (n.pos - 0.5) / 8 * h;
+                const cx = hw + (n.time - gt) * zoom;
+                for (let j = 0; j < 10; j++) {
+                    const geom = STAR_GEOMETRY[j];
+                    const px = cx + geom.cos * starSize;
+                    const py = y + geom.sin * starSize;
+                    if (j === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+            }
+            ctx.stroke();
+            list.length = 0;
+        }
+
+        // 3. Batched Taps
+        const tapSize = this.noteBaseSize * h;
+        const tapR = tapSize * 0.5;
+        const tapColors = [this.color.mine, this.color.break, this.color.double, this.color.tap];
+        let hasTap = false;
+        for (let b = 0; b < 4; b++) {
+            const list = tapBatches[b];
+            if (list.length === 0) continue;
+            if (!hasTap) {
+                ctx.lineWidth = tapSize * 0.35;
+                hasTap = true;
+            }
+            ctx.strokeStyle = tapColors[b];
+            ctx.beginPath();
+            for (let i = 0; i < list.length; i++) {
+                const n = list[i];
+                const y = (n.pos - 0.5) / 8 * h;
+                const cx = hw + (n.time - gt) * zoom;
+                ctx.moveTo(cx + tapR, y);
+                ctx.arc(cx, y, tapR, 0, Math.PI * 2);
+            }
+            ctx.stroke();
+            list.length = 0;
+        }
+    }
+
     drawFrame(state) {
         const { width: w, height: h, halfWidth: hw, halfHeight: hh } = this.getCanvasWH();
         this.w = w;
@@ -6806,13 +7705,12 @@ export class SimaiPreviewRenderer {
             if (tags[i].type !== 'split') this.drawTag(tags[i]);
         }
         runPreviewOverlay('beforeNotes');
-        visualBuckets.slide.forEach(n => this.drawSlide(n));
-        visualBuckets.tapnhold.forEach(n => {
-            if (n.type === "hold") this.drawHold(n);
-            else if (n.isStar) this.drawStar(n);
-            else this.drawTap(n);
-        });
-        visualBuckets.touch.forEach(n => this.drawTouch(n));
+        this.drawSlidesBatched(visualBuckets.slide);
+        this.drawTapHoldBatched(visualBuckets.tapnhold);
+        const touchList = visualBuckets.touch;
+        for (let i = 0; i < touchList.length; i++) {
+            this.drawTouch(touchList[i]);
+        }
         runPreviewOverlay('afterNoteObjects');
         const ct = hw + (cursorIndexTime - globalTime) * this.zoom;
         this.drawTriangle(

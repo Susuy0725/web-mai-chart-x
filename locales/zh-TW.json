@@ -109,6 +109,9 @@
     "changelog": "變更日誌",
     "about": "關於",
     "gotoPlay": "開啟Play",
+    "simplayCheck": "遊玩模擬",
+    "simplayCheckDesc": "開啟遊玩模擬模式（透過模擬手勢與感應區高亮檢查 Slide 撞尾與配置）",
+    "simplaySettings": "遊玩模擬設定",
     "toolsSmoothBpm": "平滑變速",
     "extensions": "擴充程式",
     "manageExtensions": "管理擴充程式",
@@ -392,6 +395,7 @@
     "tabs": {
       "basic": "基本",
       "display": "顯示",
+      "simplay": "遊玩模擬",
       "sfx": "音效",
       "operation": "操作",
       "other": "其他",
@@ -455,8 +459,15 @@
       "timeDisplayCapsule": "顯示懸浮時間膠囊",
       "enableQuickPanel": "啟用快速面板",
       "simplayPerfect": "模擬輸入採用完美判定",
-      "simplayUseButton": "模擬輸入使用外圈按鍵",
+      "simplayTouchFirst": "模擬輸入內框優先",
+      "simplayUnlockHoldLock": "解開其他難度按鍵鎖",
+      "simplayVirtualFinger": "虛擬手指",
+      "simplayVirtualFingerRadius": "虛擬手指擴張範圍",
+      "simplayCheckMode": "遊玩模擬模式（檢查 Slide 撞尾與配置）",
+      "judgePolicy": "判定策略",
       "randomOffset": "模擬輸入的最大時間偏移（秒）",
+      "adjustTiming": "音訊延遲（A判，幀）",
+      "judgeTiming": "判定延遲（B判，幀）",
       "fatFinger": "擴大觸控判定範圍",
       "fatFingerRadius": "觸控判定半徑",
       "slideIllegalRed": "以紅色標示異常滑軌",
@@ -509,6 +520,10 @@
       "previewTagOpacity": "Tag 線透明度",
       "previewBpmLineOpacity": "BPM 線透明度"
     },
+    "itemTooltips": {
+      "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
+      "simplayUnlockHoldLock": "ORIGINAL 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。"
+    },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",
       "spectrogram": "頻譜圖",
@@ -525,6 +540,10 @@
       "computer": "自動",
       "simulate": "模擬",
       "off": "手動"
+    },
+    "judgePolicyOpts": {
+      "permissive": "寬鬆",
+      "strict": "嚴格"
     },
     "aspectRatioOpts": {
       "auto": "自動（填滿）",

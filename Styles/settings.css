@@ -96,6 +96,41 @@
     margin-top: 8px;
 }
 
+.popup-setting-section-title.popup-setting-section-collapsible {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: opacity 0.15s ease;
+}
+
+.popup-setting-section-title.popup-setting-section-collapsible:hover {
+    opacity: 0.85;
+}
+
+.popup-setting-section-chevron {
+    font-size: 16px !important;
+    line-height: 1;
+    transition: transform 0.18s ease;
+    opacity: 0.85;
+}
+
+.popup-setting-section-title.collapsed .popup-setting-section-chevron {
+    transform: rotate(-90deg);
+}
+
+.popup-setting-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.popup-setting-section-body.collapsed {
+    display: none;
+}
+
 /* 單項設定列 (Setting Rows & Wrappers) */
 .popup-setting-row {
     display: flex;
@@ -157,6 +192,63 @@
     font-size: 13.5px;
     font-weight: 500;
     white-space: nowrap;
+}
+
+.popup-setting-label-with-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.popup-setting-info-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--popup-text-muted, rgba(255, 255, 255, 0.55));
+    cursor: help;
+    flex-shrink: 0;
+    outline: none;
+    transition: color 0.15s ease;
+}
+
+.popup-setting-info-btn:hover,
+.popup-setting-info-btn:focus-visible,
+.popup-setting-info-btn.open {
+    color: var(--accent-color, #4dabf7);
+}
+
+.popup-setting-info-icon {
+    font-size: 15px !important;
+    line-height: 1;
+    text-transform: none;
+}
+
+.popup-setting-info-tooltip {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    min-width: 210px;
+    max-width: 280px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border);
+    color: var(--popup-text-main);
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-line;
+    word-break: break-word;
+    box-shadow: 0 6px 8px rgba(0, 0, 0, 0.35);
+    z-index: 40;
+    pointer-events: none;
+}
+
+.popup-setting-info-btn:hover .popup-setting-info-tooltip,
+.popup-setting-info-btn:focus-visible .popup-setting-info-tooltip,
+.popup-setting-info-btn.open .popup-setting-info-tooltip {
+    display: block;
 }
 
 /* 子屬性折疊選單 (Object Accordion Container) */

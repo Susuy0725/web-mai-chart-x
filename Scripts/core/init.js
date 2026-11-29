@@ -2,6 +2,7 @@ import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
 import { openDB } from '../indexDB.js';
 import { clearAcceptLog } from './legalVersionManager.js';
+import { normalizeAndMigrateSettings } from './settingsConfig.js';
 
 /**
  * 執行編輯器初始化載入流程彈窗
@@ -211,110 +212,10 @@ async function loadAndRestoreSettings(ctx, step, sharedSettingsPromise = null) {
         }
     }
 
-    // 合併預設值與使用者原有設定：以 defaultSettings 為基底，保留使用者既有值
-    const settings = {
-        ...ctx.defaultSettings,
-        ...(parsedSettings || {})
-    };
-
-    // 深入合併巢狀物件（例如音效各音軌獨立音量），避免漏掉新增的預設音效或洗掉使用者單獨調過的音量
-    if (ctx.defaultSettings.sfxVolumes) {
-        settings.sfxVolumes = {
-            ...ctx.defaultSettings.sfxVolumes,
-            ...(parsedSettings?.sfxVolumes || {})
-        };
-    }
-
-    if (ctx.defaultSettings.syntaxColors) {
-        settings.syntaxColors = {
-            ...ctx.defaultSettings.syntaxColors,
-            ...(parsedSettings?.syntaxColors || {})
-        };
-    }
-
-    if (ctx.defaultSettings.customKeybindings) {
-        settings.customKeybindings = {
-            ...ctx.defaultSettings.customKeybindings,
-            ...(parsedSettings?.customKeybindings || {})
-        };
-    }
-
-    // 檢查是否有缺少的新設定項目，並遷移已反轉語意的舊設定鍵
-    let hasNewKeys = false;
-    const legacyInvertedMap = [
-        ['hideOutline', 'showOutline'],
-        ['noBorder', 'showBorder'],
-        ['disableVideo', 'enableVideo'],
-        ['hideBackgroundWhenPaused', 'showBackgroundWhenPaused'],
-        ['notPlayHoldEnd', 'playHoldEnd'],
-        ['disableSyntaxCheck', 'enableSyntaxCheck'],
-    ];
-    if (parsedSettings) {
-        if (!('previewAudioVisualMode' in parsedSettings)) {
-            if (parsedSettings.disablePreviewWaveform === true || parsedSettings.enablePreviewWaveform === false) {
-                settings.previewAudioVisualMode = 'off';
-                hasNewKeys = true;
-            }
-        }
-        if ('disablePreviewWaveform' in settings) {
-            delete settings.disablePreviewWaveform;
-            hasNewKeys = true;
-        }
-        if ('enablePreviewWaveform' in settings) {
-            delete settings.enablePreviewWaveform;
-            hasNewKeys = true;
-        }
-        if (!('richHitEffect' in parsedSettings)) {
-            if (parsedSettings.drawHitEffect === false) {
-                settings.richHitEffect = 'off';
-                hasNewKeys = true;
-            } else if (parsedSettings.richHitEffectBeta === true) {
-                settings.richHitEffect = 'standard';
-                hasNewKeys = true;
-            } else if ('drawHitEffect' in parsedSettings || 'richHitEffectBeta' in parsedSettings) {
-                settings.richHitEffect = 'wmcx';
-                hasNewKeys = true;
-            }
-        }
-        if ('drawHitEffect' in settings) {
-            delete settings.drawHitEffect;
-            hasNewKeys = true;
-        }
-        if ('richHitEffectBeta' in settings) {
-            delete settings.richHitEffectBeta;
-            hasNewKeys = true;
-        }
-        if (!('showUIPosition' in parsedSettings) && ('showUIHorizontalPosition' in parsedSettings || 'showUIVerticalPosition' in parsedSettings)) {
-            const horiz = parsedSettings.showUIHorizontalPosition === 'right' ? 'right' : 'left';
-            const vert = parsedSettings.showUIVerticalPosition === 'bottom' ? 'bottom' : 'top';
-            settings.showUIPosition = `${vert}-${horiz}`;
-            hasNewKeys = true;
-        }
-        if ('showUIHorizontalPosition' in settings) {
-            delete settings.showUIHorizontalPosition;
-            hasNewKeys = true;
-        }
-        if ('showUIVerticalPosition' in settings) {
-            delete settings.showUIVerticalPosition;
-            hasNewKeys = true;
-        }
-    }
-    if (parsedSettings) {
-        for (const [oldKey, newKey] of legacyInvertedMap) {
-            if (oldKey in parsedSettings) {
-                if (!(newKey in parsedSettings)) {
-                    settings[newKey] = !parsedSettings[oldKey];
-                }
-                delete settings[oldKey];
-                hasNewKeys = true;
-            }
-        }
-    }
-    for (const key in ctx.defaultSettings) {
-        if (!parsedSettings || !(key in parsedSettings)) {
-            hasNewKeys = true;
-        }
-    }
+    // 合併預設值、巢狀物件與遷移舊版設定鍵（與 Play 模式共用單一遷移邏輯）
+    const { settings, hasNewKeys } = normalizeAndMigrateSettings(parsedSettings, {
+        defaults: ctx.defaultSettings,
+    });
 
     // 關鍵修復：絕不在「載入階段」無條件複寫 IndexedDB！
     // 只有在確認成功讀取到有效的使用者設定、且確實有新鍵值需要補齊時，才非同步在背景回寫，絕不阻塞首屏與破壞原有設定

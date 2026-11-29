@@ -6,6 +6,7 @@ import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
 import { VisualSubMenu } from './features/visualSubMenu.js';
 import { settingsConfig, defaultSettings } from './core/settingsConfig.js';
+import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
 import { resolveKeybindingMatch } from './core/keybindings.js';
 export { defaultSettings };
@@ -51,11 +52,12 @@ import {
     syncDifficultySelectIndicators
 } from './helper.js';
 import { SimaiLogicControler } from './core/simaiLogicControler.js';
+import { SimPlayCheckController } from './core/simplayCheckController.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
 import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './renderer.js';
 import { simaiDecode } from './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
-import { t, setLang, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
+import { t, setLang, getLangSetting, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
 import { updateDiscordRPC } from '../rpc.js';
 import { audioManager } from './audioManager.js';
 import { majdataWs } from './majdataWs.js';
@@ -134,6 +136,28 @@ const isVisualMode = () => settings.displayMode === 'visual';
 
 const BACKUP_SETTINGS_KEY = 'simai_settings_backup';
 
+const settingsSync = createSettingsSync({
+    onReceive: (incoming) => {
+        if (!isInitComplete || !settings || typeof settings !== 'object') return;
+        const changedKeys = applySyncedSettingsPatch(settings, incoming, {
+            excludeKeys: ['visualSelectedModifier', 'simplayCheckMode'],
+        });
+        if (changedKeys.length === 0) return;
+
+        for (const key of changedKeys) {
+            const val = settings[key];
+            appContext.setSetting(key, val, true);
+            if (key === 'playbackSpeed') {
+                setPlaybackSpeed(val, { skipSave: true });
+            } else if (key === 'lang' && typeof getLangSetting === 'function' && val !== getLangSetting()) {
+                setLang(val);
+            }
+            eventBus.emit(EVENTS.SETTINGS_CHANGED, { key, value: val, source: 'externalSync' });
+        }
+        draw();
+    }
+});
+
 const saveSettingsDebounce = debounce(() => {
     // 效能與防覆寫保護：在初始化完成且設定已完整載入前，嚴禁回寫 IndexedDB，避免以空物件覆寫既有設定
     if (!isInitComplete || !settings || Object.keys(settings).length < 5) {
@@ -150,6 +174,7 @@ const saveSettingsDebounce = debounce(() => {
     try {
         localStorage.setItem(BACKUP_SETTINGS_KEY, settingsStr);
     } catch (_) { }
+    settingsSync.broadcast(cleanSettings);
 }, 300);
 
 
@@ -160,6 +185,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px mono'),
         document.fonts.load('10px title'),
     ]).then(() => {
+        simPlayCheckController.invalidateCaches();
         if (renderer) {
             renderer._sensorCacheParams = { w: 0, h: 0, scale: 0 };
             renderer._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
@@ -235,6 +261,32 @@ const setVisualToolUI = (mode) => {
 };
 const displayModeBtn = document.querySelector('.utilityButton[data-buttonAction="displayMode"]');
 const displayModeSelect = displayModeBtn ? displayModeBtn.querySelector('select[name="displayMode"]') : null;
+const simplayCheckBtn = document.querySelector('.utilityButton[data-buttonAction="simplayCheck"]');
+const simplaySettingsBtn = document.querySelector('.utilityButton[data-buttonAction="simplaySettings"]');
+const simPlayCheckController = new SimPlayCheckController();
+const applySimplayCheckMode = (enabled) => {
+    const next = Boolean(enabled);
+    if (!renderer) {
+        simPlayCheckController.syncButtonUI(simplayCheckBtn, next);
+        return;
+    }
+    simPlayCheckController.setEnabled(next, {
+        canvas,
+        settings,
+        images,
+        notes,
+        globalTime,
+        audioManager,
+        secondCtx,
+        playbackEngine,
+        setRenderer: (val) => { renderer = val; },
+        buttonEl: simplayCheckBtn,
+        resize,
+    });
+    if (typeof draw === 'function') {
+        draw();
+    }
+};
 const setDisplayModeUI = (mode) => {
     if (displayModeSelect) displayModeSelect.value = mode;
     updateGridDivisionVisibility();
@@ -857,6 +909,34 @@ if (displayModeSelect) {
     });
 }
 
+if (simplayCheckBtn) {
+    const handleSimplayToggle = () => {
+        const nextVal = !settings.simplayCheckMode;
+        settings.simplayCheckMode = nextVal;
+        applySimplayCheckMode(nextVal);
+        saveSettingsDebounce();
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'simplayCheckMode', value: nextVal, source: 'toolbar' });
+    };
+    simplayCheckBtn.addEventListener('click', handleSimplayToggle);
+    simplayCheckBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleSimplayToggle();
+        }
+    });
+}
+
+if (simplaySettingsBtn) {
+    const handleOpenSimplaySettings = () => openSettingsModal({ initialTab: 'simplay' });
+    simplaySettingsBtn.addEventListener('click', handleOpenSimplaySettings);
+    simplaySettingsBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleOpenSimplaySettings();
+        }
+    });
+}
+
 // 視覺工具切換 (place / select / eraser)
 visualToolRadios.forEach(radio => {
     radio.addEventListener('change', (e) => {
@@ -1356,8 +1436,18 @@ function applyMovieBrightness(val) {
     const raw = (val !== undefined && val !== null) ? val : settings.moviebrightness;
     const num = parseFloat(raw);
     const b = Math.max(0, 1 + 0.1875 * (isNaN(num) ? -3 : num));
-    if (editorBackgroundImage) editorBackgroundImage.style.filter = `brightness(${b})`;
-    if (editorBackgroundVideo) editorBackgroundVideo.style.filter = `brightness(${b})`;
+    const applyDim = (el) => {
+        if (!el) return;
+        if (b <= 1) {
+            el.style.filter = 'none';
+            el.style.opacity = String(b);
+        } else {
+            el.style.opacity = '1';
+            el.style.filter = `brightness(${b})`;
+        }
+    };
+    applyDim(editorBackgroundImage);
+    applyDim(editorBackgroundVideo);
     if (secondCtx && externalWindow && typeof syncSecondWindowBackground === 'function') {
         syncSecondWindowBackground();
     }
@@ -1379,6 +1469,7 @@ let cachedTimelineWidth = 300;
 let lastSliderRatio = -1;
 let lastSliderValue = -1;
 let lastSliderUpdateTime = 0;
+let lastTimelineStopRatio = -1;
 
 const updateCachedTimelineWidth = () => {
     if (timeline && timeline.style.display !== 'none') {
@@ -1391,6 +1482,7 @@ const setEndtime = (e) => {
     endTime = Math.max(e + 1, audioManager.getBGMDuration() + 1);
     cachedTimelineMax = endTime + musicDelay;
     timeline.max = cachedTimelineMax;
+    lastTimelineStopRatio = -1;
     updateCachedTimelineWidth();
     updateSlider(realTime, true);
 };
@@ -1405,7 +1497,8 @@ let lastTimeCapsuleUpdateTime = 0;
 const updateTimeCapsule = (time, force = false) => {
     if (!timeDisplayCapsule || settings.timeDisplayCapsule === false) return;
     const now = performance.now();
-    if (!force && now - lastTimeCapsuleUpdateTime < 33) return;
+    const minInterval = (playbackEngine?.isPlaying && !isTimelineDragging) ? 100 : 33;
+    if (!force && now - lastTimeCapsuleUpdateTime < minInterval) return;
     lastTimeCapsuleUpdateTime = now;
     const clampedCurrent = Math.max(cachedTimelineMin, Math.min(cachedTimelineMax, Number(time) || 0));
     const text = `${formatCapsuleTime(clampedCurrent)} / ${formatCapsuleTime(cachedTimelineMax)}`;
@@ -1434,15 +1527,19 @@ const updateSpeedCapsule = (speed) => {
 
 let isTimelineDragging = false;
 
-const syncTimelineProgress = (time) => {
-    if (!timeline) return;
-    const min = Number(timeline.min) || 0;
-    const max = Number(timeline.max) || cachedTimelineMax;
-    const ratio = Math.max(0, Math.min(1, max > min ? (time - min) / (max - min) : 0));
-    const thumbWidth = 16;
-    const stopPos = `calc(${thumbWidth * 0.5}px + ${ratio} * (100% - ${thumbWidth}px))`;
-    timeline.style.setProperty('--timeline-progress', stopPos);
-    return ratio;
+const syncTimelineProgress = (time, force = false) => {
+    if (!timeline) return 0;
+    const min = cachedTimelineMin;
+    const max = cachedTimelineMax;
+    const rawRatio = Math.max(0, Math.min(1, max > min ? (time - min) / (max - min) : 0));
+    const ratio = Math.round(rawRatio * 500) / 500;
+    if (force || ratio !== lastTimelineStopRatio) {
+        lastTimelineStopRatio = ratio;
+        const thumbWidth = 16;
+        const stopPos = `calc(${thumbWidth * 0.5}px + ${ratio} * (100% - ${thumbWidth}px))`;
+        timeline.style.setProperty('--timeline-progress', stopPos);
+    }
+    return rawRatio;
 };
 
 const updateSlider = (time, force = false) => {
@@ -1451,8 +1548,8 @@ const updateSlider = (time, force = false) => {
         return;
     }
     const now = performance.now();
-    if (!force) {
-        if (now - lastSliderUpdateTime < 33) {
+    if (!force && !isTimelineDragging) {
+        if (now - lastSliderUpdateTime < 66) {
             return;
         }
         if (Math.abs(time - lastSliderValue) < 0.02) {
@@ -1472,7 +1569,7 @@ const updateSlider = (time, force = false) => {
         if (!isTimelineDragging) {
             timeline.value = time;
         }
-        syncTimelineProgress(isTimelineDragging ? parseFloat(timeline.value) : time);
+        syncTimelineProgress(isTimelineDragging ? parseFloat(timeline.value) : time, force);
     }
 };
 
@@ -1706,6 +1803,7 @@ function applyDecodeResult(result, simaiDataValue) {
 
     // 預先計算二分搜尋結構與前綴和，確保播放無冷啟動延遲
     simaiLogicControler.prepare(notes, playScoreRes);
+    simPlayCheckController.invalidateNotes(notes, globalTime, audioManager);
 
     const syntaxCheckEnabled = settings.enableSyntaxCheck !== false;
     errors = syntaxCheckEnabled ? (result.errors || []) : [];
@@ -2175,7 +2273,12 @@ function animateEditorContainer(visible) {
 
 
 function getDPR(win = window) {
-    return settings?.lowRes ? 1 : (win.devicePixelRatio || 1);
+    if (settings?.lowRes) return 1;
+    const raw = win.devicePixelRatio || 1;
+    const isCoarseMobile = typeof win.matchMedia === 'function'
+        && win.matchMedia('(pointer: coarse)').matches
+        && Math.min(win.innerWidth || 0, win.innerHeight || 0) <= 900;
+    return Math.min(raw, isCoarseMobile ? 1.5 : 2);
 }
 
 function ensureVisualEditorContext() {
@@ -2199,7 +2302,7 @@ function resizePreviewCanvas(force = false) {
     return previewRender.resize(previewContainer.clientWidth, previewContainer.clientHeight, dpr, force);
 }
 
-function setPlaybackSpeed(speed) {
+function setPlaybackSpeed(speed, { skipSave = false } = {}) {
     typeof speed === 'string' && (speed = parseFloat(speed));
     speed = clamp(speed, 0.01, 4); // 限制速度在 0.01x 到 4x 之間
     const playing = playButton.dataset.playing === 'true';
@@ -2218,16 +2321,29 @@ function setPlaybackSpeed(speed) {
     if (editorBackgroundVideo.src) {
         editorBackgroundVideo.playbackRate = speed;
     }
-    saveSettingsDebounce();
+    if (!skipSave) {
+        saveSettingsDebounce();
+    }
 }
 
 // renderVisualEditor 已移至 renderer.js 的 renderVisualEditorFromRenderer
 
 let _highlightSyncPending = false;
+let _lastProgrammaticScrollTop = null;
 function syncHighlightLayerScroll() {
+    if (
+        _lastProgrammaticScrollTop !== null &&
+        Math.abs(editorInput.scrollTop - _lastProgrammaticScrollTop) < 0.5 &&
+        highlightLayer.scrollTop === editorInput.scrollTop
+    ) {
+        _lastProgrammaticScrollTop = null;
+        return;
+    }
+    _lastProgrammaticScrollTop = null;
     if (_highlightSyncPending) return;
     _highlightSyncPending = true;
     requestAnimationFrame(() => {
+        _cachedEditorScrollTop = editorInput.scrollTop;
         highlightLayer.scrollTop = editorInput.scrollTop;
         highlightLayer.scrollLeft = editorInput.scrollLeft;
         editorHighlightOverlay.render();
@@ -3997,6 +4113,9 @@ let _lastHighlightedEnabled = null;
 let _lastAutoScrollEnabled = null;
 let _editorAutoScrollRafId = null;
 let _editorAutoScrollTarget = null;
+let _cachedEditorClientHeight = 0;
+let _cachedEditorScrollTop = null;
+let _lastAutoScrollStepMs = 0;
 let _lastUnfocusedSelKey = '';
 
 function cancelEditorAutoScroll() {
@@ -4005,34 +4124,73 @@ function cancelEditorAutoScroll() {
         _editorAutoScrollRafId = null;
     }
     _editorAutoScrollTarget = null;
+    _lastProgrammaticScrollTop = null;
+    _cachedEditorScrollTop = null;
+    _lastAutoScrollStepMs = 0;
+}
+
+function stepEditorAutoScroll(nowMs = performance.now()) {
+    if (_editorAutoScrollTarget === null) return false;
+    const isPlaying = Boolean(playbackEngine?.isPlaying);
+    let dtMs = 16.67;
+    if (isPlaying && _lastAutoScrollStepMs > 0) {
+        dtMs = nowMs - _lastAutoScrollStepMs;
+        if (dtMs < 32) {
+            return true;
+        }
+    }
+    _lastAutoScrollStepMs = nowMs;
+
+    const cur = _cachedEditorScrollTop !== null ? _cachedEditorScrollTop : editorInput.scrollTop;
+    const diff = _editorAutoScrollTarget - cur;
+    if (Math.abs(diff) <= 1.2) {
+        editorInput.scrollTop = _editorAutoScrollTarget;
+        highlightLayer.scrollTop = _editorAutoScrollTarget;
+        _lastProgrammaticScrollTop = _editorAutoScrollTarget;
+        _cachedEditorScrollTop = _editorAutoScrollTarget;
+        editorHighlightOverlay.render();
+        _editorAutoScrollTarget = null;
+        return false;
+    }
+    const viewH = _cachedEditorClientHeight > 0 ? _cachedEditorClientHeight : editorInput.clientHeight;
+    if (viewH > 0) _cachedEditorClientHeight = viewH;
+    const baseFactor = Math.abs(diff) > viewH ? 0.35 : 0.22;
+    const frames = isPlaying ? Math.max(1, Math.min(4, dtMs / 16.67)) : 1;
+    const factor = frames === 1 ? baseFactor : (1 - Math.pow(1 - baseFactor, frames));
+    const nextTop = cur + diff * factor;
+    editorInput.scrollTop = nextTop;
+    highlightLayer.scrollTop = nextTop;
+    _lastProgrammaticScrollTop = nextTop;
+    _cachedEditorScrollTop = nextTop;
+    editorHighlightOverlay.render();
+    return true;
 }
 
 function smoothScrollEditorTo(targetTop) {
     const viewH = editorInput.clientHeight;
+    if (viewH > 0) _cachedEditorClientHeight = viewH;
+    const curTop = editorInput.scrollTop;
+    _cachedEditorScrollTop = curTop;
     const maxScroll = Math.max(0, editorInput.scrollHeight - viewH);
     const clamped = Math.max(0, Math.min(maxScroll, targetTop));
-    if (Math.abs(clamped - editorInput.scrollTop) < 1) return;
+    if (Math.abs(clamped - curTop) < 1) return;
 
     _editorAutoScrollTarget = clamped;
+    // 播放期間合併至主渲染迴圈 draw() 同步推進，避免額外 rAF 競爭主執行緒
+    if (playbackEngine?.isPlaying) {
+        if (_editorAutoScrollRafId !== null) {
+            cancelAnimationFrame(_editorAutoScrollRafId);
+            _editorAutoScrollRafId = null;
+        }
+        return;
+    }
     if (_editorAutoScrollRafId !== null) return;
 
-    const step = () => {
+    const step = (ts) => {
         _editorAutoScrollRafId = null;
-        if (_editorAutoScrollTarget === null) return;
-        const cur = editorInput.scrollTop;
-        const diff = _editorAutoScrollTarget - cur;
-        if (Math.abs(diff) <= 1.2) {
-            editorInput.scrollTop = _editorAutoScrollTarget;
-            highlightLayer.scrollTop = editorInput.scrollTop;
-            editorHighlightOverlay.render();
-            _editorAutoScrollTarget = null;
-            return;
+        if (stepEditorAutoScroll(ts)) {
+            _editorAutoScrollRafId = requestAnimationFrame(step);
         }
-        const factor = Math.abs(diff) > editorInput.clientHeight ? 0.35 : 0.22;
-        editorInput.scrollTop = cur + diff * factor;
-        highlightLayer.scrollTop = editorInput.scrollTop;
-        editorHighlightOverlay.render();
-        _editorAutoScrollRafId = requestAnimationFrame(step);
     };
     _editorAutoScrollRafId = requestAnimationFrame(step);
 }
@@ -4236,7 +4394,10 @@ const playbackEngine = new PlaybackEngine({
         realTime = rt;
         globalTime = gt;
         if (lst !== undefined) lastStartTime = lst;
-    }
+    },
+    onNotesReset: (targetGlobalTime) => {
+        simPlayCheckController.onSeekOrReset(targetGlobalTime, audioManager);
+    },
 });
 
 appContext.register('playbackEngine', playbackEngine);
@@ -4698,6 +4859,9 @@ function update(timestamp) {
 
 function resize(force = false) {
     applyCanvasContainerAspectRatio();
+    if (editorInput && editorInput.clientHeight > 0) {
+        _cachedEditorClientHeight = editorInput.clientHeight;
+    }
     const dpr = getDPR();
 
     if (secondCtx) {
@@ -4760,6 +4924,7 @@ popup.addEventListener('click', () => {
             secondCtx = null;
             externalWindow = null;
             syncSecondWindowBackground = () => { };
+            simPlayCheckController.syncContext(canvas?.getContext('2d'));
             if (typeof draw === 'function') draw();
         }
     });
@@ -4966,7 +5131,8 @@ function draw(dt = 0) {
         : (previewVisibleFlag ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
 
     frameProfiler.start('1. logicGet');
-    const { buckets, playCombo, playScore, visualBuckets, noteQuantity, nowIndex: nowIndexRender } = simaiLogicControler.get({
+    const isSimplayCheck = simPlayCheckController.enabled;
+    const logicResult = simaiLogicControler.get({
         renderer,
         globalTime,
         realTime,
@@ -4982,12 +5148,38 @@ function draw(dt = 0) {
         decodedTags,
         playScoreRes,
         nowIndex,
+        skipAudioQueue: isSimplayCheck,
         audioManager,
     });
+    const simResult = isSimplayCheck
+        ? simPlayCheckController.stepFrame({
+            globalTime,
+            notes,
+            playing,
+            timeControlSliding: playbackEngine.timeControlSliding,
+            dt,
+            renderer,
+            settings,
+            audioManager,
+            playScoreRes,
+            difficulty: nowDifficulty,
+        })
+        : null;
+    const buckets = simResult ? simResult.buckets : logicResult.buckets;
+    const playCombo = simResult ? simResult.playCombo : logicResult.playCombo;
+    const playScore = simResult ? simResult.playScore : logicResult.playScore;
+    const playScoreMinus = simResult ? simResult.playScoreMinus : undefined;
+    const noteQuantity = simResult ? simResult.noteQuantity : logicResult.noteQuantity;
+    const activeSensors = simResult ? simResult.activeSensors : null;
+    const virtualFingers = simResult ? simResult.virtualFingers : null;
+    const { visualBuckets, nowIndex: nowIndexRender } = logicResult;
     frameProfiler.end('1. logicGet');
 
     nowIndex = nowIndexRender;
     updateCurrentNoteHighlight();
+    if (playing && _editorAutoScrollTarget !== null) {
+        stepEditorAutoScroll();
+    }
 
     // 渲染和更新
     frameProfiler.start('2. rendererDraw');
@@ -4999,8 +5191,11 @@ function draw(dt = 0) {
             dt,
             showSensor: settings.showSensor,
             showSensorText: (settings.showSensorTextWhenPaused && !playing),
+            activeSensors,
+            virtualFingers,
             playCombo,
             playScore,
+            playScoreMinus,
             noteQuantity,
             playScoreRes,
             nowIndex,
@@ -5016,8 +5211,11 @@ function draw(dt = 0) {
                 dt,
                 showSensor: settings.showSensor,
                 showSensorText: (settings.showSensorTextWhenPaused && !playing),
+                activeSensors,
+                virtualFingers,
                 playCombo,
                 playScore,
+                playScoreMinus,
                 noteQuantity,
                 playScoreRes,
                 nowIndex,
@@ -5307,6 +5505,7 @@ async function _init() {
                 speedPopoverInput.value = formatSpeedPopoverValue(val?.playbackSpeed);
             }
             syncVisualSubMenus();
+            simPlayCheckController.syncButtonUI(simplayCheckBtn, val?.simplayCheckMode);
         },
         syncVisualSubMenus,
         applyAudioSettings,
@@ -5363,8 +5562,12 @@ async function _init() {
             extensionOverrideRegistry.refreshImagesBase(val);
             images = val;
             appContext.state.images = val;
+            simPlayCheckController.syncImages(val);
         },
-        setRenderer: (val) => { renderer = val; },
+        setRenderer: (val) => {
+            simPlayCheckController.setBaseRenderer(val);
+            renderer = simPlayCheckController.enabled ? simPlayCheckController.getActiveRenderer() : val;
+        },
         setVisualEditorRenderer: (val) => {
             visualEditorRenderer = val;
             visualEditorRenderer?.setSelectionCallback(onVisualSelectionChange);
@@ -5380,6 +5583,10 @@ async function _init() {
             }
 
             window.settings = settings;
+            simPlayCheckController.syncButtonUI(simplayCheckBtn, settings?.simplayCheckMode);
+            if (settings?.simplayCheckMode) {
+                applySimplayCheckMode(true);
+            }
             Object.defineProperty(window, 'globalTime', {
                 get() {
                     return globalTime;
@@ -5438,6 +5645,7 @@ export async function switchSkin(newSkin) {
         currentSkin = newSkin;
         appContext.state.images = newImages;
         if (renderer) renderer.setImages(newImages);
+        simPlayCheckController.syncImages(newImages);
         if (visualEditorRenderer) visualEditorRenderer.setImages(newImages);
         if (previewRender && typeof previewRender.setImages === 'function') {
             previewRender.setImages(newImages);
@@ -5633,7 +5841,7 @@ eventBus.on(EVENTS.CANVAS_RESIZE, ({ force } = {}) => {
     resize(force);
 });
 
-eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value }) => {
+eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     // 1. 同步到 Renderers
     if (renderer && renderer.settings) {
         renderer.settings[key] = value;
@@ -5686,16 +5894,21 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value }) => {
     }
     const redrawKeys = [
         'showOutline', 'showBorder', 'showUI', 'showUIPosition',
-        'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect',
+        'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
+        'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
+        'sensorHighlight',
         'richHitEffect', 'drawHanabiEffect', 'richHanabi',
         'previewAudioVisualMode', 'previewWaveformColor',
         'previewSpectrogramMinFreq', 'previewSpectrogramMaxFreq', 'previewSpectrogramBrightness',
         'previewTagOpacity', 'previewBpmLineOpacity',
         'enablePreviewWaveform', 'rotateStars', 'pinkStars',
-        'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor',
+        'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor', 'slideIllegalRed',
         'middleDisplay', 'speed', 'touchSpeed', 'slideSpeed',
         'noteBaseSize', 'middleDistance'
     ];
+    if (key === 'simplayCheckMode' && source !== 'toolbar') {
+        applySimplayCheckMode(value);
+    }
     if (redrawKeys.includes(key)) {
         draw();
     }

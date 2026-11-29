@@ -109,6 +109,9 @@
     "changelog": "Changelog",
     "about": "About",
     "gotoPlay": "Open Play",
+    "simplayCheck": "Play Simulation",
+    "simplayCheckDesc": "Toggle Play Simulation Mode to inspect slide tail collisions and awkward patterns with live sensor highlights",
+    "simplaySettings": "Play Simulation Settings",
     "toolsSmoothBpm": "Smooth BPM",
     "extensions": "Extensions",
     "manageExtensions": "Manage Extensions",
@@ -392,6 +395,7 @@
     "tabs": {
       "basic": "Basic",
       "display": "Display",
+      "simplay": "Play Sim",
       "sfx": "Audio",
       "operation": "Operation",
       "other": "Other",
@@ -455,8 +459,15 @@
       "timeDisplayCapsule": "Show Floating Time Capsule",
       "enableQuickPanel": "Enable Quick Panel",
       "simplayPerfect": "Use perfect timing for simulated input",
-      "simplayUseButton": "Use outer buttons for simulated input",
+      "simplayTouchFirst": "Prefer inner touch for simulated input",
+      "simplayUnlockHoldLock": "Unlock hold key lock on other difficulties",
+      "simplayVirtualFinger": "Virtual fingers",
+      "simplayVirtualFingerRadius": "Virtual finger expansion radius",
+      "simplayCheckMode": "Play Simulation Mode (detect slide tail collisions & awkward patterns)",
+      "judgePolicy": "Judgment Policy",
       "randomOffset": "Maximum simulated timing offset (seconds)",
+      "adjustTiming": "Audio Offset (Adjust A, frames)",
+      "judgeTiming": "Judge Offset (Adjust B, frames)",
       "fatFinger": "Expand the touch detection area",
       "fatFingerRadius": "Touch detection radius",
       "slideIllegalRed": "Highlight invalid slide paths in red",
@@ -509,6 +520,10 @@
       "previewTagOpacity": "Tag Line Opacity",
       "previewBpmLineOpacity": "BPM Line Opacity"
     },
+    "itemTooltips": {
+      "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
+      "simplayUnlockHoldLock": "ORIGINAL charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation."
+    },
     "previewAudioVisualOpts": {
       "waveform": "Waveform",
       "spectrogram": "Spectrogram",
@@ -525,6 +540,10 @@
       "computer": "Autoplay (computer judgement)",
       "simulate": "Autoplay (simulated input)",
       "off": "Manual play"
+    },
+    "judgePolicyOpts": {
+      "permissive": "Permissive",
+      "strict": "Strict"
     },
     "aspectRatioOpts": {
       "auto": "Auto (Fill)",

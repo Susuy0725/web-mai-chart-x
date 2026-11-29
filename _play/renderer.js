@@ -153,8 +153,9 @@ function aniCurve1(t) {
  * 僅透過鉤子與方法覆寫保留 _play 的判定狀態、感應區高亮、101%- 計分與開場動畫。
  */
 export class SimaiRenderer extends BaseSimaiRenderer {
-    constructor(canvas, settings) {
+    constructor(canvas, settings, options = {}) {
         super(canvas, settings);
+        this._useEditorAuxiliaryHud = Boolean(options?.useEditorAuxiliaryHud);
     }
 
     // --- 1. 開關策略（未明確設為 false 時預設啟用） ---
@@ -375,7 +376,7 @@ export class SimaiRenderer extends BaseSimaiRenderer {
     getSlideTrackProgress(s, noteT) {
         const tail = s.chainTail || s;
         const isNoteReached = -noteT >= 0;
-        if (s.isMine || !isNoteReached) return 0;
+        if (!isNoteReached) return 0;
         if (tail.slideFinish) return 1;
         return Math.min(1, Math.max(0, s.slideProgress || 0));
     }
@@ -409,25 +410,25 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         ctx.arc(0, 0, innerCirleBase, 0, Math.PI * 2);
         ctx.clip();
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
-        ctx.strokeStyle = '#ffffffff';
-        ctx.lineWidth = 0.6;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        //ctx.strokeStyle = '#ffffff60';
+        //ctx.lineWidth = 0.6;
 
         for (let j = 0; j < touchPaths.length; j++) {
             const shape = touchPaths[j];
             const normId = (shape.id === 'C1' || shape.id === 'C2') ? 'C' : shape.id;
             if (activeSensors.has(normId)) {
                 ctx.fill(shape.path);
-                ctx.stroke(shape.path);
+                //ctx.stroke(shape.path);
             }
         }
         ctx.restore();
 
-        // 2. 外鍵延伸區域高亮 (1~8)
+        // 2. 外鍵延伸區域高亮 (1~8)：僅在實體按鍵 K1~K8 觸發時亮起，不與內框 A1~A8 連動
         const outerR1 = innerCirleBase * 1.05;
         const outerR2 = innerCirleBase * 1.28;
         for (let i = 1; i <= 8; i++) {
-            if (activeSensors.has('K' + i) || activeSensors.has('A' + i)) {
+            if (activeSensors.has('K' + i)) {
                 const startAng = -Math.PI / 2 + (i - 1) * (Math.PI / 4);
                 const endAng = -Math.PI / 2 + i * (Math.PI / 4);
                 ctx.save();
@@ -454,40 +455,12 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         return false;
     }
 
-    /**
-     * 肥手指 (Fat Finger) 區域擴張採樣：
-     * 以 (x, y) 為中心，在半徑 radius 範圍內進行多點圓形取樣，返回接觸面覆蓋的所有感應器 ID 集合
-     */
-    getSensorsAtPointWithRadius(x, y, radius = 4.2, ignoreD = false) {
-        const sensors = new Set();
-        const centerId = this.getSensorIdAtPoint(x, y, ignoreD);
-        if (centerId) sensors.add(centerId);
-
-        if (radius <= 0) return sensors;
-
-        const outerR = radius;
-        const innerR = radius * 0.55;
-
-        const angles8 = [0, 0.785398, 1.570796, 2.356194, 3.141593, 3.926991, 4.712389, 5.497787];
-        for (let i = 0; i < 8; i++) {
-            const a = angles8[i];
-            const sid = this.getSensorIdAtPoint(x + Math.cos(a) * outerR, y + Math.sin(a) * outerR, ignoreD);
-            if (sid) sensors.add(sid);
-        }
-
-        const angles4 = [0.392699, 1.963495, 3.534292, 5.105088];
-        for (let i = 0; i < 4; i++) {
-            const a = angles4[i];
-            const sid = this.getSensorIdAtPoint(x + Math.cos(a) * innerR, y + Math.sin(a) * innerR, ignoreD);
-            if (sid) sensors.add(sid);
-        }
-
-        return sensors;
-    }
-
     // --- 5. 遊玩專屬外圍計數 / 101%- 減分制 & 開場資訊卡動畫 ---
 
     drawAuxiliaryText(dt, globalTime, noteQuantity, playScoreRes, playCombo, playScore) {
+        if (this._useEditorAuxiliaryHud) {
+            return super.drawAuxiliaryText(dt, globalTime, noteQuantity, playScoreRes, playCombo, playScore);
+        }
         const { width: w, height: h } = this.getCanvasWH();
         if (h >= w) return;
         const { ctx } = this;

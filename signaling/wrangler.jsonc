@@ -5,5 +5,8 @@
     "durable_objects": {
         "bindings": [{ "name": "SYNC_ROOMS", "class_name": "SyncRoom" }]
     },
-    "migrations": [{ "tag": "sync-room-v1", "new_sqlite_classes": ["SyncRoom"] }]
+    "migrations": [{ "tag": "sync-room-v1", "new_sqlite_classes": ["SyncRoom"] }],
+    "vars": {
+        "ALLOW_ALL_ORIGINS": "true"
+    }
 }

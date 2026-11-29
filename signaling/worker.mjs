@@ -15,13 +15,27 @@ export default {
             return new Response('WebSocket upgrade required', { status: 426 });
         }
 
+        if (env?.ALLOW_ALL_ORIGINS !== 'true') {
+            const rawAllowedOrigins = typeof env?.ALLOWED_ORIGINS === 'string' ? env.ALLOWED_ORIGINS : '';
+            const allowedOrigins = new Set(
+                rawAllowedOrigins
+                    .split(',')
+                    .map(origin => origin.trim())
+                    .filter(Boolean)
+            );
+            const origin = request.headers.get('Origin');
+            if (allowedOrigins.size === 0 || !origin || !allowedOrigins.has(origin)) {
+                return new Response('Forbidden origin', { status: 403 });
+            }
+        }
+
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
         if (env.IP_RATE_LIMIT) {
-            const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
             const { success } = await env.IP_RATE_LIMIT.limit({ key: `room:${create ? 'create' : 'join'}:${ip}` });
             if (!success) return SyncRoom.reject('rateLimited');
         }
         if (join && env.JOIN_RATE_LIMIT) {
-            const { success } = await env.JOIN_RATE_LIMIT.limit({ key: `room:join:${join[1]}` });
+            const { success } = await env.JOIN_RATE_LIMIT.limit({ key: `room:join:${join[1]}:${ip}` });
             if (!success) return SyncRoom.reject('rateLimited');
         }
 

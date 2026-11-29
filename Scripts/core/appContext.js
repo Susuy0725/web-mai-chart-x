@@ -340,6 +340,42 @@ class AppContext {
             showAuxiliaryText: Boolean(this.settings?.renderSurroundingAuxiliaryText)
         };
     }
+
+    /**
+     * 取得目前專案與譜面的統一唯讀快照（供同步與擴充門面使用）
+     * @returns {{ projectId: string|null, title: string, artist: string, musicDelay: number, selectedDifficulty: string, fumen: string, fullMaidata: string, hasAudio: boolean, hasImage: boolean, hasVideo: boolean }}
+     */
+    getProjectSnapshot() {
+        const fn = this.services.get('getProjectSnapshot');
+        if (typeof fn === 'function') {
+            return fn();
+        }
+        return {
+            projectId: null,
+            title: '',
+            artist: '',
+            musicDelay: 0,
+            selectedDifficulty: '3',
+            fumen: '',
+            fullMaidata: '',
+            hasAudio: false,
+            hasImage: false,
+            hasVideo: false
+        };
+    }
+
+    /**
+     * 按需取得目前專案的媒體原始檔（避免未用到影片時預載大量資料）
+     * @param {'audio'|'image'|'video'} kind
+     * @returns {Blob|File|string|null}
+     */
+    getProjectMedia(kind) {
+        if (!['audio', 'image', 'video'].includes(kind)) {
+            return null;
+        }
+        const fn = this.services.get('getProjectMedia');
+        return typeof fn === 'function' ? (fn(kind) ?? null) : null;
+    }
 }
 
 export const appContext = new AppContext();

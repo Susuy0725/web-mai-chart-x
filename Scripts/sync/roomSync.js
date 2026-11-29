@@ -2,7 +2,7 @@ import { PlaybackStart } from './playbackStart.js';
 
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 const CONTROLS = new Set(['play', 'pause', 'seek', 'speed', 'restart']);
-export const DEFAULT_WORKER_URL = 'https://wmcx-signal.manda201703.workers.dev';
+export const DEFAULT_PAIR_SERVER_URL = 'https://wmcx-signal.manda201703.workers.dev';
 const SIGNAL_ERRORS = {
     roomFull: 'roomFull',
     joinClosed: 'joinClosed',
@@ -10,6 +10,21 @@ const SIGNAL_ERRORS = {
     pairExpired: 'pairExpired',
     rateLimited: 'rateLimited'
 };
+
+export function normalizePairServerUrl(raw) {
+    if (typeof raw !== 'string') return DEFAULT_PAIR_SERVER_URL;
+    const trimmed = raw.trim();
+    if (!trimmed) return DEFAULT_PAIR_SERVER_URL;
+    try {
+        const parsed = new URL(trimmed);
+        if (!['http:', 'https:', 'ws:', 'wss:'].includes(parsed.protocol)) {
+            return DEFAULT_PAIR_SERVER_URL;
+        }
+        return parsed.href.replace(/\/+$/, '');
+    } catch {
+        return DEFAULT_PAIR_SERVER_URL;
+    }
+}
 
 export function createWebRtcSync(options) {
     return new RoomSync(options);
@@ -34,7 +49,7 @@ async function localDescription(pc, description) {
 
 export class RoomSync {
     constructor(options = {}) {
-        this.workerUrl = options.workerUrl || DEFAULT_WORKER_URL;
+        this.pairServerUrl = normalizePairServerUrl(options.pairServerUrl);
         this.onStatusChange = options.onStatusChange || (() => {});
         this.onMessage = options.onMessage || (() => {});
         this.onError = options.onError || (error => console.warn('[WebRTC]', error));
@@ -72,11 +87,16 @@ export class RoomSync {
         return this.openSignaling('client', `join/${code.trim()}`);
     }
 
+    setPairServerUrl(url) {
+        this.pairServerUrl = normalizePairServerUrl(url);
+        return this.pairServerUrl;
+    }
+
     openSignaling(role, path) {
         this.disconnect();
         this.role = role;
-        const url = new URL(`/api/room/${path}`, this.workerUrl);
-        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        const url = new URL(`/api/room/${path}`, this.pairServerUrl);
+        url.protocol = (url.protocol === 'https:' || url.protocol === 'wss:') ? 'wss:' : 'ws:';
         const socket = new WebSocket(url);
         this.socket = socket;
         this.refresh();
@@ -260,7 +280,7 @@ export class RoomSync {
         return sent;
     }
 
-    async transferProject(channel, sendProject) {
+    async transferProject(channel, sendProject, meta = {}) {
         const targets = channel ? [channel] : this.channels();
         await Promise.all(targets.map(async target => {
             const peer = Array.from(this.peers.values()).find(item => item.channel === target);
@@ -271,7 +291,7 @@ export class RoomSync {
             }
             const previous = target.projectTransfer;
             const transfer = Promise.resolve(previous).catch(() => {}).then(async () => {
-                if (!this.send({ action: 'projectBegin', id }, target)) throw new Error('Project transfer disconnected');
+                if (!this.send({ action: 'projectBegin', id, ...(meta.projectKey ? { projectKey: meta.projectKey } : {}) }, target)) throw new Error('Project transfer disconnected');
                 await sendProject(target);
                 if (!this.send({ action: 'projectLoaded', id }, target)) throw new Error('Project transfer disconnected');
             });

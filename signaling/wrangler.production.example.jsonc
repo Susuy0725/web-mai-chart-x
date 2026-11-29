@@ -7,7 +7,7 @@
         {
             "name": "IP_RATE_LIMIT",
             "namespace_id": "<existing IP rate-limit namespace ID>",
-            "simple": { "limit": 30, "period": 60 }
+            "simple": { "limit": 12, "period": 60 }
         },
         {
             "name": "JOIN_RATE_LIMIT",
@@ -19,5 +19,8 @@
         "bindings": [{ "name": "SYNC_ROOMS", "class_name": "SyncRoom" }]
     },
     "migrations": [{ "tag": "sync-room-v1", "new_sqlite_classes": ["SyncRoom"] }],
+    "vars": {
+        "ALLOWED_ORIGINS": "https://example.com"
+    },
     "triggers": { "crons": [] }
 }

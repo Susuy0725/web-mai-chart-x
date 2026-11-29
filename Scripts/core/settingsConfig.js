@@ -4,6 +4,7 @@ import { openExportSelectionModal, openImportSelectionModal } from '../modals/ma
 import { openResourceManager } from '../modals/resourceManagerModal.js';
 import { simpleToast, defaultSyntaxColors, applySyntaxColors } from '../helper.js';
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './themeManager.js';
+import { DEFAULT_PAIR_SERVER_URL } from '../sync/roomSync.js';
 
 export const defaultSettings = {
     // Game
@@ -48,6 +49,7 @@ export const defaultSettings = {
     lowRes: false, // 低解析度模式
     majdataWsUrl: 'ws://127.0.0.1:8083/majdata',
     autoConnectMajdataView: false,
+    pairServerUrl: DEFAULT_PAIR_SERVER_URL,
     showUI: false,
     showUIPosition: 'top-left',
     enableQuickPanel: true,
@@ -584,13 +586,20 @@ export const settingsConfig = [
                 id: 'resetPanelRatio',
                 type: 'button',
                 label: 'settings.items.resetPanelRatio',
-                btnText: 'popup.reset',
+                btnText: 'popup.resetPanelRatio',
                 onClick: () => {
                     eventBus.emit(EVENTS.LAYOUT_RESET);
                     simpleToast({ content: t('toast.panelRatioReset'), type: 'info', timeout: 1500 });
                 }
             },
-            { type: 'header', label: 'settings.sections.externalConnection' },
+            { type: 'header', label: 'settings.sections.pairSync' },
+            {
+                id: 'pairServerUrl',
+                type: 'text',
+                label: 'settings.items.pairServerUrl',
+                def: defaultSettings.pairServerUrl
+            },
+            { type: 'header', label: 'settings.sections.majdataView' },
             {
                 id: 'majdataWsUrl',
                 type: 'text',

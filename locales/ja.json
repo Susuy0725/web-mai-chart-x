@@ -444,7 +444,8 @@
       "waitingClient": "スマホの参加待機中... スマホ側でルーム番号を入力してください",
       "webrtcConnected": "状態：接続済み (P2P ルーム #{code})",
       "webrtcDisconnectedToast": "WebRTC接続を切断しました",
-      "statusLabel": "接続状態"
+      "statusLabel": "接続状態",
+      "incompleteAudioChunks": "音声データの転送が不完全です。再度同期してください"
     },
     "title": "設定",
     "tabs": {
@@ -472,7 +473,9 @@
       "timelineAndPanel": "タイムライン・パネル",
       "wheelControl": "ホイール操作",
       "performanceAndUi": "パフォーマンス・UI",
-      "externalConnection": "外部接続"
+      "externalConnection": "外部接続",
+      "pairSync": "同期とペアリング",
+      "majdataView": "MajdataView 接続"
     },
     "items": {
       "skin": "ノートの外観",
@@ -527,6 +530,7 @@
       "langAuto": "システム設定",
       "lowRes": "低解像度モード",
       "majdataWsUrl": "MajdataView WebSocket URL",
+      "pairServerUrl": "ペアリングサーバーURL",
       "autoConnectMajdataView": "起動時に MajdataView に自動接続",
       "drawHanabiEffect": "花火のエフェクトのレンダリング",
       "richHitEffect": "エフェクト表示",
@@ -672,7 +676,7 @@
     "cancel": "キャンセル",
     "close": "閉じる",
     "reset": "すべての設定をリセットする",
-    "resetPanelRatio": "パネル割合を復元",
+    "resetPanelRatio": "デフォルト比率に戻す",
     "ok": "OK",
     "start": "スタート",
     "init": {
@@ -926,7 +930,8 @@
       "toastDeleteAndSwitch": "プロジェクトを削除し、「{name}」に切り替えました",
       "toastDeleteAndNew": "プロジェクトを削除し、新規プロジェクトを作成しました",
       "toastDeleted": "プロジェクトを削除しました",
-      "toastSwitched": "プロジェクトに切り替えました：{name}"
+      "toastSwitched": "プロジェクトに切り替えました：{name}",
+      "loadFailed": "プロジェクトの読み込みに失敗しました：{error}"
     },
     "drive": {
       "localTab": "ローカル",

@@ -2,6 +2,7 @@ import { idbGet, idbSet, idbGetProject, idbSetProject, projectList, migrateFromL
 import { saveProjectFilesToIDB } from '../Scripts/features/fileHandler.js';
 import { serializeMaidata } from '../Scripts/core/wmcxExtract.js';
 import { SyncManager } from '../Scripts/sync/syncManager.js';
+import { DEFAULT_PAIR_SERVER_URL } from '../Scripts/sync/roomSync.js';
 import { createSettingSectionTitle, createSettingRow, createSettingRangeInput, createSettingCheckbox, createSettingDropdown, createSettingColorInput } from '../Scripts/modals/settingControls.js';
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
@@ -94,6 +95,7 @@ const defaultSettings = {
     autocomplete: true, // 編輯器自動補齊括號
     cursorFollow: true, // 游標跟隨
     globalTimeline: true, // 全局時間軸
+    pairServerUrl: DEFAULT_PAIR_SERVER_URL,
     restoreDefaults: function () {
         settings = { ...defaultSettings };
     }
@@ -772,6 +774,7 @@ const settingsBtn = getControlButton("settings");
 const fullscreenBtn = getControlButton("fullscreen");
 const connectionBtn = getControlButton("connection");
 const syncManager = new SyncManager({
+    pairServerUrl: settings.pairServerUrl,
     getPlaybackState: () => ({ playing, time: realTime, speed: settings.playbackSpeed || 1 }),
     waitForAudio: () => audioManager.bgmReady,
     onStatusChange: () => syncManager.updateButtonUI(connectionBtn),
@@ -788,6 +791,7 @@ const syncManager = new SyncManager({
         const position = data.preservePlayback ? realTime : 0;
         const resume = data.preservePlayback && playing;
         restart();
+        if (!data.preservePlayback || currentProjectId !== null) clearBackgroundMedia();
         currentProjectId = null;
         selectedDifficulty = Number(data.selectedDifficulty) || 3;
         maidataProcess(data.fullMaidata || {
@@ -799,7 +803,7 @@ const syncManager = new SyncManager({
         seekPlayback(position);
         if (resume) play();
     },
-    onAudio: blob => audioManager.setBackgroundMusic(blob),
+    onAudio: blob => audioManager.setBackgroundMusic(blob, null, { throwOnError: true }),
     onAudioClear: () => audioManager.removeBackgroundMusic(),
     getProjectData: () => ({
         chart: {
@@ -2080,6 +2084,27 @@ function maidataProcess(e) {
     getResult();
 }
 
+function clearBackgroundMedia() {
+    backgroundImage = null;
+    if (gameBackgroundImage) {
+        if (gameBackgroundImage.src?.startsWith('blob:')) {
+            URL.revokeObjectURL(gameBackgroundImage.src);
+        }
+        gameBackgroundImage.src = '';
+        gameBackgroundImage.style.display = 'none';
+    }
+
+    backgroundVideo = null;
+    if (gameBackgroundVideo) {
+        gameBackgroundVideo.pause?.();
+        if (gameBackgroundVideo.src?.startsWith('blob:')) {
+            URL.revokeObjectURL(gameBackgroundVideo.src);
+        }
+        gameBackgroundVideo.src = '';
+        gameBackgroundVideo.style.display = 'none';
+    }
+}
+
 function setDataEmpty() {
     pause();
     restart();
@@ -2095,17 +2120,7 @@ function setDataEmpty() {
         audioManager.removeBackgroundMusic().catch(() => { });
     }
 
-    backgroundImage = null;
-    if (gameBackgroundImage) {
-        gameBackgroundImage.src = '';
-        gameBackgroundImage.style.display = 'none';
-    }
-
-    backgroundVideo = null;
-    if (gameBackgroundVideo) {
-        gameBackgroundVideo.src = '';
-        gameBackgroundVideo.style.display = 'none';
-    }
+    clearBackgroundMedia();
 
     updateTimeControlUI(true);
 }
@@ -4147,7 +4162,7 @@ async function loadProject(projectId) {
         return proj;
     } catch (err) {
         console.error('載入專案失敗:', err);
-        simpleToast({ content: '載入專案失敗：' + (err.message || err), type: 'error' });
+        simpleToast({ content: t('popup.projectManager.loadFailed', { error: err.message || err }), type: 'error' });
         return null;
     }
 }
@@ -4549,6 +4564,22 @@ function openSettings() {
                 },
             ],
         },
+        {
+            label: 'settings.tabs.other',
+            items: [
+                { type: 'header', label: 'settings.sections.pairSync' },
+                {
+                    id: 'pairServerUrl',
+                    type: 'text',
+                    label: 'settings.items.pairServerUrl',
+                    def: defaultSettings.pairServerUrl,
+                    get: () => syncManager.getPairServerUrl(),
+                    apply: (val) => {
+                        settings.pairServerUrl = syncManager.setPairServerUrl(val);
+                    }
+                },
+            ],
+        },
     ];
 
     const conditionalRows = [];
@@ -4601,6 +4632,19 @@ function openSettings() {
                 el = createSettingColorInput(currentVal, (newColor) => {
                     targetRef[targetKey] = newColor;
                     if (item.apply) item.apply(newColor);
+                    saveSettingsDebounce();
+                });
+            }
+            // C3. Text
+            else if (item.type === 'text') {
+                el = document.createElement('input');
+                el.type = 'text';
+                el.className = 'popup-setting-input popup-setting-input-text';
+                el.value = currentVal ?? '';
+                el.addEventListener('change', (e) => {
+                    targetRef[targetKey] = e.target.value;
+                    if (item.apply) item.apply(e.target.value);
+                    el.value = targetRef[targetKey] ?? '';
                     saveSettingsDebounce();
                 });
             }
@@ -4672,6 +4716,7 @@ function openSettings() {
                         accentColor: settings.accentColor ?? DEFAULT_ACCENT_COLOR,
                     });
                     applyAudioSettings(settings);
+                    syncManager.setPairServerUrl(defaultSettings.pairServerUrl);
                     setPlaybackSpeed(settings.playbackSpeed || 1);
                     toggleSlideDebug(false);
                     renderer.settings = settings;

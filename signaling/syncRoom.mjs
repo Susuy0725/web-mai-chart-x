@@ -157,7 +157,10 @@ export class SyncRoom {
             for (const id of Object.keys(attachment.members)) {
                 this.memberSocket(id)?.close(1000, 'hostLeft');
             }
-            await this.ctx.storage.deleteAlarm();
+            const activeHost = this.host;
+            if (!activeHost || activeHost === socket) {
+                await this.ctx.storage.deleteAlarm();
+            }
             return;
         }
 

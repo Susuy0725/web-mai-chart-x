@@ -444,7 +444,8 @@
       "waitingClient": "等待手機加入... 請在手機端輸入房間號碼",
       "webrtcConnected": "狀態：已連線 (P2P 房間 #{code})",
       "webrtcDisconnectedToast": "已中斷 WebRTC 連線",
-      "statusLabel": "連線狀態"
+      "statusLabel": "連線狀態",
+      "incompleteAudioChunks": "音訊傳輸不完整，請重新同步"
     },
     "title": "設定",
     "tabs": {
@@ -472,7 +473,9 @@
       "timelineAndPanel": "時間軸與面板",
       "wheelControl": "滾輪控制",
       "performanceAndUi": "效能與介面",
-      "externalConnection": "外部連線"
+      "externalConnection": "外部連線",
+      "pairSync": "同步與配對",
+      "majdataView": "MajdataView 連線"
     },
     "items": {
       "skin": "音符外觀",
@@ -529,6 +532,7 @@
       "drawHanabiEffect": "渲染煙火特效",
       "lowRes": "低解析度模式",
       "majdataWsUrl": "MajdataView WebSocket 位址",
+      "pairServerUrl": "配對伺服器位址",
       "autoConnectMajdataView": "自動連接 MajdataView",
       "manageResources": "資源管理",
       "manageResourcesBtn": "開啟",
@@ -672,7 +676,7 @@
     "cancel": "取消",
     "close": "關閉",
     "reset": "重置所有設定",
-    "resetPanelRatio": "還原面板比例",
+    "resetPanelRatio": "恢復預設比例",
     "ok": "確定",
     "start": "開始",
     "init": {
@@ -926,7 +930,8 @@
       "toastDeleteAndSwitch": "已刪除專案，並切換至「{name}」",
       "toastDeleteAndNew": "已刪除專案，並建立新空白專案",
       "toastDeleted": "已刪除專案",
-      "toastSwitched": "已切換至專案：{name}"
+      "toastSwitched": "已切換至專案：{name}",
+      "loadFailed": "載入專案失敗：{error}"
     },
     "drive": {
       "localTab": "本地專案",

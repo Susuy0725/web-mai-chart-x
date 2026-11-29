@@ -635,6 +635,7 @@ export function openSettingsModal(options = {}) {
                 el.addEventListener('change', (e) => {
                     try {
                         commitSetting(targetRef, targetKey, e.target.value, item);
+                        el.value = targetRef[targetKey] ?? '';
                     } catch (err) { }
                 });
             }

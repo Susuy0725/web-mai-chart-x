@@ -42,6 +42,7 @@ function setup(t) {
     const objects = new Map();
     let calls = 0;
     const env = {
+        ALLOW_ALL_ORIGINS: 'true',
         get DB() { throw new Error('Room signaling used the legacy database'); },
         SYNC_ROOMS: {
             idFromName: code => code,
@@ -186,4 +187,73 @@ test('30 秒截止時拒絕晚到的訊號並釋放席位', async t => {
     assert.equal(member.closeReason, 'pairExpired');
     assert.equal(host.messages.at(-1).occupied, 1);
     assert.equal(app.alarmAt(code), expiresAt);
+});
+
+test('設定 ALLOWED_ORIGINS 時拒絕未授權來源並放行白名單來源', async t => {
+    const app = setup(t);
+    const host = await app.request('create');
+    const [{ code }] = host.messages;
+    const env = {
+        ALLOWED_ORIGINS: 'https://allowed.example, https://preview.example',
+        SYNC_ROOMS: {
+            idFromName: id => id,
+            get: () => ({
+                fetch: () => SyncRoom.reject('roomUnavailable')
+            })
+        }
+    };
+
+    const rejected = await worker.fetch(new Request(`https://test.invalid/api/room/join/${code}`, {
+        headers: { Upgrade: 'websocket', Origin: 'https://evil.example' }
+    }), env);
+    assert.equal(rejected.status, 403);
+
+    const missingOrigin = await worker.fetch(new Request(`https://test.invalid/api/room/join/${code}`, {
+        headers: { Upgrade: 'websocket' }
+    }), env);
+    assert.equal(missingOrigin.status, 403);
+
+    const allowed = await worker.fetch(new Request(`https://test.invalid/api/room/join/${code}`, {
+        headers: { Upgrade: 'websocket', Origin: 'https://allowed.example' }
+    }), env);
+    assert.equal(allowed.status, 101);
+});
+
+test('JOIN_RATE_LIMIT 依房號加來源 IP 隔離，單一 IP 觸發限流不影響他人加入', async t => {
+    setup(t);
+    const seenKeys = [];
+    const env = {
+        ALLOW_ALL_ORIGINS: 'true',
+        JOIN_RATE_LIMIT: {
+            async limit({ key }) {
+                seenKeys.push(key);
+                return { success: !key.endsWith(':203.0.113.9') };
+            }
+        },
+        SYNC_ROOMS: {
+            idFromName: id => id,
+            get: () => ({
+                fetch: () => new Response(null, { status: 101 })
+            })
+        }
+    };
+
+    const blocked = await worker.fetch(new Request('https://test.invalid/api/room/join/123456', {
+        headers: { Upgrade: 'websocket', 'CF-Connecting-IP': '203.0.113.9' }
+    }), env);
+    assert.equal(blocked.status, 101);
+    assert.deepEqual(blocked.webSocket.messages, [{ type: 'error', code: 'rateLimited' }]);
+
+    const otherIp = await worker.fetch(new Request('https://test.invalid/api/room/join/123456', {
+        headers: { Upgrade: 'websocket', 'CF-Connecting-IP': '203.0.113.10' }
+    }), env);
+    assert.equal(otherIp.status, 101);
+    assert.deepEqual(seenKeys, ['room:join:123456:203.0.113.9', 'room:join:123456:203.0.113.10']);
+});
+
+test('未設定 ALLOWED_ORIGINS 與 ALLOW_ALL_ORIGINS 時預設拒絕連線', async () => {
+    const res = await worker.fetch(new Request('https://test.invalid/api/room/create', {
+        headers: { Upgrade: 'websocket', Origin: 'https://any.example' }
+    }), {});
+    assert.equal(res.status, 403);
 });

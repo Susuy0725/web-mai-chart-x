@@ -28,7 +28,7 @@ import { loadStoredExtensions } from './core/extensionLoader.js';
 import { initExtensionMenu } from './features/extensionMenu.js';
 import { PlaybackEngine } from './core/playbackEngine.js';
 import { serializeMaidata } from './core/wmcxExtract.js';
-import { editorSync } from './sync/editorSync.js';
+import { SyncManager } from './sync/syncManager.js';
 import { initServiceWorker } from './core/swManager.js';
 import { runInitModal } from './core/init.js';
 import { SecondaryWindowManager } from './features/secondaryWindow.js';
@@ -3075,7 +3075,7 @@ changeDifficulty.addEventListener('change', (e) => {
     inputDebounce();
     difficultyInputDebounce();
     updateDifficultyIndicators();
-    editorSync.pushCurrentChart();
+    editorSync.pushChart().catch(error => console.warn('[Sync] Chart transfer failed', error));
 });
 
 
@@ -4320,29 +4320,58 @@ const playbackEngine = new PlaybackEngine({
 });
 
 appContext.register('playbackEngine', playbackEngine);
-editorSync.init({
-    editorInput,
-    syncButton: getButton('syncPlay', 'utility'),
-    getChartMeta: () => ({ title: maidata.title, artist: maidata.artist, offset: musicDelay }),
-    getDifficulty: () => String(nowDifficulty),
-    getFullMaidata: () => serializeMaidata({ ...maidata, ['inote_' + nowDifficulty]: editorInput.value }),
-    getAudioFile: () => audioManager.getBGMFile(),
+const syncButton = getButton('syncPlay', 'utility');
+const editorSync = new SyncManager({
+    lockRole: 'host',
+    pairServerUrl: settings?.pairServerUrl,
     getPlaybackState: () => ({
         playing: playbackEngine.isPlaying,
         time: playbackEngine.realTime,
         speed: settings.playbackSpeed || 1
     }),
     waitForAudio: () => audioManager.bgmReady,
-    onRemotePlay: (time, speed) => {
+    onStatusChange: () => editorSync.updateButtonUI(syncButton),
+    getProjectData: () => {
+        const snapshot = appContext.getProjectSnapshot();
+        return {
+            chart: {
+                projectKey: snapshot.projectId,
+                fumen: snapshot.fumen,
+                fullMaidata: snapshot.fullMaidata,
+                title: snapshot.title,
+                artist: snapshot.artist,
+                musicDelay: snapshot.musicDelay,
+                selectedDifficulty: snapshot.selectedDifficulty
+            },
+            audio: appContext.getProjectMedia('audio')
+        };
+    },
+    onPlay: (time, speed) => {
         if (speed !== settings.playbackSpeed) setPlaybackSpeed(speed);
         playbackEngine.seekToRealTime(time);
         if (!playbackEngine.isPlaying) playbackEngine.play();
     },
-    onRemotePause: () => { if (playbackEngine.isPlaying) playbackEngine.pause(); },
-    onRemoteRestart: () => playbackEngine.reset(),
-    onRemoteSeek: time => playbackEngine.seekToRealTime(time),
-    onRemoteSpeed: setPlaybackSpeed
+    onPause: () => { if (playbackEngine.isPlaying) playbackEngine.pause(); },
+    onRestart: () => playbackEngine.reset(),
+    onSeek: time => playbackEngine.seekToRealTime(time),
+    onSpeed: setPlaybackSpeed
 });
+if (syncButton) {
+    syncButton.addEventListener('click', () => {
+        editorSync.openSyncModal({ title: t('menu.toolsSyncPlay') || '同步至Play' });
+    });
+}
+if (editorInput) {
+    const debouncedSyncChart = debounce(() => {
+        if (editorSync.isConnected()) {
+            editorSync.pushChart().catch(error => console.warn('[Sync] Chart transfer failed', error));
+        }
+    }, 500);
+    editorInput.addEventListener('input', debouncedSyncChart);
+}
+if (settings?.pairServerUrl) {
+    editorSync.setPairServerUrl(settings.pairServerUrl);
+}
 eventBus.on(EVENTS.PLAYBACK_SEEK, ({ realTime }) => editorSync.sendSeek(realTime));
 eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
     if (isPlaying) {
@@ -4353,7 +4382,7 @@ eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
     }
 });
 eventBus.on(EVENTS.PROJECT_LOADED, () => {
-    editorSync.pushCurrentProject().catch(error => console.warn('[Sync] Project transfer failed', error));
+    editorSync.pushProject().catch(error => console.warn('[Sync] Project transfer failed', error));
 });
 appContext.register('getIsImagesLoaded', () => isImagesLoaded);
 appContext.register('getIsInitComplete', () => isInitComplete);
@@ -5679,6 +5708,27 @@ appContext.register('getChartSnapshot', () => {
     });
     return cachedChartSnapshot;
 });
+appContext.register('getProjectSnapshot', () => {
+    const fumen = editorInput ? editorInput.value : '';
+    return {
+        projectId: currentProjectId ?? null,
+        title: maidata?.title || '',
+        artist: maidata?.artist || '',
+        musicDelay: musicDelay || 0,
+        selectedDifficulty: String(nowDifficulty),
+        fumen,
+        fullMaidata: serializeMaidata({ ...maidata, ['inote_' + nowDifficulty]: fumen }),
+        hasAudio: Boolean(audioManager.getBGMFile()),
+        hasImage: Boolean(backgroundImage),
+        hasVideo: Boolean(backgroundVideo)
+    };
+});
+appContext.register('getProjectMedia', (kind) => {
+    if (kind === 'audio') return audioManager.getBGMFile() || null;
+    if (kind === 'image') return backgroundImage || null;
+    if (kind === 'video') return backgroundVideo || null;
+    return null;
+});
 appContext.register('getEditorText', () => (editorInput ? editorInput.value : ''));
 appContext.register('getEditorSelection', () => {
     if (!editorInput) return { start: 0, end: 0, text: '' };
@@ -5779,6 +5829,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value }) => {
     }
     if (key === 'accentColor') {
         applyThemeSettings({ themeMode: settings?.themeMode, accentColor: value });
+    }
+    if (key === 'pairServerUrl') {
+        settings.pairServerUrl = editorSync.setPairServerUrl(value);
     }
 
     // 3. 背景與影片設定即時生效

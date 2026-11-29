@@ -444,7 +444,8 @@
       "waitingClient": "Waiting for mobile to join... Enter room code on phone",
       "webrtcConnected": "Status: Connected (P2P Room #{code})",
       "webrtcDisconnectedToast": "WebRTC disconnected",
-      "statusLabel": "Connection status"
+      "statusLabel": "Connection status",
+      "incompleteAudioChunks": "Incomplete audio transfer, please sync again"
     },
     "title": "Settings",
     "tabs": {
@@ -472,7 +473,9 @@
       "timelineAndPanel": "Timeline & Panel",
       "wheelControl": "Mouse Wheel",
       "performanceAndUi": "Performance & UI",
-      "externalConnection": "External Connection"
+      "externalConnection": "External Connection",
+      "pairSync": "Sync & Pairing",
+      "majdataView": "MajdataView Connection"
     },
     "items": {
       "skin": "note skin",
@@ -529,6 +532,7 @@
       "drawHanabiEffect": "Render Hanabi Effects",
       "lowRes": "Low Resolution Mode",
       "majdataWsUrl": "MajdataView WebSocket URL",
+      "pairServerUrl": "Pairing Server URL",
       "autoConnectMajdataView": "Auto-connect to MajdataView",
       "manageResources": "Resource Manager",
       "manageResourcesBtn": "Open",
@@ -672,7 +676,7 @@
     "cancel": "Cancel",
     "close": "Close",
     "reset": "Reset all settings",
-    "resetPanelRatio": "Restore Panel Ratio",
+    "resetPanelRatio": "Restore Default Ratio",
     "ok": "OK",
     "start": "Start",
     "init": {
@@ -926,7 +930,8 @@
       "toastDeleteAndSwitch": "Project deleted, switched to \"{name}\"",
       "toastDeleteAndNew": "Project deleted, a new blank project was created",
       "toastDeleted": "Project deleted",
-      "toastSwitched": "Switched to project: {name}"
+      "toastSwitched": "Switched to project: {name}",
+      "loadFailed": "Failed to load project: {error}"
     },
     "drive": {
       "localTab": "Local",

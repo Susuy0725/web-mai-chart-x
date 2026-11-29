@@ -444,7 +444,8 @@
       "waitingClient": "모바일 플레이어에 방 번호를 입력하세요",
       "webrtcConnected": "상태: 연결됨 (방 {code})",
       "webrtcDisconnectedToast": "WebRTC 연결이 끊어졌습니다",
-      "statusLabel": "연결 상태"
+      "statusLabel": "연결 상태",
+      "incompleteAudioChunks": "오디오 전송이 완료되지 않았습니다. 다시 동기화해 주세요"
     },
     "title": "설정",
     "tabs": {
@@ -472,7 +473,9 @@
       "timelineAndPanel": "타임라인 및 패널",
       "wheelControl": "마우스 휠",
       "performanceAndUi": "성능 및 UI",
-      "externalConnection": "외부 연결"
+      "externalConnection": "외부 연결",
+      "pairSync": "동기화 및 페어링",
+      "majdataView": "MajdataView 연결"
     },
     "items": {
       "skin": "메모 모양",
@@ -529,6 +532,7 @@
       "drawHanabiEffect": "불꽃 효과 렌더링",
       "lowRes": "저해상도 모드",
       "majdataWsUrl": "MajdataView WebSocket 주소",
+      "pairServerUrl": "페어링 서버 주소",
       "autoConnectMajdataView": "MajdataView 자동 연결",
       "manageResources": "리소스 관리",
       "manageResourcesBtn": "열기",
@@ -672,7 +676,7 @@
     "cancel": "취소",
     "close": "닫기",
     "reset": "모든 설정 재설정",
-    "resetPanelRatio": "패널 비율 초기화",
+    "resetPanelRatio": "기본 비율로 복원",
     "ok": "확인",
     "start": "시작",
     "init": {
@@ -926,7 +930,8 @@
       "toastDeleteAndSwitch": "프로젝트를 삭제하고 「{name}」으로 전환했습니다",
       "toastDeleteAndNew": "프로젝트를 삭제하고 새 빈 프로젝트를 만들었습니다",
       "toastDeleted": "프로젝트를 삭제했습니다",
-      "toastSwitched": "프로젝트를 전환했습니다: {name}"
+      "toastSwitched": "프로젝트를 전환했습니다: {name}",
+      "loadFailed": "프로젝트를 불러오지 못했습니다: {error}"
     },
     "drive": {
       "localTab": "로컬 프로젝트",

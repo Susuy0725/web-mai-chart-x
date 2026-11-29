@@ -444,7 +444,8 @@
       "waitingClient": "请在手机播放器中输入房间号",
       "webrtcConnected": "状态：已连接（房间 {code}）",
       "webrtcDisconnectedToast": "WebRTC 连接已断开",
-      "statusLabel": "连接状态"
+      "statusLabel": "连接状态",
+      "incompleteAudioChunks": "音频传输不完整，请重新同步"
     },
     "title": "设置",
     "tabs": {
@@ -472,7 +473,9 @@
       "timelineAndPanel": "时间轴与面板",
       "wheelControl": "滚轮控制",
       "performanceAndUi": "性能与界面",
-      "externalConnection": "外部连接"
+      "externalConnection": "外部连接",
+      "pairSync": "同步与配对",
+      "majdataView": "MajdataView 连接"
     },
     "items": {
       "skin": "音符外观",
@@ -529,6 +532,7 @@
       "drawHanabiEffect": "渲染烟火特效",
       "lowRes": "低分辨率模式",
       "majdataWsUrl": "MajdataView WebSocket 地址",
+      "pairServerUrl": "配对服务器地址",
       "autoConnectMajdataView": "自动连接 MajdataView",
       "manageResources": "资源管理",
       "manageResourcesBtn": "打开",
@@ -672,7 +676,7 @@
     "cancel": "取消",
     "close": "关闭",
     "reset": "重置所有设定",
-    "resetPanelRatio": "还原面板比例",
+    "resetPanelRatio": "恢复默认比例",
     "ok": "确定",
     "start": "开始",
     "init": {
@@ -926,7 +930,8 @@
       "toastDeleteAndSwitch": "已删除项目，并切换至「{name}」",
       "toastDeleteAndNew": "已删除项目，并创建新空白项目",
       "toastDeleted": "已删除项目",
-      "toastSwitched": "已切换至项目：{name}"
+      "toastSwitched": "已切换至项目：{name}",
+      "loadFailed": "加载项目失败：{error}"
     },
     "drive": {
       "localTab": "本地项目",

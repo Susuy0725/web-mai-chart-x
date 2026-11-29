@@ -12,6 +12,7 @@ import { ensureMediabunny, simpleToast, popupWindow } from '../helper.js';
 import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
+import { SimaiRenderer } from '../renderer.js';
 import { t as i18n } from '../i18n.js';
 
 async function resampleAudioBuffer(audioBuffer, targetSampleRate = 44100) {
@@ -321,14 +322,12 @@ export async function videoRender(audioManager, canvas, renderer, {
         exportRenderer = null;
         isUsingCustomRenderer = false;
         try {
-            if (renderer && renderer.constructor) {
-                exportRenderer = new renderer.constructor(off, settings);
-                exportRenderer._isRenderingVideo = true;
-                if (renderer.images) exportRenderer.setImages(renderer.images);
-                if (renderer._tintCache) exportRenderer._tintCache = renderer._tintCache;
-                if (renderer.scale) exportRenderer.scale = renderer.scale;
-                isUsingCustomRenderer = true;
-            }
+            exportRenderer = new SimaiRenderer(off, settings);
+            exportRenderer._isRenderingVideo = true;
+            if (renderer?.images) exportRenderer.setImages(renderer.images);
+            if (renderer?._tintCache) exportRenderer._tintCache = renderer._tintCache;
+            if (renderer?.scale) exportRenderer.scale = renderer.scale;
+            isUsingCustomRenderer = true;
         } catch (e) {
             console.warn('建立獨立匯出渲染器失敗，回退至主渲染器', e);
         }

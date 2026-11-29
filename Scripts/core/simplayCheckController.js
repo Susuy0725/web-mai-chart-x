@@ -170,6 +170,9 @@ export class SimPlayCheckController {
         this.playRenderer?.clearHitEffects();
 
         if (this.baseRenderer) {
+            if (images) {
+                this.baseRenderer.setImages(images);
+            }
             const targetCtx = secondCtx || canvas?.getContext('2d');
             if (targetCtx) this.baseRenderer.setContext(targetCtx);
             this.baseRenderer.clearJudgeEffects();

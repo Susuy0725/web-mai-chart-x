@@ -4895,6 +4895,7 @@ popup.addEventListener('click', () => {
     secondaryWindow.open({
         canvas,
         renderer,
+        getRenderer: () => renderer,
         backgroundContainer,
         canvasOutline,
         editorBackgroundImage,

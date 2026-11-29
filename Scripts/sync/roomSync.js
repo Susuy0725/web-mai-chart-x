@@ -1,4 +1,5 @@
 import { PlaybackStart } from './playbackStart.js';
+import { encodeChart, sendChartMessage } from './chartTransfer.js';
 
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 const CONTROLS = new Set(['play', 'pause', 'seek', 'speed', 'restart']);
@@ -300,8 +301,22 @@ export class RoomSync {
         }));
     }
 
-    sendChart(data, channel) {
-        return this.send({ action: 'chart', data }, channel);
+    async sendChart(data, channel) {
+        const { json, bytes } = encodeChart(data);
+        const targets = [...this.peers.values()].filter(peer =>
+            channel ? peer.channel === channel : peer.channel?.readyState === 'open');
+        if (!targets.length) throw new Error('Chart transfer disconnected');
+        await Promise.all(targets.map(async peer => {
+            const target = peer.channel;
+            const send = () => sendChartMessage(target, json, bytes, peer.pc.sctp?.maxMessageSize ?? 65536);
+            const transfer = (peer.chartTransfer ?? Promise.resolve()).catch(() => {}).then(send);
+            peer.chartTransfer = transfer;
+            try {
+                await transfer;
+            } finally {
+                if (peer.chartTransfer === transfer) peer.chartTransfer = null;
+            }
+        }));
     }
 
     sendPlay(startAt = 0, speed = 1) {
@@ -328,7 +343,7 @@ export class RoomSync {
         if (!message?.action) return;
         if (this.role === 'client') {
             if (CONTROLS.has(message.action)) this.cancelStart();
-            if (!this.playbackStart.receive(message)) this.onMessage(message);
+            if (!this.playbackStart.receive(message)) this.onMessage(message, peer.channel);
             return;
         }
         switch (message.action) {

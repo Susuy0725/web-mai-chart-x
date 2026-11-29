@@ -5,6 +5,7 @@
 
 import { createWebRtcSync, normalizePairServerUrl } from './roomSync.js';
 import { AudioTransfer, AudioReceiver } from './audioTransfer.js';
+import { ChartReceiver } from './chartTransfer.js';
 import { TransferProgressCard, openSyncModal as renderSyncModal, updateSyncButtonUI, formatConnectionError } from '../modals/syncModal.js';
 import { simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
@@ -49,6 +50,7 @@ export class SyncManager {
         };
 
         this.audioTransfer = new AudioTransfer();
+        this.chartReceiver = new ChartReceiver();
         this.transferCard = new TransferProgressCard();
         this._isRemoteTriggered = false;
         this._chartRevision = 0;
@@ -65,6 +67,7 @@ export class SyncManager {
         this.sync = createWebRtcSync({
             pairServerUrl: this.pairServerUrl,
             waitForPlaybackReady: async () => {
+                await Promise.all([...this.sync.peers.values()].map(peer => peer.chartTransfer));
                 await this.audioTransfer.ready();
                 await this.incomingTransfer;
                 await options.waitForAudio?.();
@@ -75,9 +78,9 @@ export class SyncManager {
             },
             onMessage: (msg, channel) => {
                 const handle = () => this._handleIncomingMessage(msg, channel);
-                if (['projectBegin', 'chart', 'audio_start', 'audio_chunk', 'audio_end', 'audio_clear', 'projectLoaded'].includes(msg.action)) {
+                if (['projectBegin', 'chart', 'chart_start', 'chart_chunk', 'chart_end', 'audio_start', 'audio_chunk', 'audio_end', 'audio_clear', 'projectLoaded'].includes(msg.action)) {
                     this.incomingTransfer = (this.incomingTransfer ?? Promise.resolve())
-                        .then(handle)
+                        .then(() => channel?.readyState === 'open' && handle())
                         .catch(error => {
                             if (this.receivingProject) this.receivingProject.failed = true;
                             this.sync.onError(error);
@@ -191,9 +194,7 @@ export class SyncManager {
             ...(resolvedKey ? { projectKey: resolvedKey } : {}),
             ...(preservePlayback ? { preservePlayback: true } : {})
         };
-        if (!this.sync.sendChart(payload, channel)) {
-            throw new Error('Chart transfer failed');
-        }
+        return this.sync.sendChart(payload, channel);
     }
 
     /**
@@ -207,7 +208,7 @@ export class SyncManager {
             chart = proj?.chart || null;
         }
         if (!chart) return;
-        this.sendChart(chart, channel, { preservePlayback });
+        await this.sendChart(chart, channel, { preservePlayback });
     }
 
     async sendAudioFile(fileOrBlob, channels = this.sync.channels()) {
@@ -229,7 +230,7 @@ export class SyncManager {
         const projectKey = proj.chart?.projectKey ?? proj.chart?.projectId ?? null;
         await this.sync.transferProject(channel, async (targetChannel) => {
             if (proj.chart) {
-                this.sendChart(proj.chart, targetChannel, { preservePlayback: false });
+                await this.sendChart(proj.chart, targetChannel, { preservePlayback: false });
             }
             if (proj.audio) {
                 await this.sendAudioFile(proj.audio, [targetChannel]);
@@ -276,6 +277,7 @@ export class SyncManager {
             }
         } else if (status === 'disconnected') {
             this.audioReceiver.reset();
+            this.chartReceiver = new ChartReceiver();
             this.receivingProject = null;
             this._isRemoteTriggered = false;
             this.transferCard.hide();
@@ -307,13 +309,19 @@ export class SyncManager {
             return;
         }
         if (msg.action === 'projectLoaded') {
-            if (this.receivingProject?.id === msg.id && !this.receivingProject.failed) {
+            if (this.receivingProject?.id === msg.id && !this.receivingProject.failed && !this.chartReceiver.pending) {
                 this.sync.send({ action: 'projectReady', id: msg.id });
             }
             return;
         }
 
-        if (['play', 'pause', 'seek', 'restart', 'speed', 'chart'].includes(msg.action)) {
+        if (['chart', 'chart_start', 'chart_chunk', 'chart_end'].includes(msg.action)) {
+            const chart = this.chartReceiver.receive(msg);
+            if (chart) await this._applyRemoteControl(chart);
+            return;
+        }
+
+        if (['play', 'pause', 'seek', 'restart', 'speed'].includes(msg.action)) {
             await this._applyRemoteControl(msg);
             return;
         }

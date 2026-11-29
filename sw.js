@@ -112,6 +112,7 @@ const ASSETS = [
     './Scripts/sync/syncManager.js',
     './Scripts/sync/roomSync.js',
     './Scripts/sync/audioTransfer.js',
+    './Scripts/sync/chartTransfer.js',
     './Scripts/sync/playbackStart.js',
     './Styles/sync.css',
     './config/manifest.json',

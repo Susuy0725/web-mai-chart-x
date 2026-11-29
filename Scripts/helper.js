@@ -1704,6 +1704,11 @@ function brightenImage(img, brightness = 1) {
         remain -= alpha;
     }
 
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.restore();
+
     return canvas;
 }
 

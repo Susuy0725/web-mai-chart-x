@@ -8,10 +8,27 @@ import { AudioTransfer } from './audioTransfer.js';
 import { popupWindow, simpleToast, debounce } from '../helper.js';
 import { t } from '../i18n.js';
 
+function safeGetStorage(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch (error) {
+        console.warn('[EditorSync] Failed to read storage', error);
+        return null;
+    }
+}
+
+function formatConnectionError(err) {
+    const message = err?.message || String(err || '');
+    if (!message) return '';
+    const key = `settings.connection.${message}`;
+    const translated = t(key);
+    return translated !== key ? translated : message;
+}
+
 class EditorSyncManager {
     constructor() {
         this.sync = createWebRtcSync({
-            workerUrl: localStorage.getItem('wmcx_worker_url') || DEFAULT_WORKER_URL,
+            workerUrl: safeGetStorage('wmcx_worker_url') || DEFAULT_WORKER_URL,
             waitForPlaybackReady: async () => {
                 await this.audioTransfer.ready();
                 await this.editorContext?.waitForAudio?.();
@@ -24,7 +41,7 @@ class EditorSyncManager {
                 this._handleIncomingMessage(msg, channel);
             },
             onError: (err) => {
-                simpleToast({ content: `WebRTC 同步錯誤: ${err.message}`, type: 'error', timeout: 3500 });
+                simpleToast({ content: formatConnectionError(err), type: 'error', timeout: 3500 });
             }
         });
 
@@ -176,7 +193,7 @@ class EditorSyncManager {
             if (detail === 'allMembersLeft') {
                 simpleToast({ content: t('settings.connection.allMembersLeft') || '所有成員已離開，房間已關閉', type: 'info', timeout: 2500 });
             } else if (detail === 'joinClosed') {
-                simpleToast({ content: t('settings.connection.pairExpired') || '配對已逾時', type: 'info', timeout: 2500 });
+                simpleToast({ content: t('settings.connection.joinClosed') || '已截止加入', type: 'info', timeout: 2500 });
             }
         }
 
@@ -332,9 +349,16 @@ class EditorSyncManager {
         pushProjectBtn.className = 'popup-button';
         pushProjectBtn.style.cssText = 'flex:1; padding:8px 14px; font-size:13px; cursor:pointer; background:#333; color:#eee; border:1px solid #555; border-radius:4px; display:' + (this.sync.isConnected() ? 'block' : 'none') + ';';
         pushProjectBtn.textContent = t('settings.connection.btnManualPush') || '同步資料';
-        pushProjectBtn.addEventListener('click', () => {
-            this.pushCurrentProject().catch(error => this.sync.onError(error));
-            simpleToast({ content: t('settings.connection.manualPushed') || '已發送專案至手機', type: 'success', timeout: 1500 });
+        pushProjectBtn.addEventListener('click', async () => {
+            pushProjectBtn.disabled = true;
+            try {
+                await this.pushCurrentProject();
+                simpleToast({ content: t('settings.connection.manualPushed') || '已發送專案至手機', type: 'success', timeout: 1500 });
+            } catch (error) {
+                this.sync.onError(error);
+            } finally {
+                pushProjectBtn.disabled = false;
+            }
         });
 
         let popup = null;

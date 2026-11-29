@@ -4137,7 +4137,13 @@ async function loadProject(projectId) {
 
         const list = await projectList();
         const proj = list.find(p => p.id === projectId);
-        if (syncManager.role === 'host' && currentProjectId === projectId) await syncManager.pushProject();
+        if (syncManager.sync.role === 'host' && currentProjectId === projectId) {
+            try {
+                await syncManager.pushProject();
+            } catch (syncErr) {
+                syncManager.sync.onError(syncErr);
+            }
+        }
         return proj;
     } catch (err) {
         console.error('載入專案失敗:', err);

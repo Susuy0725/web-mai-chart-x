@@ -63,10 +63,10 @@
 }
 
 #playControls .time-display-capsule {
-    width: 158px;
+    min-width: 158px;
     height: 26px;
     box-sizing: border-box;
-    contain: strict;
+    contain: layout style paint;
 }
 
 #playControls .speed-display-capsule {

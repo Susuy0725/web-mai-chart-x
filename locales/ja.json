@@ -49,7 +49,7 @@
     "filterScope": "プロジェクト範囲を絞り込む"
   },
   "menu": {
-    "toolsSyncPlay": "_play (スマホ) へ同期",
+    "toolsSyncPlay": "Playへ同期",
     "file": "プロジェクトデータ",
     "fileNew": "新規プロジェクト",
     "fileProjectManager": "プロジェクトマネージャー",

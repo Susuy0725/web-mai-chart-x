@@ -160,18 +160,37 @@ export class RoomSync {
             await peer.pc.setRemoteDescription({ type: 'offer', sdp });
             const answer = await localDescription(peer.pc, await peer.pc.createAnswer());
             if (this.peers.get(memberId) === peer) this.signal({ type: 'answer', memberId, sdp: answer });
-        } catch {
+        } catch (error) {
+            console.warn('[WebRTC] Unable to answer offer', error);
             this.removePeer(peer);
         }
     }
 
     addPeer(id, initiator) {
+        if (this.peers.has(id)) {
+            this.removePeer(this.peers.get(id));
+        }
         const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-        const peer = { id, pc };
+        const peer = { id, pc, disconnectTimer: null };
         this.peers.set(id, peer);
         peer.timer = setTimeout(() => this.removePeer(peer), 30_000);
         pc.onconnectionstatechange = () => {
-            if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) this.removePeer(peer);
+            if (pc.connectionState === 'connected') {
+                clearTimeout(peer.disconnectTimer);
+                peer.disconnectTimer = null;
+            } else if (pc.connectionState === 'disconnected') {
+                if (!peer.disconnectTimer) {
+                    // 給予短暫網路抖動或行動裝置切換背景的恢復緩衝，避免立即中斷連線
+                    peer.disconnectTimer = setTimeout(() => {
+                        peer.disconnectTimer = null;
+                        if (pc.connectionState !== 'connected') {
+                            this.removePeer(peer);
+                        }
+                    }, 5000);
+                }
+            } else if (['failed', 'closed'].includes(pc.connectionState)) {
+                this.removePeer(peer);
+            }
         };
         if (initiator) this.attachChannel(peer, pc.createDataChannel('wmcx-sync'));
         else pc.ondatachannel = event => this.attachChannel(peer, event.channel);
@@ -202,6 +221,7 @@ export class RoomSync {
         if (this.peers.get(peer.id) !== peer) return;
         this.peers.delete(peer.id);
         clearTimeout(peer.timer);
+        clearTimeout(peer.disconnectTimer);
         peer.channel?.close();
         peer.pc.close();
         if (this.role === 'client') {

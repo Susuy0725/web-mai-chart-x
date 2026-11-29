@@ -8,6 +8,33 @@ import { AudioTransfer } from './audioTransfer.js';
 import { popupWindow, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 
+const MAX_AUDIO_CHUNKS = 8192;
+
+function safeGetStorage(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch (error) {
+        console.warn('[SyncManager] Failed to read storage', error);
+        return null;
+    }
+}
+
+function safeSetStorage(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch (error) {
+        console.warn('[SyncManager] Failed to write storage', error);
+    }
+}
+
+function formatConnectionError(err) {
+    const message = err?.message || String(err || '');
+    if (!message) return '';
+    const key = `settings.connection.${message}`;
+    const translated = t(key);
+    return translated !== key ? translated : message;
+}
+
 function base64ToUint8Array(base64) {
     const binary = atob(base64);
     const len = binary.length;
@@ -21,8 +48,8 @@ function base64ToUint8Array(base64) {
 export class SyncManager {
     constructor(options = {}) {
         this.options = options;
-        this.role = localStorage.getItem('wmcx_webrtc_role') || options.defaultRole || 'client';
-        this.workerUrl = localStorage.getItem('wmcx_worker_url') || DEFAULT_WORKER_URL;
+        this.role = safeGetStorage('wmcx_webrtc_role') || options.defaultRole || 'client';
+        this.workerUrl = safeGetStorage('wmcx_worker_url') || DEFAULT_WORKER_URL;
 
         // 回呼事件
         this.callbacks = {
@@ -68,7 +95,7 @@ export class SyncManager {
                 }
             },
             onError: (err) => {
-                simpleToast({ content: `WebRTC 錯誤: ${err.message}`, type: 'error', timeout: 3500 });
+                simpleToast({ content: formatConnectionError(err), type: 'error', timeout: 3500 });
                 if (this._modalUpdater) this._modalUpdater();
             }
         });
@@ -184,15 +211,21 @@ export class SyncManager {
             this._incomingAudioChunks = null;
             this._incomingAudioMeta = null;
             this._incomingAudioCount = 0;
+            this.receivingProject = null;
             this._isRemoteTriggered = false;
+            clearTimeout(this._transferHideTimer);
+            clearTimeout(this._transferCollapseTimer);
+            this._transferHideTimer = null;
+            this._transferCollapseTimer = null;
             if (detail === 'allMembersLeft') {
                 simpleToast({ content: t('settings.connection.allMembersLeft') || '所有成員已離開，房間已關閉', type: 'info', timeout: 2500 });
             } else if (detail === 'joinClosed') {
-                simpleToast({ content: t('settings.connection.pairExpired') || '配對已逾時', type: 'info', timeout: 2500 });
+                simpleToast({ content: t('settings.connection.joinClosed') || '已截止加入', type: 'info', timeout: 2500 });
             }
             if (this._transferCardEl) {
                 this._transferCardEl.style.opacity = '0';
-                setTimeout(() => {
+                this._transferCollapseTimer = setTimeout(() => {
+                    this._transferCollapseTimer = null;
                     if (this._transferCardEl) this._transferCardEl.style.display = 'none';
                 }, 300);
             }
@@ -242,8 +275,15 @@ export class SyncManager {
                 completed: true
             });
         } else if (msg.action === 'audio_start') {
+            if (!Number.isInteger(msg.totalChunks) || msg.totalChunks <= 0 || msg.totalChunks > MAX_AUDIO_CHUNKS) {
+                this._incomingAudioChunks = null;
+                this._incomingAudioMeta = null;
+                this._incomingAudioCount = 0;
+                if (this.receivingProject) this.receivingProject.failed = true;
+                return;
+            }
             this._incomingAudioMeta = msg;
-            this._incomingAudioChunks = new Array(msg.totalChunks || 0);
+            this._incomingAudioChunks = new Array(msg.totalChunks);
             this._incomingAudioCount = 0;
             const songName = msg.fileName || 'track';
             this.showTransferProgress({
@@ -252,11 +292,20 @@ export class SyncManager {
                 completed: false
             });
         } else if (msg.action === 'audio_chunk') {
-            if (this._incomingAudioChunks && typeof msg.chunkIndex === 'number' && msg.data) {
+            if (
+                this._incomingAudioChunks &&
+                Number.isInteger(msg.chunkIndex) &&
+                msg.chunkIndex >= 0 &&
+                msg.chunkIndex < this._incomingAudioChunks.length &&
+                typeof msg.data === 'string' &&
+                msg.data.length > 0
+            ) {
                 const u8 = base64ToUint8Array(msg.data);
+                if (this._incomingAudioChunks[msg.chunkIndex] === undefined) {
+                    this._incomingAudioCount++;
+                }
                 this._incomingAudioChunks[msg.chunkIndex] = u8;
-                this._incomingAudioCount++;
-                const total = msg.totalChunks || 1;
+                const total = this._incomingAudioChunks.length;
                 const pct = Math.min(95, Math.floor(50 + (this._incomingAudioCount / total) * 45));
                 this.showTransferProgress({
                     text: `${t('settings.connection.transferAudio') || '正在同步音源'} (${pct}%)...`,
@@ -267,6 +316,12 @@ export class SyncManager {
         } else if (msg.action === 'audio_end') {
             if (this._incomingAudioChunks && this._incomingAudioChunks.length > 0) {
                 try {
+                    if (
+                        this._incomingAudioCount !== this._incomingAudioChunks.length ||
+                        this._incomingAudioChunks.some(chunk => !chunk)
+                    ) {
+                        throw new Error('Incomplete audio chunks');
+                    }
                     this.showTransferProgress({
                         text: t('settings.connection.audioSyncing') || '正在配置音源...',
                         percent: 98,
@@ -286,10 +341,13 @@ export class SyncManager {
                         completed: true
                     });
                 } catch (err) {
+                    this._incomingAudioChunks = null;
+                    this._incomingAudioMeta = null;
+                    this._incomingAudioCount = 0;
                     if (this.receivingProject) this.receivingProject.failed = true;
                     console.error('[SyncManager Error assembling audio]', err);
                     this.showTransferProgress({
-                        text: `音源載入失敗: ${err.message}`,
+                        text: formatConnectionError(err),
                         percent: 100,
                         completed: true
                     });
@@ -338,7 +396,12 @@ export class SyncManager {
     // UI 視窗與彈窗 (右下角非侵入式懸浮傳輸進度卡片)
     // =========================================================
 
-    showTransferProgress({ title = '同步媒體資源...', text = '', percent = 0, completed = false, onDone = null }) {
+    showTransferProgress({ title = '', text = '', percent = 0, completed = false, onDone = null }) {
+        clearTimeout(this._transferHideTimer);
+        clearTimeout(this._transferCollapseTimer);
+        this._transferHideTimer = null;
+        this._transferCollapseTimer = null;
+
         if (!this._transferCardEl) {
             this._transferCardEl = document.createElement('div');
             this._transferCardEl.style.cssText = `
@@ -362,40 +425,70 @@ export class SyncManager {
                 pointer-events: auto;
                 transition: opacity 0.3s ease, transform 0.3s ease;
             `;
+
+            const headerRow = document.createElement('div');
+            headerRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px;';
+
+            const titleGroup = document.createElement('div');
+            titleGroup.style.cssText = 'display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; color:#fff;';
+
+            const iconEl = document.createElement('span');
+            iconEl.className = 'material-symbols-outlined';
+            iconEl.style.fontSize = '20px';
+            iconEl.setAttribute('translate', 'no');
+
+            const titleEl = document.createElement('span');
+            titleGroup.appendChild(iconEl);
+            titleGroup.appendChild(titleEl);
+
+            const pctEl = document.createElement('span');
+            pctEl.style.cssText = 'font-size:11px; color:#888;';
+
+            headerRow.appendChild(titleGroup);
+            headerRow.appendChild(pctEl);
+
+            const textEl = document.createElement('div');
+            textEl.style.cssText = 'font-size:12px; color:#aaa; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+
+            const barTrack = document.createElement('div');
+            barTrack.style.cssText = 'width:100%; height:6px; background:#2a2a2a; border-radius:3px; overflow:hidden;';
+
+            const barEl = document.createElement('div');
+            barEl.style.cssText = 'height:100%; transition:width 0.25s ease;';
+            barTrack.appendChild(barEl);
+
+            this._transferCardEl.appendChild(headerRow);
+            this._transferCardEl.appendChild(textEl);
+            this._transferCardEl.appendChild(barTrack);
+            this._transferCardParts = { iconEl, titleEl, pctEl, textEl, barEl };
             document.body.appendChild(this._transferCardEl);
         }
 
         const pct = Math.max(0, Math.min(100, Math.round(percent)));
         const iconName = completed ? 'check_circle' : 'audiotrack';
         const iconColor = completed ? '#4caf50' : '#4a90e2';
+        const parts = this._transferCardParts;
 
         this._transferCardEl.style.display = 'flex';
         this._transferCardEl.style.opacity = '1';
         this._transferCardEl.style.transform = 'translateY(0)';
 
-        this._transferCardEl.innerHTML = `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <div style="display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; color:#fff;">
-                    <span class="material-symbols-outlined" style="font-size:20px; color:${iconColor};" translate="no">${iconName}</span>
-                    <span>${title}</span>
-                </div>
-                <span style="font-size:11px; color:#888;">${pct}%</span>
-            </div>
-            <div style="font-size:12px; color:#aaa; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${text || '傳輸中...'}
-            </div>
-            <div style="width:100%; height:6px; background:#2a2a2a; border-radius:3px; overflow:hidden;">
-                <div style="height:100%; width:${pct}%; background:${iconColor}; transition:width 0.25s ease;"></div>
-            </div>
-        `;
+        parts.iconEl.textContent = iconName;
+        parts.iconEl.style.color = iconColor;
+        parts.titleEl.textContent = title || t('settings.connection.syncView');
+        parts.pctEl.textContent = `${pct}%`;
+        parts.textEl.textContent = text || t('settings.connection.transferAudio');
+        parts.barEl.style.width = `${pct}%`;
+        parts.barEl.style.background = iconColor;
 
         if (completed) {
-            if (this._transferHideTimer) clearTimeout(this._transferHideTimer);
             this._transferHideTimer = setTimeout(() => {
+                this._transferHideTimer = null;
                 if (this._transferCardEl) {
                     this._transferCardEl.style.opacity = '0';
                     this._transferCardEl.style.transform = 'translateY(10px)';
-                    setTimeout(() => {
+                    this._transferCollapseTimer = setTimeout(() => {
+                        this._transferCollapseTimer = null;
                         if (this._transferCardEl) this._transferCardEl.style.display = 'none';
                         if (typeof onDone === 'function') onDone();
                     }, 350);
@@ -551,7 +644,7 @@ export class SyncManager {
                 await this.pushProject();
                 simpleToast({ content: t('settings.connection.manualPushed') || '已發送專案至對端', type: 'success', timeout: 1500 });
             } catch (err) {
-                simpleToast({ content: `同步失敗: ${err.message}`, type: 'error', timeout: 3000 });
+                simpleToast({ content: formatConnectionError(err), type: 'error', timeout: 3000 });
             } finally {
                 pushProjectBtn.disabled = false;
             }
@@ -696,7 +789,7 @@ export class SyncManager {
 
         roleSelect.addEventListener('change', (e) => {
             this.role = e.target.value;
-            localStorage.setItem('wmcx_webrtc_role', this.role);
+            safeSetStorage('wmcx_webrtc_role', this.role);
             renderSyncUI();
         });
 
@@ -732,7 +825,7 @@ export class SyncManager {
                 hostCodeDisplay.textContent = code;
                 simpleToast({ content: t('settings.connection.toastPairCodeReady', { code }) || `房間號碼 ${code} 已就緒，請在另一端輸入`, type: 'success', timeout: 3000 });
             } catch (e) {
-                simpleToast({ content: `建立失敗: ${e.message}`, type: 'error', timeout: 3000 });
+                simpleToast({ content: t('settings.connection.genCodeFailed', { error: formatConnectionError(e) }), type: 'error', timeout: 3000 });
             } finally {
                 createCodeBtn.disabled = false;
                 createCodeBtn.textContent = t('settings.connection.createBtn') || '開始配對';

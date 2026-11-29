@@ -14,12 +14,126 @@ export function createSettingSectionTitle(titleText) {
 }
 
 /**
+ * 建立可收合的設定分區標題與子項目容器
+ * @param {string} titleText
+ * @param {Object} [options={}]
+ * @param {boolean} [options.collapsed=false]
+ * @param {string} [options.i18nKey='']
+ * @returns {{ headerEl: HTMLDivElement, bodyEl: HTMLDivElement, setCollapsed: Function }}
+ */
+export function createCollapsibleSettingGroup(titleText, { collapsed = false, i18nKey = '' } = {}) {
+    const headerEl = document.createElement('div');
+    headerEl.className = 'popup-setting-section-title popup-setting-section-collapsible';
+    headerEl.setAttribute('role', 'button');
+    headerEl.setAttribute('tabindex', '0');
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'popup-setting-section-title-text';
+    titleSpan.textContent = titleText;
+    if (i18nKey) {
+        titleSpan.dataset.i18n = i18nKey;
+    }
+
+    const chevron = document.createElement('span');
+    chevron.className = 'material-symbols-outlined popup-setting-section-chevron';
+    chevron.setAttribute('translate', 'no');
+    chevron.textContent = 'keyboard_arrow_down';
+
+    headerEl.appendChild(titleSpan);
+    headerEl.appendChild(chevron);
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'popup-setting-section-body';
+
+    let isCollapsed = Boolean(collapsed);
+    const setCollapsed = (nextCollapsed) => {
+        isCollapsed = Boolean(nextCollapsed);
+        headerEl.classList.toggle('collapsed', isCollapsed);
+        bodyEl.classList.toggle('collapsed', isCollapsed);
+        headerEl.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+    };
+    setCollapsed(isCollapsed);
+
+    const toggle = () => setCollapsed(!isCollapsed);
+    headerEl.addEventListener('click', toggle);
+    headerEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+        }
+    });
+
+    return { headerEl, bodyEl, setCollapsed };
+}
+
+/**
+ * 建立設定標籤旁的資訊提示圖示（支援滑鼠懸停與觸控點擊切換）
+ * @param {string} tooltipText
+ * @returns {HTMLSpanElement}
+ */
+function createSettingTooltipIcon(tooltipText) {
+    const infoBtn = document.createElement('span');
+    infoBtn.className = 'popup-setting-info-btn';
+    infoBtn.setAttribute('role', 'button');
+    infoBtn.setAttribute('tabindex', '0');
+    infoBtn.setAttribute('aria-label', tooltipText);
+    infoBtn.title = tooltipText;
+
+    const icon = document.createElement('span');
+    icon.className = 'material-symbols-outlined popup-setting-info-icon';
+    icon.setAttribute('translate', 'no');
+    icon.textContent = 'info';
+
+    const bubble = document.createElement('span');
+    bubble.className = 'popup-setting-info-tooltip';
+    bubble.setAttribute('role', 'tooltip');
+    bubble.textContent = tooltipText;
+
+    infoBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        infoBtn.classList.toggle('open');
+    });
+    infoBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            infoBtn.classList.toggle('open');
+        } else if (e.key === 'Escape') {
+            infoBtn.classList.remove('open');
+        }
+    });
+    infoBtn.addEventListener('blur', () => {
+        infoBtn.classList.remove('open');
+    });
+
+    infoBtn.appendChild(icon);
+    infoBtn.appendChild(bubble);
+    return infoBtn;
+}
+
+function populateLabelWithTooltip(targetEl, labelText, tooltipText) {
+    if (!tooltipText) {
+        targetEl.textContent = labelText;
+        return;
+    }
+    targetEl.classList.add('popup-setting-label-with-info');
+    const textSpan = document.createElement('span');
+    textSpan.textContent = labelText;
+    targetEl.appendChild(textSpan);
+    targetEl.appendChild(createSettingTooltipIcon(tooltipText));
+}
+
+/**
  * 建立與設定頁一致的設定列 (Row)
  * @param {string} labelText
  * @param {HTMLElement} element
+ * @param {Object} [options={}]
+ * @param {string} [options.tooltip='']
  * @returns {HTMLDivElement}
  */
-export function createSettingRow(labelText, element) {
+export function createSettingRow(labelText, element, options = {}) {
+    const tooltipText = (options && typeof options.tooltip === 'string') ? options.tooltip : '';
     const row = document.createElement('div');
     row.className = 'popup-setting-row';
 
@@ -28,8 +142,8 @@ export function createSettingRow(labelText, element) {
         const wrapper = document.createElement('label');
         wrapper.className = 'popup-setting-wrapper';
         const text = document.createElement('span');
-        text.textContent = labelText;
         text.className = 'popup-setting-text';
+        populateLabelWithTooltip(text, labelText, tooltipText);
         wrapper.appendChild(text);
         wrapper.appendChild(element);
         row.appendChild(wrapper);
@@ -41,8 +155,8 @@ export function createSettingRow(labelText, element) {
         const wrapper = document.createElement('div');
         wrapper.className = 'popup-setting-wrapper popup-setting-wrapper-range';
         const text = document.createElement('span');
-        text.textContent = labelText;
         text.className = 'popup-setting-text';
+        populateLabelWithTooltip(text, labelText, tooltipText);
 
         wrapper.appendChild(text);
         wrapper.appendChild(element);
@@ -56,7 +170,13 @@ export function createSettingRow(labelText, element) {
 
         const header = document.createElement('div');
         header.className = 'popup-setting-object-header';
-        header.innerHTML = `<span>${labelText}</span><span class="popup-setting-arrow-icon">▼</span>`;
+        const titleSpan = document.createElement('span');
+        populateLabelWithTooltip(titleSpan, labelText, tooltipText);
+        const arrowSpan = document.createElement('span');
+        arrowSpan.className = 'popup-setting-arrow-icon';
+        arrowSpan.textContent = '▼';
+        header.appendChild(titleSpan);
+        header.appendChild(arrowSpan);
 
         const subBody = element;
         subBody.className = 'popup-setting-subbody';
@@ -74,8 +194,8 @@ export function createSettingRow(labelText, element) {
     // 4. Color Wrap
     if (element.classList && element.classList.contains('popup-setting-color-wrap')) {
         const label = document.createElement('label');
-        label.textContent = labelText;
         label.className = 'popup-setting-label';
+        populateLabelWithTooltip(label, labelText, tooltipText);
         row.appendChild(label);
         row.appendChild(element);
         return row;
@@ -84,8 +204,8 @@ export function createSettingRow(labelText, element) {
     // 5. Button
     if (element.tagName === 'BUTTON') {
         const label = document.createElement('label');
-        label.textContent = labelText;
         label.className = 'popup-setting-label';
+        populateLabelWithTooltip(label, labelText, tooltipText);
         element.className = 'popup-setting-element';
         row.appendChild(label);
         row.appendChild(element);
@@ -94,8 +214,8 @@ export function createSettingRow(labelText, element) {
 
     // 6. 一般 Number / Dropdown / Text
     const label = document.createElement('label');
-    label.textContent = labelText;
     label.className = 'popup-setting-label';
+    populateLabelWithTooltip(label, labelText, tooltipText);
     if (!element.classList.contains('popup-setting-dropdown') &&
         !element.classList.contains('popup-setting-input') &&
         !element.classList.contains('popup-setting-color-wrap') &&

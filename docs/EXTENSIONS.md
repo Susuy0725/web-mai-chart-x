@@ -248,10 +248,10 @@ ctx.hasPermission(permissionString);
     - `target`：字串，選填，目標畫布，可選值為 `'main'`、`'visual'` 或 `'preview'`，預設為 `'main'`。
     - `phase`：字串，選填，繪製階段，預設為 `'afterNotes'`。若傳入目標畫布不支援的 `phase`，系統將拋出 `TypeError`。各目標畫布支援的階段依由底層至頂層繪製順序如下：
       - 主畫布 `'main'`：
-        - `'afterClear'`：清除畫布後、外框輪廓前。
+        - `'afterClear'`：清除畫布後、煙火與外框輪廓前。
         - `'beforeNotes'`：外框輪廓後、感應區前。
         - `'afterSensors'`：感應區後、中央顯示前。
-        - `'afterMiddleDisplay'`：中央顯示後、音符與花火前。
+        - `'afterMiddleDisplay'`：中央顯示後、音符前。
         - `'afterNoteObjects'`：音符本體後、打擊與判定特效前。
         - `'afterEffects'`：打擊與判定特效後、圓外黑色遮罩前。
         - `'afterBorder'`：黑色遮罩後、周邊輔助文字與介面之前。

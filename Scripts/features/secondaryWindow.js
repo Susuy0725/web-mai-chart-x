@@ -48,6 +48,7 @@ export class SecondaryWindowManager {
         const {
             canvas,
             renderer,
+            getRenderer,
             backgroundContainer,
             canvasOutline,
             getSettings,
@@ -57,10 +58,11 @@ export class SecondaryWindowManager {
             updateVideoBackgroundDisplay
         } = this._ctxConfig || {};
 
-        if (canvas && renderer) {
+        const activeRenderer = typeof getRenderer === 'function' ? getRenderer() : renderer;
+        if (canvas && activeRenderer) {
             try {
                 const mainCtx = canvas.getContext('2d');
-                renderer.setContext(mainCtx);
+                activeRenderer.setContext(mainCtx);
             } catch (e) { }
         }
 
@@ -104,6 +106,7 @@ export class SecondaryWindowManager {
         const {
             canvas,
             renderer,
+            getRenderer,
             backgroundContainer,
             canvasOutline,
             editorBackgroundImage,
@@ -416,12 +419,13 @@ export class SecondaryWindowManager {
             }
         }, 200);
 
-        renderer.setContext(this.secondCtx);
+        const getActiveRenderer = () => (typeof getRenderer === 'function' ? getRenderer() : renderer);
+        getActiveRenderer()?.setContext(this.secondCtx);
 
         const syncResize = () => {
             if (!this.externalWindow || this.externalWindow.closed) return;
             const dpr = getDPR(this.externalWindow);
-            renderer.resize(this.externalWindow.innerWidth, this.externalWindow.innerHeight, dpr, true);
+            getActiveRenderer()?.resize(this.externalWindow.innerWidth, this.externalWindow.innerHeight, dpr, true);
             this.syncBackground();
             draw();
         };

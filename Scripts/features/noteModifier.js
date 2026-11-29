@@ -26,6 +26,8 @@ export function toggleNoteFlag(inputStr, flagType) {
 
         const isSlide = slideSymbolRegex.test(note);
 
+        const nonSlideHeadRegex = /^([ABCDE]\d+|C|\d+)/;
+
         if (flagType === 'bk') {
             if (isSlide) {
                 const headHasB = /^\d+b|\*\d+b/.test(note);
@@ -67,7 +69,7 @@ export function toggleNoteFlag(inputStr, flagType) {
                     if (/\[[^\]]+\]/.test(note)) {
                         return note.replace(/(\[[^\]]+\])/, '$1b');
                     } else {
-                        return note.replace(/^(\d+)/, '$1b');
+                        return note.replace(nonSlideHeadRegex, '$1b');
                     }
                 }
             }
@@ -96,10 +98,7 @@ export function toggleNoteFlag(inputStr, flagType) {
                         }
                         return note.replace(/(\[[^\]]+\])/, '$1x');
                     } else {
-                        if (/^\d+b/.test(note)) {
-                            return note.replace(/^(\d+b)/, '$1x');
-                        }
-                        return note.replace(/^(\d+)/, '$1x');
+                        return note.replace(/^(([ABCDE]\d+|C|\d+)b?)/, '$1x');
                     }
                 }
             }

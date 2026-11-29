@@ -81,6 +81,9 @@
     "edit": "编辑",
     "editUndo": "撤销",
     "editRedo": "重做",
+    "editTransform": "旋转与反转",
+    "editNoteModifiers": "音符属性",
+    "editCursorPlayhead": "光标与播放头",
     "editRotateClockwise": "顺时针旋转",
     "editRotateCounterClockwise": "逆时针旋转",
     "editRotate180": "180度旋转",
@@ -110,6 +113,9 @@
     "changelog": "更新日志",
     "about": "关于",
     "gotoPlay": "打开Play",
+    "simplayCheck": "游玩模拟",
+    "simplayCheckDesc": "开启游玩模拟模式（通过模拟手势与感应区高亮检查 Slide 撞尾与配置）",
+    "simplaySettings": "游玩模拟设置",
     "toolsSmoothBpm": "平滑变速",
     "extensions": "扩展程序",
     "manageExtensions": "管理插件",
@@ -455,6 +461,7 @@
     "tabs": {
       "basic": "基本",
       "display": "显示",
+      "simplay": "游玩模拟",
       "sfx": "音效",
       "operation": "操作",
       "other": "其他",
@@ -520,7 +527,12 @@
       "timeDisplayCapsule": "显示悬浮时间胶囊",
       "enableQuickPanel": "激活快速面板",
       "simplayPerfect": "模拟输入使用完美判定",
-      "simplayUseButton": "模拟输入使用外圈按键",
+      "simplayTouchFirst": "模拟输入内框优先",
+      "simplayUnlockHoldLock": "解开其他难度按键锁",
+      "simplayVirtualFinger": "虚拟手指",
+      "simplayVirtualFingerRadius": "虚拟手指扩张范围",
+      "simplayCheckMode": "游玩模拟模式（检查 Slide 撞尾与配置）",
+      "judgePolicy": "判定策略",
       "randomOffset": "模拟输入的最大时间偏移（秒）",
       "adjustTiming": "音频延迟（A判，帧）",
       "judgeTiming": "判定延迟（B判，帧）",
@@ -577,6 +589,10 @@
       "previewTagOpacity": "Tag 线透明度",
       "previewBpmLineOpacity": "BPM 线透明度"
     },
+    "itemTooltips": {
+      "judgePolicy": "宽松：放宽大 P (Critical Perfect) 判定窗口，补偿低帧率或模拟采样误差。\n严格：采用街机 1 帧基准判定。",
+      "simplayUnlockHoldLock": "ORIGINAL 难度游玩时会默认解除 Hold 长按的同键锁定（如 1h[1:1],1）。\n开启此选项后，在游玩模拟中测试其他难度时也会一并解除。"
+    },
     "previewAudioVisualOpts": {
       "waveform": "波形图",
       "spectrogram": "频谱图",
@@ -593,6 +609,10 @@
       "computer": "自动游玩（电脑判定）",
       "simulate": "自动游玩（模拟输入）",
       "off": "手动游玩"
+    },
+    "judgePolicyOpts": {
+      "permissive": "宽松",
+      "strict": "严格"
     },
     "aspectRatioOpts": {
       "auto": "自动（填满）",

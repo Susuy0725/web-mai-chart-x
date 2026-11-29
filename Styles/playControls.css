@@ -198,7 +198,7 @@
     left: 8px;
 }
 
-.controlsContainer .controlButton[data-buttonAction="focus"] {
+.controlsContainer .controlButton[data-buttonAction="simplayCheck"] {
     position: absolute;
     right: 8px;
 }
@@ -210,7 +210,8 @@
     justify-content: center;
 }
 
-.controlsContainer .controlButton[data-buttonAction="speed"].is-active::after {
+.controlsContainer .controlButton[data-buttonAction="speed"].is-active::after,
+.controlsContainer .controlButton[data-buttonAction="simplayCheck"].is-active::after {
     background: var(--ui-hover-strong-bg, #ffffff22);
 }
 

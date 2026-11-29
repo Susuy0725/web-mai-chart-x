@@ -509,6 +509,7 @@ export class PlaybackEngine {
                 }
             }
         }
+        this.opts.onNotesReset?.(globalTime);
     }
 
     seekToTime(targetTime) {

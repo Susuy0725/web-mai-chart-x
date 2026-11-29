@@ -16,12 +16,12 @@ import {
 } from '../core/keybindings.js';
 
 import {
-    createSettingSectionTitle, createSettingRow, createSettingRangeInput,
+    createSettingSectionTitle, createCollapsibleSettingGroup, createSettingRow, createSettingRangeInput,
     createSettingNumberInput, createSettingCheckbox, createSettingDropdown, createSettingColorInput,
 } from './settingControls.js';
 
 export {
-    createSettingSectionTitle, createSettingRow, createSettingRangeInput,
+    createSettingSectionTitle, createCollapsibleSettingGroup, createSettingRow, createSettingRangeInput,
     createSettingNumberInput, createSettingCheckbox, createSettingDropdown, createSettingColorInput,
 };
 
@@ -42,6 +42,10 @@ export function openSettingsModal(options = {}) {
     const setEditorCss = options.setEditorCss || appContext.get('setEditorCss');
     const draw = options.draw || (() => appContext.draw());
     const initialTab = options.initialTab || 0;
+    const activeConfig = Array.isArray(options.config) ? options.config : settingsConfig;
+    const resetButtonText = options.resetButtonText || t('popup.reset');
+    const resetConfirmText = options.resetConfirmText || t('popup.confirmResetSettings');
+    const customOnReset = typeof options.onReset === 'function' ? options.onReset : null;
 
     const flushSettingsSave = () => {
         if (typeof saveSettingsDebounce?.flush === 'function') {
@@ -537,7 +541,7 @@ export function openSettingsModal(options = {}) {
     };
 
     // 生成各分類與設定項
-    settingsConfig.forEach((category) => {
+    activeConfig.forEach((category) => {
         if (category.secret && !isEasterEggUnlocked()) {
             return;
         }
@@ -547,12 +551,17 @@ export function openSettingsModal(options = {}) {
             section.innerHTML += category.html;
         }
 
+        let activeContainer = section;
+
         (category.items || []).forEach(item => {
             if (item.type === 'header') {
-                const headerEl = document.createElement('div');
-                headerEl.className = 'popup-setting-section-title';
-                headerEl.textContent = t(item.label);
+                const { headerEl, bodyEl } = createCollapsibleSettingGroup(t(item.label), {
+                    collapsed: Boolean(item.collapsed),
+                    i18nKey: item.label,
+                });
                 section.appendChild(headerEl);
+                section.appendChild(bodyEl);
+                activeContainer = bodyEl;
                 return;
             }
 
@@ -590,6 +599,7 @@ export function openSettingsModal(options = {}) {
                                 popupCtx.close();
                                 // 重新開啟設定彈窗以應用新語系介面
                                 openSettingsModal({
+                                    ...options,
                                     settings,
                                     audioManager,
                                     saveSettingsDebounce,
@@ -852,7 +862,9 @@ export function openSettingsModal(options = {}) {
 
             const rowEl = item.type === 'keybindings'
                 ? el
-                : createRow(t(item.label), el);
+                : createRow(t(item.label), el, {
+                    tooltip: item.tooltip ? t(item.tooltip) : '',
+                });
 
             inputRefs[item.id] = {
                 el,
@@ -864,7 +876,7 @@ export function openSettingsModal(options = {}) {
                 ref: targetRef,
                 key: targetKey
             };
-            section.appendChild(rowEl);
+            activeContainer.appendChild(rowEl);
         });
     });
 
@@ -890,9 +902,30 @@ export function openSettingsModal(options = {}) {
         },
         buttons: [
             {
-                text: t('popup.reset'),
+                text: resetButtonText,
                 onClick: () => {
-                    if (!confirm(t('popup.confirmResetSettings'))) return;
+                    if (customOnReset) {
+                        customOnReset({
+                            settings,
+                            inputRefs,
+                            syncConditionalRows,
+                            closePopup: () => popupCtx?.close(),
+                            reopenModal: () => {
+                                popupCtx?.close();
+                                openSettingsModal({
+                                    ...options,
+                                    settings,
+                                    audioManager,
+                                    saveSettingsDebounce,
+                                    setEditorCss,
+                                    draw,
+                                    initialTab: currentTabIndex,
+                                });
+                            },
+                        });
+                        return;
+                    }
+                    if (!confirm(resetConfirmText)) return;
                     stopKeybindingRecording();
                     Object.values(inputRefs).forEach(ref => {
                         if (ref.type === 'button') {

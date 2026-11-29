@@ -6,6 +6,7 @@ import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
 import { VisualSubMenu } from './features/visualSubMenu.js';
 import { settingsConfig, defaultSettings } from './core/settingsConfig.js';
+import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
 import { resolveKeybindingMatch } from './core/keybindings.js';
 export { defaultSettings };
@@ -53,11 +54,12 @@ import {
     syncDifficultySelectIndicators
 } from './helper.js';
 import { SimaiLogicControler } from './core/simaiLogicControler.js';
+import { SimPlayCheckController } from './core/simplayCheckController.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
 import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './renderer.js';
 import { simaiDecode } from './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
-import { t, setLang, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
+import { t, setLang, getLangSetting, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
 import { updateDiscordRPC } from '../rpc.js';
 import { audioManager } from './audioManager.js';
 import { majdataWs } from './majdataWs.js';
@@ -136,6 +138,28 @@ const isVisualMode = () => settings.displayMode === 'visual';
 
 const BACKUP_SETTINGS_KEY = 'simai_settings_backup';
 
+const settingsSync = createSettingsSync({
+    onReceive: (incoming) => {
+        if (!isInitComplete || !settings || typeof settings !== 'object') return;
+        const changedKeys = applySyncedSettingsPatch(settings, incoming, {
+            excludeKeys: ['visualSelectedModifier', 'simplayCheckMode'],
+        });
+        if (changedKeys.length === 0) return;
+
+        for (const key of changedKeys) {
+            const val = settings[key];
+            appContext.setSetting(key, val, true);
+            if (key === 'playbackSpeed') {
+                setPlaybackSpeed(val, { skipSave: true });
+            } else if (key === 'lang' && typeof getLangSetting === 'function' && val !== getLangSetting()) {
+                setLang(val);
+            }
+            eventBus.emit(EVENTS.SETTINGS_CHANGED, { key, value: val, source: 'externalSync' });
+        }
+        draw();
+    }
+});
+
 const saveSettingsDebounce = debounce(() => {
     // 效能與防覆寫保護：在初始化完成且設定已完整載入前，嚴禁回寫 IndexedDB，避免以空物件覆寫既有設定
     if (!isInitComplete || !settings || Object.keys(settings).length < 5) {
@@ -152,6 +176,7 @@ const saveSettingsDebounce = debounce(() => {
     try {
         localStorage.setItem(BACKUP_SETTINGS_KEY, settingsStr);
     } catch (_) { }
+    settingsSync.broadcast(cleanSettings);
 }, 300);
 
 
@@ -162,6 +187,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px mono'),
         document.fonts.load('10px title'),
     ]).then(() => {
+        simPlayCheckController.invalidateCaches();
         if (renderer) {
             renderer._sensorCacheParams = { w: 0, h: 0, scale: 0 };
             renderer._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
@@ -188,7 +214,6 @@ const playButton = getButton("play/pause", "control");
 const hideButton = getButton("hide", "control");
 const stopButton = getButton("stop", "control");
 const resetButton = getButton("reset", "control");
-const focusButton = getButton("focus", "control");
 const quickGenerateButton = getButton("quickGenerate", "utility");
 const hideEditorButton = getButton("hideEditor", "utility");
 const hideUtilityButton = getButton("hideUtility", "utility");
@@ -237,6 +262,31 @@ const setVisualToolUI = (mode) => {
 };
 const displayModeBtn = document.querySelector('.utilityButton[data-buttonAction="displayMode"]');
 const displayModeSelect = displayModeBtn ? displayModeBtn.querySelector('select[name="displayMode"]') : null;
+const simplayCheckBtn = getButton("simplayCheck", "control");
+const simPlayCheckController = new SimPlayCheckController();
+const applySimplayCheckMode = (enabled) => {
+    const next = Boolean(enabled);
+    if (!renderer) {
+        simPlayCheckController.syncButtonUI(simplayCheckBtn, next);
+        return;
+    }
+    simPlayCheckController.setEnabled(next, {
+        canvas,
+        settings,
+        images,
+        notes,
+        globalTime,
+        audioManager,
+        secondCtx,
+        playbackEngine,
+        setRenderer: (val) => { renderer = val; },
+        buttonEl: simplayCheckBtn,
+        resize,
+    });
+    if (typeof draw === 'function') {
+        draw();
+    }
+};
 const setDisplayModeUI = (mode) => {
     if (displayModeSelect) displayModeSelect.value = mode;
     updateGridDivisionVisibility();
@@ -856,6 +906,27 @@ if (displayModeSelect) {
         saveSettingsDebounce();
         setEditorCss(editorContainer.dataset.hidden !== 'true');
         draw();
+    });
+}
+
+if (simplayCheckBtn) {
+    const handleSimplayToggle = () => {
+        const nextVal = !settings.simplayCheckMode;
+        settings.simplayCheckMode = nextVal;
+        applySimplayCheckMode(nextVal);
+        saveSettingsDebounce();
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'simplayCheckMode', value: nextVal, source: 'toolbar' });
+        simpleToast({ content: t(`settings.autoPlayOpts.${nextVal ? 'simulate' : 'computer'}`), type: 'info', timeout: 1000 });
+    };
+    simplayCheckBtn.addEventListener('click', handleSimplayToggle);
+    simplayCheckBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleSimplayToggle();
+        }
+    });
+    onLanguageChange(() => {
+        simPlayCheckController.syncButtonUI(simplayCheckBtn, settings.simplayCheckMode);
     });
 }
 
@@ -1725,6 +1796,7 @@ function applyDecodeResult(result, simaiDataValue) {
 
     // 預先計算二分搜尋結構與前綴和，確保播放無冷啟動延遲
     simaiLogicControler.prepare(notes, playScoreRes);
+    simPlayCheckController.invalidateNotes(notes, globalTime, audioManager);
 
     const syntaxCheckEnabled = settings.enableSyntaxCheck !== false;
     errors = syntaxCheckEnabled ? (result.errors || []) : [];
@@ -2223,7 +2295,7 @@ function resizePreviewCanvas(force = false) {
     return previewRender.resize(previewContainer.clientWidth, previewContainer.clientHeight, dpr, force);
 }
 
-function setPlaybackSpeed(speed) {
+function setPlaybackSpeed(speed, { skipSave = false } = {}) {
     typeof speed === 'string' && (speed = parseFloat(speed));
     speed = clamp(speed, 0.01, 4); // 限制速度在 0.01x 到 4x 之間
     const playing = playButton.dataset.playing === 'true';
@@ -2243,7 +2315,9 @@ function setPlaybackSpeed(speed) {
     if (editorBackgroundVideo.src) {
         editorBackgroundVideo.playbackRate = speed;
     }
-    saveSettingsDebounce();
+    if (!skipSave) {
+        saveSettingsDebounce();
+    }
 }
 
 // renderVisualEditor 已移至 renderer.js 的 renderVisualEditorFromRenderer
@@ -4316,7 +4390,10 @@ const playbackEngine = new PlaybackEngine({
         realTime = rt;
         globalTime = gt;
         if (lst !== undefined) lastStartTime = lst;
-    }
+    },
+    onNotesReset: (targetGlobalTime) => {
+        simPlayCheckController.onSeekOrReset(targetGlobalTime, audioManager);
+    },
 });
 
 appContext.register('playbackEngine', playbackEngine);
@@ -4678,10 +4755,6 @@ getNowNoteIndex.addEventListener('click', () => {
     scrollEditorToIndex(nowIndex);
 });
 
-focusButton.addEventListener('click', () => {
-    getNowNoteIndex.click();
-});
-
 function seekToTime(targetTime) {
     playbackEngine.seekToTime(targetTime);
 }
@@ -4918,6 +4991,7 @@ popup.addEventListener('click', () => {
     secondaryWindow.open({
         canvas,
         renderer,
+        getRenderer: () => renderer,
         backgroundContainer,
         canvasOutline,
         editorBackgroundImage,
@@ -4934,6 +5008,7 @@ popup.addEventListener('click', () => {
             secondCtx = null;
             externalWindow = null;
             syncSecondWindowBackground = () => { };
+            simPlayCheckController.syncContext(canvas?.getContext('2d'));
             if (typeof draw === 'function') draw();
         }
     });
@@ -5140,7 +5215,8 @@ function draw(dt = 0) {
         : (previewVisibleFlag ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
 
     frameProfiler.start('1. logicGet');
-    const { buckets, playCombo, playScore, visualBuckets, noteQuantity, nowIndex: nowIndexRender } = simaiLogicControler.get({
+    const isSimplayCheck = simPlayCheckController.enabled;
+    const logicResult = simaiLogicControler.get({
         renderer,
         globalTime,
         realTime,
@@ -5156,8 +5232,31 @@ function draw(dt = 0) {
         decodedTags,
         playScoreRes,
         nowIndex,
+        skipAudioQueue: isSimplayCheck,
         audioManager,
     });
+    const simResult = isSimplayCheck
+        ? simPlayCheckController.stepFrame({
+            globalTime,
+            notes,
+            playing,
+            timeControlSliding: playbackEngine.timeControlSliding,
+            dt,
+            renderer,
+            settings,
+            audioManager,
+            playScoreRes,
+            difficulty: nowDifficulty,
+        })
+        : null;
+    const buckets = simResult ? simResult.buckets : logicResult.buckets;
+    const playCombo = simResult ? simResult.playCombo : logicResult.playCombo;
+    const playScore = simResult ? simResult.playScore : logicResult.playScore;
+    const playScoreMinus = simResult ? simResult.playScoreMinus : undefined;
+    const noteQuantity = simResult ? simResult.noteQuantity : logicResult.noteQuantity;
+    const activeSensors = simResult ? simResult.activeSensors : null;
+    const virtualFingers = simResult ? simResult.virtualFingers : null;
+    const { visualBuckets, nowIndex: nowIndexRender } = logicResult;
     frameProfiler.end('1. logicGet');
 
     nowIndex = nowIndexRender;
@@ -5176,8 +5275,11 @@ function draw(dt = 0) {
             dt,
             showSensor: settings.showSensor,
             showSensorText: (settings.showSensorTextWhenPaused && !playing),
+            activeSensors,
+            virtualFingers,
             playCombo,
             playScore,
+            playScoreMinus,
             noteQuantity,
             playScoreRes,
             nowIndex,
@@ -5193,8 +5295,11 @@ function draw(dt = 0) {
                 dt,
                 showSensor: settings.showSensor,
                 showSensorText: (settings.showSensorTextWhenPaused && !playing),
+                activeSensors,
+                virtualFingers,
                 playCombo,
                 playScore,
+                playScoreMinus,
                 noteQuantity,
                 playScoreRes,
                 nowIndex,
@@ -5484,6 +5589,7 @@ async function _init() {
                 speedPopoverInput.value = formatSpeedPopoverValue(val?.playbackSpeed);
             }
             syncVisualSubMenus();
+            simPlayCheckController.syncButtonUI(simplayCheckBtn, val?.simplayCheckMode);
         },
         syncVisualSubMenus,
         applyAudioSettings,
@@ -5540,8 +5646,12 @@ async function _init() {
             extensionOverrideRegistry.refreshImagesBase(val);
             images = val;
             appContext.state.images = val;
+            simPlayCheckController.syncImages(val);
         },
-        setRenderer: (val) => { renderer = val; },
+        setRenderer: (val) => {
+            simPlayCheckController.setBaseRenderer(val);
+            renderer = simPlayCheckController.enabled ? simPlayCheckController.getActiveRenderer() : val;
+        },
         setVisualEditorRenderer: (val) => {
             visualEditorRenderer = val;
             visualEditorRenderer?.setSelectionCallback(onVisualSelectionChange);
@@ -5557,6 +5667,10 @@ async function _init() {
             }
 
             window.settings = settings;
+            simPlayCheckController.syncButtonUI(simplayCheckBtn, settings?.simplayCheckMode);
+            if (settings?.simplayCheckMode) {
+                applySimplayCheckMode(true);
+            }
             Object.defineProperty(window, 'globalTime', {
                 get() {
                     return globalTime;
@@ -5615,6 +5729,7 @@ export async function switchSkin(newSkin) {
         currentSkin = newSkin;
         appContext.state.images = newImages;
         if (renderer) renderer.setImages(newImages);
+        simPlayCheckController.syncImages(newImages);
         if (visualEditorRenderer) visualEditorRenderer.setImages(newImages);
         if (previewRender && typeof previewRender.setImages === 'function') {
             previewRender.setImages(newImages);
@@ -5831,7 +5946,7 @@ eventBus.on(EVENTS.CANVAS_RESIZE, ({ force } = {}) => {
     resize(force);
 });
 
-eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value }) => {
+eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     // 1. 同步到 Renderers
     if (renderer && renderer.settings) {
         renderer.settings[key] = value;
@@ -5887,16 +6002,21 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value }) => {
     }
     const redrawKeys = [
         'showOutline', 'showBorder', 'showUI', 'showUIPosition',
-        'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect',
+        'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
+        'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
+        'sensorHighlight',
         'richHitEffect', 'drawHanabiEffect', 'richHanabi',
         'previewAudioVisualMode', 'previewWaveformColor',
         'previewSpectrogramMinFreq', 'previewSpectrogramMaxFreq', 'previewSpectrogramBrightness',
         'previewTagOpacity', 'previewBpmLineOpacity',
         'enablePreviewWaveform', 'rotateStars', 'pinkStars',
-        'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor',
+        'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor', 'slideIllegalRed',
         'middleDisplay', 'speed', 'touchSpeed', 'slideSpeed',
         'noteBaseSize', 'middleDistance'
     ];
+    if (key === 'simplayCheckMode' && source !== 'toolbar') {
+        applySimplayCheckMode(value);
+    }
     if (redrawKeys.includes(key)) {
         draw();
     }

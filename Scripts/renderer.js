@@ -169,27 +169,54 @@ const RICH_HANABI_COLOR_DATA = RICH_HANABI_COLOR_MAP.map(color => {
     };
 });
 
-// 預計算半徑 50 內部的靜態點陣幾何資料（座標、半徑、夾角）
+// 預計算半徑 50 內部的靜態點陣幾何資料（依距離排序便於範圍早退，並預存單位角 u0 與 sin/cos 相位基底）
 const HANABI_SLICES = 30;
 const HANABI_HALF_SECTOR = Math.PI / HANABI_SLICES;
 const HANABI_GRID_STEP = 1.85;
+const HANABI_DOT_DIST_FACTOR = Math.PI * 0.08;
 const HANABI_GRID_DOTS = [];
 for (let y = -50; y <= 50; y += HANABI_GRID_STEP) {
     for (let x = -50; x <= 50; x += HANABI_GRID_STEP) {
         const dist = Math.hypot(x, y);
         if (dist <= 50) {
+            const dArg = dist * HANABI_DOT_DIST_FACTOR;
+            let u0 = (Math.atan2(y, x) * INV_TWO_PI) % 1;
+            if (u0 < 0) u0 += 1;
             HANABI_GRID_DOTS.push({
                 x,
                 y,
                 dist,
-                angle: Math.atan2(y, x)
+                u0,
+                sinD: Math.sin(dArg),
+                cosD: Math.cos(dArg),
             });
         }
     }
 }
+HANABI_GRID_DOTS.sort((a, b) => a.dist - b.dist);
 const HANABI_GRID_BUCKETS = [[], [], [], [], []];
 const HANABI_SECTOR_COLOR_IDX = new Int32Array(15);
+const HANABI_SECTOR_COLOR_GROUPS = [[], [], [], [], []];
 const HANABI_COLOR_GRADIENTS = new Array(5);
+const HANABI_UNIT_SECTORS = Array.from({ length: 15 }, (_, sIdx) => {
+    const centerAngle = ((sIdx * 2 + 1) / HANABI_SLICES) * TWO_PI;
+    const a0 = centerAngle - HANABI_HALF_SECTOR;
+    const a1 = centerAngle + HANABI_HALF_SECTOR;
+    return { cos0: Math.cos(a0), sin0: Math.sin(a0), cos1: Math.cos(a1), sin1: Math.sin(a1) };
+});
+
+function createHanabiCacheCanvas(size) {
+    if (typeof OffscreenCanvas !== 'undefined') {
+        return new OffscreenCanvas(size, size);
+    }
+    if (typeof document !== 'undefined') {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        return c;
+    }
+    return null;
+}
 
 // 確定性 PRNG 預生成煙霧、四角星與星塵表（確保時間軸拖曳/影片匯出幀一致）
 function createHanabiPrng(seed) {
@@ -206,11 +233,9 @@ function createHanabiPrng(seed) {
 let _hanabiMistCanvas = null;
 function getHanabiMistCanvas() {
     if (_hanabiMistCanvas) return _hanabiMistCanvas;
-    if (typeof document === 'undefined') return null;
     const size = 256;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
     const mctx = c.getContext('2d');
     if (!mctx) return null;
 
@@ -245,6 +270,91 @@ function getHanabiMistCanvas() {
     mctx.fillRect(0, 0, size, size);
 
     _hanabiMistCanvas = c;
+    return c;
+}
+
+let _hanabiMistHaloCanvas = null;
+function getHanabiMistHaloCanvas() {
+    if (_hanabiMistHaloCanvas) return _hanabiMistHaloCanvas;
+    const size = 256;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
+    const mctx = c.getContext('2d');
+    if (!mctx) return null;
+
+    const half = size * 0.5;
+    const g = mctx.createRadialGradient(half, half, 0, half, half, half);
+    g.addColorStop(0, 'rgba(200, 210, 225, 0)');
+    g.addColorStop(0.18, 'rgba(165, 175, 190, 0.16)');
+    g.addColorStop(0.86, 'rgba(220, 228, 240, 0.20)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    mctx.fillStyle = g;
+    mctx.beginPath();
+    mctx.arc(half, half, half, 0, TWO_PI);
+    mctx.fill();
+
+    _hanabiMistHaloCanvas = c;
+    return c;
+}
+
+let _hanabiWheelCanvas = null;
+function getHanabiWheelCanvas() {
+    if (_hanabiWheelCanvas) return _hanabiWheelCanvas;
+    const size = 256;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
+    const wctx = c.getContext('2d');
+    if (!wctx) return null;
+
+    const half = size * 0.5;
+    const p2 = 10 / 53;
+    const p3 = 0.76;
+
+    for (let ci = 0; ci < 5; ci++) {
+        const col = RICH_HANABI_COLOR_DATA[ci];
+        const grad = wctx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, col.baseInner);
+        grad.addColorStop(p2, col.baseMid);
+        grad.addColorStop(p3, col.baseMid);
+        grad.addColorStop(1, col.transparent);
+
+        wctx.fillStyle = grad;
+        wctx.beginPath();
+        for (let sIdx = ci; sIdx < 15; sIdx += 5) {
+            const sec = HANABI_UNIT_SECTORS[sIdx];
+            wctx.moveTo(half, half);
+            wctx.lineTo(half + sec.cos0 * half, half + sec.sin0 * half);
+            wctx.lineTo(half + sec.cos1 * half, half + sec.sin1 * half);
+            wctx.closePath();
+        }
+        wctx.fill();
+    }
+
+    _hanabiWheelCanvas = c;
+    return c;
+}
+
+let _hanabiCoreCanvas = null;
+function getHanabiCoreCanvas() {
+    if (_hanabiCoreCanvas) return _hanabiCoreCanvas;
+    const size = 128;
+    const c = createHanabiCacheCanvas(size);
+    if (!c) return null;
+    const gctx = c.getContext('2d');
+    if (!gctx) return null;
+
+    const half = size * 0.5;
+    const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.28, 'rgba(255, 246, 175, 0.92)');
+    grad.addColorStop(0.62, 'rgba(255, 195, 220, 0.40)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    gctx.fillStyle = grad;
+    gctx.beginPath();
+    gctx.arc(half, half, half, 0, TWO_PI);
+    gctx.fill();
+
+    _hanabiCoreCanvas = c;
     return c;
 }
 
@@ -576,6 +686,8 @@ export class SimaiRenderer {
         this._brightnessCache?.clear();
         this._slideTrackCache?.clear();
         this._middleGlyphCache?.clear();
+        this._hanabiSparkleCache?.clear();
+        this._hanabiColorBallFast = null;
 
         // 非同步預解碼 WiFi Break 等多片式貼圖，避免首次播放進入畫面時同步解碼卡頓
         if (images) {
@@ -928,6 +1040,46 @@ export class SimaiRenderer {
 
     drawActiveSensorOverlay() {
         // 供子類（如遊玩模式）覆寫繪製即時輸入感應區高亮
+    }
+
+    /**
+     * 繪製模擬遊玩虛擬手指及其擴張判定半徑
+     */
+    drawVirtualFingers(virtualFingers) {
+        if (!this.settings?.simplayVirtualFinger || !Array.isArray(virtualFingers) || virtualFingers.length === 0) return;
+        const { ctx, canvas } = this;
+        const wPx = canvas?.width || 0;
+        const hPx = canvas?.height || 0;
+        if (wPx <= 0 || hPx <= 0) return;
+
+        const p = Math.min(wPx, hPx) / scaleBase * this.scale;
+        ctx.save();
+        try {
+            ctx.setTransform(p, 0, 0, p, wPx * 0.5, hPx * 0.5);
+            for (let i = 0; i < virtualFingers.length; i++) {
+                const finger = virtualFingers[i];
+                if (!finger || !Number.isFinite(finger.x) || !Number.isFinite(finger.y)) continue;
+                const r = Math.max(0.8, Number.isFinite(finger.radius) ? finger.radius : 3.6);
+                const isButton = Boolean(finger.isButton);
+                if (!isButton) {
+                    ctx.beginPath();
+                    ctx.arc(finger.x, finger.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                    ctx.fill();
+                    ctx.lineWidth = 0.55;
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+                    ctx.stroke();
+                }
+
+                const dotR = Math.min(1.1, Math.max(0.55, r * 0.3));
+                ctx.beginPath();
+                ctx.arc(finger.x, finger.y, dotR, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.fill();
+            }
+        } finally {
+            ctx.restore();
+        }
     }
 
     /**
@@ -1943,39 +2095,32 @@ export class SimaiRenderer {
             }
 
             ctx.globalAlpha = rayVisibleAlpha * 0.45;
-            const pMistOuter = Math.max(pHole, 0.86);
-            const pMistMid = Math.min(pMistOuter, pHole + 0.18);
-            const mistGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
-            mistGrad.addColorStop(0, 'rgba(200, 210, 225, 0)');
-            if (pHole > 0.02) {
-                mistGrad.addColorStop(pHole, 'rgba(180, 190, 205, 0)');
+            const mistHaloCanvas = pHole <= 0.02 ? getHanabiMistHaloCanvas() : null;
+            if (mistHaloCanvas) {
+                const mistSize = rayRadius * 2;
+                ctx.drawImage(mistHaloCanvas, -rayRadius, -rayRadius, mistSize, mistSize);
+            } else {
+                const pMistOuter = Math.max(pHole, 0.86);
+                const pMistMid = Math.min(pMistOuter, pHole + 0.18);
+                const mistGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
+                mistGrad.addColorStop(0, 'rgba(200, 210, 225, 0)');
+                if (pHole > 0.02) {
+                    mistGrad.addColorStop(pHole, 'rgba(180, 190, 205, 0)');
+                }
+                mistGrad.addColorStop(pMistMid, 'rgba(165, 175, 190, 0.16)');
+                mistGrad.addColorStop(pMistOuter, 'rgba(220, 228, 240, 0.20)');
+                mistGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = mistGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, rayRadius, 0, TWO_PI);
+                ctx.fill();
             }
-            mistGrad.addColorStop(pMistMid, 'rgba(165, 175, 190, 0.16)');
-            mistGrad.addColorStop(pMistOuter, 'rgba(220, 228, 240, 0.20)');
-            mistGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-            ctx.fillStyle = mistGrad;
-            ctx.beginPath();
-            ctx.arc(0, 0, rayRadius, 0, TWO_PI);
-            ctx.fill();
 
             // --- 2. 15 道高飽和彩虹放射扇條（藍→綠→黃→橘→洋紅 順時針旋轉） ---
             const innerStart = Math.min(rayRadius, innerHole);
             const p1 = clamp(innerStart / rayRadius, 0, 0.96);
             const p2 = Math.min(0.98, Math.max(p1, (innerStart + 10) / rayRadius));
             const p3 = Math.min(0.99, Math.max(p2, 0.76));
-
-            for (let ci = 0; ci < 5; ci++) {
-                const c = RICH_HANABI_COLOR_DATA[ci];
-                const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
-                grad.addColorStop(0, p1 > 0.01 ? c.transparent : c.baseInner);
-                if (p1 > 0.01) {
-                    grad.addColorStop(p1, c.transparent);
-                }
-                grad.addColorStop(p2, c.baseMid);
-                grad.addColorStop(p3, c.baseMid);
-                grad.addColorStop(1, c.transparent);
-                HANABI_COLOR_GRADIENTS[ci] = grad;
-            }
 
             const slices = HANABI_SLICES;
             const tOffset = invt * 0.1;
@@ -1984,23 +2129,53 @@ export class SimaiRenderer {
             ctx.globalAlpha = rayVisibleAlpha * 0.92;
 
             const colorStep = Math.floor(noteT * 6.66);
-
             for (let sIdx = 0; sIdx < 15; sIdx++) {
-                const slice = sIdx * 2 + 1;
-                const centerAngle = (slice / slices + tOffset) * TWO_PI;
-                const a0 = centerAngle - halfSector;
-                const a1 = centerAngle + halfSector;
-                const cIdx = (((sIdx - colorStep) % 5) + 5) % 5;
+                HANABI_SECTOR_COLOR_IDX[sIdx] = (((sIdx - colorStep) % 5) + 5) % 5;
+            }
 
-                HANABI_SECTOR_COLOR_IDX[sIdx] = cIdx;
+            const wheelCanvas = (p1 <= 0.01 && rayRadius >= 52.99) ? getHanabiWheelCanvas() : null;
+            if (wheelCanvas) {
+                const wheelRot = (tOffset + colorStep / 15) * TWO_PI;
+                ctx.save();
+                ctx.rotate(wheelRot);
+                ctx.drawImage(wheelCanvas, -rayRadius, -rayRadius, rayRadius * 2, rayRadius * 2);
+                ctx.restore();
+            } else {
+                for (let ci = 0; ci < 5; ci++) {
+                    const c = RICH_HANABI_COLOR_DATA[ci];
+                    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rayRadius);
+                    grad.addColorStop(0, p1 > 0.01 ? c.transparent : c.baseInner);
+                    if (p1 > 0.01) {
+                        grad.addColorStop(p1, c.transparent);
+                    }
+                    grad.addColorStop(p2, c.baseMid);
+                    grad.addColorStop(p3, c.baseMid);
+                    grad.addColorStop(1, c.transparent);
+                    HANABI_COLOR_GRADIENTS[ci] = grad;
+                    HANABI_SECTOR_COLOR_GROUPS[ci].length = 0;
+                }
 
-                ctx.beginPath();
-                ctx.fillStyle = HANABI_COLOR_GRADIENTS[cIdx];
-                ctx.moveTo(0, 0);
-                ctx.lineTo(Math.cos(a0) * rayRadius, Math.sin(a0) * rayRadius);
-                ctx.lineTo(Math.cos(a1) * rayRadius, Math.sin(a1) * rayRadius);
-                ctx.closePath();
-                ctx.fill();
+                for (let sIdx = 0; sIdx < 15; sIdx++) {
+                    HANABI_SECTOR_COLOR_GROUPS[HANABI_SECTOR_COLOR_IDX[sIdx]].push(sIdx);
+                }
+
+                const rotOffset = tOffset * TWO_PI;
+                const cosRot = Math.cos(rotOffset);
+                const sinRot = Math.sin(rotOffset);
+                for (let ci = 0; ci < 5; ci++) {
+                    const group = HANABI_SECTOR_COLOR_GROUPS[ci];
+                    if (group.length === 0) continue;
+                    ctx.fillStyle = HANABI_COLOR_GRADIENTS[ci];
+                    ctx.beginPath();
+                    for (let gi = 0; gi < group.length; gi++) {
+                        const sec = HANABI_UNIT_SECTORS[group[gi]];
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo((sec.cos0 * cosRot - sec.sin0 * sinRot) * rayRadius, (sec.cos0 * sinRot + sec.sin0 * cosRot) * rayRadius);
+                        ctx.lineTo((sec.cos1 * cosRot - sec.sin1 * sinRot) * rayRadius, (sec.cos1 * sinRot + sec.sin1 * cosRot) * rayRadius);
+                        ctx.closePath();
+                    }
+                    ctx.fill();
+                }
             }
 
             // --- 3. 扇瓣內部點陣波紋（保留原本直角網格 + 正弦波紋大小控制，並按 5 色分批繪製） ---
@@ -2010,33 +2185,41 @@ export class SimaiRenderer {
                 const outerFeatherStart = rayRadius * 0.68;
                 const innerRange = innerFeatherEnd - innerHole;
                 const outerRange = rayRadius - outerFeatherStart;
+                const invInnerRange = innerRange > 0 ? (1 / innerRange) : 0;
+                const invOuterRange = outerRange > 0 ? (1 / outerRange) : 0;
 
                 const tPhase = t * Math.PI * 2.2;
-                const distFactor = Math.PI * 0.08;
+                const cosT = Math.cos(tPhase);
+                const sinT = Math.sin(tPhase);
                 const shiftOffset = (0.5 / slices) - tOffset;
 
                 for (let c = 0; c < 5; c++) {
                     HANABI_GRID_BUCKETS[c].length = 0;
                 }
 
-                for (let i = 0; i < HANABI_GRID_DOTS.length; i++) {
-                    const dot = HANABI_GRID_DOTS[i];
+                const dots = HANABI_GRID_DOTS;
+                const dotsLen = dots.length;
+                for (let i = 0; i < dotsLen; i++) {
+                    const dot = dots[i];
                     const dist = dot.dist;
-                    if (dist < innerHole || dist > rayRadius) continue;
+                    if (dist < innerHole) continue;
+                    if (dist > rayRadius) break;
 
                     // 扇瓣切片奇偶過濾：奇數切片（有扇瓣）依對應條紋色分組，偶數切片（空白）跳過
-                    let u = dot.angle * INV_TWO_PI + shiftOffset;
-                    u = (u % 1 + 1) % 1;
-                    const sliceIdx = Math.min(slices - 1, Math.floor(u * slices));
+                    let u = dot.u0 + shiftOffset;
+                    if (u < 0) u += 1;
+                    else if (u >= 1) u -= 1;
+                    else if (u < 0 || u >= 1) u = ((u % 1) + 1) % 1;
+                    const sliceIdx = Math.min(slices - 1, (u * slices) | 0);
                     if ((sliceIdx & 1) === 0) continue;
 
-                    let size = (Math.sin(dist * distFactor + tPhase) + 1.2) / 2;
-                    if (size <= 0) continue;
+                    let size = ((dot.sinD * cosT + dot.cosD * sinT) + 1.2) * 0.5;
+                    if (size <= 0.05) continue;
 
-                    if (dist < innerFeatherEnd && innerRange > 0) {
-                        size *= (dist - innerHole) / innerRange; // 內部羽化微縮
-                    } else if (dist > outerFeatherStart && outerRange > 0) {
-                        size *= (rayRadius - dist) / outerRange; // 外部羽化微縮
+                    if (dist < innerFeatherEnd && invInnerRange > 0) {
+                        size *= (dist - innerHole) * invInnerRange; // 內部羽化微縮
+                    } else if (dist > outerFeatherStart && invOuterRange > 0) {
+                        size *= (rayRadius - dist) * invOuterRange; // 外部羽化微縮
                     }
 
                     if (size > 0.05) {
@@ -2073,7 +2256,11 @@ export class SimaiRenderer {
                 ? clamp(invt / 0.04, 0, 1)
                 : clamp(1 - Math.pow((invt - 0.12) / 0.46, 1.35), 0, 1);
             const ballBrightness = invt < 0.25 ? (1.35 - invt * 1.0) : 1.05;
-            const ballImg = this.getMemoizedBrightnessImage('ColorBall', ballBrightness) || this.images.ColorBall;
+            if (!this._hanabiColorBallFast) {
+                this._hanabiColorBallFast = getFastSprite(this.images.ColorBall);
+            }
+            const baseBallImg = this._hanabiColorBallFast || this.images.ColorBall;
+            const ballImg = this.getMemoizedBrightnessImage(baseBallImg, ballBrightness) || baseBallImg;
 
             if (outerBallFade > 0.01) {
                 const outerBallSize = fullRadius * (1.02 + invt * 0.10) * (0.68 + 0.32 * ballPop);
@@ -2104,15 +2291,21 @@ export class SimaiRenderer {
             if (coreFade > 0.01 && coreRadius > 0.5) {
                 ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
                 ctx.globalAlpha = coreFade * decayAlpha;
-                const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreRadius);
-                coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-                coreGrad.addColorStop(0.28, 'rgba(255, 246, 175, 0.92)');
-                coreGrad.addColorStop(0.62, 'rgba(255, 195, 220, 0.40)');
-                coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-                ctx.fillStyle = coreGrad;
-                ctx.beginPath();
-                ctx.arc(0, 0, coreRadius, 0, TWO_PI);
-                ctx.fill();
+                const coreCanvas = getHanabiCoreCanvas();
+                if (coreCanvas) {
+                    const coreDiameter = coreRadius * 2;
+                    ctx.drawImage(coreCanvas, -coreRadius, -coreRadius, coreDiameter, coreDiameter);
+                } else {
+                    const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreRadius);
+                    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                    coreGrad.addColorStop(0.28, 'rgba(255, 246, 175, 0.92)');
+                    coreGrad.addColorStop(0.62, 'rgba(255, 195, 220, 0.40)');
+                    coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = coreGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, coreRadius, 0, TWO_PI);
+                    ctx.fill();
+                }
             }
         }
 
@@ -2120,6 +2313,12 @@ export class SimaiRenderer {
         const solidStarKey = !imgNotExists(this.images?.TouchEffparts_02) ? 'TouchEffparts_02' : null;
         const hollowStarKey = !imgNotExists(this.images?.TouchEffparts_01) ? 'TouchEffparts_01' : solidStarKey;
         ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
+
+        let sparkleCache = this._hanabiSparkleCache;
+        if (solidStarKey && !sparkleCache) {
+            sparkleCache = new Map();
+            this._hanabiSparkleCache = sparkleCache;
+        }
 
         for (let i = 0; i < HANABI_SPARKLES.length; i++) {
             const sp = HANABI_SPARKLES[i];
@@ -2145,20 +2344,29 @@ export class SimaiRenderer {
             const baseKey = sp.hollow ? hollowStarKey : solidStarKey;
             let starImg = null;
             if (baseKey) {
-                starImg = sp.tint
-                    ? this.getMemoizedTintedImage(baseKey, 0.72, sp.tint)
-                    : this.images[baseKey];
-                if (starImg && twinkle > 0.9) {
-                    starImg = this.getMemoizedBrightnessImage(starImg, 1.2) || starImg;
+                const wantBright = twinkle > 0.9;
+                const cacheKey = `${baseKey}|${sp.tint || ''}|${wantBright ? 1 : 0}`;
+                starImg = sparkleCache.get(cacheKey);
+                if (starImg === undefined) {
+                    const tintedOrBase = sp.tint
+                        ? this.getMemoizedTintedImage(baseKey, 0.72, sp.tint)
+                        : getFastSprite(this.images[baseKey]);
+                    if (tintedOrBase) {
+                        starImg = wantBright
+                            ? (this.getMemoizedBrightnessImage(tintedOrBase, 1.2) || tintedOrBase)
+                            : tintedOrBase;
+                        starImg = getFastSprite(starImg);
+                    } else {
+                        starImg = null;
+                    }
+                    sparkleCache.set(cacheKey, starImg);
                 }
             }
 
             ctx.globalAlpha = starAlpha;
             if (starImg && !imgNotExists(starImg)) {
-                ctx.save();
-                ctx.translate(sx, sy);
-                this.drawImgAtcenter(starImg, starSize, 0, 0);
-                ctx.restore();
+                const halfStar = starSize * 0.5;
+                ctx.drawImage(starImg, sx - halfStar, sy - halfStar, starSize, starSize);
             } else {
                 ctx.fillStyle = sp.tint || '#ffffff';
                 drawFallbackFourPointStar(ctx, sx, sy, starSize * 0.5);
@@ -2244,6 +2452,7 @@ export class SimaiRenderer {
             showSensor,
             showSensorText,
             activeSensors = null,
+            virtualFingers = null,
             playCombo,
             playScore,
             playScoreMinus,
@@ -2405,6 +2614,8 @@ export class SimaiRenderer {
 
             if (this.settings.showBorder !== false) this.drawStaticBackground();
             runOverlay('afterBorder');
+
+            this.drawVirtualFingers(virtualFingers);
 
             if (this.settings.renderSurroundingAuxiliaryText) this.drawAuxiliaryText(dt, globalTime, noteQuantity, playScoreRes, playCombo, playScore);
             if (this.settings.showUI) this.drawUI(dt, globalTime);
@@ -4135,7 +4346,7 @@ export class SimaiRenderer {
             const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : (typeof document !== 'undefined' ? document.createElement('canvas') : null);
             this._dummyCtx = c ? c.getContext('2d') : null;
         }
-        if (!this._dummyCtx) return null;
+        if (!this._dummyCtx || typeof this._dummyCtx.isPointInPath !== 'function') return null;
         this._dummyCtx.setTransform(1, 0, 0, 1, 0, 0);
 
         let insideId = null;
@@ -4193,6 +4404,48 @@ export class SimaiRenderer {
      */
     getTouchSensorIdAtPoint(x, y, ignoreD = true) {
         return this._resolveSensorIdAtPoint(x, y, ignoreD, 'A');
+    }
+
+    _collectSensorsAtPointWithRadius(x, y, radius, ignoreD, lookupFn) {
+        const sensors = new Set();
+        const centerId = lookupFn(x, y, ignoreD);
+        if (centerId) sensors.add(centerId);
+
+        if (!(radius > 0)) return sensors;
+
+        const outerR = radius;
+        const innerR = radius * 0.55;
+
+        const angles8 = [0, 0.785398, 1.570796, 2.356194, 3.141593, 3.926991, 4.712389, 5.497787];
+        for (let i = 0; i < 8; i++) {
+            const a = angles8[i];
+            const sid = lookupFn(x + Math.cos(a) * outerR, y + Math.sin(a) * outerR, ignoreD);
+            if (sid) sensors.add(sid);
+        }
+
+        const angles4 = [0.392699, 1.963495, 3.534292, 5.105088];
+        for (let i = 0; i < 4; i++) {
+            const a = angles4[i];
+            const sid = lookupFn(x + Math.cos(a) * innerR, y + Math.sin(a) * innerR, ignoreD);
+            if (sid) sensors.add(sid);
+        }
+
+        return sensors;
+    }
+
+    /**
+     * 肥手指 / 虛擬手指區域擴張採樣（包含外鍵前綴）：
+     * 以 (x, y) 為中心在半徑 radius 範圍內進行多點圓形取樣
+     */
+    getSensorsAtPointWithRadius(x, y, radius = 4.2, ignoreD = false) {
+        return this._collectSensorsAtPointWithRadius(x, y, radius, ignoreD, (px, py, igD) => this.getSensorIdAtPoint(px, py, igD));
+    }
+
+    /**
+     * 觸控螢幕區域擴張採樣（外圈一律返回 A1~A8，供 Slide 與內框模擬判定使用）
+     */
+    getTouchSensorsAtPointWithRadius(x, y, radius = 3.6, ignoreD = false) {
+        return this._collectSensorsAtPointWithRadius(x, y, radius, ignoreD, (px, py, igD) => this.getTouchSensorIdAtPoint(px, py, igD));
     }
 
     ensurePathSensorMap(recorder) {

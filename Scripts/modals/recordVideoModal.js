@@ -6,11 +6,14 @@ import {
     createSettingNumberInput,
     createSettingRangeInput,
     createSettingCheckbox,
+    openSettingsModal,
 } from './settingsModal.js';
 import { videoRender } from '../features/videoRender.js';
+import { SimplayVideoSession } from '../features/simplayRenderEngine.js';
 import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { SimaiRenderer } from '../renderer.js';
+import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
 import { t } from '../i18n.js';
 
 /**
@@ -79,23 +82,49 @@ export async function openRecordVideoModal({
 
     const previewCtx = previewCanvas.getContext('2d');
     const previewRenderer = new SimaiRenderer(previewCanvas, settings);
-    previewRenderer._isRenderingVideo = true;
-    if (mainRenderer) {
-        if (mainRenderer.images) previewRenderer.setImages(mainRenderer.images);
-        if (mainRenderer._tintCache) previewRenderer._tintCache = mainRenderer._tintCache;
-        if (mainRenderer.scale) previewRenderer.scale = mainRenderer.scale;
+    const previewSimRenderer = new PlaySimaiRenderer(previewCanvas, settings, { useEditorAuxiliaryHud: true });
+    for (const r of [previewRenderer, previewSimRenderer]) {
+        r._isRenderingVideo = true;
+        if (mainRenderer) {
+            if (mainRenderer.images) r.setImages(mainRenderer.images);
+            if (mainRenderer._tintCache) r._tintCache = mainRenderer._tintCache;
+            if (mainRenderer.scale) r.scale = mainRenderer.scale;
+        }
     }
     const previewLogicControler = new SimaiLogicControler();
+    const previewSimSession = new SimplayVideoSession(notes, {
+        playScoreRes,
+        difficulty: typeof getNowDifficulty === 'function' ? getNowDifficulty() : 5,
+        renderer: previewSimRenderer,
+    });
 
-    // 開啟全域設定 (點擊 topUtility 中的 settings 按鈕)
+    const renderModeSelect = createSettingDropdown(settings.simplayCheckMode ? 'simulate' : 'standard', [
+        { value: 'standard', label: t('popup.recordVideo.modeStandard') || '標準預覽 (自動判定)' },
+        { value: 'simulate', label: t('popup.recordVideo.modeSimulate') || '遊玩模擬' },
+    ], 'record-video-dropdown');
+    const renderModeRow = createSettingRow(t('popup.recordVideo.renderMode') || '渲染模式', renderModeSelect);
+    const renderModeField = { wrapper: renderModeRow, input: renderModeSelect };
+
+    // 開啟全域設定（若為遊玩模擬渲染模式，直接開啟「遊玩模擬」分頁並於變更後刷新預覽）
     const openSettings = () => {
-        const btn = getButton('settings', 'utility');
-        if (btn) {
-            btn.click();
-        } else {
-            console.warn('未找到設定按鈕 (utilityButton settings)');
+        try {
+            openSettingsModal({
+                initialTab: renderModeSelect.value === 'simulate' ? 'simplay' : 0,
+                draw: () => {
+                    if (typeof draw === 'function') draw();
+                    requestPreviewUpdate();
+                },
+            });
+        } catch (err) {
+            const btn = getButton('settings', 'utility');
+            if (btn) btn.click();
         }
     };
+
+    renderModeSelect.addEventListener('change', () => {
+        previewSimSession.reset(-Infinity, { renderer: previewSimRenderer });
+        requestPreviewUpdate();
+    });
 
     // 預覽卡片介面
     const previewCard = document.createElement('div');
@@ -527,12 +556,12 @@ export async function openRecordVideoModal({
             previewCanvas.width = pWidth;
             previewCanvas.height = pHeight;
         }
-        previewRenderer.resize(pWidth, pHeight, 1, true);
+        const isSimulatePreview = (renderModeSelect.value === 'simulate');
+        const activePreviewRenderer = isSimulatePreview ? previewSimRenderer : previewRenderer;
+        activePreviewRenderer.resize(pWidth, pHeight, 1, true);
 
         const curSettings = typeof getSettings === 'function' ? getSettings() : settings;
-        if (previewRenderer) {
-            previewRenderer.settings = curSettings;
-        }
+        activePreviewRenderer.settings = curSettings;
 
         previewCtx.save();
         previewCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -545,7 +574,7 @@ export async function openRecordVideoModal({
         const finalBgBrightness = Math.max(0, baseMovieBrightness * overallBrightness);
         const finalNoteBrightness = Math.max(0, noteBrightness * overallBrightness);
 
-        const rs = previewRenderer.scale || 0.98;
+        const rs = activePreviewRenderer.scale || 0.98;
         const boxSize = Math.min(pWidth, pHeight);
         const boxX = Math.round((pWidth - boxSize) / 2);
         const boxY = Math.round((pHeight - boxSize) / 2);
@@ -606,29 +635,53 @@ export async function openRecordVideoModal({
         previewCtx.restore();
 
         const globalT = currentPreviewTime - (musicDelay || 0);
-        const {
-            buckets,
-            playCombo,
-            playScore,
-            noteQuantity,
-            nowIndex
-        } = previewLogicControler.get({
-            renderer: previewRenderer,
-            globalTime: globalT,
-            realTime: currentPreviewTime,
-            musicDelay,
-            playing: false,
-            timeControlSliding: true,
-            readyBeat: false,
-            playedClock: [],
-            settings: curSettings,
-            visualHeight: 0,
-            notes,
-            decodedTags: [],
-            playScoreRes,
-            nowIndex: 0,
-            skipAudioQueue: true,
-        });
+        let buckets;
+        let playCombo;
+        let playScore;
+        let playScoreMinus;
+        let noteQuantity;
+        let nowIndex;
+        let activeSensors = null;
+        let virtualFingers = null;
+
+        if (isSimulatePreview) {
+            previewSimSession.difficulty = typeof getNowDifficulty === 'function' ? getNowDifficulty() : 5;
+            const simRes = previewSimSession.seekAndStepForPreview(globalT, 1 / 60, {
+                renderer: previewSimRenderer,
+                settings: curSettings,
+            });
+            buckets = simRes.buckets;
+            playCombo = simRes.playCombo;
+            playScore = simRes.playScore;
+            playScoreMinus = simRes.playScoreMinus;
+            noteQuantity = simRes.noteQuantity;
+            nowIndex = simRes.nowIndex;
+            activeSensors = simRes.activeSensors;
+            virtualFingers = simRes.virtualFingers;
+        } else {
+            const logicRes = previewLogicControler.get({
+                renderer: previewRenderer,
+                globalTime: globalT,
+                realTime: currentPreviewTime,
+                musicDelay,
+                playing: false,
+                timeControlSliding: true,
+                readyBeat: false,
+                playedClock: [],
+                settings: curSettings,
+                visualHeight: 0,
+                notes,
+                decodedTags: [],
+                playScoreRes,
+                nowIndex: 0,
+                skipAudioQueue: true,
+            });
+            buckets = logicRes.buckets;
+            playCombo = logicRes.playCombo;
+            playScore = logicRes.playScore;
+            noteQuantity = logicRes.noteQuantity;
+            nowIndex = logicRes.nowIndex;
+        }
 
         try {
             if (finalNoteBrightness !== 1.0) {
@@ -638,18 +691,22 @@ export async function openRecordVideoModal({
             previewCtx.filter = 'none';
         }
 
-        previewRenderer.drawFrame({
+        activePreviewRenderer.drawFrame({
             globalTime: globalT,
             buckets,
             dt: 1 / 60,
             showSensor: curSettings.showSensor,
             showSensorText: false,
+            activeSensors,
+            virtualFingers,
             playCombo,
             playScore,
+            playScoreMinus,
             nowIndex,
             skipClear: true,
             noteQuantity,
             playScoreRes,
+            isPlaying: isSimulatePreview,
         });
         previewCtx.filter = 'none';
     };
@@ -664,6 +721,7 @@ export async function openRecordVideoModal({
         previewCard,
         timeWrapper,
         videoSectionTitle,
+        renderModeField.wrapper,
         resField.wrapper,
         customResContainer,
         fpsField.wrapper,
@@ -700,9 +758,11 @@ export async function openRecordVideoModal({
                 previewCanvas.width = 0;
                 previewCanvas.height = 0;
             }
-            if (previewRenderer) {
-                previewRenderer.ctx = null;
-                previewRenderer.canvas = null;
+            for (const r of [previewRenderer, previewSimRenderer]) {
+                if (r) {
+                    r.ctx = null;
+                    r.canvas = null;
+                }
             }
         },
         buttons: [
@@ -769,6 +829,7 @@ export async function openRecordVideoModal({
                         sfxVolume: sfxVolValNum,
                         overallBrightness: overallBrightSlider.value / 100,
                         noteBrightness: noteBrightSlider.value / 100,
+                        renderMode: renderModeSelect.value || 'standard',
                         includeAudio: shouldIncludeBgm || shouldIncludeSfx,
                         includeBgm: shouldIncludeBgm,
                         includeSfx: shouldIncludeSfx,

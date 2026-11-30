@@ -140,9 +140,13 @@ input[type="button"],
 input[type="submit"],
 input[type="reset"],
 a,
-select {
+select,
+.splitter-toolbar-btn,
+.material-symbols-outlined {
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 body {

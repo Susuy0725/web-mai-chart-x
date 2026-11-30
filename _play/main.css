@@ -80,6 +80,7 @@
 html,
 body {
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
     overscroll-behavior: none;
     overscroll-behavior-x: none;
     overscroll-behavior-y: none;
@@ -95,9 +96,13 @@ input[type="button"],
 input[type="submit"],
 input[type="reset"],
 a,
-select {
+select,
+.splitter-toolbar-btn,
+.material-symbols-outlined {
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 body {
@@ -128,6 +133,9 @@ body {
     scrollbar-width: none;
     background: var(--main-color);
     box-shadow: 0 1px 4px #00000040;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     transition: transform 200ms ease, opacity 200ms ease;
 }
 
@@ -172,6 +180,9 @@ body {
     border-radius: 0 0 7px 7px;
     background: var(--main-color);
     box-shadow: var(--ui-shadow-floating);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     cursor: pointer;
 }
 
@@ -253,6 +264,7 @@ body {
     touch-action: none;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
     -webkit-user-select: none;
 }
 

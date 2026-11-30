@@ -52,6 +52,7 @@
     "file": "Project Data",
     "fileNew": "New Project",
     "fileProjectManager": "Project Manager",
+    "reloadProject": "Reload Current Project",
     "fileReadFolder": "Load Folder",
     "fileReadZip": "Load Zip File",
     "fileDownload": "Download",
@@ -313,6 +314,10 @@
     "placeholder": "Enter chart data here..."
   },
   "toast": {
+    "iosFullscreenFallback": "Switched to immersive view (iOS/iPadOS native fullscreen blocks rapid taps). To hide the browser bar, use Safari \"Share → Add to Home Screen\".",
+    "projectReloaded": "Reloaded current project",
+    "noProjectToReload": "No project available to reload",
+    "projectReloadFailed": "Failed to reload project",
     "playDefaultsRestored": "Play settings restored to their defaults.",
     "slideDebugOpened": "Slide judgement debugger opened.",
     "slideDebugClosed": "Slide judgement debugger closed.",
@@ -465,6 +470,7 @@
       "simplayTouchFirst": "Prefer inner touch for simulated input",
       "simplayUnlockHoldLock": "Unlock hold key lock on other difficulties",
       "simplayVirtualFinger": "Virtual fingers",
+      "simplayShowVirtualFinger": "Show virtual fingers",
       "simplayVirtualFingerRadius": "Virtual finger expansion radius",
       "simplayCheckMode": "Play Simulation Mode (detect slide tail collisions & awkward patterns)",
       "judgePolicy": "Judgment Policy",
@@ -964,6 +970,9 @@
     },
     "recordVideo": {
       "title": "Record Video",
+      "renderMode": "Render Mode",
+      "modeStandard": "Standard Preview (Auto)",
+      "modeSimulate": "Play Simulation",
       "renderTitle": "Render Video",
       "preparing": "Preparing...",
       "startRendering": "Starting frame-by-frame rendering: {count} frames",

@@ -1,6 +1,7 @@
 #playControls {
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
     position: absolute;
     width: 100%;
     height: var(--playControls-height);
@@ -233,6 +234,8 @@
     width: 56px;
     height: 32px;
     padding: 0 6px;
+    user-select: text;
+    -webkit-user-select: text;
     box-sizing: border-box;
     border: 1px solid var(--ui-border-strong, rgba(255, 255, 255, 0.14));
     border-radius: 5px;

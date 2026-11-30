@@ -7,7 +7,14 @@
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="description" content="Web mai Chart X 譜面播放器，支援流暢預覽與模擬遊玩 maimai 譜面。">
     <title>Web mai Chart X - Play</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="mai Chart Play">
+    <meta name="theme-color" content="#111111">
     <link rel="icon" type="image/x-icon" href="../favicon.ico">
+    <link rel="apple-touch-icon" href="../favicon.png">
+    <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="../Skin/Shared/outline.png" fetchpriority="high">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -57,6 +64,11 @@
                 data-i18n-title="menu.fileProjectManager" data-i18n-aria-label="menu.fileProjectManager" title="專案總管"
                 aria-label="專案總管">
                 <span class="material-symbols-outlined" translate="no">topic</span>
+            </button>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="reloadProject"
+                data-i18n-title="menu.reloadProject" data-i18n-aria-label="menu.reloadProject" title="重新載入目前專案"
+                aria-label="重新載入目前專案">
+                <span class="material-symbols-outlined" translate="no">refresh</span>
             </button>
             <label class="splitter-toolbar-btn play-difficulty" data-i18n-title="menu.changeDifficulty" title="難度">
                 <span class="material-symbols-outlined" translate="no" aria-hidden="true">layers</span>

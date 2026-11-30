@@ -13,6 +13,7 @@ import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
+import { SimplayVideoSession, createSimplayAudioRecorder } from './simplayRenderEngine.js';
 import { t as i18n } from '../i18n.js';
 
 async function resampleAudioBuffer(audioBuffer, targetSampleRate = 44100) {
@@ -216,9 +217,12 @@ export async function videoRender(audioManager, canvas, renderer, {
     overallBrightness = 1.0,
     movieBrightness = null,
     noteBrightness = 1.0,
+    renderMode = 'standard',
     settings: customSettings = null,
     draw = null,
 } = {}) {
+    const isSimulateMode = (renderMode === 'simulate');
+    const simDifficulty = Number(chartInfo?.difficulty ?? 5);
     const effectiveDraw = typeof draw === 'function'
         ? draw
         : (typeof window !== 'undefined' && typeof window.draw === 'function' ? window.draw : null);
@@ -322,7 +326,13 @@ export async function videoRender(audioManager, canvas, renderer, {
         exportRenderer = null;
         isUsingCustomRenderer = false;
         try {
-            exportRenderer = new SimaiRenderer(off, settings);
+            if (isSimulateMode) {
+                const { SimaiRenderer: PlaySimaiRenderer } = await import('../../_play/renderer.js');
+                exportRenderer = new PlaySimaiRenderer(off, settings, { useEditorAuxiliaryHud: true });
+                exportRenderer.isPlaying = false;
+            } else {
+                exportRenderer = new SimaiRenderer(off, settings);
+            }
             exportRenderer._isRenderingVideo = true;
             if (renderer?.images) exportRenderer.setImages(renderer.images);
             if (renderer?._tintCache) exportRenderer._tintCache = renderer._tintCache;
@@ -466,6 +476,24 @@ export async function videoRender(audioManager, canvas, renderer, {
 
         if (popup.isClosed) return;
 
+        const introFrameCount = Math.round(introDuration * fps);
+        const gameFrameCount = Math.max(1, Math.ceil((end - start) * fps));
+        const frameCount = introFrameCount + gameFrameCount;
+        const step = 1 / fps;
+
+        // 預先產生模擬遊玩的逐幀隨機時間偏移，確保音訊預混階段與視訊逐幀階段的判定完全一致
+        let simRandomOffsets = null;
+        if (isSimulateMode) {
+            simRandomOffsets = new Float64Array(gameFrameCount);
+            const forcePerfect = settings.simplayPerfect ?? true;
+            const maxOffset = Number(settings.randomOffset) || 0;
+            if (!forcePerfect && maxOffset > 0) {
+                for (let f = 0; f < gameFrameCount; f++) {
+                    simRandomOffsets[f] = (Math.random() - 0.5) * maxOffset * 2;
+                }
+            }
+        }
+
         let audioSource = null;
         let slicedAudio = null;
 
@@ -494,60 +522,89 @@ export async function videoRender(audioManager, canvas, renderer, {
             }
 
             if (includeSfx) {
-                const sfxEvents = [];
-                const longSoundEvents = [];
-                const sfxFrameSet = new Set();
+                let sfxEvents = [];
+                let longSoundEvents = [];
 
-                for (let ni = 0; ni < notes.length; ni++) {
-                    const note = notes[ni];
-                    const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
-                    const startT = note.time + musicDelay;
-                    const endT = note.time + skipT + musicDelay;
+                if (isSimulateMode) {
+                    const simAudioRecorder = createSimplayAudioRecorder(audioManager, musicDelay, { start, end });
+                    const audioSimSession = new SimplayVideoSession(notes, {
+                        playScoreRes,
+                        difficulty: simDifficulty,
+                        renderer: exportRenderer,
+                    });
+                    audioSimSession.reset((start - (musicDelay || 0)) - 0.1);
+                    for (let f = 0; f < gameFrameCount; f++) {
+                        const frameRealT = start + f * step;
+                        const frameGlobalT = frameRealT - (musicDelay || 0);
+                        simAudioRecorder.setCurrentRealTime(frameRealT);
+                        audioSimSession.step(frameGlobalT, step, {
+                            renderer: exportRenderer,
+                            settings,
+                            audioManager: simAudioRecorder,
+                            playing: true,
+                            spawnEffects: false,
+                            randomOffsetOverride: simRandomOffsets[f],
+                        });
+                    }
+                    exportRenderer?.clearHitEffects?.();
+                    exportRenderer?.clearJudgeEffects?.();
+                    const recorded = simAudioRecorder.finalize();
+                    sfxEvents = recorded.sfxEvents;
+                    longSoundEvents = recorded.longSoundEvents;
+                } else {
+                    const sfxFrameSet = new Set();
 
-                    if (startT >= start && startT <= end) {
-                        note._startEffectPlayed = false;
-                        const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0));
-                        if (!(note.type === "slide" && !note.firstSlide)) {
-                            for (const ev of evs) {
-                                // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
-                                const timeMs = Math.floor(ev.time * 1000);
-                                const dedupeKey = `${timeMs}_${ev.key}`;
-                                if (sfxFrameSet.has(dedupeKey)) continue;
-                                sfxFrameSet.add(dedupeKey);
+                    for (let ni = 0; ni < notes.length; ni++) {
+                        const note = notes[ni];
+                        const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
+                        const startT = note.time + musicDelay;
+                        const endT = note.time + skipT + musicDelay;
 
-                                sfxEvents.push({ key: ev.key, time: ev.time, isMono: ev.isMono, volume: ev.volume });
+                        if (startT >= start && startT <= end) {
+                            note._startEffectPlayed = false;
+                            const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0));
+                            if (!(note.type === "slide" && !note.firstSlide)) {
+                                for (const ev of evs) {
+                                    // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
+                                    const timeMs = Math.floor(ev.time * 1000);
+                                    const dedupeKey = `${timeMs}_${ev.key}`;
+                                    if (sfxFrameSet.has(dedupeKey)) continue;
+                                    sfxFrameSet.add(dedupeKey);
+
+                                    sfxEvents.push({ key: ev.key, time: ev.time, isMono: ev.isMono, volume: ev.volume, detune: ev.detune || 0 });
+                                }
+                                note._startEffectPlayed = true;
                             }
+                        }
+                        if (endT >= start && endT <= end) {
                             note._startEffectPlayed = true;
-                        }
-                    }
-                    if (endT >= start && endT <= end) {
-                        note._startEffectPlayed = true;
-                        const shouldPlayEndSound =
-                            (note.type === "slide" && note.lastSlide && note.isBreak) ||
-                            note.isHanabi ||
-                            (note.holdDuration !== undefined && note.type !== "tap" && settings.playHoldEnd !== false);
-                        if (shouldPlayEndSound) {
-                            const evsEnd = audioManager.getSfxEventsForNote(note, endT);
-                            for (const ev of evsEnd) {
-                                // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
-                                const timeMs = Math.floor(ev.time * 1000);
-                                const dedupeKey = `${timeMs}_${ev.key}`;
-                                if (sfxFrameSet.has(dedupeKey)) continue;
-                                sfxFrameSet.add(dedupeKey);
+                            const shouldPlayEndSound =
+                                (note.type === "slide" && note.lastSlide && note.isBreak) ||
+                                note.isHanabi ||
+                                (note.holdDuration !== undefined && note.type !== "tap" && settings.playHoldEnd !== false);
+                            if (shouldPlayEndSound) {
+                                const evsEnd = audioManager.getSfxEventsForNote(note, endT);
+                                for (const ev of evsEnd) {
+                                    // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
+                                    const timeMs = Math.floor(ev.time * 1000);
+                                    const dedupeKey = `${timeMs}_${ev.key}`;
+                                    if (sfxFrameSet.has(dedupeKey)) continue;
+                                    sfxFrameSet.add(dedupeKey);
 
-                                sfxEvents.push({ key: ev.key, time: ev.time, isMono: ev.isMono, volume: ev.volume });
+                                    sfxEvents.push({ key: ev.key, time: ev.time, isMono: ev.isMono, volume: ev.volume, detune: ev.detune || 0 });
+                                }
+                            }
+                            note._endEffectPlayed = true;
+                        }
+                        if (note.type === 'touch' && note.holdDuration > 0) {
+                            if (startT < end && endT > start) {
+                                longSoundEvents.push({ key: 'touchHold_riser', startSec: startT, endSec: endT });
                             }
                         }
-                        note._endEffectPlayed = true;
                     }
-                    if (note.type === 'touch' && note.holdDuration > 0) {
-                        if (startT < end && endT > start) {
-                            longSoundEvents.push({ key: 'touchHold_riser', startSec: startT, endSec: endT });
-                        }
-                    }
-                }
 
-                sfxEvents.sort((a, b) => a.time - b.time);
+                    sfxEvents.sort((a, b) => a.time - b.time);
+                }
 
                 // 內部核心混音工廠
                 const mixSfxInto = (baseBuf, events, longEvents, s, e) => {
@@ -630,15 +687,16 @@ export async function videoRender(audioManager, canvas, renderer, {
                         addLoopingBufferAt(lev.key, lev.startSec, lev.endSec);
                     }
 
-                    const addBufferAt = (sfxBuf, atSec, baseVol, isMono, cutoffSec) => {
+                    const addBufferAt = (sfxBuf, atSec, baseVol, isMono, cutoffSec, detune = 0) => {
                         if (!sfxBuf) return;
                         const finalVol = (baseVol ?? 1) * sfxVolume;
                         const dstRate = sr;
                         const srcRate = sfxBuf.sampleRate || sr;
                         const dstStart = Math.floor((atSec - s) * dstRate);
-                        const ratio = srcRate / dstRate;
+                        const pitchRatio = detune !== 0 ? Math.pow(2, detune / 1200) : 1.0;
+                        const ratio = (srcRate / dstRate) * pitchRatio;
 
-                        let maxDurationSec = sfxBuf.length / srcRate;
+                        let maxDurationSec = (sfxBuf.length / srcRate) / pitchRatio;
                         if (isMono && cutoffSec !== undefined) {
                             maxDurationSec = Math.min(maxDurationSec, cutoffSec - atSec);
                         }
@@ -692,7 +750,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                                 }
                             }
                         }
-                        addBufferAt(sfxBuf, ev.time, ev.volume, ev.isMono, cutoffSec);
+                        addBufferAt(sfxBuf, ev.time, ev.volume, ev.isMono, cutoffSec, ev.detune || 0);
                     }
 
                     let peak = 0;
@@ -875,12 +933,13 @@ export async function videoRender(audioManager, canvas, renderer, {
             canvasIterator = mediabunnyCanvasSink.canvases(start, end);
         }
 
-        const introFrameCount = Math.round(introDuration * fps);
-        const gameFrameCount = Math.max(1, Math.ceil((end - start) * fps));
-        const frameCount = introFrameCount + gameFrameCount;
-        const step = 1 / fps;
-
-        const simaiLogicControler = new SimaiLogicControler();
+        const simaiLogicControler = isSimulateMode ? null : new SimaiLogicControler();
+        const visualSimSession = isSimulateMode
+            ? new SimplayVideoSession(notes, { playScoreRes, difficulty: simDifficulty, renderer: exportRenderer })
+            : null;
+        if (visualSimSession) {
+            visualSimSession.reset((start - (musicDelay || 0)) - 0.1, { renderer: exportRenderer });
+        }
         let nowIndexLocal = 0;
         const startTime = performance.now();
         let lastUiUpdateTime = startTime;
@@ -898,33 +957,62 @@ export async function videoRender(audioManager, canvas, renderer, {
 
             const isIntroFrame = includeIntro && (i < introFrameCount);
             const gameFrameIdx = i - introFrameCount;
-            const t = start + (isIntroFrame ? gameFrameIdx : i - introFrameCount) * step;
+            const t = start + gameFrameIdx * step;
             const globalT = t - (musicDelay || 0);
 
-            const {
-                buckets,
-                playCombo: playComboLocal,
-                playScore: playScoreLocal,
-                noteQuantity,
-                nowIndex: updatedNowIndex
-            } = simaiLogicControler.get({
-                renderer: exportRenderer,
-                globalTime: globalT,
-                realTime: t,
-                musicDelay,
-                playing: false,
-                timeControlSliding: false,
-                readyBeat: false,
-                playedClock: [],
-                settings,
-                visualHeight: 0,
-                notes,
-                decodedTags: [],
-                playScoreRes,
-                nowIndex: nowIndexLocal,
-                skipAudioQueue: true,
-            });
-            nowIndexLocal = updatedNowIndex;
+            if (visualSimSession && gameFrameIdx === 0) {
+                visualSimSession.reset((start - (musicDelay || 0)) - 0.1, { renderer: exportRenderer });
+            }
+
+            let buckets;
+            let playComboLocal;
+            let playScoreLocal;
+            let playScoreMinusLocal;
+            let noteQuantity;
+            let activeSensorsLocal = null;
+            let virtualFingersLocal = null;
+
+            if (isSimulateMode && visualSimSession) {
+                const simFrame = visualSimSession.step(globalT, step, {
+                    renderer: exportRenderer,
+                    settings,
+                    audioManager: null,
+                    playing: !isIntroFrame,
+                    spawnEffects: !isIntroFrame,
+                    randomOffsetOverride: (!isIntroFrame && simRandomOffsets) ? simRandomOffsets[gameFrameIdx] : 0,
+                });
+                buckets = simFrame.buckets;
+                playComboLocal = simFrame.playCombo;
+                playScoreLocal = simFrame.playScore;
+                playScoreMinusLocal = simFrame.playScoreMinus;
+                noteQuantity = simFrame.noteQuantity;
+                nowIndexLocal = simFrame.nowIndex;
+                activeSensorsLocal = simFrame.activeSensors;
+                virtualFingersLocal = simFrame.virtualFingers;
+            } else {
+                const logicRes = simaiLogicControler.get({
+                    renderer: exportRenderer,
+                    globalTime: globalT,
+                    realTime: t,
+                    musicDelay,
+                    playing: false,
+                    timeControlSliding: false,
+                    readyBeat: false,
+                    playedClock: [],
+                    settings,
+                    visualHeight: 0,
+                    notes,
+                    decodedTags: [],
+                    playScoreRes,
+                    nowIndex: nowIndexLocal,
+                    skipAudioQueue: true,
+                });
+                buckets = logicRes.buckets;
+                playComboLocal = logicRes.playCombo;
+                playScoreLocal = logicRes.playScore;
+                noteQuantity = logicRes.noteQuantity;
+                nowIndexLocal = logicRes.nowIndex;
+            }
 
             try {
                 offCtx.save();
@@ -1061,12 +1149,16 @@ export async function videoRender(audioManager, canvas, renderer, {
                 dt: step,
                 showSensor: settings.showSensor,
                 showSensorText: false,
+                activeSensors: activeSensorsLocal,
+                virtualFingers: virtualFingersLocal,
                 playCombo: playComboLocal,
                 playScore: playScoreLocal,
+                playScoreMinus: playScoreMinusLocal,
                 nowIndex: nowIndexLocal,
                 skipClear: true,
                 noteQuantity,
                 playScoreRes,
+                isPlaying: isSimulateMode ? !isIntroFrame : false,
             });
 
             offCtx.filter = 'none';

@@ -52,6 +52,7 @@
     "file": "项目资料",
     "fileNew": "新建",
     "fileProjectManager": "项目总管",
+    "reloadProject": "重新加载当前项目",
     "fileReadFolder": "读取文件夹",
     "fileReadZip": "读取压缩包",
     "fileDownload": "下载",
@@ -313,6 +314,10 @@
     "placeholder": "在此输入谱面数据..."
   },
   "toast": {
+    "iosFullscreenFallback": "已切换为沉浸满屏模式（iOS/iPadOS 原生全屏会触发系统误判弹窗）。如需隐藏地址栏，请通过 Safari“分享 → 添加到主屏幕”打开。",
+    "projectReloaded": "已重新加载当前项目",
+    "noProjectToReload": "找不到可重新加载的项目",
+    "projectReloadFailed": "重新加载项目失败",
     "playDefaultsRestored": "游玩设置已恢复为默认值。",
     "slideDebugOpened": "已打开滑轨判定调试面板。",
     "slideDebugClosed": "已关闭滑轨判定调试面板。",
@@ -465,6 +470,7 @@
       "simplayTouchFirst": "模拟输入内框优先",
       "simplayUnlockHoldLock": "解开其他难度按键锁",
       "simplayVirtualFinger": "虚拟手指",
+      "simplayShowVirtualFinger": "显示虚拟手指",
       "simplayVirtualFingerRadius": "虚拟手指扩张范围",
       "simplayCheckMode": "游玩模拟模式（检查 Slide 撞尾与配置）",
       "judgePolicy": "判定策略",
@@ -964,6 +970,9 @@
     },
     "recordVideo": {
       "title": "录制视频",
+      "renderMode": "渲染模式",
+      "modeStandard": "标准预览 (自动判定)",
+      "modeSimulate": "游玩模拟",
       "renderTitle": "渲染视频",
       "preparing": "准备中...",
       "startRendering": "开始逐帧渲染：{count} 帧",

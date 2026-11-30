@@ -533,7 +533,7 @@ export class SimaiRenderer extends BaseSimaiRenderer {
     /**
      * 繪製載入與譜面資訊卡動畫
      */
-    drawLoadingIntro({
+    /*drawLoadingIntro({
         t = 0,
         duration = 5,
         backgroundImage = null,
@@ -896,5 +896,5 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         }
 
         ctx.restore();
-    }
+    } */
 }

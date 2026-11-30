@@ -24,6 +24,10 @@ export const PLAY_SETTING_KEYS = [
     'rotateStars',
     'slideArrowHideBySensor',
     'showOutline',
+    'showTapHold',
+    'showTouch',
+    'showSlideTrack',
+    'showNoteArc',
     'slideIllegalRed',
     'canvasAspectRatio',
     'richHitEffect',
@@ -239,6 +243,18 @@ export function createPlaySettingsConfig({
                         if (settings) settings.showOutline = val;
                         updateOutlineUI?.();
                     },
+                }),
+                shared('showTapHold', {
+                    apply: (val) => setRendererSetting('showTapHold', val),
+                }),
+                shared('showTouch', {
+                    apply: (val) => setRendererSetting('showTouch', val),
+                }),
+                shared('showSlideTrack', {
+                    apply: (val) => setRendererSetting('showSlideTrack', val),
+                }),
+                shared('showNoteArc', {
+                    apply: (val) => setRendererSetting('showNoteArc', val),
                 }),
                 shared('slideIllegalRed', {
                     apply: (val) => setRendererSetting('slideIllegalRed', val),

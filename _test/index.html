@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Web mai Chart X 是一個開源、易用的 maimai 譜面線上編輯器，具有從譜面專案管理到輸出影片的完整功能。">
+    <title>Web mai Chart X - Renderer Debug</title>
+
+    <!-- Google Fonts & Material Symbols (Non-blocking) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap"
+        media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap">
+    </noscript>
+
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,add,arrow_back,arrow_drop_down,arrow_selector_tool,block,check_circle,chevron_right,close,close_small,cloud_done,cloud_download,cloud_off,cloud_sync,cloud_upload,computer,dangerous,delete,description,download,drag_indicator,edit,edit_square,error,extension,file_open,find_replace,folder_open,folder_zip,fullscreen,fullscreen_exit,graphic_eq,help,info,ink_eraser,input,keyboard,keyboard_arrow_down,keyboard_arrow_up,menu,my_location,open_in_new,pause,person_play,play_arrow,redo,remove,restart_alt,right_panel_close,right_panel_open,rotate_left,rotate_right,search,select_all,settings,skip_next,skip_previous,smart_toy,south_west,speed,splitscreen,stop,swap_horiz,swap_vert,sync,text_select_move_forward_character,undo,videocam,visibility,visibility_off,warning">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,add,arrow_back,arrow_drop_down,arrow_selector_tool,block,check_circle,chevron_right,close,close_small,cloud_done,cloud_download,cloud_off,cloud_sync,cloud_upload,computer,dangerous,delete,description,download,drag_indicator,edit,edit_square,error,extension,file_open,find_replace,folder_open,folder_zip,fullscreen,fullscreen_exit,graphic_eq,help,info,ink_eraser,input,keyboard,keyboard_arrow_down,keyboard_arrow_up,menu,my_location,open_in_new,pause,person_play,play_arrow,redo,remove,restart_alt,right_panel_close,right_panel_open,rotate_left,rotate_right,search,select_all,settings,skip_next,skip_previous,smart_toy,south_west,speed,splitscreen,stop,swap_horiz,swap_vert,sync,text_select_move_forward_character,undo,videocam,visibility,visibility_off,warning"
+        media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,add,arrow_back,arrow_drop_down,arrow_selector_tool,block,check_circle,chevron_right,close,close_small,cloud_done,cloud_download,cloud_off,cloud_sync,cloud_upload,computer,dangerous,delete,description,download,drag_indicator,edit,edit_square,error,extension,file_open,find_replace,folder_open,folder_zip,fullscreen,fullscreen_exit,graphic_eq,help,info,ink_eraser,input,keyboard,keyboard_arrow_down,keyboard_arrow_up,menu,my_location,open_in_new,pause,person_play,play_arrow,redo,remove,restart_alt,right_panel_close,right_panel_open,rotate_left,rotate_right,search,select_all,settings,skip_next,skip_previous,smart_toy,south_west,speed,splitscreen,stop,swap_horiz,swap_vert,sync,text_select_move_forward_character,undo,videocam,visibility,visibility_off,warning">
+    </noscript>
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="main.css">
+</head>
+
+<body>
+    <main id="app" role="main"
+        style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; overflow: hidden;">
+        <div id="canvasContainer">
+            <canvas id="main" data-i18n-aria-label="a11y.mainCanvas" aria-label="譜面主畫布"></canvas>
+            <div class="backgroundContainer">
+                <img src="" alt="背景圖片" onerror="this.style.display='none'" id="backgroundImage">
+                <video src="" alt="背景影片" onerror="this.style.display = 'none'" id="backgroundVideo" muted playsinline
+                    webkit-playsinline x5-playsinline disablePictureInPicture disableRemotePlayback></video>
+            </div>
+        </div>
+    </main>
+    <button id="dbgToggleBtn" type="button">隱藏面板</button>
+    <aside id="renderDebugPanel">
+        <div class="dbg-header">
+            <div class="dbg-title">
+                <span>Renderer Debug</span>
+                <span class="dbg-badge" id="dbgRendererBadge">PLAY</span>
+            </div>
+            <div class="dbg-row">
+                <select class="dbg-select" id="dbgRendererSelect" title="切換渲染器實例">
+                    <option value="play">PlaySimaiRenderer (_play/renderer.js)</option>
+                    <option value="editor">SimaiRenderer (Scripts/renderer.js)</option>
+                </select>
+                <button type="button" class="dbg-btn" id="dbgSnapshotBtn">截圖</button>
+            </div>
+        </div>
+        <div class="dbg-transport">
+            <div class="dbg-row">
+                <button type="button" class="dbg-btn is-primary" id="dbgPlayBtn">播放</button>
+                <button type="button" class="dbg-btn" id="dbgStepBackBtn">-1F</button>
+                <button type="button" class="dbg-btn" id="dbgStepFwdBtn">+1F</button>
+                <button type="button" class="dbg-btn" id="dbgResetTimeBtn">歸零</button>
+                <label class="dbg-check" style="margin-left:auto;gap:4px;">
+                    <input type="checkbox" id="dbgLoopCheck" checked>
+                    <span>循環</span>
+                </label>
+                <label class="dbg-check" style="gap:4px;" title="暫停時保持 isPlaying=true 以檢視 judgeEffects">
+                    <input type="checkbox" id="dbgForcePlayingCheck" checked>
+                    <span>強制特效存活</span>
+                </label>
+            </div>
+            <div class="dbg-range-row">
+                <div class="dbg-range-head">
+                    <span>時間軸 globalTime (s)</span>
+                    <b id="dbgTimeLabel">0.000s / 4.000s</b>
+                </div>
+                <div class="dbg-row" style="flex-wrap:nowrap;">
+                    <input type="range" id="dbgTimeSlider" min="-1" max="5" step="0.001" value="0" style="flex:1;">
+                    <input type="number" id="dbgTimeInput" class="dbg-input" step="0.01" value="0" style="width:70px;">
+                </div>
+            </div>
+            <div class="dbg-stats">
+                <div class="dbg-stat-box"><div class="dbg-stat-k">FPS / dt</div><div class="dbg-stat-v" id="dbgStatFps">0 / 0ms</div></div>
+                <div class="dbg-stat-box"><div class="dbg-stat-k">Buckets (T/S/Tc)</div><div class="dbg-stat-v" id="dbgStatBuckets">0/0/0</div></div>
+                <div class="dbg-stat-box"><div class="dbg-stat-k">FX (J/H/Hb)</div><div class="dbg-stat-v" id="dbgStatFx">0/0/0</div></div>
+            </div>
+        </div>
+        <div class="dbg-tabs">
+            <button type="button" class="dbg-tab is-active" data-dbg-tab="chart">譜面測試</button>
+            <button type="button" class="dbg-tab" data-dbg-tab="effects">判定與特效</button>
+            <button type="button" class="dbg-tab" data-dbg-tab="settings">渲染設定</button>
+        </div>
+        <div class="dbg-body" id="dbgBody"></div>
+    </aside>
+</body>
+<script type="module" src="main.js"></script>
+
+</html>

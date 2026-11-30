@@ -5887,7 +5887,7 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
         setEditorCss();
     }
     const redrawKeys = [
-        'showOutline', 'showBorder', 'showUI', 'showUIPosition',
+        'showOutline', 'showTapHold', 'showTouch', 'showSlideTrack', 'showNoteArc', 'showBorder', 'showUI', 'showUIPosition',
         'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
         'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayShowVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
         'sensorHighlight',

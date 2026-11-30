@@ -37,7 +37,7 @@ export function imgNotExists(image) {
     return (image.width || 0) <= 0 || (image.height || 0) <= 0;
 }
 
-const baseURL = (typeof window !== 'undefined' && window.location.pathname.includes('/_play/')) ? '../Skin/' : './Skin/';
+const baseURL = new URL('../Skin/', import.meta.url).href;
 
 // 核心渲染素材（首屏 Canvas 必備打擊元件，優先載入以大幅加速 LCP）
 const coreImageKeys = [

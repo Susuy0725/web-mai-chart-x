@@ -61,6 +61,10 @@ export const defaultSettings = {
     slideIllegalRed: false,
     slideArrowHideBySensor: true, // 滑星依感應器消失
     showOutline: true, // 顯示判定線
+    showTapHold: true, // 顯示 Tap / Hold
+    showTouch: true, // 顯示 Touch / TouchHold
+    showSlideTrack: true, // 顯示 Slide 軌道
+    showNoteArc: true, // 顯示音符引導線 (Arc)
     showCoverWhenPaused: false, // 暫停時顯示封面圖
     lowRes: false, // 低解析度模式
     majdataWsUrl: 'ws://127.0.0.1:8083/majdata',
@@ -242,6 +246,30 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.showOutline',
                 def: defaultSettings.showOutline ?? true,
+            },
+            {
+                id: 'showTapHold',
+                type: 'checkbox',
+                label: 'settings.items.showTapHold',
+                def: defaultSettings.showTapHold ?? true,
+            },
+            {
+                id: 'showTouch',
+                type: 'checkbox',
+                label: 'settings.items.showTouch',
+                def: defaultSettings.showTouch ?? true,
+            },
+            {
+                id: 'showSlideTrack',
+                type: 'checkbox',
+                label: 'settings.items.showSlideTrack',
+                def: defaultSettings.showSlideTrack ?? true,
+            },
+            {
+                id: 'showNoteArc',
+                type: 'checkbox',
+                label: 'settings.items.showNoteArc',
+                def: defaultSettings.showNoteArc ?? true,
             },
             { type: 'header', label: 'settings.sections.effectsAndJudge' },
             {
@@ -764,19 +792,29 @@ export const settingsConfig = [
         secret: true,
         items: [
             {
+                id: ' ',
+                type: 'button',
+                label: 'Warning!',
+                btnText: ' ',
+                tooltip: 'Changing these settings may lead to unexpected results.\nYou have been warned.',
+            },
+            {
                 id: 'noteBaseSize',
                 type: 'number',
-                label: 'settings.items.noteBaseSize',
+                label: 'Note Base Size',
                 min: 1, max: 100, step: 1, def: defaultSettings.noteBaseSize || 11
             },
             {
                 id: 'middleDistance',
                 type: 'number',
-                label: 'settings.items.middleDistance',
-                min: -1, max: 1, step: 0.01, def: defaultSettings.middleDistance || 0.25
+                label: 'Note Middle Distance',
+                step: 0.01, def: defaultSettings.middleDistance || 0.25
             },
-            { id: 'effectDecayTime', type: 'number', label: 'settings.items.effectDecayTime', step: 0.1, def: defaultSettings.effectDecayTime },
-            { id: 'hanabiEffectDecayTime', type: 'number', label: 'settings.items.hanabiEffectDecayTime', step: 0.1, def: defaultSettings.hanabiEffectDecayTime },
+            { id: 'effectDecayTime', type: 'number', label: 'Effect Decay Time', step: 0.1, def: defaultSettings.effectDecayTime },
+            { id: 'hanabiEffectDecayTime', type: 'number', label: 'Hanabi Effect Decay Time', step: 0.1, def: defaultSettings.hanabiEffectDecayTime },
+            { id: 'speed', type: 'number', label: 'settings.items.speed', step: 0.25, def: defaultSettings.speed },
+            { id: 'slideSpeed', type: 'number', label: 'settings.items.slideSpeed', step: 0.1, def: defaultSettings.slideSpeed },
+            { id: 'touchSpeed', type: 'number', label: 'settings.items.touchSpeed', step: 0.25, def: defaultSettings.touchSpeed },
         ]
     }
 ];

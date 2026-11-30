@@ -2618,8 +2618,10 @@ export class SimaiRenderer {
 
             const slideBucket = buckets.slide;
 
-            for (let i = 0; i < slideBucket.length; i++) this.drawSlideTrack(slideBucket[i]);
-            for (let i = 0; i < slideBucket.length; i++) this.drawSlideStar(slideBucket[i]);
+            if (this.settings.showSlideTrack !== false) {
+                for (let i = 0; i < slideBucket.length; i++) this.drawSlideTrack(slideBucket[i]);
+                for (let i = 0; i < slideBucket.length; i++) this.drawSlideStar(slideBucket[i]);
+            }
 
             // Slide 判定特效獨立通道：先蒐集已完成 Slide 的判定，再置於 Tap/Hold 與導引弧後方繪製（含暫停拖曳時間軸）
             this.prepareSlideJudgeEffects(slideBucket);
@@ -2628,10 +2630,14 @@ export class SimaiRenderer {
             if (buckets.tapnhold && buckets.tapnhold.length > 0) {
                 // 先獨立繪製 Arc 與 EachLine (在 Slide 之上、Tap/Hold 之下，且 EachLine 在所有 Arc 之上)，再繪製音符本體
                 this.drawTapAndHoldArcs(buckets.tapnhold);
-                this.drawTapAndHoldList(buckets.tapnhold, true);
+                if (this.settings.showTapHold !== false) {
+                    this.drawTapAndHoldList(buckets.tapnhold, true);
+                }
             }
             const touchBucket = buckets.touch;
-            for (let i = 0; i < touchBucket.length; i++) this.drawTouch(touchBucket[i]);
+            if (this.settings.showTouch !== false) {
+                for (let i = 0; i < touchBucket.length; i++) this.drawTouch(touchBucket[i]);
+            }
             runOverlay('afterNoteObjects');
 
             // 獨立分離的打擊特效層與一般音符判定特效層 (Hit Effects & Non-Slide Judge Pass)
@@ -2667,7 +2673,7 @@ export class SimaiRenderer {
             3: "#FFBA01",
             4: "#FE5963",
             5: "#A356E9",
-            6: "#DBA9FE",
+            6: "#D8D1D6",
             7: "#FF6EFC",
         }
         const levelColorsDark = {
@@ -2818,8 +2824,8 @@ export class SimaiRenderer {
         const lvPath = new Path2D();
         lvPath.arc(16, -0.5, 2, 0, Math.PI * 0.5);
         lvPath.arc(7.5, 3.5, 2, Math.PI * 1.5, Math.PI * 1, true);
-        lvPath.arc(3.5, 5.5, 2, 0, Math.PI * 0.5);
-        lvPath.lineTo(18, 7.5);
+        lvPath.arc(3.5, 5.5 - 0.2, 2, 0, Math.PI * 0.5);
+        lvPath.lineTo(18, 7.5 - 0.2);
         lvPath.closePath();
         const capsulePath = new Path2D();
         capsulePath.arc(-2.5, -33, 2, Math.PI * 1.5, Math.PI * 0.5);
@@ -2847,8 +2853,9 @@ export class SimaiRenderer {
             const levelColor = levelColors[diffVal] || levelColors[5];
             const levelColorDark = levelColorsDark[diffVal] || levelColorsDark[5];
             const rawLv = String(chartInfo.lv ?? '');
-            const lvText = rawLv.replaceAll('+', '');
-            const isPlus = rawLv.includes('+');
+            const lvText = rawLv.replace(/[+?]/g, '');
+            const havePlus = rawLv.includes('+');
+            const haveQue = rawLv.includes('?');
             const difficultyText = levels[diffVal] || levels[5];
             const isReMaster = diffVal === 6;
             const cardStroke = isReMaster ? '#8C699D' : levelColorDark;
@@ -2861,13 +2868,19 @@ export class SimaiRenderer {
             ctx.fillStyle = levelColor;
             ctx.fillRect(-20, -50, 40, 100);
 
-            ctx.strokeStyle = "rgba(255,255,255,0.3)";
-            ctx.beginPath();
+            ctx.strokeStyle = isReMaster ? '#CEA3EB' : "rgba(255,255,255,0.3)";
+            //ctx.strokeStyle = '#0f0';
             ctx.lineWidth = 1.6;
+            ctx.beginPath();
             ctx.arc(0, -12.5, 17, Math.PI * 0.25, Math.PI * 0.75, true);
+            ctx.closePath();
             ctx.stroke();
-            ctx.strokeStyle = "rgba(255,255,255,0.2)";
-            ctx.arc(0, -12.5, 16, Math.PI * 0.25, Math.PI * 0.75, true);
+
+            ctx.strokeStyle = isReMaster ? '#DAC6EC' : "rgba(255,255,255,0.15)";
+            //ctx.strokeStyle = 'red';
+            ctx.beginPath();
+            ctx.arc(0, -12.5, 15.35, Math.PI * 0.25, Math.PI * 0.75, true);
+            ctx.closePath();
             ctx.stroke();
 
             ctx.fillStyle = "black";
@@ -2941,7 +2954,7 @@ export class SimaiRenderer {
 
             ctx.fillStyle = "white";
             ctx.textBaseline = "alphabetic";
-            ctx.font = "1.9px title";
+            ctx.font = "normal 1.9px title";
             ctx.textAlign = "center";
             ctx.fillText(chartInfo.title ?? '', 0, 11);
             ctx.font = '1.8px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
@@ -2963,36 +2976,47 @@ export class SimaiRenderer {
                 }
                 ctx.scale(p * 0.3 + 1, p * 0.3 + 1);
             });
-            const accentStroke = isReMaster ? '#8C699D' : levelColorDark;
             ctx.lineWidth = 0.3;
             ctx.strokeStyle = isReMaster ? '#BB71E4' : levelColor;
             ctx.stroke(lvPath);
-            ctx.fillStyle = isReMaster ? 'rgba(255, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.5)';
+            const lvGr = ctx.createLinearGradient(0, 6.5, 0, 1.5);
+            lvGr.addColorStop(1, isReMaster ? "#dad4eb8a" : "rgba(255,255,255,0.8)");
+            lvGr.addColorStop(0, isReMaster ? "#CEB2E8" : "rgba(255,255,255,0.2)");
+            ctx.fillStyle = lvGr;
             ctx.fill(lvPath);
-
-            ctx.fillStyle = "white";
-            ctx.strokeStyle = isReMaster ? '#BB71E4' : levelColorDark;
-            ctx.shadowColor = "#000000a0";
-            ctx.shadowBlur = 4;
             ctx.textAlign = "center";
-            ctx.lineWidth = 0.75;
-            ctx.font = 'bold 3.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            outlineText(ctx, difficultyText, -6.4, 6);
+            ctx.lineJoin = 'round';
+            ctx.font = 'bold 3px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+            ctx.shadowColor = "#000c";
+            ctx.lineWidth = 1.1;
+            ctx.letterSpacing = "0.2px"
+            ctx.shadowBlur = 3;
+            ctx.strokeStyle = isReMaster ? 'white' : levelColor;
+            ctx.strokeText(difficultyText, -6.4, 6);
             ctx.shadowColor = "transparent";
             ctx.shadowBlur = 0;
-            ctx.strokeStyle = accentStroke;
+            ctx.fillStyle = isReMaster ? "#BB84D0" : "white";
+            ctx.strokeStyle = isReMaster ? '#BB84D0' : "white";
+            ctx.lineWidth = 0.2;
+            outlineText(ctx, difficultyText, -6.4, 6);
+
+            ctx.fillStyle = isReMaster ? "#6A289C" : "white";
+            ctx.strokeStyle = isReMaster ? "white" : levelColorDark;
+            ctx.letterSpacing = "0px"
+            ctx.strokeStyle = levelColorDark;
             ctx.textAlign = "left";
             ctx.lineWidth = 0.4;
             ctx.font = 'bold 2.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            outlineText(ctx, "LV", 6.4, 6);
+            outlineText(ctx, "LV", 6.6, 6.5);
             ctx.textAlign = "center";
-            ctx.font = 'bold 5.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            ctx.letterSpacing = "-0.5px"
+            ctx.font = 'bold 5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+            ctx.letterSpacing = "-0.2px"
             ctx.lineWidth = 0.5;
             outlineText(ctx, lvText, 12, 6.5);
             ctx.font = 'bold 3.6px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
             ctx.textAlign = "left";
-            outlineText(ctx, isPlus ? "+" : "", 13.8 + (lvText.length - 1), 3.5);
+            outlineText(ctx, havePlus ? "+" : "", 13.6 + (lvText.length - 1), 3.7);
+            outlineText(ctx, haveQue ? "?" : "", 14.8 + (lvText.length - 1), 6.5);
             //outlineText(ctx, chartInfo.lv, 9.5, 6.8);
             ctx.restore(); // 結束卡片內部裁切
 
@@ -4026,6 +4050,13 @@ export class SimaiRenderer {
     }
 
     drawTapAndHoldArcs(notes) {
+        const showNoteArc = this.settings?.showNoteArc !== false;
+        const showTapHold = this.settings?.showTapHold !== false;
+        if (!showNoteArc && !showTapHold) {
+            this._tapHoldRenderItemCount = 0;
+            this._eachLineItemCount = 0;
+            return;
+        }
         this._prepareTapAndHoldItems(notes);
         const count = this._tapHoldRenderItemCount || 0;
         const eachCount = this._eachLineItemCount || 0;
@@ -4043,36 +4074,40 @@ export class SimaiRenderer {
         }
 
         let lastAlpha = 1;
-        // Pass 1: 先繪製所有 Arc
-        for (let i = 0; i < count; i++) {
-            const item = items[i];
-            const arcimg = item.arcimg;
-            if (!arcimg) continue;
+        // Pass 1: 先繪製所有 Arc（依設定決定是否顯示引導線）
+        if (showNoteArc) {
+            for (let i = 0; i < count; i++) {
+                const item = items[i];
+                const arcimg = item.arcimg;
+                if (!arcimg) continue;
 
-            const currentScale = item.currentScale;
-            if (currentScale !== lastAlpha) {
-                ctx.globalAlpha = currentScale;
-                lastAlpha = currentScale;
+                const currentScale = item.currentScale;
+                if (currentScale !== lastAlpha) {
+                    ctx.globalAlpha = currentScale;
+                    lastAlpha = currentScale;
+                }
+                ctx.rotate(item.posInfo.rot);
+                this.drawImgAtcenter(arcimg, item.displayT * innerCirleBase * 2.25);
+                ctx.setTransform(a, b, c, d, e, f);
             }
-            ctx.rotate(item.posInfo.rot);
-            this.drawImgAtcenter(arcimg, item.displayT * innerCirleBase * 2.25);
-            ctx.setTransform(a, b, c, d, e, f);
         }
 
         // Pass 2: 再繪製所有 EachLine，確保全部 EachLine 位於所有 Arc 之上、Tap/Hold 之下
-        const eachItems = this._eachLineItems;
-        for (let i = 0; i < eachCount; i++) {
-            const eItem = eachItems[i];
-            const currentScale = eItem.currentScale;
-            if (currentScale !== lastAlpha) {
-                ctx.globalAlpha = currentScale;
-                lastAlpha = currentScale;
+        if (showTapHold) {
+            const eachItems = this._eachLineItems;
+            for (let i = 0; i < eachCount; i++) {
+                const eItem = eachItems[i];
+                const currentScale = eItem.currentScale;
+                if (currentScale !== lastAlpha) {
+                    ctx.globalAlpha = currentScale;
+                    lastAlpha = currentScale;
+                }
+                const rotAngle = (eItem.steps === 4) ? 0 : ((eItem.startPos - 1) * (Math.PI / 4));
+                if (rotAngle !== 0) ctx.rotate(rotAngle);
+                // EachLine1~4.png 為 980x980 紋理且圓環半徑約 479.5px，以 980/479.5 倍縮放對齊 innerCirleBase
+                this.drawImgAtcenter(eItem.img, eItem.displayT * innerCirleBase * (980 / 479.5));
+                ctx.setTransform(a, b, c, d, e, f);
             }
-            const rotAngle = (eItem.steps === 4) ? 0 : ((eItem.startPos - 1) * (Math.PI / 4));
-            if (rotAngle !== 0) ctx.rotate(rotAngle);
-            // EachLine1~4.png 為 980x980 紋理且圓環半徑約 479.5px，以 980/479.5 倍縮放對齊 innerCirleBase
-            this.drawImgAtcenter(eItem.img, eItem.displayT * innerCirleBase * (980 / 479.5));
-            ctx.setTransform(a, b, c, d, e, f);
         }
 
         if (lastAlpha !== 1) {
@@ -4081,7 +4116,7 @@ export class SimaiRenderer {
     }
 
     drawTapAndHoldList(notes, usePrepared = false) {
-        if (!notes || notes.length === 0) return;
+        if (!notes || notes.length === 0 || this.settings?.showTapHold === false) return;
 
         if (!usePrepared) {
             this.drawTapAndHoldArcs(notes);
@@ -4271,6 +4306,7 @@ export class SimaiRenderer {
     }
 
     drawTouch(s) {
+        if (this.settings?.showTouch === false) return;
         const { time: noteTime, pos, touchPos, isBreak, isDouble, isMine, holdDuration, hispeed } = s;
         const zoneKey = TOUCH_GROUP_TO_INDEX[touchPos] + (touchPos === 'C' ? 0 : pos - 1);
 
@@ -4373,6 +4409,7 @@ export class SimaiRenderer {
     }
 
     drawSlideTrack(s) {
+        if (this.settings?.showSlideTrack === false) return;
         const { time: noteTime, pos, slideEnd, slideDelay, slideDuration, path, hispeed } = s;
         const noteT = noteTime - this.globalTime;
 
@@ -7255,7 +7292,7 @@ export class SimaiPreviewRenderer {
         const ctx = this.ctx;
         const t = (noteTime - this.globalTime);
 
-        const size = this.settings.noteBaseSize * this.h * 0.01;
+        const size = this.noteBaseSize * this.h * 0.01;
         const y = (pos - 0.5) / 8 * this.h;
         const cx = this.hw + t * this.zoom;
         const r = size * 0.5;

@@ -34,8 +34,8 @@ export function openChartInfoModal(options = {}) {
         key.startsWith('lv_') ||
         key.startsWith('des_') ||
         key.startsWith('inote_') ||
-        key.startsWith('wmcx::type_') ||
-        key === 'wmcx::chart_prop_7'
+        key.startsWith('wmcx_type_') ||
+        key === 'wmcx_chart_prop_7'
     );
     const initialCustomKeys = Object.keys(tempData).filter(key => !isReservedMetaKey(key));
     const customEntries = initialCustomKeys.map(key => ({
@@ -267,15 +267,15 @@ export function openChartInfoModal(options = {}) {
 
             if (String(diff) === '7') {
                 const propField = createSettingTextField({
-                    value: tempData['wmcx::chart_prop_7'] ?? '',
+                    value: tempData['wmcx_chart_prop_7'] ?? '',
                     labelText: t('popup.chartInfo.utagePropLabel'),
-                    assign: 'wmcx::chart_prop_7',
+                    assign: 'wmcx_chart_prop_7',
                     data: tempData,
                     ref: inputRefs
                 });
                 infoText.appendChild(propField.wrapper);
             } else {
-                const typeKey = `wmcx::type_${diff}`;
+                const typeKey = `wmcx_type_${diff}`;
                 const currentTypeVal = normalizeChartTypeValue(tempData[typeKey]);
                 const typeSelect = createSettingDropdown(currentTypeVal, [
                     { value: '', label: t('popup.chartInfo.chartTypeDefault') },
@@ -415,9 +415,9 @@ export function openChartInfoModal(options = {}) {
                         }
                     });
 
-                    // 清理空白的 wmcx::type_* 與 wmcx::chart_prop_7 鍵值
+                    // 清理空白的 wmcx_type_* 與 wmcx_chart_prop_7 鍵值
                     Object.keys(curMaidata).forEach((key) => {
-                        if (key.startsWith('wmcx::type_') || key === 'wmcx::chart_prop_7') {
+                        if (key.startsWith('wmcx_type_') || key === 'wmcx_chart_prop_7') {
                             const trimmed = String(curMaidata[key] ?? '').trim();
                             if (trimmed === '') {
                                 delete curMaidata[key];

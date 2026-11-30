@@ -498,7 +498,7 @@ export async function openRecordVideoModal({
             if (isUtage) {
                 resolvedChartType = 'custom_text';
             } else {
-                const metaType = String(curMaidata[`wmcx::type_${nowDifficulty}`] || '').trim().toLowerCase();
+                const metaType = String(curMaidata[`wmcx_type_${nowDifficulty}`] || '').trim().toLowerCase();
                 if (metaType === 'dx') {
                     resolvedChartType = 'dx';
                 } else if (metaType === 'std' || metaType === 'standard') {
@@ -508,7 +508,7 @@ export async function openRecordVideoModal({
                 }
             }
         }
-        const utageProp = isUtage ? String(curMaidata['wmcx::chart_prop_7'] || '').trim() : '';
+        const utageProp = isUtage ? String(curMaidata['wmcx_chart_prop_7'] || '').trim() : '';
         const manualCustomText = introCustomTextInput.value.trim();
         return {
             title: curMaidata.title ?? '',

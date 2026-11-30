@@ -871,7 +871,15 @@ export async function openRecordVideoModal({
     };
 
     // 初始化預覽時間（啟用載入動畫時預設停在第 2 秒方便檢視卡片）
+    let isModalClosed = false;
     setPreviewCurrentTime(introSwitch.checked ? 2 : 0);
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+            if (!isModalClosed) {
+                requestPreviewUpdate();
+            }
+        }).catch(() => { });
+    }
 
     // ==========================================
     // 8. 組裝彈窗容器
@@ -911,6 +919,7 @@ export async function openRecordVideoModal({
         customContent: container,
         width: '440px',
         onClose: () => {
+            isModalClosed = true;
             stopPreviewPlay();
             if (previewUpdateRaf) cancelAnimationFrame(previewUpdateRaf);
             container.removeEventListener('pointerenter', onContainerEnter);

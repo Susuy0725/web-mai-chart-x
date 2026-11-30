@@ -2727,6 +2727,14 @@ export class SimaiRenderer {
         ctx.save();
         this.updateCanvasMetrics();
         this.resetBaseTransform();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.letterSpacing = '0px';
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.textBaseline = 'alphabetic';
         const { _hw: hw, _hh: hh, canvas: { width: w, height: h } } = this;
         const dur = (duration - t);
         const durInv = duration - dur;
@@ -2970,7 +2978,7 @@ export class SimaiRenderer {
             ctx.lineWidth = 0.75;
             ctx.font = 'bold 3.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
             outlineText(ctx, difficultyText, -6.4, 6);
-            ctx.shadowColor = "";
+            ctx.shadowColor = "transparent";
             ctx.shadowBlur = 0;
             ctx.strokeStyle = accentStroke;
             ctx.textAlign = "left";

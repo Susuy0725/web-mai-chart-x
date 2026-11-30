@@ -52,6 +52,7 @@
     "file": "プロジェクトデータ",
     "fileNew": "新規プロジェクト",
     "fileProjectManager": "プロジェクトマネージャー",
+    "reloadProject": "現在のプロジェクトを再読み込み",
     "fileReadFolder": "フォルダを読み込む",
     "fileReadZip": "ZIPファイルを読み込む",
     "fileDownload": "ダウンロード",
@@ -313,6 +314,10 @@
     "placeholder": "ここに譜面データを入力してください..."
   },
   "toast": {
+    "iosFullscreenFallback": "没入フルビューに切り替えました（iOS/iPadOSのネイティブ全画面は連打で警告が出ます）。URLバーを隠すにはSafariの「共有 → ホーム画面に追加」をご利用ください。",
+    "projectReloaded": "現在のプロジェクトを再読み込みしました",
+    "noProjectToReload": "再読み込みできるプロジェクトが見つかりません",
+    "projectReloadFailed": "プロジェクトの再読み込みに失敗しました",
     "playDefaultsRestored": "プレイ設定を初期値に戻しました。",
     "slideDebugOpened": "スライド判定のデバッグパネルを開きました。",
     "slideDebugClosed": "スライド判定のデバッグパネルを閉じました。",
@@ -465,6 +470,7 @@
       "simplayTouchFirst": "模擬入力で内パネルを優先する",
       "simplayUnlockHoldLock": "他難易度でもホールドのボタンロックを解除",
       "simplayVirtualFinger": "仮想指",
+      "simplayShowVirtualFinger": "仮想指を表示",
       "simplayVirtualFingerRadius": "仮想指の拡張範囲",
       "simplayCheckMode": "プレイ模擬モード（スライド終点衝突・配置確認）",
       "judgePolicy": "判定ポリシー",
@@ -971,6 +977,9 @@
     },
     "recordVideo": {
       "title": "動画を録画",
+      "renderMode": "レンダリングモード",
+      "modeStandard": "標準プレビュー (自動判定)",
+      "modeSimulate": "プレイ模擬",
       "renderTitle": "動画レンダリング",
       "preparing": "準備中...",
       "startRendering": "フレームレンダリングを開始：{count} フレーム",

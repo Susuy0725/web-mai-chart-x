@@ -2012,7 +2012,7 @@ export function evaluatePlayFrameScoreAndBuckets({
                     note._headMiss = true;
                     note._headJudge = { grade: 'MISS', subGrade: '', scoreMultiplier: 0, breakMultiplier: 0 };
                 }
-                if (holdEndT > 0 && !note.holdFinish) {
+                if (holdEndT >= 0 && !note.holdFinish) {
                     _comboEvents.push({ time: note.time + lateJudgeWindow, isHit: false });
                     if (note.time + lateJudgeWindow < minUnsettledTime) minUnsettledTime = note.time + lateJudgeWindow;
                     return true;
@@ -2025,7 +2025,7 @@ export function evaluatePlayFrameScoreAndBuckets({
                     activeScoreState.pendingComboEvents.push({ time: note.time + holdDuration, isHit: false });
                 }
                 return false;
-            } else if (holdEndT > 0 && !note.holdFinish) {
+            } else if (holdEndT >= 0 && !note.holdFinish) {
                 if (note.time + holdDuration < minUnsettledTime) minUnsettledTime = note.time + holdDuration;
                 return true;
             }

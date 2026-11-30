@@ -5889,7 +5889,7 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     const redrawKeys = [
         'showOutline', 'showBorder', 'showUI', 'showUIPosition',
         'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
-        'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
+        'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayShowVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
         'sensorHighlight',
         'richHitEffect', 'drawHanabiEffect', 'richHanabi',
         'previewAudioVisualMode', 'previewWaveformColor',

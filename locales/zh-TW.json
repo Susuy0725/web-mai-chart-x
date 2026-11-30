@@ -52,6 +52,7 @@
     "file": "專案資料",
     "fileNew": "新建",
     "fileProjectManager": "專案總管",
+    "reloadProject": "重新載入目前專案",
     "fileReadFolder": "讀取資料夾",
     "fileReadZip": "讀取壓縮檔",
     "fileDownload": "下載",
@@ -313,6 +314,10 @@
     "placeholder": "在此輸入譜面資料..."
   },
   "toast": {
+    "iosFullscreenFallback": "已切換為沉浸滿版模式（iOS/iPadOS 原生全螢幕會觸發系統誤判彈窗）。如需隱藏網址列，請由 Safari「分享 → 加入主畫面」開啟。",
+    "projectReloaded": "已重新載入目前專案",
+    "noProjectToReload": "找不到可重新載入的專案",
+    "projectReloadFailed": "重新載入專案失敗",
     "playDefaultsRestored": "遊玩設定已還原為預設值。",
     "slideDebugOpened": "已開啟滑軌判定除錯面板。",
     "slideDebugClosed": "已關閉滑軌判定除錯面板。",
@@ -465,6 +470,7 @@
       "simplayTouchFirst": "模擬輸入內框優先",
       "simplayUnlockHoldLock": "解開其他難度按鍵鎖",
       "simplayVirtualFinger": "虛擬手指",
+      "simplayShowVirtualFinger": "顯示虛擬手指",
       "simplayVirtualFingerRadius": "虛擬手指擴張範圍",
       "simplayCheckMode": "遊玩模擬模式（檢查 Slide 撞尾與配置）",
       "judgePolicy": "判定策略",
@@ -971,6 +977,9 @@
     },
     "recordVideo": {
       "title": "錄製影片",
+      "renderMode": "渲染模式",
+      "modeStandard": "標準預覽 (自動判定)",
+      "modeSimulate": "遊玩模擬",
       "renderTitle": "渲染影片",
       "preparing": "準備中...",
       "startRendering": "開始逐幀渲染：{count} 幀",

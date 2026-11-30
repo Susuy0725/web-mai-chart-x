@@ -41,6 +41,11 @@ const IS_IOS_OR_SAFARI = typeof navigator !== 'undefined' && (
     (/^((?!chrome|android).)*safari/i.test(navigator.userAgent || ''))
 );
 
+export function isFlippedSlideJustKey(imgKey) {
+    if (!imgKey || typeof imgKey !== 'string') return false;
+    return /(?:^|_)(?:str|curv)_l(?:_|$)|(?:^|_)wifi_d(?:_|$)/.test(imgKey);
+}
+
 const charWidthCache = {};
 // 順時針色序對齊實機（vid_frame）：藍 → 萊姆綠 → 金黃 → 橘 → 洋紅
 const RICH_HANABI_COLOR_MAP = ['#0086d6', '#9cb800', '#eab900', '#e64b00', '#d81b78'];
@@ -1048,7 +1053,12 @@ export class SimaiRenderer {
      * 繪製模擬遊玩虛擬手指及其擴張判定半徑
      */
     drawVirtualFingers(virtualFingers) {
-        if (!this.settings?.simplayVirtualFinger || !Array.isArray(virtualFingers) || virtualFingers.length === 0) return;
+        if (
+            !this.settings?.simplayVirtualFinger ||
+            this.settings?.simplayShowVirtualFinger === false ||
+            !Array.isArray(virtualFingers) ||
+            virtualFingers.length === 0
+        ) return;
         const { ctx, canvas } = this;
         const wPx = canvas?.width || 0;
         const hPx = canvas?.height || 0;
@@ -1414,7 +1424,15 @@ export class SimaiRenderer {
             if (noteRefPos[endPos - 1]) {
                 x = noteRefPos[endPos - 1].x;
                 y = noteRefPos[endPos - 1].y;
-                rot = note.endTangent ?? (note.path?.endTangent ?? 0);
+                const rawEndTangent = typeof note.endTangent === 'function'
+                    ? note.endTangent.call(note.path)
+                    : note.endTangent;
+                const pathEndTangent = typeof note.path?.endTangent === 'function'
+                    ? note.path.endTangent()
+                    : note.path?.endTangent;
+                rot = Number.isFinite(rawEndTangent)
+                    ? rawEndTangent
+                    : (Number.isFinite(pathEndTangent) ? pathEndTangent : 0);
                 posKey = endPos;
             }
         } else if (note.type === 'touch') {
@@ -1668,28 +1686,7 @@ export class SimaiRenderer {
                 ctxSaved = true;
             }
 
-            const progress = elapsed / eff.duration;
-            const alpha = Math.max(0,
-                ((progress < 0.375 && isSlide) ?
-                    ((progress / 0.375)) :
-                    ((1 - progress) < 0.375 ?
-                        1 - (progress - 0.625) / 0.375 : 1.0)));
-            const distOffset = isSlide ? 0 : -8;
-            const angle = Math.atan2(eff.y, eff.x);
-            const curX = eff.x + (eff.x === 0 && eff.y === 0 ? 0 : Math.cos(angle) * distOffset);
-            const curY = eff.y + (eff.x === 0 && eff.y === 0 ? -distOffset : Math.sin(angle) * distOffset);
-            const rot = eff.rot;
-
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.translate(curX, curY);
-            ctx.rotate(rot);
-
-            // 擊中彈出縮放效果 (前 0.07 秒內從 1.25 縮至 1.0)
-            const popScale = (progress < 0.375 && !isSlide) ? (1.25 - 0.25 * (progress / 0.375)) : 1.0;
-            ctx.scale(popScale, popScale);
-
-            // 嘗試取得 Slide 專屬 JUST / MISS 圖片 (參照 MajdataPlay)
+            // 先解析圖片 Key，再決定位置偏移與旋轉角度（避免 Slide 專屬圖缺圖退回一般判定文字時被 endTangent 轉歪）
             const slideJustKey = this.getSlideJustImageKey(eff, images);
             let imgKey = null;
             let isBreakFlashing = false;
@@ -1707,6 +1704,30 @@ export class SimaiRenderer {
                 isBreakFlashing = resolved.isBreakFlashing;
             }
 
+            const progress = elapsed / eff.duration;
+            const alpha = Math.max(0,
+                ((progress < 0.375 && isSlide) ?
+                    ((progress / 0.375)) :
+                    ((1 - progress) < 0.375 ?
+                        1 - (progress - 0.625) / 0.375 : 1.0)));
+            const distOffset = isSlideJust ? 0 : -8;
+            const angle = Math.atan2(eff.y, eff.x);
+            const curX = eff.x + (eff.x === 0 && eff.y === 0 ? 0 : Math.cos(angle) * distOffset);
+            const curY = eff.y + (eff.x === 0 && eff.y === 0 ? -distOffset : Math.sin(angle) * distOffset);
+            const fallbackSlideRot = noteRefPos[(eff.endPos || 1) - 1]?.rot ?? 0;
+            const rot = (isSlide && !isSlideJust)
+                ? fallbackSlideRot
+                : (Number.isFinite(eff.rot) ? eff.rot : fallbackSlideRot);
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(curX, curY);
+            ctx.rotate(rot);
+
+            // 擊中彈出縮放效果 (前 0.07 秒內從 1.25 縮至 1.0)
+            const popScale = (progress < 0.375 && !isSlideJust) ? (1.25 - 0.25 * (progress / 0.375)) : 1.0;
+            ctx.scale(popScale, popScale);
+
             const img = (images && imgKey) ? images[imgKey] : null;
             const hasValidImg = img && !imgNotExists(img);
 
@@ -1720,7 +1741,7 @@ export class SimaiRenderer {
             }
 
             if (hasValidImg) {
-                if (isBreakFlashing && !isSlide) {
+                if (isBreakFlashing && !isSlideJust) {
                     // Break 文字/JUST 閃爍動畫：以 globalTime 驅動高頻閃爍 (約每 0.034 秒切換一次)
                     const normalImg = images ? images[this.settings.showCriticalPerfect !== false ? 'judge_text_normal' : 'judge_text_perfect'] : null;
                     const isFlash = Math.floor(elapsed / 0.03) % 3 === 0;
@@ -1734,13 +1755,14 @@ export class SimaiRenderer {
                     }
                     ctx.restore();
                 } else {
-                    const slideFlip = (imgKey && (imgKey.includes('_l') || imgKey.includes('_d')));
-                    const isCruvSlide = (imgKey && (imgKey.includes('curv')));
-                    const strSlideOffset = this.getSlideOffset(eff, slideFlip, isCruvSlide);
-                    const slideDrawX = isSlide ? (!slideFlip * -judgeWidth + (slideFlip - 0.5) * strSlideOffset.x) : -judgeWidth / 2;
-                    const slideDrawY = -judgeHeight / 2 + isSlide * ((isCruvSlide ? -2.7 : 2) + strSlideOffset.y);
+                    // 僅比對方向段落 (_l / _d)，避免 _late_ 誤觸 _l 導致右側或上側 LATE 圖片被翻轉 180°
+                    const slideFlip = isSlideJust && isFlippedSlideJustKey(imgKey);
+                    const isCruvSlide = isSlideJust && !!(imgKey && imgKey.includes('curv'));
+                    const strSlideOffset = isSlideJust ? this.getSlideOffset(eff, slideFlip, isCruvSlide) : { x: 0, y: 0 };
+                    const slideDrawX = isSlideJust ? (!slideFlip * -judgeWidth + (slideFlip - 0.5) * strSlideOffset.x) : -judgeWidth / 2;
+                    const slideDrawY = -judgeHeight / 2 + isSlideJust * ((isCruvSlide ? -2.7 : 2) + strSlideOffset.y);
                     ctx.save();
-                    ctx.rotate(isSlide ? Math.PI * (isWifiEff * 0.5 + slideFlip + isCruvSlide * (slideFlip ? 0.15 : -0.145)) : 0);
+                    ctx.rotate(isSlideJust ? Math.PI * (isWifiEff * 0.5 + slideFlip + isCruvSlide * (slideFlip ? 0.15 : -0.145)) : 0);
                     ctx.drawImage(img, slideDrawX, slideDrawY, judgeWidth, judgeHeight);
                     if (isSlideJust && typeof this.drawSlideJustBreakOverlay === 'function') {
                         this.drawSlideJustBreakOverlay(ctx, eff, img, slideDrawX, slideDrawY, judgeWidth, judgeHeight, elapsed);
@@ -3070,15 +3092,24 @@ export class SimaiRenderer {
         }
 
         const now = performance.now();
+        const needsInitialStats = this._frameCount > 0 && this._cachedAvgVal === '---';
+        if (dt === 0) {
+            this._cachedFpsVal = 'PAUSE';
+        } else if (this._cachedFpsVal === 'PAUSE' || this._cachedFpsVal === '---') {
+            this._cachedFpsVal = (1 / dt).toFixed(2);
+        }
+
         // 降低統計重算頻率：每 500ms 計算一次平均與百分位數，其餘幀沿用快取，省去每幀 300 元素陣列複製與排序的昂貴負擔
-        if (now - this._lastStatsCalcTime > 500 && this._frameCount > 0) {
+        if ((now - this._lastStatsCalcTime > 500 || needsInitialStats) && this._frameCount > 0) {
             this._lastStatsCalcTime = now;
             let sum = 0;
             for (let i = 0; i < this._frameCount; i++) {
                 sum += this._frameHistory[i];
             }
             this._cachedAvgVal = (sum / this._frameCount).toFixed(2);
-            this._cachedFpsVal = dt === 0 ? 'PAUSE' : (1 / dt).toFixed(2);
+            if (dt > 0) {
+                this._cachedFpsVal = (1 / dt).toFixed(2);
+            }
 
             // 原地複製到已有緩衝區進行排序，不產生記憶體垃圾
             this._samplesBuffer.set(this._frameHistory.subarray(0, this._frameCount));
@@ -3089,8 +3120,8 @@ export class SimaiRenderer {
             const idx01 = Math.floor(this._frameCount * 0.001);
             this._cachedLow1Val = activeSamples[idx1].toFixed(2);
             this._cachedLow01Val = activeSamples[idx01].toFixed(2);
-        } else if (dt === 0) {
-            this._cachedFpsVal = 'PAUSE';
+        } else if (dt > 0 && now - this._lastUiTextUpdateTime >= 100) {
+            this._cachedFpsVal = (1 / dt).toFixed(2);
         }
 
         const uiPos = this.settings.showUIPosition || 'top-left';
@@ -4382,7 +4413,9 @@ export class SimaiRenderer {
                 : 0;
             if (displaySlideProgress >= 1 || s.slideFinish) {
                 const p = s.path || generatePath(s.pos, s.slideEnd);
-                if (s.endTangent === undefined && p) s.endTangent = p.endTangent;
+                if (s.endTangent === undefined && p) {
+                    s.endTangent = typeof p.endTangent === 'function' ? p.endTangent() : p.endTangent;
+                }
                 if (s.lastSlide) this.queueJudgeEffect(s, null, s.time + s.slideDelay + s.slideDuration);
             }
         }

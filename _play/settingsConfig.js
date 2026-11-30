@@ -12,6 +12,7 @@ export const PLAY_SETTING_KEYS = [
     'simplayTouchFirst',
     'simplayUnlockHoldLock',
     'simplayVirtualFinger',
+    'simplayShowVirtualFinger',
     'simplayVirtualFingerRadius',
     'randomOffset',
     'adjustTiming',
@@ -357,6 +358,12 @@ export function createPlaySettingsConfig({
                 shared('simplayVirtualFinger', {
                     apply: (val) => {
                         if (settings) settings.simplayVirtualFinger = val;
+                        draw?.();
+                    },
+                }),
+                shared('simplayShowVirtualFinger', {
+                    apply: (val) => {
+                        if (settings) settings.simplayShowVirtualFinger = val;
                         draw?.();
                     },
                 }),

@@ -30,7 +30,8 @@ export const defaultSettings = {
     judgePolicy: 'permissive', // 判定策略：'permissive' (寬鬆 CP) | 'strict' (嚴格 1 幀基準)
     simplayPerfect: true, // 模擬輸入採用完美判定
     simplayTouchFirst: false, // 模擬輸入內框優先 (A1~A8)
-    simplayVirtualFinger: true, // 顯示與模擬虛擬手指
+    simplayVirtualFinger: true, // 啟用虛擬手指模擬
+    simplayShowVirtualFinger: true, // 顯示虛擬手指
     simplayVirtualFingerRadius: 3.6, // 虛擬手指擴張判定半徑
     simplayUnlockHoldLock: false, // 遊玩模擬時解除其他難度的 Hold 按鍵鎖
     randomOffset: 0, // 模擬輸入最大時間偏移（秒）
@@ -537,6 +538,13 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.simplayVirtualFinger',
                 def: defaultSettings.simplayVirtualFinger ?? true,
+            },
+            {
+                id: 'simplayShowVirtualFinger',
+                type: 'checkbox',
+                label: 'settings.items.simplayShowVirtualFinger',
+                visibleWhen: (s) => Boolean(s.simplayVirtualFinger),
+                def: defaultSettings.simplayShowVirtualFinger ?? true,
             },
             {
                 id: 'simplayVirtualFingerRadius',

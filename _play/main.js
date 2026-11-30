@@ -17,6 +17,11 @@ import { SimulatedPlayController } from './simplay.js';
 import { getSlideStepState, getSlideBranchPath } from './slidetables.js';
 import { toggleSlideDebug, isSlideDebugEnabled, renderSlideDebugOverlay, updateSlideDebugPanel, setSlideDebugToggleCallback } from './slideDebug.js';
 import {
+    shouldUseImmersiveFullscreenFallback,
+    isStandaloneDisplayMode,
+    isNativeFullscreenActive,
+} from './fullscreenHelper.js';
+import {
     FRAME_SEC,
     JUDGE_WINDOWS,
     upperBound,
@@ -138,6 +143,7 @@ let buckets = {
     touch: [],
 };
 let dt = 0;
+let lastFrameTimestamp = null;
 let playCombo = 0;
 let playScore = 0;
 let noteQuantity = {
@@ -279,6 +285,7 @@ const autoPlayBtn = getControlButton("autoPlay");
 const hideBtn = getControlButton("hide");
 const hideShowBtn = document.getElementById("showPlayControlsBtn");
 const projectBtn = getControlButton("openProject");
+const reloadProjectBtn = getControlButton("reloadProject");
 const difficultySelect = document.getElementById("playDifficulty");
 const settingsBtn = getControlButton("settings");
 const fullscreenBtn = getControlButton("fullscreen");
@@ -714,6 +721,37 @@ if (projectBtn) {
     });
 }
 
+if (reloadProjectBtn) {
+    let isReloadingProject = false;
+    reloadProjectBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (isReloadingProject) return;
+        isReloadingProject = true;
+        reloadProjectBtn.disabled = true;
+        try {
+            const list = await projectList();
+            let targetProjectId = currentProjectId || localStorage.getItem('simai_lastProjectId');
+            if (!targetProjectId || !list.some(p => p.id === targetProjectId)) {
+                targetProjectId = list[0]?.id || null;
+            }
+            if (!targetProjectId) {
+                simpleToast({ content: t('toast.noProjectToReload'), type: 'warning', timeout: 1800 });
+                return;
+            }
+            const proj = await loadProject(targetProjectId);
+            if (proj) {
+                simpleToast({ content: t('toast.projectReloaded'), type: 'success', timeout: 1500 });
+            }
+        } catch (err) {
+            console.error('重新載入專案失敗:', err);
+            simpleToast({ content: t('toast.projectReloadFailed'), type: 'error', timeout: 2200 });
+        } finally {
+            isReloadingProject = false;
+            reloadProjectBtn.disabled = false;
+        }
+    });
+}
+
 if (settingsBtn) {
     settingsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -722,30 +760,13 @@ if (settingsBtn) {
 }
 
 if (fullscreenBtn) {
-    fullscreenBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
-            const docEl = document.documentElement;
-            if (docEl.requestFullscreen) {
-                docEl.requestFullscreen().catch(err => console.warn('進入全螢幕失敗:', err));
-            } else if (docEl.webkitRequestFullscreen) {
-                docEl.webkitRequestFullscreen();
-            } else if (docEl.msRequestFullscreen) {
-                docEl.msRequestFullscreen();
-            }
-        } else {
-            if (document.exitFullscreen) {
-                document.exitFullscreen().catch(err => console.warn('退出全螢幕失敗:', err));
-            } else if (document.webkitExitFullscreen) {
-                document.webkitExitFullscreen();
-            } else if (document.msExitFullscreen) {
-                document.msExitFullscreen();
-            }
-        }
-    });
+    let isImmersiveFullscreen = false;
+    let hasShownIosFullscreenTip = false;
+    let prevToolbarCollapsedBeforeImmersive = false;
+    let prevControlsHiddenBeforeImmersive = false;
 
     const updateFullscreenIcon = () => {
-        const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        const isFullscreen = isNativeFullscreenActive(document) || isImmersiveFullscreen;
         const iconSpan = fullscreenBtn.querySelector('.material-symbols-outlined');
         if (iconSpan) {
             iconSpan.textContent = isFullscreen ? 'fullscreen_exit' : 'fullscreen';
@@ -759,9 +780,61 @@ if (fullscreenBtn) {
         setTimeout(resize, 100);
     };
 
+    const exitNativeFullscreenIfActive = () => {
+        if (!isNativeFullscreenActive(document)) return;
+        if (document.exitFullscreen) {
+            document.exitFullscreen().catch(err => console.warn('退出全螢幕失敗:', err));
+        } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+        } else if (document.msExitFullscreen) {
+            document.msExitFullscreen();
+        }
+    };
+
+    fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (shouldUseImmersiveFullscreenFallback(window, navigator)) {
+            exitNativeFullscreenIfActive();
+            isImmersiveFullscreen = !isImmersiveFullscreen;
+            if (isImmersiveFullscreen) {
+                prevToolbarCollapsedBeforeImmersive = Boolean(playToolbar?.inert);
+                prevControlsHiddenBeforeImmersive = Boolean(hidden);
+                if (!playToolbar?.inert) setToolbarCollapsed(true);
+                if (!hidden) toggleHide();
+                if (!hasShownIosFullscreenTip && !isStandaloneDisplayMode(window, navigator)) {
+                    hasShownIosFullscreenTip = true;
+                    simpleToast({
+                        content: t('toast.iosFullscreenFallback'),
+                        type: 'info',
+                        timeout: 5000,
+                    });
+                }
+            } else {
+                if (!prevControlsHiddenBeforeImmersive && hidden) toggleHide();
+                if (!prevToolbarCollapsedBeforeImmersive && playToolbar?.inert) setToolbarCollapsed(false);
+            }
+            updateFullscreenIcon();
+            return;
+        }
+
+        if (!isNativeFullscreenActive(document)) {
+            const docEl = document.documentElement;
+            if (docEl.requestFullscreen) {
+                docEl.requestFullscreen().catch(err => console.warn('進入全螢幕失敗:', err));
+            } else if (docEl.webkitRequestFullscreen) {
+                docEl.webkitRequestFullscreen();
+            } else if (docEl.msRequestFullscreen) {
+                docEl.msRequestFullscreen();
+            }
+        } else {
+            exitNativeFullscreenIfActive();
+        }
+    });
+
     document.addEventListener('fullscreenchange', updateFullscreenIcon);
     document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
     document.addEventListener('msfullscreenchange', updateFullscreenIcon);
+    onLanguageChange(updateFullscreenIcon);
 }
 
 difficultySelect.addEventListener('change', () => {
@@ -1270,6 +1343,14 @@ function update() {
     const now = performance.now();
 
     if (playing) {
+        if (lastFrameTimestamp === null) {
+            dt = 0;
+        } else {
+            const rawDt = (now - lastFrameTimestamp) / 1000;
+            // 避免切換分頁或長時間暫停恢復時的極端間隔污染 Avg FPS 與 1% Low 統計
+            dt = (rawDt > 0 && rawDt <= 0.5) ? rawDt : 0;
+        }
+        lastFrameTimestamp = now;
         const speed = settings.playbackSpeed || 1;
         let timeUpdatedByBgm = false;
 
@@ -1310,6 +1391,8 @@ function update() {
             }
         }
     } else {
+        dt = 0;
+        lastFrameTimestamp = null;
         realTime = pausedTime;
         globalTime = realTime - musicDelay - getAdjustOffsetSec();
         playStartTimestamp = null;

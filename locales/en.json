@@ -525,7 +525,7 @@
     },
     "itemTooltips": {
       "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
-      "simplayUnlockHoldLock": "ORIGINAL charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation."
+      "simplayUnlockHoldLock": "U•TA•GE charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation."
     },
     "previewAudioVisualOpts": {
       "waveform": "Waveform",
@@ -861,7 +861,14 @@
       "readOtherMetadata": "Read from other audio files",
       "levelLabel": "Level",
       "designerDiffLabel": "Difficulty chart design",
-      "customLabel": "Custom parameters"
+      "customLabel": "Custom parameters",
+      "chartTypeLabel": "Chart Type",
+      "chartTypeDefault": "Not Set",
+      "utagePropLabel": "U•TA•GE Attribute",
+      "customKeyPlaceholder": "Key",
+      "customValuePlaceholder": "Value",
+      "customAdd": "Add Parameter",
+      "customDelete": "Delete Parameter"
     },
     "projectManager": {
       "noProjectFiles": "No chart or media files were found in the selected files.",
@@ -990,6 +997,13 @@
       "includeAudio": "Include Audio",
       "includeSfx": "Include SFX",
       "includeIntro": "Chart Loading Intro",
+      "introCardStyle": "Intro Card Style",
+      "introCardStyleAuto": "Follow Chart Setting",
+      "introCardStyleCustomText": "Custom Text",
+      "introCardStyleNone": "None",
+      "introCustomText": "Custom Badge Text",
+      "introSection": "Intro Card Settings",
+      "hideDesigner": "Hide Designer",
       "includeAllPerfect": "Show ALL PERFECT at End",
       "videoSection": "Video Output",
       "audioSection": "Audio Settings",

@@ -203,6 +203,21 @@ export async function openRecordVideoModal({
     timeWrapper.append(timeLabel, sliderContainer);
 
     let isTimelineReady = false;
+    const INTRO_DURATION = 6;
+    let getIntroDuration = () => 0;
+    const getPreviewTotalDuration = () => {
+        const startVal = Number(startInput.value) || 0;
+        const endVal = Math.max(startVal, Number(endInput.value) || maxDuration);
+        return getIntroDuration() + (endVal - startVal);
+    };
+    const getBgVideoTargetTime = (previewTime = currentPreviewTime) => {
+        const startBound = Number(startInput.value) || 0;
+        const introDur = getIntroDuration();
+        const target = previewTime < introDur
+            ? startBound
+            : startBound + (previewTime - introDur);
+        return Math.max(0, target);
+    };
 
     // 更新雙向滑桿的視覺外觀與文字
     const updateDualSlider = () => {
@@ -219,15 +234,18 @@ export async function openRecordVideoModal({
         highlightTrack.style.width = `${widthPercent}%`;
         timeLabel.textContent = `${t('popup.recordVideo.recordRange', { start: startVal, end: endVal, dur: (endVal - startVal).toFixed(2) })}`;
 
-        timelineSlider.min = String(startVal);
-        timelineSlider.max = String(endVal);
+        const totalDur = getPreviewTotalDuration();
+        timelineSlider.min = '0';
+        timelineSlider.max = String(totalDur);
         if (isTimelineReady) {
-            if (currentPreviewTime < startVal || currentPreviewTime > endVal) {
+            if (currentPreviewTime < 0 || currentPreviewTime > totalDur) {
                 setPreviewCurrentTime(currentPreviewTime, true);
             } else {
                 timelineSlider.value = String(currentPreviewTime);
                 updateTimelineSliderFill();
-                previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(endVal)}`;
+                previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(totalDur)}`;
+                updateVideoTime(getBgVideoTargetTime(currentPreviewTime), false);
+                requestPreviewUpdate();
             }
         }
     };
@@ -377,6 +395,7 @@ export async function openRecordVideoModal({
     // 6. 區塊標題與畫面設定滑桿 (整體影片 / 音符)
     // ==========================================
     const videoSectionTitle = createSettingSectionTitle(t('popup.recordVideo.videoSection') || '影片輸出');
+    const introSectionTitle = createSettingSectionTitle(t('popup.recordVideo.introSection') || '開頭卡片設定');
     const brightSectionTitle = createSettingSectionTitle(t('popup.recordVideo.brightnessSection') || '畫面設定');
     const audioSectionTitle = createSettingSectionTitle(t('popup.recordVideo.audioSection') || '音訊設定');
 
@@ -420,38 +439,156 @@ export async function openRecordVideoModal({
 
     const introSwitch = createSettingSwitch(t('popup.recordVideo.includeIntro'), true);
 
+    const introCardStyleSelect = createSettingDropdown('auto', [
+        { value: 'auto', label: t('popup.recordVideo.introCardStyleAuto') },
+        { value: 'custom', label: 'Custom' },
+        { value: 'standard', label: 'Standard' },
+        { value: 'dx', label: 'DX' },
+        { value: 'custom_text', label: t('popup.recordVideo.introCardStyleCustomText') },
+        { value: 'none', label: t('popup.recordVideo.introCardStyleNone') },
+    ]);
+    const introCardStyleRow = createSettingRow(t('popup.recordVideo.introCardStyle'), introCardStyleSelect);
+
+    const introCustomTextInput = document.createElement('input');
+    introCustomTextInput.type = 'text';
+    introCustomTextInput.className = 'popup-setting-input popup-setting-input-text';
+    introCustomTextInput.value = '';
+    const introCustomTextRow = createSettingRow(t('popup.recordVideo.introCustomText'), introCustomTextInput);
+
+    const hideDesignerSwitch = createSettingSwitch(t('popup.recordVideo.hideDesigner'), false);
+
+    getIntroDuration = () => (introSwitch.checked ? INTRO_DURATION : 0);
+
+    const buildIntroChartInfo = () => {
+        const curMaidata = typeof getMaidata === 'function' ? (getMaidata() || {}) : (maidata || {});
+        const nowDifficulty = typeof getNowDifficulty === 'function' ? getNowDifficulty() : 5;
+        const isUtage = String(nowDifficulty) === '7';
+        const selectedCardStyle = introCardStyleSelect.value;
+        let resolvedChartType = selectedCardStyle;
+        if (selectedCardStyle === 'auto') {
+            if (isUtage) {
+                resolvedChartType = 'custom_text';
+            } else {
+                const metaType = String(curMaidata[`wmcx::type_${nowDifficulty}`] || '').trim().toLowerCase();
+                if (metaType === 'dx') {
+                    resolvedChartType = 'dx';
+                } else if (metaType === 'std' || metaType === 'standard') {
+                    resolvedChartType = 'standard';
+                } else {
+                    resolvedChartType = 'custom';
+                }
+            }
+        }
+        const utageProp = isUtage ? String(curMaidata['wmcx::chart_prop_7'] || '').trim() : '';
+        const manualCustomText = introCustomTextInput.value.trim();
+        return {
+            title: curMaidata.title ?? '',
+            artist: curMaidata.artist ?? '',
+            designer: curMaidata[`des_${nowDifficulty}`] || curMaidata.des || '',
+            des: curMaidata[`des_${nowDifficulty}`] || curMaidata.des || '',
+            difficulty: nowDifficulty,
+            diff: nowDifficulty,
+            lv: String(curMaidata[`lv_${nowDifficulty}`] || ''),
+            chartType: resolvedChartType,
+            customText: selectedCardStyle === 'custom_text'
+                ? (manualCustomText || utageProp || (isUtage ? '宴' : ''))
+                : (isUtage ? (utageProp || '宴') : manualCustomText),
+            utageProp,
+            hideDesigner: hideDesignerSwitch.checked,
+        };
+    };
+
+    const syncIntroControlsVisibility = () => {
+        const showIntroOpts = introSwitch.checked;
+        introCardStyleRow.style.display = showIntroOpts ? '' : 'none';
+        introCustomTextRow.style.display = (showIntroOpts && introCardStyleSelect.value === 'custom_text') ? '' : 'none';
+        hideDesignerSwitch.wrapper.style.display = showIntroOpts ? '' : 'none';
+    };
+
+    const previewIntroCardChange = () => {
+        if (!isTimelineReady || !introSwitch.checked) return;
+        if (currentPreviewTime >= INTRO_DURATION) {
+            setPreviewCurrentTime(2, true);
+        } else {
+            requestPreviewUpdate();
+        }
+    };
+
+    introSwitch.checkbox.addEventListener('change', () => {
+        syncIntroControlsVisibility();
+        if (!isTimelineReady) return;
+        updateDualSlider();
+        const nextTime = introSwitch.checked
+            ? Math.min(2, getPreviewTotalDuration())
+            : Math.max(0, currentPreviewTime - INTRO_DURATION);
+        setPreviewCurrentTime(nextTime, true);
+    });
+    introCardStyleSelect.addEventListener('change', () => {
+        syncIntroControlsVisibility();
+        previewIntroCardChange();
+    });
+    introCustomTextInput.addEventListener('input', previewIntroCardChange);
+    hideDesignerSwitch.checkbox.addEventListener('change', previewIntroCardChange);
+    syncIntroControlsVisibility();
+
     // ==========================================
     // 7. 預覽渲染排程與控制器邏輯
     // ==========================================
     let currentPreviewTime = 0;
     const setPreviewCurrentTime = (time, syncSlider = true) => {
-        const startBound = Number(startInput.value) || 0;
-        const endBound = Math.max(startBound, Number(endInput.value) || maxDuration);
-        currentPreviewTime = Math.max(startBound, Math.min(endBound, Number(time) || 0));
-        timelineSlider.min = String(startBound);
-        timelineSlider.max = String(endBound);
+        const totalDur = getPreviewTotalDuration();
+        currentPreviewTime = Math.max(0, Math.min(totalDur, Number(time) || 0));
+        timelineSlider.min = '0';
+        timelineSlider.max = String(totalDur);
         if (syncSlider) {
             timelineSlider.value = String(currentPreviewTime);
         }
         updateTimelineSliderFill();
-        previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(endBound)}`;
-        updateVideoTime(currentPreviewTime);
+        previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(totalDur)}`;
+        const bgTime = getBgVideoTargetTime(currentPreviewTime);
+        updateVideoTime(bgTime, isPreviewPlaying);
         requestPreviewUpdate();
     };
     isTimelineReady = true;
 
     let videoSeekTimer = null;
-    const updateVideoTime = (time) => {
+    const updateVideoTime = (time, playing = false) => {
         const curSettings = typeof getSettings === 'function' ? getSettings() : settings;
-        if (curSettings.enableVideo === false) {
+        if (curSettings.enableVideo === false || !editorBackgroundVideo || !editorBackgroundVideo.src || editorBackgroundVideo.readyState < 1) {
             clearTimeout(videoSeekTimer);
+            if (editorBackgroundVideo && !editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.pause(); } catch (_) { }
+            }
             return;
         }
-        if (editorBackgroundVideo && editorBackgroundVideo.src && editorBackgroundVideo.readyState >= 1) {
+        const maxVidT = Math.max(0, (editorBackgroundVideo.duration || 0) - 0.001);
+        const clampedTime = Math.max(0, Math.min(maxVidT, time));
+        const inIntro = getIntroDuration() > 0 && currentPreviewTime < getIntroDuration();
+
+        if (playing && !inIntro) {
+            clearTimeout(videoSeekTimer);
+            if (editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.currentTime = clampedTime; } catch (_) { }
+                editorBackgroundVideo.play?.().catch(() => { });
+            } else if (Math.abs(editorBackgroundVideo.currentTime - clampedTime) > 0.25) {
+                try { editorBackgroundVideo.currentTime = clampedTime; } catch (_) { }
+            }
+        } else if (playing && inIntro) {
+            clearTimeout(videoSeekTimer);
+            if (!editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.pause(); } catch (_) { }
+            }
+            if (Math.abs(editorBackgroundVideo.currentTime - clampedTime) > 0.05) {
+                try { editorBackgroundVideo.currentTime = clampedTime; } catch (_) { }
+            }
+        } else {
+            if (!editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.pause(); } catch (_) { }
+            }
             clearTimeout(videoSeekTimer);
             videoSeekTimer = setTimeout(() => {
                 try {
-                    editorBackgroundVideo.currentTime = Math.max(0, Math.min((editorBackgroundVideo.duration || 0) - 0.001, time));
+                    editorBackgroundVideo.currentTime = clampedTime;
                 } catch (e) { }
             }, 25);
         }
@@ -475,10 +612,9 @@ export async function openRecordVideoModal({
             lastPlayTimestamp = now;
 
             let nextTime = currentPreviewTime + delta;
-            const recordEnd = Number(endInput.value) || maxDuration;
-            if (nextTime >= recordEnd || nextTime >= maxDuration) {
-                const recordStart = Number(startInput.value) || 0;
-                nextTime = recordStart;
+            const totalDur = getPreviewTotalDuration();
+            if (nextTime >= totalDur) {
+                nextTime = 0;
             }
             setPreviewCurrentTime(nextTime, true);
             previewPlayRafId = requestAnimationFrame(playLoop);
@@ -488,6 +624,10 @@ export async function openRecordVideoModal({
 
     const stopPreviewPlay = () => {
         isPreviewPlaying = false;
+        clearTimeout(videoSeekTimer);
+        if (editorBackgroundVideo && !editorBackgroundVideo.paused) {
+            try { editorBackgroundVideo.pause(); } catch (_) { }
+        }
         playPauseBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">play_arrow</span>';
         playPauseBtn.title = t('popup.recordVideo.playPreview');
         if (previewPlayRafId) {
@@ -605,7 +745,11 @@ export async function openRecordVideoModal({
 
         previewCtx.restore();
 
-        const globalT = currentPreviewTime - (musicDelay || 0);
+        const startBound = Number(startInput.value) || 0;
+        const introDur = getIntroDuration();
+        const isIntroFrame = introDur > 0 && currentPreviewTime < introDur;
+        const gameTime = startBound + (currentPreviewTime - introDur);
+        const globalT = gameTime - (musicDelay || 0);
         const {
             buckets,
             playCombo,
@@ -615,7 +759,7 @@ export async function openRecordVideoModal({
         } = previewLogicControler.get({
             renderer: previewRenderer,
             globalTime: globalT,
-            realTime: currentPreviewTime,
+            realTime: gameTime,
             musicDelay,
             playing: false,
             timeControlSliding: true,
@@ -652,10 +796,25 @@ export async function openRecordVideoModal({
             playScoreRes,
         });
         previewCtx.filter = 'none';
+
+        if (isIntroFrame) {
+            try {
+                if (overallBrightness !== 1.0) {
+                    previewCtx.filter = `brightness(${overallBrightness})`;
+                }
+            } catch (e) { }
+            previewRenderer.drawLoadingIntro({
+                t: currentPreviewTime,
+                duration: introDur,
+                backgroundImage: editorBackgroundImage,
+                chartInfo: buildIntroChartInfo(),
+            });
+            previewCtx.filter = 'none';
+        }
     };
 
-    // 初始化預覽時間為開始時間並觸發繪製
-    setPreviewCurrentTime(Number(startInput.value) || 0);
+    // 初始化預覽時間（啟用載入動畫時預設停在第 2 秒方便檢視卡片）
+    setPreviewCurrentTime(introSwitch.checked ? 2 : 0);
 
     // ==========================================
     // 8. 組裝彈窗容器
@@ -671,8 +830,12 @@ export async function openRecordVideoModal({
         qualityField.wrapper,
         customBitrateContainer,
         speedField.wrapper,
-        brightSectionTitle,
+        introSectionTitle,
         introSwitch.wrapper,
+        introCardStyleRow,
+        introCustomTextRow,
+        hideDesignerSwitch.wrapper,
+        brightSectionTitle,
         overallBrightSlider.wrapper,
         noteBrightSlider.wrapper,
         audioSectionTitle,
@@ -779,15 +942,7 @@ export async function openRecordVideoModal({
                         editorBackgroundVideo,
                         notes,
                         playScoreRes,
-                        chartInfo: {
-                            title: maidata.title ?? '',
-                            artist: maidata.artist ?? '',
-                            designer: maidata[`des_${nowDifficulty}`] || maidata.des || '',
-                            des: maidata[`des_${nowDifficulty}`] || maidata.des || '',
-                            difficulty: nowDifficulty,
-                            diff: nowDifficulty,
-                            lv: String(maidata[`lv_${nowDifficulty}`] || ''),
-                        },
+                        chartInfo: buildIntroChartInfo(),
                         settings: curSettings,
                         draw,
                     });

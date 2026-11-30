@@ -525,7 +525,7 @@
     },
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
-      "simplayUnlockHoldLock": "ORIGINAL 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。"
+      "simplayUnlockHoldLock": "U•TA•GE 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",
@@ -861,7 +861,14 @@
       "readOtherMetadata": "從其他音訊檔案讀取",
       "levelLabel": "等級",
       "designerDiffLabel": "難度譜面設計",
-      "customLabel": "自訂參數"
+      "customLabel": "自訂參數",
+      "chartTypeLabel": "譜面類型",
+      "chartTypeDefault": "未設定",
+      "utagePropLabel": "宴譜面屬性",
+      "customKeyPlaceholder": "鍵名",
+      "customValuePlaceholder": "數值",
+      "customAdd": "新增自訂參數",
+      "customDelete": "刪除此參數"
     },
     "projectManager": {
       "noProjectFiles": "選取的檔案中沒有譜面或影音素材。",
@@ -990,6 +997,13 @@
       "includeAudio": "包含音訊",
       "includeSfx": "包含音效",
       "includeIntro": "譜面載入動畫",
+      "introCardStyle": "資訊卡片樣式",
+      "introCardStyleAuto": "跟隨譜面設定",
+      "introCardStyleCustomText": "自訂文字",
+      "introCardStyleNone": "不顯示",
+      "introCustomText": "自訂標籤文字",
+      "introSection": "開頭動畫設定",
+      "hideDesigner": "隱藏譜面設計師",
       "includeAllPerfect": "影片結尾顯示 ALL PERFECT",
       "videoSection": "影片輸出",
       "audioSection": "音訊設定",

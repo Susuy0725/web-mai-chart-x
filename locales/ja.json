@@ -525,7 +525,7 @@
     },
     "itemTooltips": {
       "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
-      "simplayUnlockHoldLock": "ORIGINAL 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイ模擬では他の難易度でも解除されます。"
+      "simplayUnlockHoldLock": "U•TA•GE 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイ模擬では他の難易度でも解除されます。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形グラフ",
@@ -861,7 +861,14 @@
       "readOtherMetadata": "他の音声ファイルから読み取る",
       "levelLabel": "レベル",
       "designerDiffLabel": "難易度ノーツデザインナ",
-      "customLabel": "カスタムパラメータ"
+      "customLabel": "カスタムパラメータ",
+      "chartTypeLabel": "譜面タイプ",
+      "chartTypeDefault": "未設定",
+      "utagePropLabel": "宴属性",
+      "customKeyPlaceholder": "キー",
+      "customValuePlaceholder": "値",
+      "customAdd": "パラメータを追加",
+      "customDelete": "このパラメータを削除"
     },
     "projectManager": {
       "noProjectFiles": "選択したファイルに譜面やメディア素材がありません。",
@@ -990,6 +997,13 @@
       "includeAudio": "オーディオを含める",
       "includeSfx": "効果音を含める",
       "includeIntro": "譜面ロードアニメーション",
+      "introCardStyle": "イントロカードスタイル",
+      "introCardStyleAuto": "譜面設定に従う",
+      "introCardStyleCustomText": "カスタムテキスト",
+      "introCardStyleNone": "非表示",
+      "introCustomText": "カスタムラベル文字",
+      "introSection": "イントロカード設定",
+      "hideDesigner": "ノーツデザイナーを隠す",
       "includeAllPerfect": "動画の最後にALL PERFECTを表示",
       "videoSection": "動画出力",
       "audioSection": "オーディオ設定",

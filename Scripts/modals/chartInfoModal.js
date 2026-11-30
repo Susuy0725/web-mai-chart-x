@@ -28,6 +28,20 @@ export function openChartInfoModal(options = {}) {
     const maidata = getMaidata();
     const tempData = { ...(maidata || {}) };
     const inputRefs = {};
+    const excludedKeys = new Set(["title", "artist", "des", "first", "difficulty", "custom"]);
+    const isReservedMetaKey = (key) => (
+        excludedKeys.has(key) ||
+        key.startsWith('lv_') ||
+        key.startsWith('des_') ||
+        key.startsWith('inote_') ||
+        key.startsWith('wmcx::type_') ||
+        key === 'wmcx::chart_prop_7'
+    );
+    const initialCustomKeys = Object.keys(tempData).filter(key => !isReservedMetaKey(key));
+    const customEntries = initialCustomKeys.map(key => ({
+        key,
+        value: String(tempData[key] ?? '')
+    }));
 
     /**
      * 核心邏輯：處理音訊 Metadata 並更新 tempData 與 UI
@@ -224,7 +238,7 @@ export function openChartInfoModal(options = {}) {
         // 難度選擇與等級
         const nowDifficulty = getNowDifficulty();
         const diffSelect = createSettingDropdown(nowDifficulty || '5', [
-            { value: '7', label: 'ORIGINAL' }, { value: '6', label: 'RE:MASTER' },
+            { value: '7', label: 'U•TA•GE' }, { value: '6', label: 'RE:MASTER' },
             { value: '5', label: 'MASTER' }, { value: '4', label: 'EXPERT' },
             { value: '3', label: 'ADVANCED' }, { value: '2', label: 'BASIC' }, { value: '1', label: 'EASY' }
         ], 'chart-info-dropdown difficulty-select');
@@ -239,11 +253,42 @@ export function openChartInfoModal(options = {}) {
 
         const infoText = document.createElement('div');
         infoText.className = 'popup-setting-subbody open chart-info-subbody';
+        const normalizeChartTypeValue = (raw) => {
+            const val = String(raw || '').trim().toLowerCase();
+            if (val === 'dx') return 'dx';
+            if (val === 'std' || val === 'standard') return 'std';
+            return '';
+        };
         const updateDiffFields = (diff) => {
             infoText.innerHTML = '';
             const lv = createSettingTextField({ value: tempData[`lv_${diff}`], labelText: t('popup.chartInfo.levelLabel'), assign: `lv_${diff}`, data: tempData, ref: inputRefs });
             const des = createSettingTextField({ value: tempData[`des_${diff}`], labelText: t('popup.chartInfo.designerDiffLabel'), assign: `des_${diff}`, data: tempData, ref: inputRefs });
             infoText.append(lv.wrapper, des.wrapper);
+
+            if (String(diff) === '7') {
+                const propField = createSettingTextField({
+                    value: tempData['wmcx::chart_prop_7'] ?? '',
+                    labelText: t('popup.chartInfo.utagePropLabel'),
+                    assign: 'wmcx::chart_prop_7',
+                    data: tempData,
+                    ref: inputRefs
+                });
+                infoText.appendChild(propField.wrapper);
+            } else {
+                const typeKey = `wmcx::type_${diff}`;
+                const currentTypeVal = normalizeChartTypeValue(tempData[typeKey]);
+                const typeSelect = createSettingDropdown(currentTypeVal, [
+                    { value: '', label: t('popup.chartInfo.chartTypeDefault') },
+                    { value: 'dx', label: 'DX' },
+                    { value: 'std', label: 'Standard' }
+                ], 'chart-info-dropdown');
+                typeSelect.addEventListener('change', (e) => {
+                    tempData[typeKey] = e.target.value;
+                });
+                inputRefs[typeKey] = typeSelect;
+                const typeRow = createSettingRow(t('popup.chartInfo.chartTypeLabel'), typeSelect);
+                infoText.appendChild(typeRow);
+            }
         };
 
         diffContainer.appendChild(dropdownRow);
@@ -253,11 +298,6 @@ export function openChartInfoModal(options = {}) {
         updateDiffFields(diffSelect.value);
 
         // 自訂指令
-        const excludedKeys = new Set(["title", "artist", "des", "first", "difficulty"]);
-        const insVal = Object.keys(tempData)
-            .filter(key => !excludedKeys.has(key) && !key.startsWith('lv_') && !key.startsWith('des_') && !key.startsWith('inote_'))
-            .map(key => `&${key} = ${tempData[key]}`)
-            .join("\n");
         const customDetails = document.createElement('details');
         customDetails.className = 'chart-info-custom-details';
         const customSummary = document.createElement('summary');
@@ -265,16 +305,74 @@ export function openChartInfoModal(options = {}) {
         customSummary.textContent = t('popup.chartInfo.customLabel');
         const customBody = document.createElement('div');
         customBody.className = 'chart-info-custom-body';
-        const customTextarea = document.createElement('textarea');
-        customTextarea.className = 'popup-setting-input chart-info-textarea';
-        customTextarea.rows = 3;
-        customTextarea.value = insVal;
-        customTextarea.setAttribute('aria-label', t('popup.chartInfo.customLabel'));
-        customTextarea.addEventListener('input', () => {
-            tempData.custom = customTextarea.value;
+
+        const customList = document.createElement('div');
+        customList.className = 'chart-info-custom-list';
+
+        const renderCustomRows = (focusLastKey = false) => {
+            customList.innerHTML = '';
+            let lastKeyInput = null;
+            customEntries.forEach((entry, idx) => {
+                const row = document.createElement('div');
+                row.className = 'chart-info-custom-row';
+
+                const keyInput = document.createElement('input');
+                keyInput.type = 'text';
+                keyInput.className = 'popup-setting-input popup-setting-input-text chart-info-custom-key';
+                keyInput.value = entry.key;
+                keyInput.placeholder = t('popup.chartInfo.customKeyPlaceholder');
+                keyInput.setAttribute('aria-label', t('popup.chartInfo.customKeyPlaceholder'));
+                keyInput.addEventListener('input', () => {
+                    entry.key = keyInput.value;
+                });
+
+                const eqSpan = document.createElement('span');
+                eqSpan.className = 'chart-info-custom-eq';
+                eqSpan.textContent = '=';
+                eqSpan.setAttribute('aria-hidden', 'true');
+
+                const valInput = document.createElement('input');
+                valInput.type = 'text';
+                valInput.className = 'popup-setting-input popup-setting-input-text chart-info-custom-val';
+                valInput.value = entry.value;
+                valInput.placeholder = t('popup.chartInfo.customValuePlaceholder');
+                valInput.setAttribute('aria-label', t('popup.chartInfo.customValuePlaceholder'));
+                valInput.addEventListener('input', () => {
+                    entry.value = valInput.value;
+                });
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'popup-setting-element chart-info-custom-del-btn';
+                delBtn.textContent = '×';
+                delBtn.title = t('popup.chartInfo.customDelete');
+                delBtn.setAttribute('aria-label', t('popup.chartInfo.customDelete'));
+                delBtn.addEventListener('click', () => {
+                    customEntries.splice(idx, 1);
+                    renderCustomRows(false);
+                });
+
+                row.append(keyInput, eqSpan, valInput, delBtn);
+                customList.appendChild(row);
+                lastKeyInput = keyInput;
+            });
+
+            if (focusLastKey && lastKeyInput) {
+                lastKeyInput.focus();
+            }
+        };
+
+        const addCustomBtn = document.createElement('button');
+        addCustomBtn.type = 'button';
+        addCustomBtn.className = 'popup-setting-element chart-info-custom-add-btn';
+        addCustomBtn.textContent = t('popup.chartInfo.customAdd');
+        addCustomBtn.addEventListener('click', () => {
+            customEntries.push({ key: '', value: '' });
+            renderCustomRows(true);
         });
-        inputRefs.custom = customTextarea;
-        customBody.appendChild(customTextarea);
+
+        renderCustomRows(false);
+        customBody.append(customList, addCustomBtn);
         customDetails.append(customSummary, customBody);
         diffContainer.appendChild(customDetails);
 
@@ -300,14 +398,34 @@ export function openChartInfoModal(options = {}) {
                     }
                     // 將 tempData 寫回 maidata
                     Object.assign(curMaidata, tempData);
+                    delete curMaidata.custom;
 
-                    // 處理自訂指令解析
-                    if (typeof tempData.custom === 'string') {
-                        tempData.custom.split(/\n/).forEach(line => {
-                            const match = line.trim().match(/^&?([^=]+)=(.*)$/);
-                            if (match) curMaidata[match[1].trim()] = match[2].trim();
-                        });
-                    }
+                    // 先清除開啟時原有的自訂鍵，再依目前列表寫入（支援刪除與更名）
+                    initialCustomKeys.forEach((oldKey) => {
+                        delete curMaidata[oldKey];
+                    });
+                    customEntries.forEach(({ key, value }) => {
+                        const cleanKey = String(key ?? '').trim().replace(/^&+/, '').trim();
+                        if (!cleanKey || isReservedMetaKey(cleanKey)) return;
+                        const cleanVal = String(value ?? '').trim();
+                        if (cleanVal === '') {
+                            delete curMaidata[cleanKey];
+                        } else {
+                            curMaidata[cleanKey] = cleanVal;
+                        }
+                    });
+
+                    // 清理空白的 wmcx::type_* 與 wmcx::chart_prop_7 鍵值
+                    Object.keys(curMaidata).forEach((key) => {
+                        if (key.startsWith('wmcx::type_') || key === 'wmcx::chart_prop_7') {
+                            const trimmed = String(curMaidata[key] ?? '').trim();
+                            if (trimmed === '') {
+                                delete curMaidata[key];
+                            } else {
+                                curMaidata[key] = trimmed;
+                            }
+                        }
+                    });
 
                     if (tempData.difficulty) {
                         setNowDifficulty(tempData.difficulty);

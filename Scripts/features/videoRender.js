@@ -992,7 +992,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                 }
 
                 if (!drawBGDone && exportVideo && exportVideoReady && (exportVideo.duration || exportVideo.videoWidth)) {
-                    const bgTarget = Math.max(0, Math.min((exportVideo.duration || 0) - 0.001, t));
+                    const bgTarget = Math.max(0, Math.min((exportVideo.duration || 0) - 0.001, isIntroFrame ? start : t));
                     await seekVideoTo(exportVideo, bgTarget);
                     const vw = exportVideo.videoWidth || exportVideo.width || boxW;
                     const vh = exportVideo.videoHeight || exportVideo.height || boxH;

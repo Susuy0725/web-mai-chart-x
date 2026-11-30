@@ -525,7 +525,7 @@
     },
     "itemTooltips": {
       "judgePolicy": "宽松：放宽大 P (Critical Perfect) 判定窗口，补偿低帧率或模拟采样误差。\n严格：采用街机 1 帧基准判定。",
-      "simplayUnlockHoldLock": "ORIGINAL 难度游玩时会默认解除 Hold 长按的同键锁定（如 1h[1:1],1）。\n开启此选项后，在游玩模拟中测试其他难度时也会一并解除。"
+      "simplayUnlockHoldLock": "U•TA•GE 难度游玩时会默认解除 Hold 长按的同键锁定（如 1h[1:1],1）。\n开启此选项后，在游玩模拟中测试其他难度时也会一并解除。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形图",
@@ -861,7 +861,14 @@
       "readOtherMetadata": "从其他音讯档案读取",
       "levelLabel": "等级",
       "designerDiffLabel": "难度谱面设计",
-      "customLabel": "自订参数"
+      "customLabel": "自订参数",
+      "chartTypeLabel": "谱面类型",
+      "chartTypeDefault": "未设置",
+      "utagePropLabel": "宴会场属性",
+      "customKeyPlaceholder": "键名",
+      "customValuePlaceholder": "数值",
+      "customAdd": "新增自定义参数",
+      "customDelete": "删除此参数"
     },
     "projectManager": {
       "noProjectFiles": "所选文件中没有谱面或影音素材。",
@@ -990,6 +997,13 @@
       "includeAudio": "包含音频",
       "includeSfx": "包含音效",
       "includeIntro": "谱面加载动画",
+      "introCardStyle": "开头卡片样式",
+      "introCardStyleAuto": "跟随谱面设置",
+      "introCardStyleCustomText": "自定义文字",
+      "introCardStyleNone": "不显示",
+      "introCustomText": "自定义标签文字",
+      "introSection": "开头卡片设置",
+      "hideDesigner": "隐藏谱师",
       "includeAllPerfect": "视频结尾显示 ALL PERFECT",
       "videoSection": "视频输出",
       "audioSection": "音频设置",

@@ -525,7 +525,7 @@
     },
     "itemTooltips": {
       "judgePolicy": "관대함: Critical Perfect 판정 범위를 넓혀 낮은 FPS나 시뮬레이션 프레임 오차를 보정합니다.\n엄격함: 아케이드 1프레임 기준 판정을 사용합니다.",
-      "simplayUnlockHoldLock": "ORIGINAL 난이도에서는 홀드 중 같은 버튼 잠금이 기본 해제됩니다(예: 1h[1:1],1).\n활성화하면 플레이 시뮬레이션에서 다른 난이도도 함께 해제됩니다."
+      "simplayUnlockHoldLock": "U•TA•GE 난이도에서는 홀드 중 같은 버튼 잠금이 기본 해제됩니다(예: 1h[1:1],1).\n활성화하면 플레이 시뮬레이션에서 다른 난이도도 함께 해제됩니다."
     },
     "previewAudioVisualOpts": {
       "waveform": "파형 그래프",
@@ -861,7 +861,14 @@
       "readOtherMetadata": "다른 오디오 파일에서 읽기",
       "levelLabel": "레벨",
       "designerDiffLabel": "난이도 차트 디자인",
-      "customLabel": "맞춤 매개변수"
+      "customLabel": "맞춤 매개변수",
+      "chartTypeLabel": "채보 유형",
+      "chartTypeDefault": "미설정",
+      "utagePropLabel": "연회 속성",
+      "customKeyPlaceholder": "키",
+      "customValuePlaceholder": "값",
+      "customAdd": "매개변수 추가",
+      "customDelete": "이 매개변수 삭제"
     },
     "projectManager": {
       "noProjectFiles": "선택한 파일에 채보나 미디어 파일이 없습니다.",
@@ -990,6 +997,13 @@
       "includeAudio": "오디오 포함",
       "includeSfx": "효과음 포함",
       "includeIntro": "채보 로딩 애니메이션",
+      "introCardStyle": "인트로 카드 스타일",
+      "introCardStyleAuto": "채보 설정 따름",
+      "introCardStyleCustomText": "사용자 지정 텍스트",
+      "introCardStyleNone": "표시 안 함",
+      "introCustomText": "사용자 지정 라벨 텍스트",
+      "introSection": "인트로 카드 설정",
+      "hideDesigner": "채보 제작자 숨기기",
       "includeAllPerfect": "영상 끝에 ALL PERFECT 표시",
       "videoSection": "영상 출력",
       "audioSection": "오디오 설정",

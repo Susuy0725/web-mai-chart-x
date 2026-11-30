@@ -187,7 +187,77 @@
 .chart-info-custom-body {
     display: flex;
     flex-direction: column;
+    gap: 8px;
     padding-top: 6px;
+}
+
+.chart-info-custom-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.chart-info-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.chart-info-diff-container .chart-info-custom-row .chart-info-custom-key {
+    flex: 1 1 38%;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    box-sizing: border-box;
+}
+
+.chart-info-diff-container .chart-info-custom-row .chart-info-custom-val {
+    flex: 1 1 52%;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    box-sizing: border-box;
+}
+
+.chart-info-custom-eq {
+    flex: 0 0 auto;
+    color: var(--popup-text-sub, #bbb);
+    font-size: 13px;
+    user-select: none;
+}
+
+.chart-info-custom-del-btn {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--popup-text-sub, #bbb);
+}
+
+.chart-info-custom-del-btn:hover {
+    color: #ff6b6b;
+    border-color: rgba(255, 107, 107, 0.55);
+}
+
+.chart-info-custom-del-btn:focus-visible,
+.chart-info-custom-add-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+}
+
+.chart-info-custom-add-btn {
+    width: 100%;
+    min-height: 30px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    text-align: center;
+    box-sizing: border-box;
 }
 
 .chart-info-textarea {
@@ -215,5 +285,9 @@
 
     .chart-info-img-wrapper {
         max-width: 200px;
+    }
+
+    .chart-info-custom-row {
+        flex-wrap: wrap;
     }
 }

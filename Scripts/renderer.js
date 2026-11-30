@@ -60,9 +60,11 @@ function getFastSprite(img) {
     if (!img || typeof HTMLImageElement === 'undefined' || !(img instanceof HTMLImageElement)) {
         return img;
     }
+    const src = img.currentSrc || img.src || '';
     const cached = _fastSpriteCache.get(img);
-    if (cached) return cached;
+    if (cached && cached.src === src) return cached.canvas;
     if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+        if (cached) _fastSpriteCache.delete(img);
         return img;
     }
     const w = img.naturalWidth;
@@ -80,7 +82,7 @@ function getFastSprite(img) {
         const ctx = canvas.getContext('2d');
         if (!ctx) return img;
         ctx.drawImage(img, 0, 0, w, h);
-        _fastSpriteCache.set(img, canvas);
+        _fastSpriteCache.set(img, { src, canvas });
         return canvas;
     } catch (_) {
         return img;
@@ -2475,6 +2477,9 @@ export class SimaiRenderer {
             nowIndex,
             isPlaying,
             playing,
+            auxPlayCombo,
+            auxPlayScore,
+            auxNoteQuantity,
         } = state;
 
         this.globalTime = globalTime;
@@ -2617,7 +2622,7 @@ export class SimaiRenderer {
 
             this.drawVirtualFingers(virtualFingers);
 
-            if (this.settings.renderSurroundingAuxiliaryText) this.drawAuxiliaryText(dt, globalTime, noteQuantity, playScoreRes, playCombo, playScore);
+            if (this.settings.renderSurroundingAuxiliaryText) this.drawAuxiliaryText(dt, globalTime, auxNoteQuantity ?? noteQuantity, playScoreRes, auxPlayCombo ?? playCombo, auxPlayScore ?? playScore);
             if (this.settings.showUI) this.drawUI(dt, globalTime);
             runOverlay('afterNotes');
         } finally {
@@ -2640,11 +2645,20 @@ export class SimaiRenderer {
             3: "#FFBA01",
             4: "#FE5963",
             5: "#A356E9",
-            6: "#E3E6E5",
+            6: "#DBA9FE",
             7: "#FF6EFC",
         }
+        const levelColorsDark = {
+            1: "#155279",
+            2: "#287314",
+            3: "#996F00",
+            4: "#98353B",
+            5: "#61338B",
+            6: "#E5E5E5",
+            7: "#994297",
+        }
         const levels = {
-            1: 'EAZY',
+            1: 'EASY',
             2: 'BASIC',
             3: 'ADVANCED',
             4: 'EXPERT',
@@ -2690,13 +2704,18 @@ export class SimaiRenderer {
         const ctx = this.ctx;
         ctx.save();
         this.updateCanvasMetrics();
+        this.resetBaseTransform();
         const { _hw: hw, _hh: hh, canvas: { width: w, height: h } } = this;
         const dur = (duration - t);
         const durInv = duration - dur;
 
         let img = null;
         if (backgroundImage) {
-            if (backgroundImage instanceof HTMLImageElement || backgroundImage instanceof HTMLCanvasElement || (window.ImageBitmap && backgroundImage instanceof ImageBitmap)) {
+            if (backgroundImage instanceof HTMLImageElement) {
+                if (backgroundImage.complete && backgroundImage.naturalWidth > 0) {
+                    img = backgroundImage;
+                }
+            } else if (backgroundImage instanceof HTMLCanvasElement || (window.ImageBitmap && backgroundImage instanceof ImageBitmap)) {
                 img = backgroundImage;
             } else if (backgroundImage instanceof Blob || backgroundImage instanceof File) {
                 if (!this._introBlobImgCache || this._introBlobImgCache._blob !== backgroundImage) {
@@ -2729,14 +2748,43 @@ export class SimaiRenderer {
             img = this.images['no_image'];
         }
 
+        const diffVal = Number(chartInfo.difficulty ?? chartInfo.diff ?? 5);
+        let rawChartType = String(chartInfo.chartType || 'custom').toLowerCase();
+        if (rawChartType === 'std') rawChartType = 'standard';
+        const validChartTypes = new Set(['custom', 'standard', 'dx', 'custom_text', 'none']);
+        const chartType = validChartTypes.has(rawChartType) ? rawChartType : 'custom';
+        const utagePropText = (diffVal === 7 && chartType !== 'none') ? String(chartInfo.utageProp || '').trim() : '';
+        const isNone = chartType === 'none';
+        const isCustomText = chartType === 'custom_text';
+        const isStandardTop = chartType === 'standard';
+        const isFlatTop = isNone || isCustomText;
+        const hideDesigner = Boolean(chartInfo.hideDesigner);
+        const cardBottomY = hideDesigner ? 18 : 25;
+
         const cardPath = new Path2D();
-        cardPath.arc(16, 25, 2, 0, Math.PI * 0.5);
-        cardPath.arc(-16, 25, 2, Math.PI * 0.5, Math.PI * 1);
-        cardPath.arc(-16, -33.5, 2, Math.PI * 1, Math.PI * 1.5)
-        cardPath.arc(-2, -33.5, 2, Math.PI * 1.5, Math.PI * 2);
-        cardPath.arc(2, -32, 2, Math.PI * 1, Math.PI * 0.5, true);
-        cardPath.arc(16, -28, 2, Math.PI * 1.5, Math.PI * 2);
-        cardPath.closePath();
+        if (isFlatTop) {
+            cardPath.arc(16, cardBottomY, 2, 0, Math.PI * 0.5);
+            cardPath.arc(-16, cardBottomY, 2, Math.PI * 0.5, Math.PI);
+            cardPath.arc(-16, -28, 2, Math.PI, Math.PI * 1.5);
+            cardPath.arc(16, -28, 2, Math.PI * 1.5, Math.PI * 2);
+            cardPath.closePath();
+        } else if (isStandardTop) {
+            cardPath.arc(16, cardBottomY, 2, 0, Math.PI * 0.5);
+            cardPath.arc(-16, cardBottomY, 2, Math.PI * 0.5, Math.PI);
+            cardPath.arc(-16, -28, 2, Math.PI, Math.PI * 1.5);
+            cardPath.arc(-2, -32, 2, Math.PI * 0.5, 0, true);
+            cardPath.arc(2, -33.5, 2, Math.PI, Math.PI * 1.5);
+            cardPath.arc(16, -33.5, 2, Math.PI * 1.5, Math.PI * 2);
+            cardPath.closePath();
+        } else {
+            cardPath.arc(16, cardBottomY, 2, 0, Math.PI * 0.5);
+            cardPath.arc(-16, cardBottomY, 2, Math.PI * 0.5, Math.PI * 1);
+            cardPath.arc(-16, -33.5, 2, Math.PI * 1, Math.PI * 1.5)
+            cardPath.arc(-2, -33.5, 2, Math.PI * 1.5, Math.PI * 2);
+            cardPath.arc(2, -32, 2, Math.PI * 1, Math.PI * 0.5, true);
+            cardPath.arc(16, -28, 2, Math.PI * 1.5, Math.PI * 2);
+            cardPath.closePath();
+        }
         const lvPath = new Path2D();
         lvPath.arc(16, -0.5, 2, 0, Math.PI * 0.5);
         lvPath.arc(7.5, 3.5, 2, Math.PI * 1.5, Math.PI * 1, true);
@@ -2765,16 +2813,20 @@ export class SimaiRenderer {
                 ctx.globalAlpha = 1 - p;
                 ctx.scale(p * 0.3 + 1, p * 0.3 + 1);
             });
-            const diffVal = chartInfo.difficulty ?? chartInfo.diff ?? 5;
-            const levelColor = levelColors[diffVal] || "#A356E9";
-            const levelColorDark = darkenHexColor(levelColor, 40);
+            if (hideDesigner) ctx.translate(0, 5);
+            const levelColor = levelColors[diffVal] || levelColors[5];
+            const levelColorDark = levelColorsDark[diffVal] || levelColorsDark[5];
             const rawLv = String(chartInfo.lv ?? '');
             const lvText = rawLv.replaceAll('+', '');
             const isPlus = rawLv.includes('+');
-            const difficultyText = levels[diffVal] || 'MASTER';
-            ctx.strokeStyle = levelColorDark;
+            const difficultyText = levels[diffVal] || levels[5];
+            const isReMaster = diffVal === 6;
+            const cardStroke = isReMaster ? '#8C699D' : levelColorDark;
+            ctx.strokeStyle = cardStroke;
             ctx.lineWidth = 0.25;
             ctx.stroke(cardPath);
+
+            ctx.save();
             ctx.clip(cardPath);
             ctx.fillStyle = levelColor;
             ctx.fillRect(-20, -50, 40, 100);
@@ -2794,24 +2846,84 @@ export class SimaiRenderer {
             ctx.fillRect(-20, 7.5, 40, 5);
             ctx.fillStyle = "#052E5B";
             ctx.fillRect(-20, 12.5, 40, 3.5);
-            ctx.fillStyle = "white";
+            ctx.fillStyle = hideDesigner ? (isReMaster ? levelColorsDark[6] : levelColor) : "white";
             ctx.fillRect(-20, 16, 40, 15);
-            ctx.fill(capsulePath);
 
+            if (isFlatTop) {
+                // 平整頂框不佔用卡片內部頂部標籤空間
+            } else if (isStandardTop) {
+                const stdCapsule = new Path2D();
+                stdCapsule.arc(15.5, -33, 2, Math.PI * 1.5, Math.PI * 0.5);
+                stdCapsule.arc(2.5, -33, 2, Math.PI * 0.5, Math.PI * 1.5);
+                stdCapsule.closePath();
+
+                const grad = ctx.createLinearGradient(0, -35, 0, -31);
+                grad.addColorStop(0, '#4ab9ff');
+                grad.addColorStop(1, '#269bf3');
+                ctx.fillStyle = grad;
+                ctx.fill(stdCapsule);
+
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 2.3px title, "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.letterSpacing = '0px';
+                ctx.fillText('スタンダード', 9, -32.9);
+                ctx.restore();
+            } else {
+                ctx.fillStyle = "white";
+                ctx.fill(capsulePath);
+                if (chartType === 'dx') {
+                    const dxChars = [
+                        { ch: 'で', color: '#FF4B4B' },
+                        { ch: 'ら', color: '#FF9E2C' },
+                        { ch: 'っ', color: '#FFE000' },
+                        { ch: 'く', color: '#8BC34A' },
+                        { ch: 'す', color: '#00B4EE' },
+                    ];
+                    ctx.save();
+                    ctx.font = 'bold 2.55px title, "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+                    ctx.textBaseline = 'middle';
+                    ctx.textAlign = 'left';
+                    ctx.letterSpacing = '0px';
+                    const totalW = dxChars.reduce((sum, item) => sum + ctx.measureText(item.ch).width, 0);
+                    let cursorX = -9 - totalW / 2;
+                    for (const item of dxChars) {
+                        ctx.fillStyle = item.color;
+                        ctx.strokeStyle = item.color;
+                        ctx.lineWidth = 0.3;
+                        ctx.fillText(item.ch, cursorX, -32.9);
+                        ctx.strokeText(item.ch, cursorX, -32.9);
+                        cursorX += ctx.measureText(item.ch).width + 0.05;
+                    }
+                    ctx.restore();
+                } else {
+                    ctx.save();
+                    ctx.fillStyle = "#093F80";
+                    ctx.font = "bold 2.5px title";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("CUSTOM", -9, -33);
+                    ctx.restore();
+                }
+            }
+
+            ctx.fillStyle = "white";
+            ctx.textBaseline = "alphabetic";
             ctx.font = "1.9px title";
             ctx.textAlign = "center";
             ctx.fillText(chartInfo.title ?? '', 0, 11);
             ctx.font = '1.8px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
             ctx.fillText(chartInfo.artist ?? '', 0, 14.8);
-            ctx.fillStyle = "#093F80";
-            ctx.textAlign = "left";
-            ctx.font = "1.2px title";
-            ctx.fillText("NOTES DESIGNER", -17, 23.5);
-            ctx.font = '1.8px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            ctx.fillText(chartInfo.des ?? chartInfo.designer ?? '', -17, 25.5);
-            ctx.font = "bold 2.5px title";
-            ctx.textAlign = "center";
-            ctx.fillText("CUSTOM", -9, -32);
+            if (!hideDesigner) {
+                ctx.fillStyle = "#093F80";
+                ctx.textAlign = "left";
+                ctx.font = "1.2px title";
+                ctx.fillText("NOTES DESIGNER", -17, 23.5);
+                ctx.font = '1.8px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+                ctx.fillText(chartInfo.des ?? chartInfo.designer ?? '', -17, 25.5);
+            }
 
             getAnimation(t, 0.5, (s) => {
                 const p = 1 - easeOutQuad(s);
@@ -2821,13 +2933,15 @@ export class SimaiRenderer {
                 }
                 ctx.scale(p * 0.3 + 1, p * 0.3 + 1);
             });
+            const accentStroke = isReMaster ? '#8C699D' : levelColorDark;
             ctx.lineWidth = 0.3;
-            ctx.strokeStyle = levelColor;
+            ctx.strokeStyle = isReMaster ? '#BB71E4' : levelColor;
             ctx.stroke(lvPath);
-            ctx.fillStyle = "rgba(255,255,255,0.5)";
+            ctx.fillStyle = isReMaster ? 'rgba(255, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.5)';
             ctx.fill(lvPath);
 
             ctx.fillStyle = "white";
+            ctx.strokeStyle = isReMaster ? '#BB71E4' : levelColorDark;
             ctx.shadowColor = "#000000a0";
             ctx.shadowBlur = 4;
             ctx.textAlign = "center";
@@ -2836,7 +2950,7 @@ export class SimaiRenderer {
             outlineText(ctx, difficultyText, -6.4, 6);
             ctx.shadowColor = "";
             ctx.shadowBlur = 0;
-            ctx.strokeStyle = levelColorDark;
+            ctx.strokeStyle = accentStroke;
             ctx.textAlign = "left";
             ctx.lineWidth = 0.4;
             ctx.font = 'bold 2.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
@@ -2850,6 +2964,39 @@ export class SimaiRenderer {
             ctx.textAlign = "left";
             outlineText(ctx, isPlus ? "+" : "", 13.8 + (lvText.length - 1), 3.5);
             //outlineText(ctx, chartInfo.lv, 9.5, 6.8);
+            ctx.restore(); // 結束卡片內部裁切
+
+            const drawFloatingCapsule = (centerX, text) => {
+                const extCapsule = new Path2D();
+                extCapsule.arc(centerX + 6.25, -32.75, 2.75, Math.PI * 1.5, Math.PI * 0.5);
+                extCapsule.arc(centerX - 6.25, -32.75, 2.75, Math.PI * 0.5, Math.PI * 1.5);
+                extCapsule.closePath();
+
+                ctx.save();
+                ctx.fillStyle = '#002844';
+                ctx.fill(extCapsule);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 0.55;
+                ctx.stroke(extCapsule);
+
+                const label = text.trim();
+                const fontSize = Math.min(2.8, 14 / Math.max(label.length, 1));
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `700 ${fontSize}px "Noto Sans TC", "Plus Jakarta Sans", title, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.letterSpacing = '0px';
+                ctx.fillText(label, centerX, -32.75);
+                ctx.restore();
+            };
+
+            if (isCustomText) {
+                const label = (chartInfo.customText || '').trim() || utagePropText || (diffVal === 7 ? '宴' : '');
+                if (label) {
+                    drawFloatingCapsule(-9, label);
+                }
+            }
+
             ctx.restore();
         }
         function aniCurve1(t) {

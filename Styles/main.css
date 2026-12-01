@@ -1863,15 +1863,63 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 /* 視覺編輯專屬工具欄容器 (同 switchBox 貼地陰影質感) */
 .visual-toolbar {
     position: absolute;
+    top: 16px;
     right: 16px;
     bottom: 16px;
+    width: 40px;
     z-index: 10;
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.visual-toolbar > * {
+    pointer-events: auto;
+}
+
+/* 可垂直捲動之工具群組區（避免過高溢出畫布，同時讓左側彈出子選單維持不被裁切） */
+.visual-toolbar-scroll {
+    display: flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    user-select: none;
-    -webkit-user-select: none;
+    flex: 0 1 auto;
+    min-height: 0;
+    align-self: stretch;
+    padding: 4px 8px;
+    margin: 0 -8px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+}
+
+.visual-toolbar-scroll.is-dragging,
+.visual-toolbar-scroll.is-dragging * {
+    cursor: grabbing !important;
+}
+
+.visual-toolbar-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.visual-toolbar-scroll .visual-tool-group {
+    flex-shrink: 0;
+}
+
+.visual-toolbar.collapsed .visual-toolbar-scroll {
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
 }
 
 /* 主垂直工具組 (風格同 switchBox) */
@@ -1909,6 +1957,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     justify-content: center;
     width: 32px;
     height: 32px;
+    flex-shrink: 0;
     border-radius: 4px;
     cursor: pointer;
     color: var(--ui-text-secondary, rgba(255, 255, 255, 0.6));
@@ -2158,7 +2207,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     box-shadow: var(--ui-shadow-floating);
     z-index: 12;
     height: auto !important;
-    max-height: calc(100vh - 120px) !important;
+    max-height: min(calc(100vh - 120px), 100%) !important;
     overflow-y: auto !important;
     touch-action: manipulation;
     animation: paletteSlideIn 0.15s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2380,6 +2429,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 
 /* 最底端展開/收納按鈕 */
 .visual-collapse-btn {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2454,9 +2504,16 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 @media (max-width: 600px),
 (max-aspect-ratio: 1/1) {
     .visual-toolbar {
+        top: 8px;
         right: 8px;
         bottom: 8px;
-        gap: 4px;
+        gap: 6px;
+    }
+
+    .visual-toolbar-scroll {
+        gap: 6px;
+        padding: 4px 8px;
+        margin: 0 -8px;
     }
 
     .visual-sub-palette,
@@ -2466,8 +2523,8 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
         right: calc(100% + 4px);
         border: none !important;
         height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
+        max-height: 100% !important;
+        overflow-y: auto !important;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
     }
 }

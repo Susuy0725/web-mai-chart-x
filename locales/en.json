@@ -507,6 +507,7 @@
       "autoPlay": "Play Mode",
       "showBorder": "Show Border Mask",
       "canvasAspectRatio": "Canvas Aspect Ratio",
+      "visualTrackMaxScale": "Visual Editor Track Max Scale",
       "themeMode": "Color Theme",
       "accentColor": "Accent Color",
       "renderSurroundingAuxiliaryText": "Show Surrounding Auxiliary Info",
@@ -533,7 +534,8 @@
     },
     "itemTooltips": {
       "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
-      "simplayUnlockHoldLock": "U•TA•GE charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation."
+      "simplayUnlockHoldLock": "U•TA•GE charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation.",
+      "visualTrackMaxScale": "Caps the Visual Editor canvas scale p_css at noteBaseSize × this multiplier so track width stops growing beyond the limit.\nSet to 0 to disable the limit."
     },
     "previewAudioVisualOpts": {
       "waveform": "Waveform",
@@ -1246,6 +1248,7 @@
     "setBpmTitle": "Set Beat BPM",
     "setBpmPrompt": "Set BPM tag for this beat:",
     "bpmInvalid": "Please enter a valid BPM value",
+    "gridDivisionInvalid": "Please enter a valid positive integer division (1-384)",
     "setDivisionTitle": "Set Beat Timing Tag",
     "setDivisionPrompt": "Set timing tag for this beat (e.g. 4, 8, 16 or #0.5):",
     "divisionSetSuccess": "Timing set for this beat: {division}",

@@ -49,6 +49,7 @@ export const defaultSettings = {
     enableVideo: true, // 啟用影片背景（如果有的話）
     renderSurroundingAuxiliaryText: true,
     visualZoom: 200, // 視覺模式下的縮放倍率
+    visualTrackMaxScale: 0.5, // VisualEditor 軌道縮放倍率上限係數 (p_css 上限 = noteBaseSize * 倍率；0 表示不限制)
     gridDivision: 4, // SimaiVisualEditor 的網格切分 (4, 8, 12, 16, 24, 32...)
     visualToolMode: 'edit', // SimaiVisualEditor 工具模式: 'edit' (編輯) 或 'select' (選擇)
     visualLayerMode: 'note', // SimaiVisualEditor 圖層模式: 'note' (音符層) 或 'bpm' (BPM/時值層)
@@ -436,6 +437,17 @@ export const settingsConfig = [
                     { value: '9:16', label: 'settings.aspectRatioOpts.r9_16' },
                 ],
                 def: defaultSettings.canvasAspectRatio || 'auto'
+            },
+            {
+                id: 'visualTrackMaxScale',
+                type: 'range',
+                label: 'settings.items.visualTrackMaxScale',
+                tooltip: 'settings.itemTooltips.visualTrackMaxScale',
+                min: 0,
+                max: 2,
+                step: 0.05,
+                rangeOptions: { suffix: 'x' },
+                def: defaultSettings.visualTrackMaxScale ?? 0.5
             },
             { type: 'header', label: 'settings.sections.previewTrack' },
             {

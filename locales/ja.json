@@ -507,6 +507,7 @@
       "autoPlay": "プレイモード",
       "showBorder": "枠マスクを表示",
       "canvasAspectRatio": "画面比率",
+      "visualTrackMaxScale": "ビジュアルエディタ軌道倍率上限",
       "themeMode": "カラーテーマ",
       "accentColor": "アクセントカラー",
       "renderSurroundingAuxiliaryText": "キャンバス両側の補助情報を表示",
@@ -533,7 +534,8 @@
     },
     "itemTooltips": {
       "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
-      "simplayUnlockHoldLock": "U•TA•GE 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイ模擬では他の難易度でも解除されます。"
+      "simplayUnlockHoldLock": "U•TA•GE 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイ模擬では他の難易度でも解除されます。",
+      "visualTrackMaxScale": "ビジュアルエディタの描画倍率 p_css の上限を noteBaseSize × この倍率に制限し、レーン幅が上限に達したら拡大を止めます。\n0 にすると上限なしになります。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形グラフ",
@@ -1246,6 +1248,7 @@
     "setBpmTitle": "拍点 BPM 設定",
     "setBpmPrompt": "この拍点の BPM タグを設定：",
     "bpmInvalid": "有効な BPM 値を入力してください",
+    "gridDivisionInvalid": "有効な正の整数の分割数を入力してください (1-384)",
     "touchLaneOnlyTouch": "Touch レーンには Touch ノーツのみ配置可能です",
     "touchNoteOnlyTouchLane": "Touch ノーツは Touch レーンにのみ配置可能です",
     "tooFarFromBeat": "クリック位置が最も近い拍線から離れすぎています",

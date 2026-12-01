@@ -4,6 +4,9 @@ import {
     noteRefPos,
     visualNoteRefPos,
     touchRefPos,
+    buildBpmTimeline,
+    timeToBeatPos,
+    beatPosToTime,
 } from './core/chartGeometry.js';
 import { renderOverlayRegistry } from './core/renderOverlayRegistry.js';
 import { parseCanvasAspectRatio } from './core/panelLayout.js';
@@ -5057,6 +5060,13 @@ export class SimaiVisualEditor {
         this.images = null;
         this.globalTime = 0;
         this.scaleBase = 114; // 視覺編輯器 9 軌基準寬度（適度保留左右 padding 避免截斷）
+        this.dpr = 1;
+        this._appliedScale = 0;
+        this._bpmTimeline = [{ time: 0, bpm: 120, beatPos: 0 }];
+        this._bpmTimelineTagsRef = null;
+        this._bpmTimelineCount = -1;
+        this._bpmTimelineFallback = 120;
+        this._gtBeatPos = null;
 
         this.audioWaveformWidthRatio = 0.3;
         this.zoom = 200;
@@ -5191,11 +5201,10 @@ export class SimaiVisualEditor {
         const minY = Math.min(this.selectionStart.y, this.selectionEnd.y);
         const maxY = Math.max(this.selectionStart.y, this.selectionEnd.y);
 
-        const zoom = this.zoom;
         const gt = this.globalTime;
 
         const checkNoteInBox = (note, noteX) => {
-            const noteY = (note.time - gt) * -zoom;
+            const noteY = this.timeToY(note.time);
             return noteX >= minX && noteX <= maxX && noteY >= minY && noteY <= maxY;
         };
 
@@ -5257,6 +5266,23 @@ export class SimaiVisualEditor {
         return memoizeBrightenedImage(this.images, this._brightnessCache, imgKeyOrImg, brightness);
     }
 
+    _getCssScale(cssWidth, cssHeight) {
+        const minDim = Math.min(cssWidth || 0, cssHeight || 0);
+        if (minDim <= 0) return 0;
+        const baseScale = minDim / this.scaleBase;
+        const maxMul = Number(this.settings?.visualTrackMaxScale);
+        if (Number.isFinite(maxMul) && maxMul > 0) {
+            const nb = Number(this.settings?.noteBaseSize) || 11;
+            return Math.min(baseScale, nb * maxMul);
+        }
+        return baseScale;
+    }
+
+    _getCanvasScale(physWidth, physHeight, dpr = this.dpr || 1) {
+        const safeDpr = (Number.isFinite(dpr) && dpr > 0) ? dpr : 1;
+        return this._getCssScale((physWidth || 0) / safeDpr, (physHeight || 0) / safeDpr) * safeDpr;
+    }
+
     getCanvasWH() {
         const w = this.canvas.clientWidth || 0;
         const h = this.canvas.clientHeight || 0;
@@ -5264,12 +5290,13 @@ export class SimaiVisualEditor {
         if (!this._canvasWH) {
             this._canvasWH = { width: 0, height: 0 };
         }
-        if (w <= 0 || h <= 0) {
+        const cssScale = this._getCssScale(w, h);
+        if (cssScale <= 0) {
             this._canvasWH.width = 0;
             this._canvasWH.height = 0;
             return this._canvasWH;
         }
-        const invP = this.scaleBase / Math.min(w, h) * 0.5;
+        const invP = 0.5 / cssScale;
         this._canvasWH.width = w * invP;
         this._canvasWH.height = h * invP;
         return this._canvasWH;
@@ -5277,6 +5304,49 @@ export class SimaiVisualEditor {
 
     setZoom(zoom) {
         this.zoom = zoom;
+    }
+
+    _ensureBpmTimeline() {
+        const tags = this._state?.visualBuckets?.tags || this.tags || null;
+        const fallback = (Number.isFinite(this._state?.clockBpm) && this._state.clockBpm > 0)
+            ? this._state.clockBpm
+            : 120;
+        const count = Array.isArray(tags) ? tags.length : -1;
+        if (this._bpmTimelineTagsRef !== tags || this._bpmTimelineCount !== count || this._bpmTimelineFallback !== fallback) {
+            this._bpmTimeline = buildBpmTimeline(tags, fallback);
+            this._bpmTimelineTagsRef = tags;
+            this._bpmTimelineCount = count;
+            this._bpmTimelineFallback = fallback;
+        }
+        return this._bpmTimeline;
+    }
+
+    timeToBeatPos(time) {
+        return timeToBeatPos(this._ensureBpmTimeline(), time);
+    }
+
+    beatPosToTime(beatPos) {
+        return beatPosToTime(this._ensureBpmTimeline(), beatPos);
+    }
+
+    timeToY(time) {
+        const gtBp = (this._gtBeatPos !== null && this._gtBeatPos !== undefined)
+            ? this._gtBeatPos
+            : this.timeToBeatPos(this.globalTime);
+        return (this.timeToBeatPos(time) - gtBp) * -(this.zoom || 1);
+    }
+
+    yToTime(y) {
+        const gtBp = (this._gtBeatPos !== null && this._gtBeatPos !== undefined)
+            ? this._gtBeatPos
+            : this.timeToBeatPos(this.globalTime);
+        return this.beatPosToTime(gtBp - y / (this.zoom || 1));
+    }
+
+    shiftTimeByVisualPixels(baseTime, deltaPx) {
+        const zoom = this.zoom || 100;
+        const baseBp = this.timeToBeatPos(baseTime || 0);
+        return this.beatPosToTime(baseBp + deltaPx / zoom);
     }
 
     setImages(images) {
@@ -5295,9 +5365,11 @@ export class SimaiVisualEditor {
         this.dpr = dpr;
         const w = Math.round(width * dpr);
         const h = Math.round(height * dpr);
+        const p = this._getCssScale(width, height) * dpr;
 
         const sizeChanged = this.canvas.width !== w || this.canvas.height !== h;
-        if (!force && !sizeChanged) {
+        const scaleChanged = Math.abs((this._appliedScale || 0) - p) > 1e-6;
+        if (!force && !sizeChanged && !scaleChanged) {
             return false;
         }
 
@@ -5306,8 +5378,8 @@ export class SimaiVisualEditor {
             this.canvas.height = h;
         }
 
-        const p = Math.min(w, h) / this.scaleBase;
         this.ctx.setTransform(p, 0, 0, p, w / 2, h / 2);
+        this._appliedScale = p;
         this._canvasWH = null;
         return true;
     }
@@ -5324,7 +5396,7 @@ export class SimaiVisualEditor {
         if (imgNotExists(img)) return;
         const size = this.settings.noteBaseSize;
         const x = visualNoteRefPos[pos - 1].x;
-        const y = t * -this.zoom;
+        const y = this.timeToY(noteTime);
 
         const isPassed = t <= 0;
         if (isPassed) {
@@ -5354,7 +5426,7 @@ export class SimaiVisualEditor {
         if (imgNotExists(img)) return;
         const size = this.settings.noteBaseSize;
         const x = visualNoteRefPos[pos - 1].x;
-        const y = t * -this.zoom;
+        const y = this.timeToY(noteTime);
 
         const isPassed = t <= 0;
         if (isPassed) {
@@ -5388,10 +5460,12 @@ export class SimaiVisualEditor {
             this.ctx.save();
 
             const size = this.settings.noteBaseSize * 0.6;
+            const startY = this.timeToY(noteTime);
+            const endY = this.timeToY(noteTime + holdDuration);
 
-            this.ctx.translate(touchX, t * -this.zoom);
+            this.ctx.translate(touchX, startY);
             this.ctx.lineWidth = size * 0.6;
-            let hp = (holdDuration / 4) * -this.zoom;
+            let hp = (endY - startY) / 4;
 
             if (isMine) {
                 this.ctx.globalAlpha = 0.6;
@@ -5451,7 +5525,7 @@ export class SimaiVisualEditor {
         const size = this.settings.noteBaseSize * 0.6;
         const a = 1.5;
 
-        this.ctx.translate(touchX, t * -this.zoom);
+        this.ctx.translate(touchX, this.timeToY(noteTime));
         if (t <= 0) {
             this.ctx.globalAlpha = this.passOpacity;
         }
@@ -5482,10 +5556,12 @@ export class SimaiVisualEditor {
         }
 
         const size = this.settings.noteBaseSize;
-        const sizeOffset = holdDuration * 0.0555 * this.zoom;
+        const startY = this.timeToY(noteTime);
+        const beatDur = Math.max(0, this.timeToBeatPos(noteTime + holdDuration) - this.timeToBeatPos(noteTime));
+        const sizeOffset = beatDur * 0.0555 * this.zoom;
 
         this.ctx.save();
-        this.ctx.translate(posInfo.x, t * -this.zoom);
+        this.ctx.translate(posInfo.x, startY);
         this.ctx.rotate(Math.PI);
         if (t <= -holdDuration) {
             this.ctx.globalAlpha = this.passOpacity;
@@ -5507,17 +5583,19 @@ export class SimaiVisualEditor {
 
         const { time: noteTime, pos, slideDelay, slideDuration } = s;
         const t = noteTime - this.globalTime;
+        const startY = this.timeToY(noteTime + slideDelay);
+        const beatLen = Math.max(0, this.timeToBeatPos(noteTime + slideDelay + slideDuration) - this.timeToBeatPos(noteTime + slideDelay));
 
-        this.drawPathWithArrows(target, visualNoteRefPos[pos - 1].x, t + slideDelay, slideDuration, -(t + slideDelay) / slideDuration);
+        this.drawPathWithArrows(target, visualNoteRefPos[pos - 1].x, startY, beatLen, -(t + slideDelay) / slideDuration);
     }
 
-    drawPathWithArrows(img, x, t, len, passT, config = { spacing: 4.36 }) {
-        const arrowCount = Math.floor((len * this.zoom) / config.spacing);
+    drawPathWithArrows(img, x, startY, beatLen, passT, config = { spacing: 4.36 }) {
+        const arrowCount = Math.floor((beatLen * this.zoom) / config.spacing);
 
         this.ctx.save();
         for (let i = arrowCount; i > 0; i--) {
             this.ctx.save();
-            this.ctx.translate(x, -t * this.zoom - i * config.spacing);
+            this.ctx.translate(x, startY - i * config.spacing);
             this.ctx.rotate(Math.PI / 2);
             if (passT >= i / arrowCount) {
                 this.ctx.globalAlpha = this.passOpacity;
@@ -5547,153 +5625,152 @@ export class SimaiVisualEditor {
         }
     }
 
-    drawTag(tag) {
+    drawGlobalGrid() {
         const { ctx } = this;
-        const { width: w, height: h } = this.getCanvasWH();
+        const { height: h } = this.getCanvasWH();
+        if (!ctx || h <= 0) return;
+
         const zoom = this.zoom || 1;
-        const bs = this.settings.noteBaseSize;
+        const bs = this.settings?.noteBaseSize || 11;
         const lineWidth = bs * 4.5; // 涵蓋 9 個軌道之總半寬 (中央 X=0，向左向右各 4.5 軌)
+        const tb1 = Math.max(1, parseInt(this.tb1, 10) || 4);
+        const tb2 = Math.max(1, parseInt(this.tb2, 10) || 4);
+        const gridDiv = Math.max(1, parseInt(this.settings?.gridDivision, 10) || 4);
 
-        ctx.save();
-        ctx.lineWidth = 0.5;
+        const dpr = this.dpr || 1;
+        const cssW = this.canvas?.clientWidth || ((this.canvas?.width || 0) / dpr);
+        const cssH = this.canvas?.clientHeight || ((this.canvas?.height || 0) / dpr);
+        const cssScale = this._getCssScale(cssW, cssH) || (this._appliedScale / dpr) || 1;
+        const pxPerBp = zoom * cssScale;
 
-        const tb1 = this.tb1 || 4;
-        const gridDiv = parseInt(this.settings?.gridDivision, 10) || this.tb2 || 4;
-        // period: 小節的長度 (tb1 代表一小節有幾個四分音符)
-        const period = (tag.type === 'bpm') ? ((60 * tb1) / tag.value) : ((240 / tag.bpm) * (1 / tag.value));
-        // beatPeriod: 格子線的間距 (gridDiv 代表幾分音符為一格)
-        const beatPeriod = (tag.type === 'bpm') ? ((240 / tag.value) / gridDiv) : 0;
-        const delta = tag.time - this.globalTime;
+        const beatBp = 2.0 / tb2;
+        const measureBp = tb1 * beatBp;
+        const subBp = 2.0 / gridDiv;
 
-        if (period > 0) {
-            // 1. 計算螢幕範圍內的索引
-            let minI = Math.ceil((-h / zoom - delta) / period) - 1;
-            let maxI = Math.floor((h / zoom - delta) / period);
+        const measurePx = measureBp * pxPerBp;
+        const beatPx = beatBp * pxPerBp;
+        const subPx = subBp * pxPerBp;
 
-            // 2. 邏輯約束：起點永遠從 0 開始
-            minI = Math.max(0, minI);
+        const MIN_SUB_GAP_PX = 8;
+        const MIN_BEAT_GAP_PX = 8;
+        const MIN_MEASURE_GAP_PX = 6;
 
-            // 3. 【關鍵修復】：限制 BPM 的渲染終點
-            if (tag.type === 'bpm') {
-                if (tag.nextTime) {
-                    const duration = tag.nextTime - tag.time;
-                    const maxLines = Math.floor((duration - 0.001) / period);
-                    maxI = Math.min(maxI, maxLines);
-                }
-            } else {
-                maxI = Math.min(Math.floor(tag.renderTimes || 1) - 1, maxI);
-            }
+        const timeline = this._ensureBpmTimeline();
+        const gtBp = (this._gtBeatPos !== null && this._gtBeatPos !== undefined)
+            ? this._gtBeatPos
+            : this.timeToBeatPos(this.globalTime);
+        const visMinBp = Math.max(0, gtBp - h / zoom - 0.1);
+        const visMaxBp = gtBp + h / zoom + 0.1;
 
-            for (let i = minI; i <= maxI; i++) {
-                const y = (delta + i * period) * -zoom;
+        const drawLinesForStep = (stepBp, segStartBp, startBp, endBp, strokeStyle, lineWidthPx) => {
+            const firstIdx = Math.max(0, Math.ceil((startBp - segStartBp - 1e-6) / stepBp));
+            const lastIdx = Math.floor((endBp - segStartBp + 1e-6) / stepBp);
+            if (lastIdx < firstIdx || (lastIdx - firstIdx) > 2000) return;
 
-                if (tag.type === 'bpm') {
-                    ctx.strokeStyle = '#ffe865';
-                    ctx.setLineDash([]);
-
-                    // 自動填充小節內的拍號線(以 N 分音符為一拍)
-                    const parts = Math.round((tb1 * gridDiv) / 4);
-                    if (parts > 1) {
-                        ctx.save();
-                        const midW = lineWidth / 3;
-                        for (let b = 1; b < parts; b++) {
-                            const subY = (delta + i * period + b * beatPeriod) * -zoom;
-
-                            // 檢查是否超出下一個 BPM 的範圍 (防止畫出界)
-                            const subTime = tag.time + i * period + b * beatPeriod;
-                            if (tag.nextTime && subTime >= tag.nextTime - 0.001) continue;
-
-                            const isMajorBeat = (gridDiv > 4 && (b % Math.round(gridDiv / 4) === 0));
-                            ctx.strokeStyle = isMajorBeat ? '#ffe865' : '#ffe865cc';
-                            ctx.lineWidth = isMajorBeat ? 1.0 : 0.6;
-
-                            ctx.beginPath();
-                            ctx.moveTo(-midW, subY);
-                            ctx.lineTo(midW, subY);
-                            ctx.stroke();
-                        }
-                        ctx.restore();
-                    }
-
-                    // 起點標籤繪製
-                    if (i === 0) {
-                        if (this.layerMode === 'bpm') {
-                            // BPM 圖層下：繪製左半側藍色膠囊標籤
-                            const capsuleH = Math.max(10, bs * 0.7);
-                            const capsuleY = y - capsuleH / 2;
-                            const capW = lineWidth - 1;
-                            const capX = -lineWidth;
-
-                            ctx.save();
-                            ctx.fillStyle = '#2952d4';
-                            this._drawRoundRect(ctx, capX, capsuleY, capW, capsuleH, 3);
-                            ctx.fill();
-
-                            ctx.fillStyle = '#ffffff';
-                            ctx.font = 'bold 4.5px Arial';
-                            ctx.textAlign = 'center';
-                            ctx.textBaseline = 'middle';
-                            ctx.fillText(`BPM ${tag.value}`, capX + capW / 2, y);
-                            ctx.restore();
-                        } else {
-                            // 音符圖層下：完全還原原版左側邊緣旋轉小字
-                            ctx.save();
-                            ctx.fillStyle = '#bdaa40';
-                            ctx.font = "5px Arial";
-                            ctx.textAlign = "left";
-                            ctx.translate(bs * -4 - 1.5, y - 1);
-                            ctx.rotate(-Math.PI / 2);
-                            ctx.fillText(tag.value.toString(), 0, 0);
-                            ctx.restore();
-                        }
-                    }
-                } else {
-                    ctx.strokeStyle = '#ffffff';
-                    if (i === 0) {
-                        if (this.layerMode === 'bpm') {
-                            // BPM 圖層下：僅在非內部衍生標籤 (!tag.synthetic) 時繪製右半側深紅色膠囊標籤
-                            if (!tag.synthetic) {
-                                ctx.globalAlpha = 1;
-                                const capsuleH = Math.max(10, bs * 0.7);
-                                const capsuleY = y - capsuleH / 2;
-                                const capW = lineWidth - 1;
-                                const capX = 1;
-
-                                ctx.save();
-                                ctx.fillStyle = '#8a0014';
-                                this._drawRoundRect(ctx, capX, capsuleY, capW, capsuleH, 3);
-                                ctx.fill();
-
-                                ctx.fillStyle = '#ffffff';
-                                ctx.font = 'bold 4.5px Arial';
-                                ctx.textAlign = 'center';
-                                ctx.textBaseline = 'middle';
-                                ctx.fillText(`{ ${tag.value}} `, capX + capW / 2, y);
-                                ctx.restore();
-                            }
-                        } else {
-                            // 音符圖層下：完全還原原版右側邊緣旋轉小字
-                            if (!tag.nohead) {
-                                ctx.globalAlpha = 1;
-                                ctx.save();
-                                ctx.fillStyle = '#9c9c9c';
-                                ctx.font = "5px Arial";
-                                ctx.textAlign = "right";
-                                ctx.translate(bs * 4 + 1.5, y - 1);
-                                ctx.rotate(Math.PI / 2);
-                                ctx.fillText(tag.value.toString(), 0, 0);
-                                ctx.restore();
-                            }
-                        }
-                    } else {
-                        ctx.globalAlpha = 0.4;
-                    }
-                }
-
-                ctx.beginPath();
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = lineWidthPx;
+            ctx.beginPath();
+            for (let k = firstIdx; k <= lastIdx; k++) {
+                const bp = segStartBp + k * stepBp;
+                const y = (bp - gtBp) * -zoom;
                 ctx.moveTo(-lineWidth, y);
                 ctx.lineTo(lineWidth, y);
-                ctx.stroke();
+            }
+            ctx.stroke();
+        };
+
+        ctx.save();
+        ctx.setLineDash([]);
+
+        for (let s = 0; s < timeline.length; s++) {
+            const segStartBp = Math.max(0, timeline[s].beatPos);
+            const segEndBp = (s + 1 < timeline.length) ? timeline[s + 1].beatPos : Infinity;
+            if (segEndBp <= visMinBp || segStartBp > visMaxBp) continue;
+
+            const drawStartBp = Math.max(segStartBp, visMinBp);
+            const drawEndBp = Math.min(segEndBp - 1e-6, visMaxBp);
+            if (drawEndBp < drawStartBp) continue;
+
+            // 1. 全域切分細線（若螢幕間距過密則不渲染）
+            if (subPx >= MIN_SUB_GAP_PX) {
+                drawLinesForStep(subBp, segStartBp, drawStartBp, drawEndBp, 'rgba(255, 255, 255, 0.35)', 0.5);
+            }
+
+            // 2. 拍號節拍輔助線（依 tb2 拍號分母繪製；過密則不渲染）
+            if (beatPx >= MIN_BEAT_GAP_PX && (gridDiv !== tb2 || tb1 > 1)) {
+                drawLinesForStep(beatBp, segStartBp, drawStartBp, drawEndBp, 'rgba(255, 232, 101, 0.55)', 0.65);
+            }
+
+            // 3. 小節線（過密則不渲染）
+            if (measurePx >= MIN_MEASURE_GAP_PX) {
+                drawLinesForStep(measureBp, segStartBp, drawStartBp, drawEndBp, '#ffe865', 1.0);
+            }
+        }
+
+        ctx.restore();
+    }
+
+    drawTagLabel(tag) {
+        if (!tag) return;
+        const { ctx } = this;
+        const { height: h } = this.getCanvasWH();
+        if (!ctx || h <= 0) return;
+
+        const bs = this.settings.noteBaseSize;
+        const lineWidth = bs * 4.5;
+        const y = this.timeToY(tag.time);
+        if (Math.abs(y) > h + 20) return;
+
+        ctx.save();
+        if (tag.type === 'bpm') {
+            if (this.layerMode === 'bpm') {
+                const capsuleH = Math.max(10, bs * 0.7);
+                const capsuleY = y - capsuleH / 2;
+                const capW = lineWidth - 1;
+                const capX = -lineWidth;
+
+                ctx.fillStyle = '#2952d4';
+                this._drawRoundRect(ctx, capX, capsuleY, capW, capsuleH, 3);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 4.5px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`BPM ${tag.value}`, capX + capW / 2, y);
+            } else {
+                ctx.fillStyle = '#bdaa40';
+                ctx.font = "5px Arial";
+                ctx.textAlign = "left";
+                ctx.translate(bs * -4 - 1.5, y - 1);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText(tag.value.toString(), 0, 0);
+            }
+        } else if (tag.type === 'split') {
+            if (this.layerMode === 'bpm') {
+                if (!tag.synthetic) {
+                    const capsuleH = Math.max(10, bs * 0.7);
+                    const capsuleY = y - capsuleH / 2;
+                    const capW = lineWidth - 1;
+                    const capX = 1;
+
+                    ctx.fillStyle = '#8a0014';
+                    this._drawRoundRect(ctx, capX, capsuleY, capW, capsuleH, 3);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 4.5px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`{ ${tag.value}} `, capX + capW / 2, y);
+                }
+            } else if (!tag.nohead) {
+                ctx.fillStyle = '#9c9c9c';
+                ctx.font = "5px Arial";
+                ctx.textAlign = "right";
+                ctx.translate(bs * 4 + 1.5, y - 1);
+                ctx.rotate(Math.PI / 2);
+                ctx.fillText(tag.value.toString(), 0, 0);
             }
         }
         ctx.restore();
@@ -5713,7 +5790,10 @@ export class SimaiVisualEditor {
         const totalBuckets = peaks.length;
 
         const zoom = this.zoom || 1;
-        const gt = this.globalTime + offset;
+        const timeline = this._ensureBpmTimeline();
+        const gtBp = (this._gtBeatPos !== null && this._gtBeatPos !== undefined)
+            ? this._gtBeatPos
+            : timeToBeatPos(timeline, this.globalTime);
         const waveHalfWidth = w * this.audioWaveformWidthRatio;
         const audioAmp = this.audioAmp || 1.0;
 
@@ -5722,30 +5802,27 @@ export class SimaiVisualEditor {
         ctx.strokeStyle = this.settings?.previewWaveformColor || '#888888';
         ctx.globalAlpha = 0.8;
 
-        const timePerPixel = 1 / zoom;
-        const topTime = gt - (h / zoom);
-        const subPixelOffset = (topTime % timePerPixel) * zoom;
-        const bucketsPerPixel = timePerPixel * bucketRate;
+        const maxY = Math.ceil(h) + 1;
+        const minY = -maxY;
+        const bpPerStep = 1 / zoom;
 
         ctx.beginPath();
 
-        for (let y = -1; y < h * 2 + 1; y++) {
-            const pixelTime = Math.floor(topTime / timePerPixel) * timePerPixel + (y * timePerPixel);
-            if (pixelTime < 0 || pixelTime > duration) continue;
+        for (let drawY = minY; drawY <= maxY; drawY++) {
+            const bpCenter = gtBp - drawY * bpPerStep;
+            const t0 = beatPosToTime(timeline, bpCenter - 0.5 * bpPerStep) + offset;
+            const t1 = beatPosToTime(timeline, bpCenter + 0.5 * bpPerStep) + offset;
+            if (t1 < 0 || t0 > duration) continue;
 
-            const bStart = Math.floor(pixelTime * bucketRate);
+            const clampedT0 = Math.max(0, t0);
+            const clampedT1 = Math.min(duration, t1);
+            const bStart = Math.max(0, Math.floor(clampedT0 * bucketRate));
+            const bEnd = Math.min(totalBuckets, Math.max(bStart + 1, Math.ceil(clampedT1 * bucketRate)));
+
             let peak = 0;
-
-            if (bucketsPerPixel <= 1) {
-                if (bStart >= 0 && bStart < totalBuckets) {
-                    peak = peaks[bStart];
-                }
-            } else {
-                const bEnd = Math.min(totalBuckets, Math.floor((pixelTime + timePerPixel) * bucketRate) + 1);
-                for (let b = Math.max(0, bStart); b < bEnd; b++) {
-                    const v = peaks[b];
-                    if (v > peak) peak = v;
-                }
+            for (let b = bStart; b < bEnd; b++) {
+                const v = peaks[b];
+                if (v > peak) peak = v;
             }
 
             if (peak <= 0.002) continue;
@@ -5754,7 +5831,6 @@ export class SimaiVisualEditor {
             const pxW = amp * waveHalfWidth;
             if (pxW < 0.5) continue;
 
-            const drawY = h - y + subPixelOffset;
             ctx.moveTo(-pxW, drawY);
             ctx.lineTo(pxW, drawY);
         }
@@ -5791,18 +5867,17 @@ export class SimaiVisualEditor {
         }
         if (noteX === undefined) return null;
 
-        const gt = this.globalTime;
         let targetTime = note.time;
         if (note.hitPart === 'track') {
             targetTime = note.time + (note.slideDelay || 0) + (note.slideDuration || 0) / 2;
         }
-        const noteY = (targetTime - gt) * -this.zoom;
+        const noteY = this.timeToY(targetTime);
 
         const rect = this.canvas.getBoundingClientRect();
-        const dpr = this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1);
+        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
         const w = this.canvas.width;
         const h = this.canvas.height;
-        const p = Math.min(w, h) / this.scaleBase;
+        const p = this._getCanvasScale(w, h, dpr) || 1;
 
         const physicalX = noteX * p + w / 2;
         const physicalY = noteY * p + h / 2;
@@ -5835,12 +5910,10 @@ export class SimaiVisualEditor {
     _hitTestNote(mouseX, mouseY) {
         if (!this._state || !this._state.visualBuckets) return null;
         const tolerance = this.settings.noteBaseSize * 0.7;
-        const zoom = this.zoom;
-        const gt = this.globalTime;
 
         // Helper check for a candidate note head
         const checkCandidate = (note, noteX) => {
-            const noteY = (note.time - gt) * -zoom;
+            const noteY = this.timeToY(note.time);
             const dx = Math.abs(mouseX - noteX);
             const dy = Math.abs(mouseY - noteY);
             return dx <= tolerance && dy <= tolerance;
@@ -5854,7 +5927,7 @@ export class SimaiVisualEditor {
                 if (note.type === 'hold' && (note.holdDuration !== undefined && note.holdDuration !== null)) {
                     const dx = Math.abs(mouseX - noteX);
                     const effectiveDur = (this.draggingHold && this.draggingHold.note === note) ? this.draggingHold.currentDuration : (note.holdDuration || 0);
-                    const endY = (note.time + effectiveDur - gt) * -zoom;
+                    const endY = this.timeToY(note.time + effectiveDur);
                     if (dx <= tolerance * 1.2 && Math.abs(mouseY - endY) <= Math.max(tolerance * 0.7, 4)) {
                         note.hitPart = 'tail';
                         return note;
@@ -5868,8 +5941,8 @@ export class SimaiVisualEditor {
                     const dx = Math.abs(mouseX - noteX);
                     if (dx <= tolerance) {
                         const effectiveDur = (this.draggingHold && this.draggingHold.note === note) ? this.draggingHold.currentDuration : (note.holdDuration || 0);
-                        const startY = (note.time - gt) * -zoom;
-                        const endY = (note.time + effectiveDur - gt) * -zoom;
+                        const startY = this.timeToY(note.time);
+                        const endY = this.timeToY(note.time + effectiveDur);
                         const minY = Math.min(startY, endY) - tolerance;
                         const maxY = Math.max(startY, endY) + tolerance;
                         if (mouseY >= minY && mouseY <= maxY) {
@@ -5888,7 +5961,7 @@ export class SimaiVisualEditor {
 
             const dx = Math.abs(mouseX - noteX);
             if (dx <= tolerance) {
-                const headY = (note.time - gt) * -zoom;
+                const headY = this.timeToY(note.time);
                 // A. 落在星星頭附近
                 if (Math.abs(mouseY - headY) <= tolerance) {
                     note.hitPart = 'head';
@@ -5897,8 +5970,8 @@ export class SimaiVisualEditor {
 
                 // B. 落在滑星箭頭軌跡區間內 (僅在修飾模式下供點擊套用效果，非修飾模式不可選取)
                 if (this.editMode === 'modifier') {
-                    const startY = (note.time + (note.slideDelay || 0) - gt) * -zoom;
-                    const endY = (note.time + (note.slideDelay || 0) + (note.slideDuration || 0) - gt) * -zoom;
+                    const startY = this.timeToY(note.time + (note.slideDelay || 0));
+                    const endY = this.timeToY(note.time + (note.slideDelay || 0) + (note.slideDuration || 0));
                     const minY = Math.min(startY, endY) - tolerance;
                     const maxY = Math.max(startY, endY) + tolerance;
 
@@ -5939,7 +6012,7 @@ export class SimaiVisualEditor {
         let minDy = Infinity;
 
         for (const tag of tags) {
-            const tagY = (tag.time - gt) * -zoom;
+            const tagY = this.timeToY(tag.time);
             const dy = Math.abs(mouseY - tagY);
             if (dy <= halfH) {
                 // 左側明確點中 BPM 膠囊 [-lineWidth, 0]
@@ -5963,7 +6036,7 @@ export class SimaiVisualEditor {
 
     drawBackground(w, h) {
         const ctx = this.ctx;
-        const p = Math.min(w, h) / this.scaleBase;
+        const p = this._getCanvasScale(w, h) || 1;
         const bottomY = (h / 2) / p;
 
         ctx.save();
@@ -6004,13 +6077,20 @@ export class SimaiVisualEditor {
         const { globalTime, visualBuckets, audioBuffer, tags, offset } = this._state;
         this.globalTime = globalTime;
         this.tags = tags;
+        this._gtBeatPos = this.timeToBeatPos(globalTime);
 
         ctx.clearRect(-w, -h, w * 2, h * 2);
         this.drawBackground(w, h);
         this.drawAudioWaveform(audioBuffer, offset);
-        // 先繪製譜面切分線 (split tags)，再繪製 BPM 與黃節拍線 (bpm tags，疊在切分線之上)
-        visualBuckets.tags.filter(t => t.type === 'split').forEach(t => this.drawTag(t));
-        visualBuckets.tags.filter(t => t.type !== 'split').forEach(t => this.drawTag(t));
+        // 移除依附於個別 tag 的水平線，改為繪製全域目前切分線（過密時自動隱藏），僅保留 tag 標籤／膠囊
+        this.drawGlobalGrid();
+        const tagList = visualBuckets.tags || [];
+        for (let i = 0; i < tagList.length; i++) {
+            if (tagList[i].type === 'split') this.drawTagLabel(tagList[i]);
+        }
+        for (let i = 0; i < tagList.length; i++) {
+            if (tagList[i].type !== 'split') this.drawTagLabel(tagList[i]);
+        }
         ctx.strokeStyle = '#ff0000ce';
         ctx.beginPath();
         ctx.moveTo(-w, 0);
@@ -6068,7 +6148,7 @@ export class SimaiVisualEditor {
 
     _updMousePos(e) {
         const rect = this.canvas.getBoundingClientRect();
-        const dpr = this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1);
+        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
 
         // 1. 取得相對於畫布左上角的「物理像素」座標
         const physicalX = (e.clientX - rect.left) * dpr;
@@ -6079,7 +6159,7 @@ export class SimaiVisualEditor {
         const h = this.canvas.height;
 
         // 3. 計算與渲染器一致的縮放比例 p
-        const p = Math.min(w, h) / this.scaleBase;
+        const p = this._getCanvasScale(w, h, dpr) || 1;
 
         // 4. 逆向轉換：(物理座標 - 畫布中心) / 縮放比例
         this.mouseX = (physicalX - w / 2) / p;
@@ -6090,7 +6170,7 @@ export class SimaiVisualEditor {
             return;
         }
 
-        const rawTime = (this.globalTime || 0) - this.mouseY / this.zoom;
+        const rawTime = this.yToTime(this.mouseY);
         if (isNaN(rawTime) || !isFinite(rawTime)) {
             this.snappedTime = null;
             return;
@@ -6116,18 +6196,18 @@ export class SimaiVisualEditor {
                 }
                 if (noteX === undefined) continue;
 
-                let noteY = (note.time - gt) * -zoom;
+                let noteY = this.timeToY(note.time);
                 let boxW = size;
                 let boxH = size;
 
                 if (note.type === 'hold' || (note.holdDuration && note.holdDuration > 0)) {
-                    const startY = (note.time - gt) * -zoom;
-                    const endY = (note.time + (note.holdDuration || 0) - gt) * -zoom;
+                    const startY = this.timeToY(note.time);
+                    const endY = this.timeToY(note.time + (note.holdDuration || 0));
                     noteY = (startY + endY) / 2;
                     boxH = Math.max(size, Math.abs(endY - startY) + size);
                 } else if (note.hitPart === 'track') {
-                    const startY = (note.time + (note.slideDelay || 0) - gt) * -zoom;
-                    const endY = (note.time + (note.slideDelay || 0) + (note.slideDuration || 0) - gt) * -zoom;
+                    const startY = this.timeToY(note.time + (note.slideDelay || 0));
+                    const endY = this.timeToY(note.time + (note.slideDelay || 0) + (note.slideDuration || 0));
                     noteY = (startY + endY) / 2;
                     boxH = Math.max(size, Math.abs(endY - startY));
                 }
@@ -6326,10 +6406,10 @@ export class SimaiVisualEditor {
         if (!this.activeBoxRect) return null;
         const { minX, maxX, minY, maxY } = this.activeBoxRect;
         const rect = this.canvas.getBoundingClientRect();
-        const dpr = this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1);
+        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
         const w = this.canvas.width;
         const h = this.canvas.height;
-        const p = Math.min(w, h) / this.scaleBase;
+        const p = this._getCanvasScale(w, h, dpr) || 1;
 
         const leftPhys = minX * p + w / 2;
         const rightPhys = maxX * p + w / 2;
@@ -6399,8 +6479,8 @@ export class SimaiVisualEditor {
         }
         if (noteX === undefined) return;
 
-        const startY = (note.time - gt) * -zoom;
-        const endY = (note.time + holdDuration - gt) * -zoom;
+        const startY = this.timeToY(note.time);
+        const endY = this.timeToY(note.time + holdDuration);
         const size = this.settings?.noteBaseSize || 11;
         const boxW = size * 1.05;
         const topY = Math.min(startY, endY);
@@ -6436,7 +6516,7 @@ export class SimaiVisualEditor {
             ctx.restore();
 
             const bpm = this._getCurrentBpmAt(note.time);
-            const gridDiv = this.settings?.gridDivision || 4;
+            const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
             const tickPeriod = (240 / bpm) / gridDiv;
             const numTicks = Math.max(1, Math.round(holdDuration / tickPeriod));
             const labelText = `${gridDiv}:${numTicks} `;
@@ -6511,26 +6591,24 @@ export class SimaiVisualEditor {
             ctx.lineWidth = 1.5;
 
             if (hoveredNote.hitPart === 'track') {
-                const startY = (hoveredNote.time + (hoveredNote.slideDelay || 0) - this.globalTime) * -this.zoom;
-                const endY = (hoveredNote.time + (hoveredNote.slideDelay || 0) + (hoveredNote.slideDuration || 0) - this.globalTime) * -this.zoom;
+                const startY = this.timeToY(hoveredNote.time + (hoveredNote.slideDelay || 0));
+                const endY = this.timeToY(hoveredNote.time + (hoveredNote.slideDelay || 0) + (hoveredNote.slideDuration || 0));
                 const topY = Math.min(startY, endY);
                 const height = Math.max(size, Math.abs(endY - startY));
                 ctx.strokeRect(noteX - size / 2, topY, size, height);
             } else {
-                const t = hoveredNote.time - this.globalTime;
-                ctx.translate(noteX, t * -this.zoom);
+                ctx.translate(noteX, this.timeToY(hoveredNote.time));
                 ctx.strokeRect(-size / 2, -size / 2, size, size);
             }
             ctx.restore();
         } else if (this.hoverLane !== null) {
             // 若為空白位置，顯示對齊網格的預覽標記
             const snappedTime = this.snappedTime;
-            const t = snappedTime - this.globalTime;
             const targetX = (this.hoverLane === 'T') ? visualNoteRefPos[8]?.x : visualNoteRefPos[this.hoverLane - 1]?.x;
 
-            if (targetX !== undefined) {
+            if (targetX !== undefined && snappedTime !== null && snappedTime !== undefined) {
                 ctx.save();
-                ctx.translate(targetX, t * -this.zoom);
+                ctx.translate(targetX, this.timeToY(snappedTime));
                 ctx.strokeStyle = (this.hoverLane === 'T') ? '#ffb74d' : '#FFFFFF';
                 ctx.lineWidth = 1;
                 ctx.strokeRect(-size / 2, -size / 2, size, size);
@@ -6585,7 +6663,7 @@ export class SimaiVisualEditor {
                 const bs = this.settings?.noteBaseSize || 11;
                 const lineWidth = bs * 4.5;
                 if (this.mouseX >= -lineWidth && this.mouseX <= lineWidth) {
-                    const targetTime = (clickedTag ? clickedTag.time : null) ?? (this.globalTime - this.mouseY / this.zoom);
+                    const targetTime = (clickedTag ? clickedTag.time : null) ?? this.yToTime(this.mouseY);
                     if (targetTime !== null && targetTime !== undefined) {
                         e.stopPropagation();
                         const selectedTiming = this.settings?.visualSelectedTiming;
@@ -6739,7 +6817,7 @@ export class SimaiVisualEditor {
         } else { // 編輯模式 (Edit Mode)
             if (e.button === 0) { // 左鍵
                 this.markerPressed = true;
-                const startT = (this.snappedTime !== null && this.snappedTime !== undefined) ? this.snappedTime : (this.globalTime - this.mouseY / this.zoom);
+                const startT = (this.snappedTime !== null && this.snappedTime !== undefined) ? this.snappedTime : this.yToTime(this.mouseY);
                 const laneToUse = lane || (clickedNote ? clickedNote.pos : null);
                 if (laneToUse !== null) {
                     e.stopPropagation();
@@ -6861,10 +6939,10 @@ export class SimaiVisualEditor {
         const note = this.draggingHold.note;
         const mouseTime = (this.snappedTime !== null && this.snappedTime !== undefined)
             ? this.snappedTime
-            : (this.globalTime - this.mouseY / this.zoom);
+            : this.yToTime(this.mouseY);
 
         const currentBpm = this._getCurrentBpmAt(note.time);
-        const gridDiv = this.settings?.gridDivision || 4;
+        const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
         const tickPeriod = (240 / currentBpm) / gridDiv;
 
         // 計算離起點最近的第一個吸附點作為最小值下限
@@ -6906,12 +6984,13 @@ export class SimaiVisualEditor {
             // 向上拖曳超出或靠近頂端：時間往前推進 (未來方向，deltaSec > 0)
             const dist = topEdge - e.clientY;
             const pxPerSec = Math.min(800, dist * 8 + 40);
-            speed = pxPerSec / (this.zoom || 100);
+            const curBpm = this._getCurrentBpmAt(this.globalTime);
+            speed = (pxPerSec / (this.zoom || 100)) * (120 / curBpm);
         } else if (e.clientY > bottomEdge) {
             // 向下拖曳超出或靠近底端：時間往回倒退 (過去方向，deltaSec < 0)
             const note = this.draggingHold.note;
             const currentBpm = this._getCurrentBpmAt(note.time);
-            const gridDiv = this.settings?.gridDivision || 4;
+            const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
             const tickPeriod = (240 / currentBpm) / gridDiv;
             let minEndTime = note.time + tickPeriod;
             if (typeof this.quantizeTime === 'function') {
@@ -6921,7 +7000,7 @@ export class SimaiVisualEditor {
                 }
             }
             const safeMinEndTime = Math.max(minEndTime, note.time + 0.001);
-            const mouseTime = this.globalTime - this.mouseY / this.zoom;
+            const mouseTime = this.yToTime(this.mouseY);
 
             // 若長度已縮到最小吸附點且滑鼠已在該吸附點下方，停止繼續向下回溯滾動
             if (this.draggingHold.currentDuration <= (safeMinEndTime - note.time) + 1e-4 && mouseTime <= safeMinEndTime) {
@@ -6929,7 +7008,8 @@ export class SimaiVisualEditor {
             } else {
                 const dist = e.clientY - bottomEdge;
                 const pxPerSec = Math.min(800, dist * 8 + 40);
-                speed = -pxPerSec / (this.zoom || 100);
+                const curBpm = this._getCurrentBpmAt(this.globalTime);
+                speed = -(pxPerSec / (this.zoom || 100)) * (120 / curBpm);
             }
         }
 

@@ -1,5 +1,6 @@
 import { simpleToast, popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
+import { resolveOrCreateCommaAtTime, cleanupSimaiDivisions } from './autoDivision.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -337,60 +338,27 @@ export function createVisualNoteCallbacks(ctx) {
     } = ctx;
 
     const getOrCreateCommaIndex = (targetTime) => {
-        let rawData = getRawData();
-        let dataIndexToTime = getDataIndexToTime();
-
-        if (!dataIndexToTime || dataIndexToTime.length === 0) {
-            rawData = [""];
-            dataIndexToTime = [0];
-            setRawData(rawData);
-            setDataIndexToTime(dataIndexToTime);
-            return 0;
+        const res = resolveOrCreateCommaAtTime({
+            rawData: getRawData(),
+            dataIndexToTime: getDataIndexToTime(),
+            targetTime,
+            gridDivision: getSettings()?.gridDivision || 4,
+            defaultBpm: getClockBpm() || 60
+        });
+        if (res.changed) {
+            setRawData(res.rawData);
+            setDataIndexToTime(res.dataIndexToTime);
         }
+        return res.index;
+    };
 
-        const lastIndex = dataIndexToTime.length - 1;
-        const lastTime = dataIndexToTime[lastIndex];
-
-        // 1. 如果點擊的時間落在現有譜面範圍內，直接吸附對齊距離最近的真實既有逗號拍點（絕不改寫切分、不插入任何 {} 標籤）
-        if (targetTime <= lastTime + 0.02) {
-            let bestIdx = 0;
-            let minDiff = Infinity;
-            for (let idx = 0; idx < dataIndexToTime.length; idx++) {
-                const diff = Math.abs(dataIndexToTime[idx] - targetTime);
-                if (diff < minDiff) {
-                    minDiff = diff;
-                    bestIdx = idx;
-                }
-            }
-            return bestIdx;
+    const commitRawDataWithDivisionCleanup = (rawData) => {
+        const cleaned = cleanupSimaiDivisions(rawData, getDataIndexToTime(), getClockBpm() || 60);
+        setRawData(cleaned.rawData);
+        if (cleaned.dataIndexToTime) {
+            setDataIndexToTime(cleaned.dataIndexToTime);
         }
-
-        // 2. 如果點擊的時間在現有音符之後，依據當前末端生效的切分步長，在尾端純粹追加空逗號（絕不寫入 {} 標籤）
-        let currentBpm = getClockBpm() || 60;
-        let lastActiveDiv = getSettings()?.gridDivision || 4;
-        const decodedTags = getDecodedTags();
-        if (decodedTags) {
-            const bpmTag = decodedTags.filter(t => t.type === 'bpm' && t.time <= targetTime + 0.001).sort((a, b) => b.time - a.time)[0];
-            if (bpmTag) currentBpm = bpmTag.value;
-            const splitTag = decodedTags.filter(t => t.type === 'split' && t.time <= targetTime + 0.001).sort((a, b) => b.time - a.time)[0];
-            if (splitTag) lastActiveDiv = splitTag.value;
-        }
-
-        const timeStep = (240 / currentBpm) / lastActiveDiv;
-        const numCommas = Math.max(1, Math.round((targetTime - lastTime) / timeStep));
-        if (numCommas > 0) {
-            for (let k = 0; k < numCommas; k++) {
-                rawData.push("");
-            }
-            for (let k = 1; k <= numCommas; k++) {
-                dataIndexToTime[lastIndex + k] = lastTime + k * timeStep;
-            }
-            const newContent = rawData.join(',');
-            updateEditorAndSave(newContent);
-            return lastIndex + numCommas;
-        }
-
-        return null;
+        updateEditorAndSave(cleaned.rawData.join(','));
     };
 
     const visualPlaceNote = (lane, clickTime) => {
@@ -422,7 +390,10 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const rawData = getRawData();
-        const segment = rawData[closestIndex] ? rawData[closestIndex].trim() : "";
+        const rawSegment = rawData[closestIndex] || "";
+        const leadingWsMatch = rawSegment.match(/^(\s*)/);
+        const leadingWs = leadingWsMatch ? leadingWsMatch[1] : "";
+        const segment = rawSegment.trim();
         if (segment.startsWith("||")) {
             simpleToast({ content: t('visualEditor.cannotPlaceInComment'), type: 'warning', timeout: 1500 });
             return;
@@ -528,8 +499,8 @@ export function createVisualNoteCallbacks(ctx) {
             }
 
             parts[existingIndex] = leadingTags + newNoteStr;
-            rawData[closestIndex] = parts.join('/');
-            updateEditorAndSave(rawData.join(','));
+            rawData[closestIndex] = leadingWs + parts.join('/');
+            commitRawDataWithDivisionCleanup(rawData);
 
             const laneLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
             simpleToast({ content: t('visualEditor.noteReplaced', { lane: laneLabel, note: newLabel }), type: 'info', timeout: 1000 });
@@ -573,9 +544,8 @@ export function createVisualNoteCallbacks(ctx) {
             newSegment = segment + "/" + noteString;
         }
 
-        rawData[closestIndex] = newSegment;
-        const newContent = rawData.join(',');
-        updateEditorAndSave(newContent);
+        rawData[closestIndex] = leadingWs + newSegment;
+        commitRawDataWithDivisionCleanup(rawData);
 
         const modName = (selectedModifier === 'ex') ? 'EX ' :
                         (selectedModifier === 'break') ? 'Break ' :
@@ -623,7 +593,10 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const rawData = getRawData();
-        const segment = rawData[closestIndex] ? rawData[closestIndex].trim() : "";
+        const rawSegment = rawData[closestIndex] || "";
+        const leadingWsMatch = rawSegment.match(/^(\s*)/);
+        const leadingWs = leadingWsMatch ? leadingWsMatch[1] : "";
+        const segment = rawSegment.trim();
         if (segment.startsWith("||")) return;
 
         let parts = segment === "" ? [] : segment.split('/');
@@ -646,9 +619,8 @@ export function createVisualNoteCallbacks(ctx) {
             }
         }
 
-        rawData[closestIndex] = parts.join('/');
-        const newContent = rawData.join(',');
-        updateEditorAndSave(newContent);
+        rawData[closestIndex] = leadingWs + parts.join('/');
+        commitRawDataWithDivisionCleanup(rawData);
 
         simpleToast({ content: t('visualEditor.holdSetSuccess', { lane, division: gridDiv, ticks: numTicks }), type: 'success', timeout: 1000 });
     };
@@ -721,8 +693,7 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         if (deletedCount > 0) {
-            const newContent = rawData.join(',');
-            updateEditorAndSave(newContent);
+            commitRawDataWithDivisionCleanup(rawData);
             if (deletedCount === 1) {
                 const firstNote = list[0];
                 const isTouch = (firstNote?.type === 'touch' || Boolean(firstNote?.touchPos));
@@ -1372,9 +1343,13 @@ export function initVisualScroller(ctx) {
             }
 
             const deltaPx = vel * clampedDt * directionMult;
-            const deltaSec = visualScroller.pxToSec(deltaPx);
-
-            updateVisualTime(getRealTime() + deltaSec);
+            const visualEditorRenderer = getVisualEditorRenderer();
+            if (visualScroller.axis === 'vertical' && typeof visualEditorRenderer?.shiftTimeByVisualPixels === 'function') {
+                updateVisualTime(visualEditorRenderer.shiftTimeByVisualPixels(getRealTime(), deltaPx));
+            } else {
+                const deltaSec = visualScroller.pxToSec(deltaPx);
+                updateVisualTime(getRealTime() + deltaSec);
+            }
             vel *= Math.exp(-visualScroller.frictionCoeff * clampedDt);
             visualScroller.momentumFrame = requestAnimationFrame(step);
         };
@@ -1427,8 +1402,14 @@ export function initVisualScroller(ctx) {
                     const instantVel = (currentY - visualScroller.lastY) / dt;
                     visualScroller.velocity = visualScroller.velocity * 0.3 + instantVel * 0.7;
                 }
-                const deltaSec = visualScroller.pxToSec(visualScroller.startY - currentY);
-                updateVisualTime(visualScroller.startTime - deltaSec);
+                const deltaPx = -(visualScroller.startY - currentY);
+                const visualEditorRenderer = getVisualEditorRenderer();
+                if (typeof visualEditorRenderer?.shiftTimeByVisualPixels === 'function') {
+                    updateVisualTime(visualEditorRenderer.shiftTimeByVisualPixels(visualScroller.startTime, deltaPx));
+                } else {
+                    const deltaSec = visualScroller.pxToSec(visualScroller.startY - currentY);
+                    updateVisualTime(visualScroller.startTime - deltaSec);
+                }
                 visualScroller.lastY = currentY;
             } else {
                 const currentX = e.clientX;
@@ -1514,6 +1495,12 @@ export function initVisualScroller(ctx) {
 
                 // 平滑滾輪控制 (預設啟用)
                 const isSmoothEnabled = settings.smoothScroll !== false;
+                const computeNextTime = (baseTime) => {
+                    if (axis === 'vertical' && typeof renderer.shiftTimeByVisualPixels === 'function') {
+                        return renderer.shiftTimeByVisualPixels(baseTime, directionMultiplier * deltaPixels * sensitivity);
+                    }
+                    return baseTime + directionMultiplier * scrollDelta;
+                };
 
                 if (isSmoothEnabled) {
                     cancelAnimationFrame(visualScroller.momentumFrame);
@@ -1523,7 +1510,7 @@ export function initVisualScroller(ctx) {
                     if (smoothWheelTargetTime === null || Math.abs(smoothWheelTargetTime - currentTime) > 5) {
                         smoothWheelTargetTime = currentTime;
                     }
-                    smoothWheelTargetTime += deltaSec;
+                    smoothWheelTargetTime = computeNextTime(smoothWheelTargetTime);
 
                     if (smoothWheelFrame === null) {
                         lastSmoothWheelTime = performance.now();
@@ -1534,7 +1521,7 @@ export function initVisualScroller(ctx) {
                 } else {
                     stopSmoothWheel();
                     setSlidingState(true);
-                    updateVisualTime(getRealTime() + deltaSec);
+                    updateVisualTime(computeNextTime(getRealTime()));
                     slideInputDebounce();
                 }
             }

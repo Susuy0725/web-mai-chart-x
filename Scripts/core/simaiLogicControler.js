@@ -1,4 +1,5 @@
 import { getNoteBaseScores, resolvePlayScoreTotals, calcAchievement } from './noteScore.js';
+import { buildBpmTimeline, beatWindowToTimeRange } from './chartGeometry.js';
 
 function binarySearchLowerBound(arr, val) {
     let low = 0, high = arr.length;
@@ -148,6 +149,8 @@ export class SimaiLogicControler {
             audioManager: null,
             skipAudioQueue: false,
             V: 0,
+            visualMinTime: 0,
+            visualMaxTime: 0,
             effectDecayTime: 0,
             hanabiEffectDecayTime: 0,
             middleDistance: 0,
@@ -159,6 +162,26 @@ export class SimaiLogicControler {
             baseMaxVisSlide: 0,
             baseMaxVisTouch: 0,
         };
+        this._bpmTimeline = null;
+        this._bpmTimelineTagsRef = null;
+        this._bpmTimelineCount = -1;
+        this._bpmTimelineFallback = 120;
+    }
+
+    _getVisualTimeRange(settings, globalTime, V, decodedTags, clockBpm = 120) {
+        const safeV = Number.isFinite(V) ? Math.max(0, V) : 0;
+        if (settings?.displayMode === 'visual') {
+            const fallback = (Number.isFinite(clockBpm) && clockBpm > 0) ? clockBpm : 120;
+            const count = Array.isArray(decodedTags) ? decodedTags.length : -1;
+            if (this._bpmTimelineTagsRef !== decodedTags || this._bpmTimelineCount !== count || this._bpmTimelineFallback !== fallback) {
+                this._bpmTimeline = buildBpmTimeline(decodedTags, fallback);
+                this._bpmTimelineTagsRef = decodedTags;
+                this._bpmTimelineCount = count;
+                this._bpmTimelineFallback = fallback;
+            }
+            return beatWindowToTimeRange(this._bpmTimeline, globalTime, safeV);
+        }
+        return { minTime: globalTime - safeV, maxTime: globalTime + safeV };
     }
 
     prepare(notes, playScoreRes) {
@@ -432,8 +455,15 @@ export class SimaiLogicControler {
 
         // 二分搜尋可見音符視窗區間 [lo, hi)
         const safeV = Number.isFinite(V) ? Math.max(0, V) : 0;
-        const searchLo = globalTime - Math.max(this._maxRetain, safeV + this._maxRetain);
-        const searchHi = globalTime + Math.max(6, safeV, maxFutureBySpeed);
+        const visualRange = this._getVisualTimeRange(settings, globalTime, safeV, decodedTags, clockBpm);
+        const searchLo = Math.min(
+            globalTime - Math.max(this._maxRetain, safeV + this._maxRetain),
+            visualRange.minTime - this._maxRetain
+        );
+        const searchHi = Math.max(
+            globalTime + Math.max(6, safeV, maxFutureBySpeed),
+            visualRange.maxTime + 1
+        );
         const lo = binarySearchLowerBound(this._noteTimes, searchLo);
         const hi = binarySearchUpperBound(this._noteTimes, searchHi);
 
@@ -446,6 +476,8 @@ export class SimaiLogicControler {
         wctx.audioManager = audioManager;
         wctx.skipAudioQueue = skipAudioQueue;
         wctx.V = V;
+        wctx.visualMinTime = visualRange.minTime;
+        wctx.visualMaxTime = visualRange.maxTime;
         wctx.effectDecayTime = effectDecayTime;
         wctx.hanabiEffectDecayTime = hanabiEffectDecayTime;
         wctx.middleDistance = middleDistance;
@@ -598,9 +630,7 @@ export class SimaiLogicControler {
             }
         }
 
-        const isVisualVisible = noteT >= 0
-            ? Math.abs(noteT) <= V
-            : -noteT <= V + skipT;
+        const isVisualVisible = (note.time <= wctx.visualMaxTime) && ((note.time + skipT) >= wctx.visualMinTime);
 
         if (isVisible) {
             if (noteType === 'slide') {
@@ -704,6 +734,7 @@ export class SimaiLogicControler {
         };
         const baseSpeedCoeff = calcPiecewiseSpeed(baseSpeed);
         const baseTouchSpeedCoeff = calcPiecewiseSpeed(baseTouchSpeed);
+        const visualRange = this._getVisualTimeRange(settings, globalTime, V, decodedTags, clockBpm);
 
         // 核心音符迴圈
         for (let i = notesLength - 1; i >= 0; i--) {
@@ -835,9 +866,7 @@ export class SimaiLogicControler {
                             t >= -1);
             }
 
-            const isVisualVisible = noteT >= 0
-                ? Math.abs(noteT) <= V
-                : -noteT <= V + skipT;
+            const isVisualVisible = (note.time <= visualRange.maxTime) && ((note.time + skipT) >= visualRange.minTime);
 
             // 快速分類到桶子
             if (isVisible) {

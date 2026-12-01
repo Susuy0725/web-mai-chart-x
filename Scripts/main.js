@@ -20,6 +20,7 @@ import {
     computeCanvasAnimationRect,
     parseCanvasAspectRatio,
 } from './core/panelLayout.js';
+import { buildBpmTimeline, beatWindowToTimeRange } from './core/chartGeometry.js';
 import { eventBus, EVENTS } from './core/eventBus.js';
 import { appContext } from './core/appContext.js';
 import { commandRegistry } from './core/commandRegistry.js';
@@ -227,6 +228,7 @@ const settingsButton = getButton("settings", "utility");
 const popup = getButton("popup", "utility");
 const getNowNoteIndex = getButton("getNowNoteIndex", "utility");
 const visualToolBarEl = document.getElementById('visualToolBar');
+const visualToolBarScrollEl = document.getElementById('visualToolBarScroll');
 const visualToolGroupEl = document.getElementById('visualToolGroup');
 const visualNotePaletteEl = document.getElementById('visualNotePalette');
 const visualToolCollapseBtn = document.getElementById('visualToolCollapseBtn');
@@ -248,6 +250,9 @@ const visualDivisionGroupEl = document.getElementById('visualDivisionGroup');
 const visualDivisionBtn = document.getElementById('visualDivisionBtn');
 const visualDivisionPaletteEl = document.getElementById('visualDivisionPalette');
 const currentDivisionText = document.getElementById('currentDivisionText');
+const visualGridDivBtn = document.getElementById('visualGridDivBtn');
+const visualGridDivPaletteEl = document.getElementById('visualGridDivPalette');
+const currentGridDivText = document.getElementById('currentGridDivText');
 const currentNoteIconContainer = document.getElementById('currentNoteIconContainer');
 const visualLayerGroupEl = document.getElementById('visualLayerGroup');
 const visualLayerBtn = document.getElementById('visualLayerBtn');
@@ -849,19 +854,38 @@ if (panelSplitter) {
     });
 }
 
+function syncGridDivMenuSelection(val) {
+    const numVal = parseInt(val, 10);
+    if (isNaN(numVal) || numVal <= 0 || numVal > 384) return;
+    const valStr = String(numVal);
+    if (typeof gridDivSubMenu !== 'undefined' && gridDivSubMenu) {
+        if (!gridDivSubMenu.hasDefinition(valStr)) {
+            gridDivSubMenu.ensureItem({
+                value: valStr,
+                label: `1/${valStr}`,
+                title: `1/${valStr}`,
+                render: () => `<span class="division-text-btn" translate="no">1/${valStr}</span>`
+            }, 'custom');
+        }
+        gridDivSubMenu.setValue(valStr, true);
+    }
+}
+
 function updateTimebase() {
     const v1 = parseInt(timebaseButton.querySelector('input[name="tb1"]').value, 10) || 4;
     const v2 = parseInt(timebaseButton.querySelector('input[name="tb2"]').value, 10) || 4;
     projSet('tb1', v1).catch(console.error);
     projSet('tb2', v2).catch(console.error);
-    visualEditorRenderer.setTimebase(v1, v2);
-    previewRender.setTimebase(v1, v2);
+    visualEditorRenderer?.setTimebase(v1, v2);
+    previewRender?.setTimebase(v1, v2);
 }
 function restoreTimebase(t1 = 4, t2 = 4) {
     const v1 = parseInt(t1, 10) || 4;
     const v2 = parseInt(t2, 10) || 4;
     timebaseButton.querySelector('input[name="tb1"]').value = v1;
     timebaseButton.querySelector('input[name="tb2"]').value = v2;
+    visualEditorRenderer?.setTimebase(v1, v2);
+    previewRender?.setTimebase(v1, v2);
 }
 timebaseButton.addEventListener('input', function () {
     updateTimebase();
@@ -874,7 +898,7 @@ function updateGridDivisionVisibility() {
         visualToolModeBtn.style.display = isVis ? '' : 'none';
     }
     if (visualToolBarEl) {
-        visualToolBarEl.style.display = isVis ? 'inline-flex' : 'none';
+        visualToolBarEl.style.display = isVis ? 'flex' : 'none';
         if (!isVis) {
             VisualSubMenu.hideAllPalettes();
         }
@@ -882,15 +906,22 @@ function updateGridDivisionVisibility() {
 }
 
 function ensureDivisionOption(val) {
-    // 保持 BPM 子面板僅有 BPM 與 {...}，不向面板動態插入多餘按鈕
+    syncGridDivMenuSelection(val);
 }
 
-function setGridDivisionUI(val) {
+function setGridDivisionUI(val, { save = false } = {}) {
     const numVal = parseInt(val, 10);
-    if (!isNaN(numVal) && numVal > 0) {
+    if (!isNaN(numVal) && numVal > 0 && numVal <= 384) {
         settings.gridDivision = numVal;
+        syncGridDivMenuSelection(numVal);
         if (settings.visualSelectedTiming !== 'bpm') {
             divisionSubMenu?.setValue('custom', true);
+        }
+        if (save) {
+            saveSettingsDebounce?.();
+        }
+        if (typeof visualEditorRenderer !== 'undefined' && visualEditorRenderer) {
+            draw();
         }
     }
 }
@@ -1025,6 +1056,48 @@ const divisionSubMenu = new VisualSubMenu({
     }
 });
 
+const GRID_DIV_PRESETS = [4, 8, 12, 16, 24, 32, 48, 64];
+const gridDivDefinitions = {};
+for (const d of GRID_DIV_PRESETS) {
+    gridDivDefinitions[String(d)] = {
+        label: `1/${d}`,
+        render: () => `<span class="division-text-btn" translate="no">1/${d}</span>`
+    };
+}
+gridDivDefinitions.custom = {
+    isAction: true,
+    action: () => {
+        openDivisionInputModal({
+            currentDiv: settings.gridDivision || 4,
+            onApply: (rawVal) => {
+                const parsed = parseInt(String(rawVal || '').replace(/^1\//i, '').trim(), 10);
+                if (!isNaN(parsed) && parsed > 0 && parsed <= 384) {
+                    setGridDivisionUI(parsed, { save: true });
+                } else {
+                    simpleToast({ content: t('visualEditor.gridDivisionInvalid') || '請輸入有效的正整數切分 (1-384)', type: 'warning', timeout: 1500 });
+                }
+            }
+        });
+    }
+};
+
+const gridDivSubMenu = new VisualSubMenu({
+    id: 'gridDivision',
+    triggerEl: visualGridDivBtn,
+    paletteEl: visualGridDivPaletteEl,
+    iconContainerEl: currentGridDivText || visualGridDivBtn,
+    defaultValue: String(settings.gridDivision || 4),
+    itemValueAttr: 'divisionVal',
+    highlightNonDefault: false,
+    itemDefinitions: gridDivDefinitions,
+    onSelect: (divVal) => {
+        const numVal = parseInt(divVal, 10);
+        if (!isNaN(numVal) && numVal > 0 && numVal <= 384) {
+            setGridDivisionUI(numVal, { save: true });
+        }
+    }
+});
+
 const setVisualLayerUI = (mode, showNotice = false) => {
     const isBpm = (mode === 'bpm');
     settings.visualLayerMode = mode;
@@ -1116,6 +1189,7 @@ const syncVisualSubMenus = () => {
     }
     const activeTiming = (settings.visualSelectedTiming === 'bpm') ? 'bpm' : 'custom';
     divisionSubMenu.setValue(activeTiming, true);
+    syncGridDivMenuSelection(settings.gridDivision || 4);
     setVisualLayerUI(settings.visualLayerMode || 'note', false);
 };
 syncVisualSubMenus();
@@ -1215,6 +1289,7 @@ function setVisualToolCollapsed(isCollapsed) {
         setVisualToolPinned(false);
     }
     visualToolCollapseBtn.classList.toggle('collapsed', isCollapsed);
+    visualToolBarEl?.classList.toggle('collapsed', isCollapsed);
     document.querySelectorAll('.visual-tool-group').forEach(group => {
         group.classList.toggle('collapsed', isCollapsed);
     });
@@ -1222,6 +1297,60 @@ function setVisualToolCollapsed(isCollapsed) {
         VisualSubMenu.closeAll();
     }
     updateVisualCollapseBtnTooltip();
+}
+
+if (visualToolBarScrollEl) {
+    visualToolBarScrollEl.addEventListener('scroll', () => {
+        VisualSubMenu.repositionOpenPalettes();
+    }, { passive: true });
+    visualToolBarScrollEl.addEventListener('wheel', (e) => {
+        e.stopPropagation();
+    }, { passive: true });
+
+    // 支援滑鼠拖曳垂直捲動（超過 4px 位移時阻斷放開後的誤點）
+    let isToolbarMouseDown = false;
+    let hasToolbarDragged = false;
+    let toolbarStartY = 0;
+    let toolbarStartScrollTop = 0;
+
+    visualToolBarScrollEl.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (visualToolBarScrollEl.scrollHeight <= visualToolBarScrollEl.clientHeight + 1) return;
+        isToolbarMouseDown = true;
+        hasToolbarDragged = false;
+        toolbarStartY = e.clientY;
+        toolbarStartScrollTop = visualToolBarScrollEl.scrollTop;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isToolbarMouseDown) return;
+        const dy = e.clientY - toolbarStartY;
+        if (!hasToolbarDragged && Math.abs(dy) > 4) {
+            hasToolbarDragged = true;
+            visualToolBarScrollEl.classList.add('is-dragging');
+        }
+        if (hasToolbarDragged) {
+            e.preventDefault();
+            visualToolBarScrollEl.scrollTop = toolbarStartScrollTop - dy;
+        }
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!isToolbarMouseDown) return;
+        isToolbarMouseDown = false;
+        visualToolBarScrollEl.classList.remove('is-dragging');
+        if (hasToolbarDragged) {
+            const suppressClick = (ev) => {
+                ev.stopPropagation();
+                ev.preventDefault();
+            };
+            visualToolBarScrollEl.addEventListener('click', suppressClick, { capture: true, once: true });
+            setTimeout(() => {
+                visualToolBarScrollEl.removeEventListener('click', suppressClick, { capture: true });
+                hasToolbarDragged = false;
+            }, 60);
+        }
+    });
 }
 
 function clearCollapseHoldTimer() {
@@ -2394,7 +2523,7 @@ const setEditorCss = (visible = null) => {
             editorHighlightOverlay.render();
         }
         if (visualToolBarEl) {
-            visualToolBarEl.style.display = visualVisible ? 'inline-flex' : 'none';
+            visualToolBarEl.style.display = visualVisible ? 'flex' : 'none';
             if (!visualVisible && visualNotePaletteEl) {
                 visualNotePaletteEl.style.display = 'none';
             }
@@ -2623,8 +2752,8 @@ if (aboutButton) {
 
 function getGridSlots(maxTime) {
     const slots = [];
-    let toolbarGridDiv = parseInt(settings.gridDivision, 10);
-    if (isNaN(toolbarGridDiv) || toolbarGridDiv <= 0) toolbarGridDiv = 4;
+    let globalGridDiv = parseInt(settings.gridDivision, 10) || 4;
+    if (isNaN(globalGridDiv) || globalGridDiv <= 0) globalGridDiv = 4;
 
     if (maxTime === null || maxTime === undefined || isNaN(maxTime) || !isFinite(maxTime) || maxTime < 0) {
         maxTime = (endTime && isFinite(endTime) && endTime > 0) ? endTime + 2.0 : 100.0;
@@ -2634,9 +2763,11 @@ function getGridSlots(maxTime) {
     const lastCommaTime = (dataIndexToTime && dataIndexToTime.length > 0) ? (dataIndexToTime[dataIndexToTime.length - 1] || 0) : 0;
     const fallbackEndTime = Math.max(endTime || 0, limitMaxTime, lastCommaTime + 10.0);
 
-    if (!decodedTags || decodedTags.length === 0) {
+    const bpmTags = (decodedTags || []).filter(t => t.type === 'bpm' && t.value > 0).sort((a, b) => a.time - b.time);
+
+    if (bpmTags.length === 0) {
         const bpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-        const beatPeriod = (240 / bpm) / toolbarGridDiv;
+        const beatPeriod = (240 / bpm) / globalGridDiv;
         if (!isFinite(beatPeriod) || beatPeriod <= 0.0001) return [0];
 
         let count = 0;
@@ -2647,22 +2778,13 @@ function getGridSlots(maxTime) {
         return slots;
     }
 
-    const bpmTags = decodedTags.filter(t => t.type === 'bpm' && t.value > 0).sort((a, b) => a.time - b.time);
-    const splitTags = decodedTags.filter(t => t.type === 'split' && t.value > 0).sort((a, b) => a.time - b.time);
-
-    const boundarySet = new Set([0]);
-    boundarySet.add(fallbackEndTime);
+    const boundarySet = new Set([0, fallbackEndTime]);
     for (const tag of bpmTags) {
         if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
     }
-    for (const tag of splitTags) {
-        if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
-    }
-
     const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
 
-    let currentBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-    let currentSplit = 4;
+    let currentBpm = bpmTags[0].value || ((clockBpm && clockBpm > 0) ? clockBpm : 60);
 
     for (let k = 0; k < boundaries.length - 1; k++) {
         const tStart = boundaries[k];
@@ -2672,30 +2794,15 @@ function getGridSlots(maxTime) {
         const effectiveBpmTag = bpmTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
         if (effectiveBpmTag) currentBpm = effectiveBpmTag.value;
 
-        const effectiveSplitTag = splitTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
-        if (effectiveSplitTag) currentSplit = effectiveSplitTag.value;
-
-        const splitPeriod = (240 / currentBpm) / currentSplit;
-        if (isFinite(splitPeriod) && splitPeriod > 0.0001) {
+        // 全域套用目前的切分 globalGridDiv，不再受局部 {split} tag 限制
+        const gridPeriod = (240 / currentBpm) / globalGridDiv;
+        if (isFinite(gridPeriod) && gridPeriod > 0.0001) {
             let t = tStart;
             let count = 0;
             while (t < tEnd - 0.0001 && count < 20000) {
                 slots.push(t);
-                t += splitPeriod;
+                t += gridPeriod;
                 count++;
-            }
-        }
-
-        if (toolbarGridDiv && toolbarGridDiv !== currentSplit) {
-            const gridPeriod = (240 / currentBpm) / toolbarGridDiv;
-            if (isFinite(gridPeriod) && gridPeriod > 0.0001) {
-                let t = tStart;
-                let count = 0;
-                while (t < tEnd - 0.0001 && count < 20000) {
-                    slots.push(t);
-                    t += gridPeriod;
-                    count++;
-                }
             }
         }
     }
@@ -2920,15 +3027,15 @@ document.addEventListener('selectionchange', () => {
         })();
         const visualBuckets = { slide: [], tapnhold: [], touch: [], tags: [] };
         const V = (visualHeight || 0) / (settings.visualZoom || 1);
+        const visRange = isVisualModeFlag
+            ? beatWindowToTimeRange(buildBpmTimeline(decodedTags, clockBpm || 120), globalTime, V)
+            : { minTime: globalTime - V, maxTime: globalTime + V };
 
         for (let i = notes.length - 1; i >= 0; i--) {
             const note = notes[i];
-            const noteT = note.time - globalTime;
             const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
 
-            const isVisualVisible = noteT >= 0
-                ? Math.abs(noteT) <= V
-                : -noteT <= V + skipT;
+            const isVisualVisible = (note.time <= visRange.maxTime) && ((note.time + skipT) >= visRange.minTime);
 
             if (isVisualVisible) {
                 const noteType = note.type;
@@ -5244,6 +5351,7 @@ function draw(dt = 0) {
         visualBuckets,
         audioBuffer: audioManager.bgmBuffer,
         offset: musicDelay,
+        clockBpm,
     });
     frameProfiler.end('4. visualRender');
     frameProfiler.endFrame();
@@ -5880,6 +5988,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     // 5. 低解析度模式與畫面比例
     if (key === 'lowRes' || key === 'canvasAspectRatio') {
         resize(true);
+    }
+    if (key === 'visualTrackMaxScale' || key === 'noteBaseSize') {
+        resizeVisualEditor(true);
     }
 
     // 6. 需觸發畫布重繪與膠囊/編輯器版面同步的項目

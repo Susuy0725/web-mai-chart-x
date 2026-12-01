@@ -2,6 +2,12 @@
 
 本檔案將記錄Web mai Chart X 的可記錄變更
 
+## [2026.12.01 (2)]
+
+### Changed
+
+- 修改 Visual Editor 的互動邏輯
+
 ## [2026.12.01 (1)]
 
 ### Added

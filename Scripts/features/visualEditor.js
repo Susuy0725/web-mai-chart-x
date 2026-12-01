@@ -11,6 +11,38 @@ export function stripLeadingTags(str) {
 }
 
 /**
+ * 拆解同時押段落並將無斜線雙押簡寫展開為獨立音符片段
+ * @param {string} segment
+ * @returns {string[]}
+ */
+export function splitAndExpandSegmentParts(segment) {
+    const trimmed = segment ? segment.trim() : "";
+    if (!trimmed) return [];
+    const rawParts = trimmed.split('/');
+    if (rawParts.length === 1) {
+        const part = rawParts[0];
+        const clean = stripLeadingTags(part);
+        if (/^[1-8]{2}$/.test(clean) && clean[0] !== clean[1]) {
+            const leadingTags = part.substring(0, part.length - clean.length);
+            return [leadingTags + clean[0], clean[1]];
+        }
+    }
+    return rawParts;
+}
+
+/**
+ * 依標準順序排列 Touch 音符旗標字串
+ * @param {Iterable<string>} flags
+ * @returns {string}
+ */
+function formatTouchFlags(flags) {
+    const order = { b: 1, x: 2, f: 3, m: 4 };
+    return Array.from(flags || [])
+        .sort((a, b) => (order[a] || 9) - (order[b] || 9))
+        .join('');
+}
+
+/**
  * 組合段落的前綴標籤，嚴格保證 () 永遠在 {} 前面，即 (BPM){SPLIT}REMAINDER
  * @param {string} segment 原始段落文字
  * @param {Object} updates { bpm?: number|string, split?: number|string }
@@ -150,7 +182,7 @@ export function rebuildPeeledNote(peeled) {
     }
 
     if (peeled.isTouch) {
-        const flagsStr = Array.from(peeled.flags).join('');
+        const flagsStr = formatTouchFlags(peeled.flags);
         const holdStr = peeled.isHold ? 'h' : '';
         const durStr = peeled.isHold ? (peeled.duration ? (peeled.duration.startsWith('[') ? peeled.duration : `[${peeled.duration}]`) : '[4:1]') : '';
         return `${peeled.pos}${holdStr}${durStr}${flagsStr}`;
@@ -456,7 +488,7 @@ export function createVisualNoteCallbacks(ctx) {
             return;
         }
 
-        const parts = segment === "" ? [] : segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         const existingIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouchLane) {
@@ -570,7 +602,7 @@ export function createVisualNoteCallbacks(ctx) {
         if (cleanNotePart === "") {
             newSegment = segment + noteString;
         } else {
-            newSegment = segment + "/" + noteString;
+            newSegment = [...parts, noteString].join('/');
         }
 
         rawData[closestIndex] = newSegment;
@@ -626,7 +658,7 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[closestIndex] ? rawData[closestIndex].trim() : "";
         if (segment.startsWith("||")) return;
 
-        let parts = segment === "" ? [] : segment.split('/');
+        let parts = splitAndExpandSegmentParts(segment);
         const existingIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             return clean.startsWith(String(lane));
@@ -671,7 +703,7 @@ export function createVisualNoteCallbacks(ctx) {
             const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
             if (segment === "" || segment.startsWith("||")) continue;
 
-            const parts = segment.split('/');
+            const parts = splitAndExpandSegmentParts(segment);
             let partIndex = parts.findIndex(p => {
                 const clean = stripLeadingTags(p);
                 if (isTouch) {
@@ -745,7 +777,7 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return;
 
-        const parts = segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         const partIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouch) {
@@ -896,7 +928,7 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return null;
 
-        const parts = segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         const partIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouch) {
@@ -944,7 +976,7 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return;
 
-        const parts = segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         const partIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouch) {
@@ -999,7 +1031,7 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return null;
 
-        const parts = segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         let leadingTags = "";
         const touchNotes = [];
         const nonTouchParts = [];
@@ -1044,7 +1076,7 @@ export function createVisualNoteCallbacks(ctx) {
         if (commaIndex === undefined || commaIndex === null || commaIndex >= rawData.length) return;
 
         const touchPartStrings = touchNotes.map(tn => {
-            const flagsStr = Array.from(tn.flags || []).join('');
+            const flagsStr = formatTouchFlags(tn.flags);
             const holdStr = tn.isHold ? 'h' : '';
             const durStr = tn.isHold ? (tn.duration ? `[${tn.duration.replace(/[\[\]]/g, '')}]` : '[4:1]') : '';
             return `${tn.pos}${holdStr}${durStr}${flagsStr}`;

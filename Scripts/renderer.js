@@ -3020,16 +3020,23 @@ export class SimaiRenderer {
             //outlineText(ctx, chartInfo.lv, 9.5, 6.8);
             ctx.restore(); // 結束卡片內部裁切
 
-            const drawFloatingCapsule = (centerX, text) => {
+            const drawFloatingCapsule = ({
+                leftCenterX,
+                rightCenterX,
+                textCenterX,
+                text,
+                fillStyle = '#002844',
+                strokeStyle = '#38bdf8',
+            }) => {
                 const extCapsule = new Path2D();
-                extCapsule.arc(centerX + 6.25, -32.75, 2.75, Math.PI * 1.5, Math.PI * 0.5);
-                extCapsule.arc(centerX - 6.25, -32.75, 2.75, Math.PI * 0.5, Math.PI * 1.5);
+                extCapsule.arc(rightCenterX, -32.75, 2.75, Math.PI * 1.5, Math.PI * 0.5);
+                extCapsule.arc(leftCenterX, -32.75, 2.75, Math.PI * 0.5, Math.PI * 1.5);
                 extCapsule.closePath();
 
                 ctx.save();
-                ctx.fillStyle = '#002844';
+                ctx.fillStyle = fillStyle;
                 ctx.fill(extCapsule);
-                ctx.strokeStyle = '#38bdf8';
+                ctx.strokeStyle = strokeStyle;
                 ctx.lineWidth = 0.55;
                 ctx.stroke(extCapsule);
 
@@ -3040,14 +3047,32 @@ export class SimaiRenderer {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.letterSpacing = '0px';
-                ctx.fillText(label, centerX, -32.75);
+                ctx.fillText(label, textCenterX, -32.75);
                 ctx.restore();
             };
 
             if (isCustomText) {
-                const label = (chartInfo.customText || '').trim() || utagePropText || (diffVal === 7 ? '宴' : '');
+                if (chartInfo.customSubTagEnabled) {
+                    const subLabel = (chartInfo.customSubTagText || '').trim() || 'バディ';
+                    // 先繪製延伸至右側邊界的子標籤，使左側主膠囊疊壓於其上
+                    drawFloatingCapsule({
+                        leftCenterX: -3,
+                        rightCenterX: 15.25,
+                        textCenterX: 9,
+                        text: subLabel,
+                        fillStyle: '#421307',
+                        strokeStyle: '#facc15',
+                    });
+                }
+
+                const label = (chartInfo.customText || '').trim() || utagePropText || '宴';
                 if (label) {
-                    drawFloatingCapsule(-9, label);
+                    drawFloatingCapsule({
+                        leftCenterX: -15.25,
+                        rightCenterX: -2.75,
+                        textCenterX: -9,
+                        text: label,
+                    });
                 }
             }
 
@@ -5783,6 +5808,18 @@ export class SimaiVisualEditor {
         }
     }
 
+    _getCanvasScale(rect) {
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const fallback = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
+        return {
+            w,
+            h,
+            scaleX: rect && rect.width > 0 ? (w / rect.width) : fallback,
+            scaleY: rect && rect.height > 0 ? (h / rect.height) : fallback
+        };
+    }
+
     getNoteScreenPos(note) {
         if (!note) return null;
         let noteX = visualNoteRefPos[note.pos - 1]?.x;
@@ -5799,15 +5836,13 @@ export class SimaiVisualEditor {
         const noteY = (targetTime - gt) * -this.zoom;
 
         const rect = this.canvas.getBoundingClientRect();
-        const dpr = this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1);
-        const w = this.canvas.width;
-        const h = this.canvas.height;
+        const { w, h, scaleX, scaleY } = this._getCanvasScale(rect);
         const p = Math.min(w, h) / this.scaleBase;
 
         const physicalX = noteX * p + w / 2;
         const physicalY = noteY * p + h / 2;
-        const clientX = rect.left + physicalX / dpr;
-        const clientY = rect.top + physicalY / dpr;
+        const clientX = rect.left + physicalX / scaleX;
+        const clientY = rect.top + physicalY / scaleY;
 
         return { clientX, clientY };
     }
@@ -6068,20 +6103,16 @@ export class SimaiVisualEditor {
 
     _updMousePos(e) {
         const rect = this.canvas.getBoundingClientRect();
-        const dpr = this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1);
+        const { w, h, scaleX, scaleY } = this._getCanvasScale(rect);
 
         // 1. 取得相對於畫布左上角的「物理像素」座標
-        const physicalX = (e.clientX - rect.left) * dpr;
-        const physicalY = (e.clientY - rect.top) * dpr;
+        const physicalX = (e.clientX - rect.left) * scaleX;
+        const physicalY = (e.clientY - rect.top) * scaleY;
 
-        // 2. 取得畫布目前的物理寬高
-        const w = this.canvas.width;
-        const h = this.canvas.height;
-
-        // 3. 計算與渲染器一致的縮放比例 p
+        // 2. 計算與渲染器一致的縮放比例 p
         const p = Math.min(w, h) / this.scaleBase;
 
-        // 4. 逆向轉換：(物理座標 - 畫布中心) / 縮放比例
+        // 3. 逆向轉換：(物理座標 - 畫布中心) / 縮放比例
         this.mouseX = (physicalX - w / 2) / p;
         this.mouseY = (physicalY - h / 2) / p;
 
@@ -6326,9 +6357,7 @@ export class SimaiVisualEditor {
         if (!this.activeBoxRect) return null;
         const { minX, maxX, minY, maxY } = this.activeBoxRect;
         const rect = this.canvas.getBoundingClientRect();
-        const dpr = this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1);
-        const w = this.canvas.width;
-        const h = this.canvas.height;
+        const { w, h, scaleX, scaleY } = this._getCanvasScale(rect);
         const p = Math.min(w, h) / this.scaleBase;
 
         const leftPhys = minX * p + w / 2;
@@ -6337,12 +6366,12 @@ export class SimaiVisualEditor {
         const bottomPhys = maxY * p + h / 2;
 
         return {
-            left: rect.left + leftPhys / dpr,
-            right: rect.left + rightPhys / dpr,
-            top: rect.top + topPhys / dpr,
-            bottom: rect.top + bottomPhys / dpr,
-            width: (rightPhys - leftPhys) / dpr,
-            height: (bottomPhys - topPhys) / dpr
+            left: rect.left + leftPhys / scaleX,
+            right: rect.left + rightPhys / scaleX,
+            top: rect.top + topPhys / scaleY,
+            bottom: rect.top + bottomPhys / scaleY,
+            width: (rightPhys - leftPhys) / scaleX,
+            height: (bottomPhys - topPhys) / scaleY
         };
     }
 
@@ -6740,7 +6769,10 @@ export class SimaiVisualEditor {
             if (e.button === 0) { // 左鍵
                 this.markerPressed = true;
                 const startT = (this.snappedTime !== null && this.snappedTime !== undefined) ? this.snappedTime : (this.globalTime - this.mouseY / this.zoom);
-                const laneToUse = lane || (clickedNote ? clickedNote.pos : null);
+                const clickedLane = clickedNote
+                    ? ((clickedNote.type === 'touch' || clickedNote.touchPos) ? 'T' : clickedNote.pos)
+                    : null;
+                const laneToUse = lane || clickedLane;
                 if (laneToUse !== null) {
                     e.stopPropagation();
                     this.pendingPlace = {

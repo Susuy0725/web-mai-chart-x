@@ -544,7 +544,7 @@ export function buildSingleTouchString(item) {
     if (!item || !item.pos) return '';
     const flagsArr = Array.from(item.flags || []);
     // 依序排列 flag
-    const flagOrder = { f: 1, m: 2, x: 3 };
+    const flagOrder = { b: 1, x: 2, f: 3, m: 4 };
     flagsArr.sort((a, b) => (flagOrder[a] || 9) - (flagOrder[b] || 9));
     const flagsStr = flagsArr.join('');
 
@@ -744,7 +744,12 @@ export function openTouchGroupModal({
                 <div class="tgm-notes-row">
                     ${touchNotes.map((tn, idx) => {
                         const isActive = (idx === activeIndex);
-                        const label = tn.pos + (tn.isHold ? ' [Hold]' : '') + (tn.flags.has('f') ? ` [${t('touchGroupModal.effectHanabi')}]` : '') + (tn.flags.has('m') ? ` [${t('touchGroupModal.effectMine')}]` : '');
+                        const label = tn.pos
+                            + (tn.isHold ? ' [Hold]' : '')
+                            + (tn.flags.has('b') ? ` [${t('touchGroupModal.effectBreak')}]` : '')
+                            + (tn.flags.has('x') ? ` [${t('touchGroupModal.effectEx')}]` : '')
+                            + (tn.flags.has('f') ? ` [${t('touchGroupModal.effectHanabi')}]` : '')
+                            + (tn.flags.has('m') ? ` [${t('touchGroupModal.effectMine')}]` : '');
                         return `
                             <div class="tgm-note-chip ${isActive ? 'active' : ''}" data-index="${idx}">
                                 <span>${label}</span>
@@ -820,6 +825,9 @@ export function openTouchGroupModal({
 
                     <!-- 效果旗標 Chips -->
                     <div class="tgm-effects-row">
+                        <button type="button" class="tgm-effect-chip ${currentItem.flags.has('b') ? 'active' : ''}" data-flag="b">
+                            <span>${t('touchGroupModal.effectBreak')}</span>
+                        </button>
                         <button type="button" class="tgm-effect-chip ${currentItem.flags.has('f') ? 'active' : ''}" data-flag="f">
                             <span>${t('touchGroupModal.effectHanabi')}</span>
                         </button>
@@ -1022,6 +1030,12 @@ export function openTouchGroupModal({
                 if (flags.has(flag)) {
                     flags.delete(flag);
                 } else {
+                    if (flag === 'm') {
+                        flags.delete('b');
+                        flags.delete('x');
+                    } else if (flag === 'b' || flag === 'x') {
+                        flags.delete('m');
+                    }
                     flags.add(flag);
                 }
                 renderUI();

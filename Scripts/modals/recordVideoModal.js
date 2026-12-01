@@ -484,6 +484,14 @@ export async function openRecordVideoModal({
     introCustomTextInput.value = '';
     const introCustomTextRow = createSettingRow(t('popup.recordVideo.introCustomText'), introCustomTextInput);
 
+    const introSubTagSwitch = createSettingSwitch(t('popup.recordVideo.introSubTagEnable'), false);
+
+    const introSubTagTextInput = document.createElement('input');
+    introSubTagTextInput.type = 'text';
+    introSubTagTextInput.className = 'popup-setting-input popup-setting-input-text';
+    introSubTagTextInput.value = '';
+    const introSubTagTextRow = createSettingRow(t('popup.recordVideo.introSubTagText'), introSubTagTextInput);
+
     const hideDesignerSwitch = createSettingSwitch(t('popup.recordVideo.hideDesigner'), false);
 
     getIntroDuration = () => (introSwitch.checked ? INTRO_DURATION : 0);
@@ -510,6 +518,9 @@ export async function openRecordVideoModal({
         }
         const utageProp = isUtage ? String(curMaidata['wmcx_chart_prop_7'] || '').trim() : '';
         const manualCustomText = introCustomTextInput.value.trim();
+        const isCustomTextStyle = selectedCardStyle === 'custom_text';
+        const subTagEnabled = isCustomTextStyle && introSubTagSwitch.checked;
+        const manualSubTagText = introSubTagTextInput.value.trim();
         return {
             title: curMaidata.title ?? '',
             artist: curMaidata.artist ?? '',
@@ -519,9 +530,11 @@ export async function openRecordVideoModal({
             diff: nowDifficulty,
             lv: String(curMaidata[`lv_${nowDifficulty}`] || ''),
             chartType: resolvedChartType,
-            customText: selectedCardStyle === 'custom_text'
-                ? (manualCustomText || utageProp || (isUtage ? '宴' : ''))
+            customText: isCustomTextStyle
+                ? (manualCustomText || utageProp || '宴')
                 : (isUtage ? (utageProp || '宴') : manualCustomText),
+            customSubTagEnabled: subTagEnabled,
+            customSubTagText: subTagEnabled ? (manualSubTagText || 'バディ') : '',
             utageProp,
             hideDesigner: hideDesignerSwitch.checked,
         };
@@ -529,8 +542,11 @@ export async function openRecordVideoModal({
 
     const syncIntroControlsVisibility = () => {
         const showIntroOpts = introSwitch.checked;
+        const showCustomTextOpts = showIntroOpts && introCardStyleSelect.value === 'custom_text';
         introCardStyleRow.style.display = showIntroOpts ? '' : 'none';
-        introCustomTextRow.style.display = (showIntroOpts && introCardStyleSelect.value === 'custom_text') ? '' : 'none';
+        introCustomTextRow.style.display = showCustomTextOpts ? '' : 'none';
+        introSubTagSwitch.wrapper.style.display = showCustomTextOpts ? '' : 'none';
+        introSubTagTextRow.style.display = (showCustomTextOpts && introSubTagSwitch.checked) ? '' : 'none';
         hideDesignerSwitch.wrapper.style.display = showIntroOpts ? '' : 'none';
     };
 
@@ -557,6 +573,11 @@ export async function openRecordVideoModal({
         previewIntroCardChange();
     });
     introCustomTextInput.addEventListener('input', previewIntroCardChange);
+    introSubTagSwitch.checkbox.addEventListener('change', () => {
+        syncIntroControlsVisibility();
+        previewIntroCardChange();
+    });
+    introSubTagTextInput.addEventListener('input', previewIntroCardChange);
     hideDesignerSwitch.checkbox.addEventListener('change', previewIntroCardChange);
     syncIntroControlsVisibility();
 
@@ -900,6 +921,8 @@ export async function openRecordVideoModal({
         introSwitch.wrapper,
         introCardStyleRow,
         introCustomTextRow,
+        introSubTagSwitch.wrapper,
+        introSubTagTextRow,
         hideDesignerSwitch.wrapper,
         brightSectionTitle,
         overallBrightSlider.wrapper,

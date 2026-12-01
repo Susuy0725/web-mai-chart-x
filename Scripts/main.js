@@ -2518,6 +2518,9 @@ const setEditorCss = (visible = null) => {
         setElementDisplay(highlightLayer, editorVisible);
         setElementDisplay(editorHighlightCanvas, editorVisible);
         setElementDisplay(visualEditor, visualVisible);
+        if (visualVisible) {
+            resizeVisualEditor();
+        }
         if (editorVisible) {
             editorHighlightOverlay.invalidateLayout();
             editorHighlightOverlay.render();

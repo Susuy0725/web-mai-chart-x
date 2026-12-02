@@ -979,6 +979,81 @@ visualToolRadios.forEach(radio => {
 });
 
 // --- 可復用子選單組件 (音符種類、效果附加、BPM與網格切分) ---
+const touchCompositeIconUrls = {
+    touch: '',
+    touchhold: ''
+};
+
+function isTouchAssetReady(img) {
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
+function buildCompositeTouchIcon(type, imgMap) {
+    if (!imgMap) return '';
+    const touchPoint = imgMap.touch_point;
+    if (!isTouchAssetReady(touchPoint)) return '';
+
+    const canvasEl = document.createElement('canvas');
+    const canvasSize = 64;
+    canvasEl.width = canvasSize;
+    canvasEl.height = canvasSize;
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return '';
+
+    ctx.save();
+    ctx.translate(canvasSize / 2, canvasSize / 2);
+
+    if (type === 'touchhold') {
+        const petals = [imgMap.touchhold_0, imgMap.touchhold_1, imgMap.touchhold_2, imgMap.touchhold_3];
+        if (petals.some((p) => !isTouchAssetReady(p))) {
+            ctx.restore();
+            return '';
+        }
+        const size = 24;
+        ctx.rotate(Math.PI * -0.75);
+        for (let i = 0; i < 4; i++) {
+            ctx.drawImage(petals[i], -size * 1.365 * 0.5, 0, size * 1.365, size);
+            ctx.rotate(Math.PI / 2);
+        }
+        ctx.drawImage(touchPoint, -size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
+    } else {
+        const touchImg = imgMap.touch;
+        if (!isTouchAssetReady(touchImg)) {
+            ctx.restore();
+            return '';
+        }
+        const size = 28;
+        for (let i = 0; i < 4; i++) {
+            ctx.drawImage(touchImg, -size * 1.365 * 0.5, 0, size * 1.365, size);
+            ctx.rotate(Math.PI / 2);
+        }
+        ctx.drawImage(touchPoint, -size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
+    }
+
+    ctx.restore();
+    return canvasEl.toDataURL('image/png');
+}
+
+function refreshTouchToolbarIcons(imgMap = images) {
+    const touchUrl = buildCompositeTouchIcon('touch', imgMap);
+    const touchHoldUrl = buildCompositeTouchIcon('touchhold', imgMap);
+
+    if (touchUrl) {
+        touchCompositeIconUrls.touch = touchUrl;
+        const touchPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touch"] img');
+        if (touchPaletteImg) touchPaletteImg.src = touchUrl;
+    }
+    if (touchHoldUrl) {
+        touchCompositeIconUrls.touchhold = touchHoldUrl;
+        const touchHoldPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touchhold"] img');
+        if (touchHoldPaletteImg) touchHoldPaletteImg.src = touchHoldUrl;
+    }
+
+    if (settings.visualLayerMode !== 'bpm' && (settings.visualSelectedNoteType === 'touch' || settings.visualSelectedNoteType === 'touchhold')) {
+        noteTypeSubMenu?.setValue(settings.visualSelectedNoteType, true);
+    }
+}
+
 const noteTypeSubMenu = new VisualSubMenu({
     id: 'noteType',
     triggerEl: toolPlaceLabel,
@@ -990,8 +1065,8 @@ const noteTypeSubMenu = new VisualSubMenu({
         tap: { render: () => `<img id="currentNoteIcon" src="./Skin/Default/TapSkins/tap.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
         hold: { render: () => `<img id="currentNoteIcon" src="./Skin/Default/HoldSkins/hold.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
         slide: { render: () => `<img id="currentNoteIcon" src="./Skin/Default/StarSkins/star.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
-        touch: { render: () => `<img id="currentNoteIcon" src="./Skin/Shared/TouchSkins/touch.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
-        touchhold: { render: () => `<img id="currentNoteIcon" src="./Skin/Shared/TouchHoldSkins/touchhold_1.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` }
+        touch: { render: () => `<img id="currentNoteIcon" src="${touchCompositeIconUrls.touch || './Skin/Shared/TouchSkins/touch.png'}" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
+        touchhold: { render: () => `<img id="currentNoteIcon" src="${touchCompositeIconUrls.touchhold || './Skin/Shared/TouchHoldSkins/touchhold_1.png'}" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` }
     },
     onSelect: (noteType) => {
         settings.visualSelectedNoteType = noteType;
@@ -1035,10 +1110,10 @@ const divisionSubMenu = new VisualSubMenu({
     isEnabled: () => (settings.visualLayerMode === 'bpm'),
     itemDefinitions: {
         bpm: {
-            render: () => '<span class="modifier-text-btn" translate="no" style="font-size: 11px; font-weight: 800; color: #ffffff;">BPM</span>'
+            render: () => '<span class="modifier-text-btn" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>'
         },
         custom: {
-            render: () => '<span class="division-text-btn" translate="no" style="font-size: 11px; font-weight: 800; color: #ffffff;">{...}</span>'
+            render: () => '<span class="division-text-btn" translate="no" style="font-size: 11px; font-weight: 800;">{...}</span>'
         }
     },
     onSelect: (divVal) => {
@@ -1118,8 +1193,8 @@ const setVisualLayerUI = (mode, showNotice = false) => {
             // 目前為 BPM 圖層，顯示目標（音符）圖示 Tap (20px，與放置按鈕完全一致)
             layerIconEl.innerHTML = '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">';
         } else {
-            // 目前為音符圖層，顯示目標（BPM）文字圖示 (白色粗體)
-            layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="color: #ffffff; font-size: 11px; font-weight: 800;">BPM</span>';
+            // 目前為音符圖層，顯示目標（BPM）文字圖示
+            layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>';
         }
     }
     if (toolPlaceLabel) {
@@ -1159,6 +1234,7 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     }
     saveSettingsDebounce();
     draw();
+    updateVisualToolbarScrollState();
     if (showNotice) {
         simpleToast({
             content: isBpm ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)') : (t('visualEditor.switchedToNoteLayer') || '已切換至音符圖層'),
@@ -1266,18 +1342,10 @@ function setVisualToolPinned(pinned) {
     if (visualToolCollapseBtn) {
         visualToolCollapseBtn.classList.toggle('pinned', pinned);
         const icon = visualToolCollapseBtn.querySelector('.material-symbols-outlined');
-        if (pinned) {
-            visualToolCollapseBtn.style.setProperty('background', '#ffffff', 'important');
-            visualToolCollapseBtn.style.setProperty('color', '#000000', 'important');
-            if (icon) {
-                icon.style.setProperty('color', '#000000', 'important');
-            }
-        } else {
-            visualToolCollapseBtn.style.removeProperty('background');
-            visualToolCollapseBtn.style.removeProperty('color');
-            if (icon) {
-                icon.style.removeProperty('color');
-            }
+        visualToolCollapseBtn.style.removeProperty('background');
+        visualToolCollapseBtn.style.removeProperty('color');
+        if (icon) {
+            icon.style.removeProperty('color');
         }
         updateVisualCollapseBtnTooltip();
     }
@@ -1297,12 +1365,32 @@ function setVisualToolCollapsed(isCollapsed) {
         VisualSubMenu.closeAll();
     }
     updateVisualCollapseBtnTooltip();
+    updateVisualToolbarScrollState();
+}
+
+function updateVisualToolbarScrollState() {
+    if (!visualToolBarScrollEl) return;
+    const hasOverflow = visualToolBarScrollEl.scrollHeight > visualToolBarScrollEl.clientHeight + 1;
+    const canScrollDown = hasOverflow && (visualToolBarScrollEl.scrollTop + visualToolBarScrollEl.clientHeight < visualToolBarScrollEl.scrollHeight - 1);
+    visualToolBarScrollEl.classList.toggle('can-scroll-down', canScrollDown);
 }
 
 if (visualToolBarScrollEl) {
     visualToolBarScrollEl.addEventListener('scroll', () => {
         VisualSubMenu.repositionOpenPalettes();
+        updateVisualToolbarScrollState();
     }, { passive: true });
+    visualToolBarScrollEl.addEventListener('transitionend', () => {
+        updateVisualToolbarScrollState();
+    });
+    if (typeof ResizeObserver === 'function') {
+        const toolbarScrollResizeObserver = new ResizeObserver(() => {
+            updateVisualToolbarScrollState();
+        });
+        toolbarScrollResizeObserver.observe(visualToolBarScrollEl);
+    }
+    window.addEventListener('resize', updateVisualToolbarScrollState);
+    requestAnimationFrame(updateVisualToolbarScrollState);
     visualToolBarScrollEl.addEventListener('wheel', (e) => {
         e.stopPropagation();
     }, { passive: true });
@@ -5653,7 +5741,11 @@ async function _init() {
         setEditorCss,
         resize,
         setIsInitComplete: (val) => { isInitComplete = val; appContext.isInitComplete = val; },
-        setIsImagesLoaded: (val) => { isImagesLoaded = val; appContext.isImagesLoaded = val; },
+        setIsImagesLoaded: (val) => {
+            isImagesLoaded = val;
+            appContext.isImagesLoaded = val;
+            if (val) refreshTouchToolbarIcons(images);
+        },
         getIsImagesLoaded: () => isImagesLoaded,
         setIsDatabaseEmpty: (val) => { isDatabaseEmpty = val; },
         getImages: () => images,
@@ -5755,6 +5847,7 @@ export async function switchSkin(newSkin) {
         if (previewRender && typeof previewRender.setImages === 'function') {
             previewRender.setImages(newImages);
         }
+        refreshTouchToolbarIcons(newImages);
         draw();
         simpleToast({
             content: t('skinChange.restart') || 'Skin changed successfully',

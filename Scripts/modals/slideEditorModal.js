@@ -478,7 +478,7 @@ function ensureSlideEditorStyles() {
             min-height: 0;
             width: 100%;
             box-sizing: border-box;
-            color: #e2e8f0;
+            color: var(--popup-text-main, #e2e8f0);
             font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
             font-size: 14px;
             user-select: none;
@@ -494,8 +494,8 @@ function ensureSlideEditorStyles() {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            background: #11141c;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            background: var(--popup-content-bg, #11141c);
+            border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
             padding: 8px 0 10px 0;
             margin: 0;
             position: relative;
@@ -509,7 +509,7 @@ function ensureSlideEditorStyles() {
             width: 250px;
             height: 250px;
             border-radius: 50%;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+            box-shadow: var(--ui-shadow-floating, 0 4px 20px rgba(0, 0, 0, 0.65));
         }
 
         /* 獨立可滾動操作內容區 (限制於預覽窗下方滾動，絕不穿透溢出) */
@@ -531,15 +531,15 @@ function ensureSlideEditorStyles() {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             border-radius: 10px;
             padding: 10px 14px;
         }
 
         .sem-chain-label {
             font-size: 12px;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             font-weight: 500;
             display: flex;
             align-items: center;
@@ -558,8 +558,8 @@ function ensureSlideEditorStyles() {
             display: flex;
             flex-direction: column;
             gap: 10px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             border-radius: 10px;
             padding: 12px;
         }
@@ -576,23 +576,23 @@ function ensureSlideEditorStyles() {
             gap: 6px;
             font-size: 13px;
             font-weight: 600;
-            color: #f1f5f9;
+            color: var(--popup-title-color, #f1f5f9);
         }
 
         .sem-branch-count-badge {
             font-size: 11px;
-            background: rgba(255, 255, 255, 0.1);
-            color: #cbd5e1;
+            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.1));
+            color: var(--popup-text-sub, #cbd5e1);
             padding: 2px 6px;
             border-radius: 4px;
             font-weight: 600;
         }
 
-        /* 膠囊新增按鈕 (純黑白線條，實線框，無泛光) */
+        /* 膠囊新增按鈕 */
         .sem-btn-add {
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.05);
-            color: #f1f5f9;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.25));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
+            color: var(--popup-title-color, #f1f5f9);
             padding: 5px 12px;
             border-radius: 20px;
             font-size: 12px;
@@ -605,15 +605,15 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-btn-add:hover:not(:disabled) {
-            background: rgba(255, 255, 255, 0.15);
-            border-color: #ffffff;
-            color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.15));
+            border-color: var(--popup-button-hover-border, #ffffff);
+            color: var(--popup-title-color, #ffffff);
         }
 
         .sem-btn-add:disabled {
             opacity: 0.35;
             cursor: not-allowed;
-            border-color: rgba(255, 255, 255, 0.1);
+            border-color: var(--popup-border, rgba(255, 255, 255, 0.1));
         }
 
         /* 分支列表 (膠囊型排版) */
@@ -625,9 +625,9 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-branch-chip {
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            background: rgba(255, 255, 255, 0.06);
-            color: #e2e8f0;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
+            color: var(--popup-text-main, #e2e8f0);
             padding: 6px 12px;
             border-radius: 20px;
             font-size: 13px;
@@ -643,22 +643,22 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-branch-chip:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.3);
-            color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
+            color: var(--popup-title-color, #ffffff);
         }
 
         .sem-branch-chip.active {
-            background: #ffffff !important;
-            border-color: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
         .sem-chip-del-btn {
             background: transparent;
             border: none;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             padding: 0;
             font-size: 13px;
             cursor: pointer;
@@ -674,18 +674,20 @@ function ensureSlideEditorStyles() {
 
         .sem-branch-chip.active .sem-chip-del-btn,
         .sem-segment-chip.active .sem-chip-del-btn {
-            color: #475569;
+            color: var(--accent-contrast-text, #ffffff);
+            opacity: 0.78;
         }
 
         .sem-chip-del-btn:hover {
-            color: #ffffff !important;
-            background: rgba(0, 0, 0, 0.35);
+            color: var(--popup-title-color, #ffffff) !important;
+            background: var(--ui-hover-strong-bg, rgba(0, 0, 0, 0.35));
         }
 
         .sem-branch-chip.active .sem-chip-del-btn:hover,
         .sem-segment-chip.active .sem-chip-del-btn:hover {
-            color: #000000 !important;
-            background: rgba(0, 0, 0, 0.15);
+            color: var(--accent-contrast-text, #ffffff) !important;
+            opacity: 1;
+            background: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 18%, transparent);
         }
 
         .sem-head-node {
@@ -695,21 +697,21 @@ function ensureSlideEditorStyles() {
             min-width: 30px;
             height: 30px;
             padding: 0 10px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.06));
+            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.16));
             border-radius: 20px;
-            color: #f8fafc;
+            color: var(--popup-title-color, #f8fafc);
             font-size: 13px;
             font-weight: 700;
             font-family: monospace, sans-serif;
             box-sizing: border-box;
         }
 
-        /* 區間膠囊晶片 (完全比照分支膠囊排版，純黑白無光) */
+        /* 區間膠囊晶片 (完全比照分支膠囊排版) */
         .sem-segment-chip {
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            background: rgba(255, 255, 255, 0.06);
-            color: #e2e8f0;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
+            color: var(--popup-text-main, #e2e8f0);
             padding: 6px 12px;
             border-radius: 20px;
             font-size: 13px;
@@ -725,15 +727,15 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-segment-chip:hover {
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.3);
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
+            color: var(--popup-title-color, #ffffff);
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
         }
 
         .sem-segment-chip.active {
-            background: #ffffff !important;
-            border-color: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
@@ -747,7 +749,7 @@ function ensureSlideEditorStyles() {
 
         .sem-status-indicator {
             font-size: 13px;
-            color: #cbd5e1;
+            color: var(--popup-text-main, #cbd5e1);
             font-weight: 500;
         }
 
@@ -760,9 +762,9 @@ function ensureSlideEditorStyles() {
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #e2e8f0;
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
+            color: var(--popup-text-main, #e2e8f0);
             padding: 5px 12px;
             border-radius: 16px;
             font-size: 12px;
@@ -772,9 +774,9 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-icon-btn:hover:not(:disabled) {
-            background: rgba(255, 255, 255, 0.14);
-            color: #ffffff;
-            border-color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.14));
+            color: var(--popup-title-color, #ffffff);
+            border-color: var(--popup-button-hover-border, #ffffff);
         }
 
         .sem-icon-btn:disabled {
@@ -784,8 +786,8 @@ function ensureSlideEditorStyles() {
 
         /* 卡片分組 */
         .sem-card {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             border-radius: 10px;
             padding: 12px;
             display: flex;
@@ -797,13 +799,13 @@ function ensureSlideEditorStyles() {
         .sem-card-title {
             font-size: 13px;
             font-weight: 600;
-            color: #f1f5f9;
+            color: var(--popup-title-color, #f1f5f9);
             display: flex;
             align-items: center;
             justify-content: space-between;
         }
 
-        /* 軌跡形狀按鈕網格 (黑白無泛光) */
+        /* 軌跡形狀按鈕網格 */
         .sem-pattern-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
@@ -812,8 +814,8 @@ function ensureSlideEditorStyles() {
 
         .sem-pattern-btn {
             height: 44px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
             border-radius: 8px;
             padding: 0;
             display: flex;
@@ -821,7 +823,7 @@ function ensureSlideEditorStyles() {
             justify-content: center;
             cursor: pointer;
             transition: all 0.15s ease;
-            color: #cbd5e1;
+            color: var(--popup-text-main, #cbd5e1);
             font-size: 18px;
             font-weight: 700;
             font-family: monospace, sans-serif;
@@ -829,28 +831,28 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-pattern-btn:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.3);
-            color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
+            color: var(--popup-title-color, #ffffff);
         }
 
         .sem-pattern-btn.active {
-            background: #ffffff !important;
-            border-color: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
         .sem-pattern-btn:disabled {
-            opacity: 0.22 !important;
-            background: rgba(255, 255, 255, 0.02) !important;
-            border-color: rgba(255, 255, 255, 0.04) !important;
-            color: #64748b !important;
+            opacity: 0.3 !important;
+            background: var(--popup-surface, rgba(255, 255, 255, 0.02)) !important;
+            border-color: var(--popup-border, rgba(255, 255, 255, 0.04)) !important;
+            color: var(--popup-text-muted, #64748b) !important;
             cursor: not-allowed !important;
             pointer-events: none;
         }
 
-        /* 鍵位按鈕群組 (1 到 8 號鍵，黑白無泛光) */
+        /* 鍵位按鈕群組 (1 到 8 號鍵) */
         .sem-key-row {
             display: grid;
             grid-template-columns: repeat(8, 1fr);
@@ -860,9 +862,9 @@ function ensureSlideEditorStyles() {
         .sem-key-btn {
             height: 40px;
             border-radius: 6px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            color: #f1f5f9;
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
+            color: var(--popup-title-color, #f1f5f9);
             font-size: 15px;
             font-weight: 700;
             display: flex;
@@ -874,30 +876,31 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-key-btn:hover:not(:disabled) {
-            background: rgba(255, 255, 255, 0.14);
-            color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.14));
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
+            color: var(--popup-title-color, #ffffff);
         }
 
         .sem-key-btn.active {
-            background: #ffffff !important;
-            border-color: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
         .sem-key-btn:disabled {
-            opacity: 0.16 !important;
-            background: rgba(255, 255, 255, 0.02) !important;
-            border-color: rgba(255, 255, 255, 0.04) !important;
-            color: #64748b !important;
+            opacity: 0.25 !important;
+            background: var(--popup-surface, rgba(255, 255, 255, 0.02)) !important;
+            border-color: var(--popup-border, rgba(255, 255, 255, 0.04)) !important;
+            color: var(--popup-text-muted, #64748b) !important;
             cursor: not-allowed !important;
             pointer-events: none;
         }
 
-        /* 時長設定卡片 (黑白灰色調) */
+        /* 時長設定卡片 */
         .sem-dur-card {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             border-radius: 10px;
             padding: 12px;
             display: flex;
@@ -912,7 +915,7 @@ function ensureSlideEditorStyles() {
             justify-content: space-between;
             font-size: 13px;
             font-weight: 600;
-            color: #f1f5f9;
+            color: var(--popup-title-color, #f1f5f9);
         }
 
         .sem-dur-title {
@@ -921,23 +924,23 @@ function ensureSlideEditorStyles() {
             gap: 6px;
             font-size: 13px;
             font-weight: 600;
-            color: #f1f5f9;
+            color: var(--popup-title-color, #f1f5f9);
         }
 
         .sem-dur-tab-row {
             display: flex;
             gap: 4px;
-            background: rgba(0, 0, 0, 0.35);
+            background: var(--popup-content-bg, rgba(0, 0, 0, 0.35));
             padding: 3px;
             border-radius: 6px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             width: fit-content;
         }
 
         .sem-dur-tab-btn {
             border: none;
             background: transparent;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             padding: 5px 12px;
             border-radius: 4px;
             font-size: 12px;
@@ -951,13 +954,13 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-dur-tab-btn:hover:not(.active) {
-            background: rgba(255, 255, 255, 0.08);
-            color: #ffffff;
+            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
+            color: var(--popup-title-color, #ffffff);
         }
 
         .sem-dur-tab-btn.active {
-            background: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
@@ -976,15 +979,15 @@ function ensureSlideEditorStyles() {
 
         .sem-dur-label {
             font-size: 12px;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             white-space: nowrap;
         }
 
         .sem-dur-input {
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
+            background: var(--popup-background, rgba(0, 0, 0, 0.45));
             border-radius: 6px;
-            color: #ffffff;
+            color: var(--popup-title-color, #ffffff);
             padding: 6px 8px;
             font-size: 13px;
             font-family: inherit;
@@ -995,11 +998,11 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-dur-input:focus {
-            border-color: #ffffff;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee));
         }
 
         .sem-dur-input::placeholder {
-            color: #64748b;
+            color: var(--popup-text-muted, #64748b);
             font-size: 11px;
         }
 
@@ -1018,7 +1021,7 @@ function ensureSlideEditorStyles() {
             -webkit-appearance: checkbox;
             width: 16px !important;
             height: 16px !important;
-            accent-color: #ffffff !important;
+            accent-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
             cursor: pointer !important;
             margin: 0 !important;
             flex-shrink: 0 !important;
@@ -1027,20 +1030,20 @@ function ensureSlideEditorStyles() {
         .sem-dur-checkbox-label {
             cursor: pointer;
             font-size: 13px;
-            color: #cbd5e1;
+            color: var(--popup-text-main, #cbd5e1);
             user-select: none;
             -webkit-user-select: none;
             line-height: 1;
         }
 
-        /* Material Design 分段按鈕群組 (黑白無泛光) */
+        /* Material Design 分段按鈕群組 */
         .sem-segmented-btn-group {
             display: inline-flex;
             gap: 4px;
-            background: rgba(0, 0, 0, 0.35);
+            background: var(--popup-content-bg, rgba(0, 0, 0, 0.35));
             padding: 3px;
             border-radius: 6px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             box-sizing: border-box;
             width: fit-content;
         }
@@ -1048,7 +1051,7 @@ function ensureSlideEditorStyles() {
         .sem-segmented-btn {
             border: none;
             background: transparent;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             padding: 6px 14px;
             border-radius: 4px;
             font-size: 12px;
@@ -1062,37 +1065,37 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-segmented-btn:hover:not(.active) {
-            background: rgba(255, 255, 255, 0.08);
-            color: #ffffff;
+            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
+            color: var(--popup-title-color, #ffffff);
         }
 
         .sem-segmented-btn.active {
-            background: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
         .sem-segmented-btn.active.break {
-            background: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             font-weight: 700;
         }
 
         .sem-segmented-btn.active.mine {
-            background: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             font-weight: 700;
         }
 
-        /* EX 切換按鈕 (黑白無泛光) */
+        /* EX 切換按鈕 */
         .sem-toggle-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.05);
-            color: #94a3b8;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
+            color: var(--popup-text-sub, #94a3b8);
             padding: 5px 14px;
             border-radius: 6px;
             font-size: 12px;
@@ -1106,19 +1109,19 @@ function ensureSlideEditorStyles() {
         }
 
         .sem-toggle-btn:hover:not(.active) {
-            background: rgba(255, 255, 255, 0.1);
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.3);
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.1));
+            color: var(--popup-title-color, #ffffff);
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
         }
 
         .sem-toggle-btn.active {
-            background: #ffffff !important;
-            border-color: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
-        /* 分支膠囊中的效果標記 (純文字黑白標籤) */
+        /* 分支膠囊中的效果標記 */
         .sem-branch-effect-badge {
             font-size: 10px;
             font-weight: 700;
@@ -1127,15 +1130,15 @@ function ensureSlideEditorStyles() {
             margin-left: 2px;
             line-height: 1.1;
             vertical-align: middle;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.1);
-            color: #cbd5e1;
+            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.25));
+            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.1));
+            color: var(--popup-text-main, #cbd5e1);
         }
 
         .sem-branch-chip.active .sem-branch-effect-badge {
-            border-color: #000000;
-            background: rgba(0, 0, 0, 0.1);
-            color: #000000;
+            border-color: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 45%, transparent);
+            background: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 16%, transparent);
+            color: var(--accent-contrast-text, #ffffff);
         }
     `;
     document.head.appendChild(style);
@@ -1303,7 +1306,7 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
                 </div>
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="font-size: 12px; color: #94a3b8; font-weight: 500;">${t('slideEditorModal.headEffect')}:</span>
+                        <span style="font-size: 12px; color: var(--popup-text-sub, #94a3b8); font-weight: 500;">${t('slideEditorModal.headEffect')}:</span>
                         <div class="sem-segmented-btn-group">
                             <button type="button" class="sem-segmented-btn ${slideData.headEffect === 'none' ? 'active' : ''}" data-head-effect="none">
                                 ${t('slideEditorModal.effectNone')}
@@ -1424,7 +1427,7 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
                 <div class="sem-card">
                     <div class="sem-card-title">
                         <span>${t('slideEditorModal.midKey')}</span>
-                        <span style="font-size: 11px; color: #94a3b8;">${t('slideEditorModal.midKeyHint')}</span>
+                        <span style="font-size: 11px; color: var(--popup-text-sub, #94a3b8);">${t('slideEditorModal.midKeyHint')}</span>
                     </div>
                     <div class="sem-key-row">
                         ${[1, 2, 3, 4, 5, 6, 7, 8].map(k => {
@@ -1445,7 +1448,7 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
             <div class="sem-card">
                 <div class="sem-card-title">
                     <span>${t('slideEditorModal.endKey')}</span>
-                    <span style="font-size: 11px; color: #94a3b8;">${t('slideEditorModal.endKeyHint')}</span>
+                    <span style="font-size: 11px; color: var(--popup-text-sub, #94a3b8);">${t('slideEditorModal.endKeyHint')}</span>
                 </div>
                 <div class="sem-key-row">
                     ${[1, 2, 3, 4, 5, 6, 7, 8].map(k => {

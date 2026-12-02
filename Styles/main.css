@@ -447,6 +447,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     height: 28px;
     padding: 0 12px 0 10px;
     border-radius: 9999px;
+    overflow: hidden;
     background: var(--accent-color);
     color: var(--accent-contrast-text, #ffffff);
     box-shadow: var(--ui-shadow-floating);
@@ -457,7 +458,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     cursor: pointer;
     pointer-events: auto;
     z-index: 20;
-    transition: filter 150ms ease, transform 120ms ease;
+    transition: background-color 180ms ease, color 180ms ease, filter 150ms ease, transform 120ms ease;
 }
 
 #utilityContainer .sw-update-capsule[hidden] {
@@ -480,6 +481,38 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 #utilityContainer .sw-update-capsule:focus-visible {
     outline: 2px solid #ffffff;
     outline-offset: 2px;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading {
+    background: #33353b;
+    color: #ffffff;
+    cursor: default;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #6c727f;
+    transform-origin: left center;
+    transform: scaleX(var(--sw-progress, 0));
+    transition: transform 180ms ease-out;
+    pointer-events: none;
+    z-index: 0;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading:hover {
+    filter: none;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading:active {
+    transform: none;
+}
+
+#utilityContainer .sw-update-capsule-icon,
+#utilityContainer .sw-update-capsule-text {
+    position: relative;
+    z-index: 1;
 }
 
 #utilityContainer .sw-update-capsule-icon {
@@ -1923,6 +1956,11 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     pointer-events: none;
 }
 
+.visual-toolbar:not(.collapsed) .visual-toolbar-scroll.can-scroll-down {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
+}
+
 /* 主垂直工具組 (風格同 switchBox) */
 .visual-tool-group {
     display: flex;
@@ -2118,12 +2156,12 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     width: 10px;
     height: 10px;
     line-height: 10px !important;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--ui-text-secondary, rgba(255, 255, 255, 0.72));
     pointer-events: none;
     transform: none !important;
     animation: none !important;
     transition: none !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    text-shadow: none;
 }
 
 .tool-layer-item:hover .layer-sync-badge {
@@ -2168,9 +2206,10 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     left: 2px;
     width: 6px;
     height: 6px;
+    fill: currentColor;
     pointer-events: none;
     display: block;
-    transition: fill 0.15s ease;
+    transition: fill 0.15s ease, color 0.15s ease;
 }
 
 /* 觸發按鈕內部圖示/文字插槽 (通用模組) */
@@ -3153,4 +3192,17 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 .editor-autocomplete-settings-btn .material-symbols-outlined {
     font-size: 16px;
     font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+/* --- 視覺化編輯器音符與框選浮動選單 (復用 utilityDropdown-content) --- */
+.utilityDropdown-content.wmc-floating-note-menu,
+.utilityDropdown-content.wmc-box-floating-menu {
+    min-width: 135px;
+    width: max-content;
+    z-index: 1150;
+}
+
+.utilityDropdown-content .utilityButton.wmc-fnm-danger,
+.utilityDropdown-content .utilityButton.wmc-fnm-danger:hover {
+    color: var(--popup-danger, #ef4444);
 }

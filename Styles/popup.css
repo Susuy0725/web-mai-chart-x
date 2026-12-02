@@ -2136,6 +2136,13 @@
     font-size: 13px;
 }
 
+.about-app-version {
+    color: var(--popup-text-muted);
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    user-select: text;
+}
+
 @keyframes iconBounce {
     0% {
         transform: scale(1);
@@ -2180,6 +2187,7 @@
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
+    margin-top: 2px;
 }
 
 .about-link-btn {
@@ -2213,8 +2221,25 @@
     width: 18px;
     height: 18px;
     display: block;
-    object-fit: contain;
+    flex-shrink: 0;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
     pointer-events: none;
+}
+
+.about-link-icon-github {
+    -webkit-mask-image: url('../assets/GitHub_Invertocat_White.svg');
+    mask-image: url('../assets/GitHub_Invertocat_White.svg');
+}
+
+.about-link-icon-discord {
+    -webkit-mask-image: url('../assets/Discord-Symbol-White.svg');
+    mask-image: url('../assets/Discord-Symbol-White.svg');
 }
 
 .about-section {

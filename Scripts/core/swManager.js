@@ -1,9 +1,69 @@
+import { t, onLanguageChange } from '../i18n.js';
+
 let hasCompletedPrompt = false;
 let isCapsuleBound = false;
+let isDownloading = false;
+let currentProgress = 0;
+let mockFlowTimer = null;
+let mockCompleteTimer = null;
 
 function getSwUpdateCapsule() {
     return document.getElementById('swUpdateCapsule');
 }
+
+function normalizeProgress(payload) {
+    let raw = 0;
+    if (typeof payload === 'number') {
+        raw = payload;
+    } else if (payload && typeof payload === 'object') {
+        if (typeof payload.progress === 'number') {
+            raw = payload.progress;
+        } else if (typeof payload.loaded === 'number' && typeof payload.total === 'number' && payload.total > 0) {
+            raw = (payload.loaded / payload.total) * 100;
+        }
+    }
+    if (!Number.isFinite(raw)) return 0;
+    return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+function syncDownloadingCapsuleText(capsule) {
+    const label = t('toast.swDownloading');
+    const detail = `${label} ${currentProgress}%`;
+    capsule.setAttribute('data-i18n-title', 'toast.swDownloading');
+    capsule.setAttribute('data-i18n-aria-label', 'toast.swDownloading');
+    capsule.setAttribute('title', detail);
+    capsule.setAttribute('aria-label', detail);
+
+    const textEl = capsule.querySelector('.sw-update-capsule-text');
+    if (textEl) {
+        textEl.setAttribute('data-i18n', 'toast.swDownloading');
+        textEl.textContent = label;
+    }
+}
+
+function syncCompleteCapsuleText(capsule) {
+    const label = t('toast.swApplyUpdate');
+    capsule.setAttribute('data-i18n-title', 'toast.swApplyUpdate');
+    capsule.setAttribute('data-i18n-aria-label', 'toast.swApplyUpdate');
+    capsule.setAttribute('title', label);
+    capsule.setAttribute('aria-label', label);
+
+    const textEl = capsule.querySelector('.sw-update-capsule-text');
+    if (textEl) {
+        textEl.setAttribute('data-i18n', 'toast.swApplyUpdate');
+        textEl.textContent = label;
+    }
+}
+
+onLanguageChange(() => {
+    const capsule = getSwUpdateCapsule();
+    if (!capsule || capsule.hidden) return;
+    if (isDownloading) {
+        syncDownloadingCapsuleText(capsule);
+    } else if (hasCompletedPrompt) {
+        syncCompleteCapsuleText(capsule);
+    }
+});
 
 function bindSwUpdateCapsule() {
     if (isCapsuleBound) return;
@@ -11,12 +71,14 @@ function bindSwUpdateCapsule() {
     if (!capsule) return;
 
     const applyUpdate = () => {
+        if (capsule.classList.contains('is-downloading')) return;
         window.location.reload();
     };
 
     capsule.addEventListener('click', applyUpdate);
     capsule.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
+            if (capsule.classList.contains('is-downloading')) return;
             event.preventDefault();
             applyUpdate();
         }
@@ -25,28 +87,89 @@ function bindSwUpdateCapsule() {
     isCapsuleBound = true;
 }
 
-export function showSwUpdateProgress() {
-    // 背景靜默下載更新，不顯示進度條彈窗
+export function showSwUpdateProgress(payload = 0, { fromEvent = false } = {}) {
+    if (fromEvent && hasCompletedPrompt) return;
+    if (!fromEvent) {
+        hasCompletedPrompt = false;
+    }
+
+    isDownloading = true;
+    currentProgress = normalizeProgress(payload);
+
+    bindSwUpdateCapsule();
+    const capsule = getSwUpdateCapsule();
+    if (!capsule) return;
+
+    capsule.hidden = false;
+    capsule.classList.add('is-downloading');
+    capsule.style.setProperty('--sw-progress', String(currentProgress / 100));
+    capsule.setAttribute('aria-disabled', 'true');
+    capsule.setAttribute('tabindex', '-1');
+
+    const iconEl = capsule.querySelector('.sw-update-capsule-icon');
+    if (iconEl) {
+        iconEl.textContent = 'download';
+    }
+
+    syncDownloadingCapsuleText(capsule);
 }
 
 export function showSwUpdateComplete({ fromEvent = false } = {}) {
     if (fromEvent && hasCompletedPrompt) return;
     hasCompletedPrompt = true;
+    isDownloading = false;
+    currentProgress = 100;
 
     bindSwUpdateCapsule();
     const capsule = getSwUpdateCapsule();
-    if (capsule) {
-        capsule.hidden = false;
+    if (!capsule) return;
+
+    capsule.hidden = false;
+    capsule.classList.remove('is-downloading');
+    capsule.style.removeProperty('--sw-progress');
+    capsule.removeAttribute('aria-disabled');
+    capsule.setAttribute('tabindex', '0');
+
+    const iconEl = capsule.querySelector('.sw-update-capsule-icon');
+    if (iconEl) {
+        iconEl.textContent = 'restart_alt';
     }
+
+    syncCompleteCapsuleText(capsule);
 }
 
 window.showSwUpdateProgress = showSwUpdateProgress;
 window.showSwUpdateComplete = showSwUpdateComplete;
 
 export function mockSwUpdateFlow() {
+    if (mockFlowTimer) {
+        clearInterval(mockFlowTimer);
+        mockFlowTimer = null;
+    }
+    if (mockCompleteTimer) {
+        clearTimeout(mockCompleteTimer);
+        mockCompleteTimer = null;
+    }
+
     hasCompletedPrompt = false;
-    showSwUpdateComplete();
-    console.log('[MockSW] 已顯示套用更新膠囊，點擊即可重新整理。');
+    let progress = 0;
+    showSwUpdateProgress({ progress });
+
+    mockFlowTimer = setInterval(() => {
+        progress += 10;
+        if (progress <= 100) {
+            showSwUpdateProgress({ progress });
+        }
+        if (progress >= 100) {
+            clearInterval(mockFlowTimer);
+            mockFlowTimer = null;
+            mockCompleteTimer = setTimeout(() => {
+                mockCompleteTimer = null;
+                showSwUpdateComplete();
+                console.log('[MockSW] 已顯示套用更新膠囊，點擊即可重新整理。');
+            }, 220);
+        }
+    }, 120);
 }
 window.mockSwUpdateFlow = mockSwUpdateFlow;
 
@@ -82,7 +205,12 @@ export function initServiceWorker() {
             // 首次載入時由 SW 背景靜默快取，不顯示更新膠囊
             if (!hasExistingController || data.isUpdate === false) return;
 
-            if (data.type === 'SW_UPDATE_COMPLETE') {
+            if (data.type === 'SW_UPDATE_START') {
+                hasCompletedPrompt = false;
+                showSwUpdateProgress(data, { fromEvent: true });
+            } else if (data.type === 'SW_UPDATE_PROGRESS') {
+                showSwUpdateProgress(data, { fromEvent: true });
+            } else if (data.type === 'SW_UPDATE_COMPLETE') {
                 showSwUpdateComplete({ fromEvent: true });
             }
         });

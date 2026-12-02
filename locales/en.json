@@ -385,6 +385,7 @@
     "swDelay": "Later",
     "swUpdate": "Update",
     "swPreparing": "Preparing to download assets...",
+    "swDownloading": "Downloading update",
     "swApplyUpdate": "Click to apply update"
   },
   "quickPanel": {
@@ -1108,7 +1109,8 @@
       "thanksDesc": "Assets and judgement logic are derived from open-source projects: Jian04/MajdataViewAlpha, LingFeng-bbben/MajdataView, TeamMajdata/MajdataPlay and re-poem/MajdataViewX.",
       "legalTitle": "Policies & Terms",
       "privacyPolicy": "Privacy Policy",
-      "termsOfService": "Terms of Service"
+      "termsOfService": "Terms of Service",
+      "communityTitle": "Community Links"
     },
     "changelog": {
       "title": "Changelog",

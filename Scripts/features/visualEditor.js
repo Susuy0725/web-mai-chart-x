@@ -749,6 +749,73 @@ export function createVisualNoteCallbacks(ctx) {
         if (segment === "" || segment.startsWith("||")) return;
 
         const parts = splitAndExpandSegmentParts(segment);
+        const settings = getSettings();
+        const toolMode = settings?.visualToolMode;
+
+        if (toolMode === 'modifier' && isTouch) {
+            const touchItems = [];
+            parts.forEach((p, idx) => {
+                const clean = stripLeadingTags(p);
+                const peeled = peelNoteStructure(clean);
+                if (peeled.isTouch) {
+                    touchItems.push({
+                        index: idx,
+                        prefix: p.substring(0, p.length - clean.length),
+                        peeled
+                    });
+                }
+            });
+
+            if (touchItems.length === 0) return;
+
+            const selectedModifier = settings?.visualSelectedModifier || 'none';
+            if (selectedModifier === 'none') {
+                for (const item of touchItems) {
+                    item.peeled.flags.clear();
+                    parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
+                }
+                simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
+            } else {
+                const targetFlag = selectedModifier === 'ex' ? 'x' :
+                                   selectedModifier === 'break' ? 'b' :
+                                   selectedModifier === 'mine' ? 'm' :
+                                   selectedModifier === 'firework' ? 'f' : '';
+                if (!targetFlag) return;
+                const modLabel = selectedModifier === 'ex' ? 'EX' :
+                                 selectedModifier === 'break' ? 'Break' :
+                                 selectedModifier === 'mine' ? t('visualToolbar.modMine') :
+                                 selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
+
+                // 同時間所有 Touch 皆已具備該旗標時才全面移除，否則統一套用
+                const allHaveFlag = touchItems.every(item => item.peeled.flags.has(targetFlag));
+                for (const item of touchItems) {
+                    if (allHaveFlag) {
+                        item.peeled.flags.delete(targetFlag);
+                    } else {
+                        if (targetFlag === 'm') {
+                            item.peeled.flags.delete('b');
+                            item.peeled.flags.delete('x');
+                        } else if (targetFlag === 'b' || targetFlag === 'x') {
+                            item.peeled.flags.delete('m');
+                        }
+                        item.peeled.flags.add(targetFlag);
+                    }
+                    parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
+                }
+
+                if (allHaveFlag) {
+                    simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
+                } else {
+                    simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
+                }
+            }
+
+            rawData[commaIndex] = parts.join('/');
+            const newContent = rawData.join(',');
+            updateEditorAndSave(newContent);
+            return;
+        }
+
         const partIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouch) {
@@ -765,8 +832,6 @@ export function createVisualNoteCallbacks(ctx) {
         const clean = stripLeadingTags(originalPart);
         const prefix = originalPart.substring(0, originalPart.length - clean.length);
 
-        const settings = getSettings();
-        const toolMode = settings?.visualToolMode;
         let nextClean = clean;
 
         if (toolMode === 'modifier') {

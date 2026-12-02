@@ -55,7 +55,7 @@ function ensureTouchGroupStyles() {
             min-height: 0;
             width: 100%;
             box-sizing: border-box;
-            color: #e2e8f0;
+            color: var(--popup-text-main, #e2e8f0);
             font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
             font-size: 13px;
             user-select: none;
@@ -71,8 +71,8 @@ function ensureTouchGroupStyles() {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            background: #11141c;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            background: var(--popup-content-bg, #11141c);
+            border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
             padding: 8px 0 10px 0;
             margin: 0;
             position: relative;
@@ -86,7 +86,7 @@ function ensureTouchGroupStyles() {
             width: 240px;
             height: 240px;
             border-radius: 50%;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+            box-shadow: var(--ui-shadow-floating, 0 4px 20px rgba(0, 0, 0, 0.65));
         }
 
         /* 獨立可滾動操作內容區 (限制於預覽窗下方滾動，絕不穿透溢出) */
@@ -105,8 +105,8 @@ function ensureTouchGroupStyles() {
 
         /* 模組卡片樣式 (Material Card) */
         .tgm-card {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             border-radius: 10px;
             padding: 12px;
             display: flex;
@@ -121,7 +121,7 @@ function ensureTouchGroupStyles() {
             justify-content: space-between;
             font-size: 13px;
             font-weight: 600;
-            color: #f1f5f9;
+            color: var(--popup-title-color, #f1f5f9);
         }
 
         .tgm-card-title-left {
@@ -139,9 +139,9 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-note-chip {
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            background: rgba(255, 255, 255, 0.06);
-            color: #e2e8f0;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
+            color: var(--popup-text-main, #e2e8f0);
             padding: 6px 12px;
             border-radius: 20px;
             font-size: 13px;
@@ -154,30 +154,32 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-note-chip:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.25);
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.25));
         }
 
         .tgm-note-chip.active {
-            background: #ffffff !important;
-            border-color: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
         .tgm-note-chip.active .tgm-chip-del-btn {
-            color: #475569;
+            color: var(--accent-contrast-text, #ffffff);
+            opacity: 0.78;
         }
 
         .tgm-note-chip.active .tgm-chip-del-btn:hover {
-            color: #000000 !important;
-            background: rgba(0, 0, 0, 0.15);
+            color: var(--accent-contrast-text, #ffffff) !important;
+            opacity: 1;
+            background: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 18%, transparent);
         }
 
         .tgm-chip-del-btn {
             background: transparent;
             border: none;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             padding: 0;
             font-size: 14px;
             cursor: pointer;
@@ -192,14 +194,14 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-chip-del-btn:hover {
-            color: #ffffff !important;
-            background: rgba(0, 0, 0, 0.35);
+            color: var(--popup-title-color, #ffffff) !important;
+            background: var(--ui-hover-strong-bg, rgba(0, 0, 0, 0.35));
         }
 
         .tgm-btn-add {
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.05);
-            color: #f1f5f9;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.25));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
+            color: var(--popup-title-color, #f1f5f9);
             padding: 5px 12px;
             border-radius: 20px;
             font-size: 12px;
@@ -212,9 +214,9 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-btn-add:hover:not(:disabled) {
-            background: rgba(255, 255, 255, 0.15);
-            border-color: #ffffff;
-            color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.15));
+            border-color: var(--popup-button-hover-border, #ffffff);
+            color: var(--popup-title-color, #ffffff);
         }
 
         /* 選區與選位組合式樣式 */
@@ -233,7 +235,7 @@ function ensureTouchGroupStyles() {
         .tgm-comb-label {
             font-size: 12px;
             font-weight: 600;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             width: 24px;
             flex-shrink: 0;
             text-align: center;
@@ -247,9 +249,9 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-comb-btn {
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            background: rgba(255, 255, 255, 0.04);
-            color: #cbd5e1;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.04));
+            color: var(--popup-text-main, #cbd5e1);
             padding: 6px 12px;
             border-radius: 6px;
             font-size: 13px;
@@ -261,38 +263,39 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-comb-btn:hover {
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
+            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.25));
+            color: var(--popup-title-color, #ffffff);
         }
 
         .tgm-comb-btn.active {
-            background: #ffffff !important;
-            color: #000000 !important;
-            border-color: #ffffff !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
             box-shadow: none !important;
         }
 
         .tgm-comb-btn.has-note:not(.active) {
-            border-color: rgba(255, 255, 255, 0.4);
-            background: rgba(255, 255, 255, 0.1);
-            color: #ffffff;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee));
+            background: var(--popup-surface-active, rgba(255, 255, 255, 0.1));
+            color: var(--popup-title-color, #ffffff);
         }
 
         /* 音符種類切換 (Segmented Control) */
         .tgm-seg-control {
             display: flex;
-            background: rgba(0, 0, 0, 0.35);
+            background: var(--popup-content-bg, rgba(0, 0, 0, 0.35));
             border-radius: 8px;
             padding: 3px;
             gap: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.06));
         }
 
         .tgm-seg-btn {
             flex: 1;
             border: none;
             background: transparent;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             padding: 7px 12px;
             border-radius: 6px;
             font-size: 13px;
@@ -306,8 +309,8 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-seg-btn.active {
-            background: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
@@ -319,9 +322,9 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-effect-chip {
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.04);
-            color: #94a3b8;
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
+            background: var(--popup-button-bg, rgba(255, 255, 255, 0.04));
+            color: var(--popup-text-sub, #94a3b8);
             padding: 6px 12px;
             border-radius: 8px;
             font-size: 12px;
@@ -334,14 +337,14 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-effect-chip:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #e2e8f0;
+            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.08));
+            color: var(--popup-title-color, #e2e8f0);
         }
 
         .tgm-effect-chip.active {
-            border-color: #ffffff !important;
-            background: #ffffff !important;
-            color: #000000 !important;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
         }
 
@@ -350,8 +353,8 @@ function ensureTouchGroupStyles() {
             display: flex;
             flex-direction: column;
             gap: 12px;
-            background: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: var(--popup-content-bg, rgba(0, 0, 0, 0.25));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.1));
             border-radius: 8px;
             padding: 12px;
         }
@@ -365,7 +368,8 @@ function ensureTouchGroupStyles() {
         .tgm-tab-row {
             display: flex;
             gap: 6px;
-            background: rgba(0, 0, 0, 0.35);
+            background: var(--popup-background, rgba(0, 0, 0, 0.35));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             padding: 3px;
             border-radius: 6px;
             width: fit-content;
@@ -374,7 +378,7 @@ function ensureTouchGroupStyles() {
         .tgm-tab-btn {
             border: none;
             background: transparent;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             padding: 5px 12px;
             border-radius: 4px;
             font-size: 12px;
@@ -383,8 +387,8 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-tab-btn.active {
-            background: #ffffff !important;
-            color: #000000 !important;
+            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
+            color: var(--accent-contrast-text, #ffffff) !important;
             box-shadow: none !important;
             font-weight: 600;
         }
@@ -404,15 +408,15 @@ function ensureTouchGroupStyles() {
 
         .tgm-label {
             font-size: 12px;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             white-space: nowrap;
         }
 
         .tgm-input {
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
+            background: var(--popup-background, rgba(0, 0, 0, 0.4));
             border-radius: 6px;
-            color: #ffffff;
+            color: var(--popup-title-color, #ffffff);
             padding: 6px 8px;
             font-size: 13px;
             font-family: inherit;
@@ -422,11 +426,11 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-input:focus {
-            border-color: #ffffff;
+            border-color: var(--popup-accent, var(--accent-color, #4499ee));
         }
 
         .tgm-input::placeholder {
-            color: #64748b;
+            color: var(--popup-text-muted, #64748b);
             font-size: 11px;
         }
 
@@ -445,7 +449,7 @@ function ensureTouchGroupStyles() {
             -webkit-appearance: checkbox;
             width: 16px !important;
             height: 16px !important;
-            accent-color: #ffffff !important;
+            accent-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
             cursor: pointer !important;
             margin: 0 !important;
             flex-shrink: 0 !important;
@@ -454,19 +458,19 @@ function ensureTouchGroupStyles() {
         .tgm-checkbox-label {
             cursor: pointer;
             font-size: 12px;
-            color: #cbd5e1;
+            color: var(--popup-text-main, #cbd5e1);
             line-height: 1;
         }
 
         /* 底欄語法預覽 */
         .tgm-syntax-bar {
-            background: rgba(0, 0, 0, 0.45);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--popup-content-bg, rgba(0, 0, 0, 0.45));
+            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
             border-radius: 8px;
             padding: 8px 12px;
             font-family: "JetBrains Mono", Consolas, monospace;
             font-size: 12px;
-            color: #94a3b8;
+            color: var(--popup-text-sub, #94a3b8);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -474,7 +478,7 @@ function ensureTouchGroupStyles() {
         }
 
         .tgm-syntax-val {
-            color: #ffffff;
+            color: var(--popup-title-color, #ffffff);
             font-weight: bold;
         }
     `;
@@ -757,7 +761,7 @@ export function openTouchGroupModal({
                             </div>
                         `;
                     }).join('')}
-                    ${touchNotes.length === 0 ? `<div style="color: #64748b; font-size: 12px;">${t('touchGroupModal.emptyHint')}</div>` : ''}
+                    ${touchNotes.length === 0 ? `<div style="color: var(--popup-text-muted, #64748b); font-size: 12px;">${t('touchGroupModal.emptyHint')}</div>` : ''}
                 </div>
             </div>
 
@@ -767,7 +771,7 @@ export function openTouchGroupModal({
                     <div class="tgm-card-title-left">
                         <span>${t('touchGroupModal.sensorPosition')}</span>
                     </div>
-                    <span style="font-size: 11px; color: #94a3b8;">${t('touchGroupModal.currentPosition', { pos: currentItem ? currentItem.pos : '-' })}</span>
+                    <span style="font-size: 11px; color: var(--popup-text-sub, #94a3b8);">${t('touchGroupModal.currentPosition', { pos: currentItem ? currentItem.pos : '-' })}</span>
                 </div>
                 <div class="tgm-comb-container">
                     <!-- 選區: A B C D E -->

@@ -8,6 +8,7 @@ import { VisualSubMenu } from './features/visualSubMenu.js';
 import { settingsConfig, defaultSettings } from './core/settingsConfig.js';
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
+import { readBootPrefs, writeBootPrefs, syncBootPrefsFromSettings } from './core/bootCache.js';
 import { resolveKeybindingMatch } from './core/keybindings.js';
 export { defaultSettings };
 import {
@@ -126,7 +127,7 @@ window.popupWindow = popupWindow;
 window.simpleToast = simpleToast;
 
 try { applyThemeFromBackup(); } catch (_) { }
-try { applySyntaxColors(defaultSyntaxColors); } catch (_) { }
+try { applySyntaxColors(readBootPrefs().syntaxColors || defaultSyntaxColors); } catch (_) { }
 
 const simaiLogicControler = new SimaiLogicControler(audioManager);
 audioManager.onSoundLoaded = (key, audioBuffer) => {
@@ -152,6 +153,10 @@ const settingsSync = createSettingsSync({
                 setPlaybackSpeed(val, { skipSave: true });
             } else if (key === 'lang' && typeof getLangSetting === 'function' && val !== getLangSetting()) {
                 setLang(val);
+            } else if (key === 'displayMode') {
+                setDisplayModeUI(val);
+                setEditorCss(editorContainer.dataset.hidden !== 'true');
+                writeBootPrefs({ displayMode: val });
             }
             eventBus.emit(EVENTS.SETTINGS_CHANGED, { key, value: val, source: 'externalSync' });
         }
@@ -175,6 +180,7 @@ const saveSettingsDebounce = debounce(() => {
     try {
         localStorage.setItem(BACKUP_SETTINGS_KEY, settingsStr);
     } catch (_) { }
+    syncBootPrefsFromSettings(cleanSettings, { lang: cleanSettings.lang || getLangSetting() });
     settingsSync.broadcast(cleanSettings);
 }, 300);
 
@@ -929,6 +935,7 @@ function setGridDivisionUI(val, { save = false } = {}) {
 if (displayModeSelect) {
     displayModeSelect.addEventListener('change', (e) => {
         settings.displayMode = e.target.value;
+        writeBootPrefs({ displayMode: settings.displayMode });
         updateGridDivisionVisibility();
         visualEditorRenderer?.setZoom(settings.visualZoom);
         previewRender?.setZoom(settings.visualZoom);
@@ -5694,6 +5701,7 @@ async function _init() {
             });
             if (val && val.skin) currentSkin = val.skin;
             if (val && val.syntaxColors) applySyntaxColors(val.syntaxColors);
+            syncBootPrefsFromSettings(val, { lang: val?.lang || getLangSetting() });
             if (speedPopoverInput && document.activeElement !== speedPopoverInput) {
                 speedPopoverInput.value = formatSpeedPopoverValue(val?.playbackSpeed);
             }
@@ -6064,6 +6072,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     }
     if (key === 'accentColor') {
         applyThemeSettings({ themeMode: settings?.themeMode, accentColor: value });
+    }
+    if (key === 'lang' || key === 'themeMode' || key === 'accentColor' || key === 'syntaxColors' || key === 'displayMode') {
+        writeBootPrefs({ [key]: value });
     }
 
     // 3. 背景與影片設定即時生效

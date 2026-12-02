@@ -1,8 +1,8 @@
+import { readBootPrefs } from './bootCache.js';
+
 export const DEFAULT_THEME_MODE = 'dark';
 export const DEFAULT_ACCENT_COLOR = '#4499ee';
 export const VALID_THEME_MODES = ['dark', 'light', 'auto'];
-
-const BACKUP_SETTINGS_KEY = 'simai_settings_backup';
 
 let _currentThemeMode = DEFAULT_THEME_MODE;
 let _currentAccentColor = DEFAULT_ACCENT_COLOR;
@@ -18,6 +18,7 @@ const _themeChangeListeners = new Set();
 export function normalizeThemeMode(mode) {
     if (typeof mode === 'string') {
         const cleaned = mode.trim().toLowerCase();
+        if (cleaned === 'system') return 'auto';
         if (VALID_THEME_MODES.includes(cleaned)) {
             return cleaned;
         }
@@ -170,15 +171,11 @@ export function applyThemeSettings({ themeMode, accentColor } = {}) {
 export function applyThemeFromBackup() {
     if (typeof localStorage === 'undefined') return null;
     try {
-        const raw = localStorage.getItem(BACKUP_SETTINGS_KEY);
-        if (!raw) return applyThemeSettings({ themeMode: DEFAULT_THEME_MODE, accentColor: DEFAULT_ACCENT_COLOR });
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-            return applyThemeSettings({
-                themeMode: parsed.themeMode ?? DEFAULT_THEME_MODE,
-                accentColor: parsed.accentColor ?? DEFAULT_ACCENT_COLOR,
-            });
-        }
+        const prefs = readBootPrefs();
+        return applyThemeSettings({
+            themeMode: prefs.themeMode ?? DEFAULT_THEME_MODE,
+            accentColor: prefs.accentColor ?? DEFAULT_ACCENT_COLOR,
+        });
     } catch { }
     return applyThemeSettings({ themeMode: DEFAULT_THEME_MODE, accentColor: DEFAULT_ACCENT_COLOR });
 }

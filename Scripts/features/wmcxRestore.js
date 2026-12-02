@@ -10,6 +10,7 @@
 import { ensureJSZip } from './wmcxPackage.js';
 import { projectCreate, projectList, idbSetProject, idbSet } from '../indexDB.js';
 import { t } from '../i18n.js';
+import { syncBootPrefsFromSettings } from '../core/bootCache.js';
 
 /**
  * 解析 maidata.txt 內容為鍵值物件
@@ -187,6 +188,13 @@ export async function restoreWmcxZip(zipFile, options = {}) {
 
             // 寫入 IndexedDB
             await idbSet('simai_settings', JSON.stringify(settingsToSave));
+            try {
+                localStorage.setItem('simai_settings_backup', JSON.stringify(settingsToSave));
+                if (typeof settingsToSave.lang === 'string' && settingsToSave.lang) {
+                    localStorage.setItem('simai_lang', settingsToSave.lang);
+                }
+            } catch (_) { }
+            syncBootPrefsFromSettings(settingsToSave);
 
             // 若在視窗環境，同步更新全域 settings
             if (typeof window !== 'undefined' && window.settings) {

@@ -1042,19 +1042,18 @@ function buildCompositeTouchIcon(type, imgMap) {
 }
 
 function refreshTouchToolbarIcons(imgMap = images) {
+    const defaultTouchUrl = './Skin/Shared/TouchSkins/touch.png';
+    const defaultTouchHoldUrl = './Skin/Shared/TouchHoldSkins/touchhold_1.png';
     const touchUrl = buildCompositeTouchIcon('touch', imgMap);
     const touchHoldUrl = buildCompositeTouchIcon('touchhold', imgMap);
 
-    if (touchUrl) {
-        touchCompositeIconUrls.touch = touchUrl;
-        const touchPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touch"] img');
-        if (touchPaletteImg) touchPaletteImg.src = touchUrl;
-    }
-    if (touchHoldUrl) {
-        touchCompositeIconUrls.touchhold = touchHoldUrl;
-        const touchHoldPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touchhold"] img');
-        if (touchHoldPaletteImg) touchHoldPaletteImg.src = touchHoldUrl;
-    }
+    touchCompositeIconUrls.touch = touchUrl || '';
+    const touchPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touch"] img');
+    if (touchPaletteImg) touchPaletteImg.src = touchUrl || defaultTouchUrl;
+
+    touchCompositeIconUrls.touchhold = touchHoldUrl || '';
+    const touchHoldPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touchhold"] img');
+    if (touchHoldPaletteImg) touchHoldPaletteImg.src = touchHoldUrl || defaultTouchHoldUrl;
 
     if (settings.visualLayerMode !== 'bpm' && (settings.visualSelectedNoteType === 'touch' || settings.visualSelectedNoteType === 'touchhold')) {
         noteTypeSubMenu?.setValue(settings.visualSelectedNoteType, true);

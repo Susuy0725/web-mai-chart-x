@@ -228,28 +228,48 @@ export function writeBootPrefs(patch = {}) {
  * @param {Object} settingsObj
  * @param {Object} [options={}]
  * @param {string} [options.lang]
+ * @param {boolean} [options.resetMissing=false]
  * @returns {Object}
  */
 export function syncBootPrefsFromSettings(settingsObj, options = {}) {
+    const resetMissing = Boolean(options.resetMissing);
     if (!isPlainObject(settingsObj)) {
-        return readBootPrefs();
+        return resetMissing ? writeBootPrefs({ ...DEFAULT_BOOT_PREFS, syntaxColors: null }) : readBootPrefs();
     }
     const patch = {};
     const langCandidate = options.lang !== undefined ? options.lang : settingsObj.lang;
     const normalizedLang = normalizeBootLang(langCandidate);
-    if (normalizedLang) patch.lang = normalizedLang;
+    if (normalizedLang) {
+        patch.lang = normalizedLang;
+    } else if (resetMissing) {
+        patch.lang = DEFAULT_BOOT_PREFS.lang;
+    }
 
     const normalizedThemeMode = normalizeBootThemeMode(settingsObj.themeMode);
-    if (normalizedThemeMode) patch.themeMode = normalizedThemeMode;
+    if (normalizedThemeMode) {
+        patch.themeMode = normalizedThemeMode;
+    } else if (resetMissing) {
+        patch.themeMode = DEFAULT_BOOT_PREFS.themeMode;
+    }
 
     const normalizedAccent = normalizeBootHexColor(settingsObj.accentColor);
-    if (normalizedAccent) patch.accentColor = normalizedAccent;
+    if (normalizedAccent) {
+        patch.accentColor = normalizedAccent;
+    } else if (resetMissing) {
+        patch.accentColor = DEFAULT_BOOT_PREFS.accentColor;
+    }
 
     const normalizedDisplayMode = normalizeBootDisplayMode(settingsObj.displayMode);
-    if (normalizedDisplayMode) patch.displayMode = normalizedDisplayMode;
+    if (normalizedDisplayMode) {
+        patch.displayMode = normalizedDisplayMode;
+    } else if (resetMissing) {
+        patch.displayMode = DEFAULT_BOOT_PREFS.displayMode;
+    }
 
     if ('syntaxColors' in settingsObj) {
         patch.syntaxColors = settingsObj.syntaxColors === null ? null : sanitizeSyntaxColors(settingsObj.syntaxColors);
+    } else if (resetMissing) {
+        patch.syntaxColors = null;
     }
 
     return writeBootPrefs(patch);
@@ -295,14 +315,19 @@ export function writeBootI18nCache(lang, dict) {
         }
     }
 
+    const existingDict = readBootI18nCache(targetLang);
+    const mergedDict = existingDict ? { ...existingDict, ...cleanDict } : cleanDict;
+
     const storage = getStorage();
     if (!storage) return;
     try {
         storage.setItem(BOOT_I18N_KEY, JSON.stringify({
             lang: targetLang,
-            dict: cleanDict,
+            dict: mergedDict,
         }));
-    } catch (_) { }
+    } catch (err) {
+        console.warn('[bootCache] 寫入語系快取失敗:', err);
+    }
 }
 
 /**

@@ -3,7 +3,7 @@ import { t, getLangSetting, setLang } from '../i18n.js';
 import { openDB } from '../indexDB.js';
 import { clearAcceptLog } from './legalVersionManager.js';
 import { normalizeAndMigrateSettings } from './settingsConfig.js';
-import { readBootPrefs, syncBootPrefsFromSettings } from './bootCache.js';
+import { normalizeBootLang, readBootPrefs, syncBootPrefsFromSettings } from './bootCache.js';
 
 /**
  * 執行編輯器初始化載入流程彈窗
@@ -220,6 +220,7 @@ async function loadAndRestoreSettings(ctx, step, sharedSettingsPromise = null) {
 
     if (!parsedSettings) {
         const bootPrefs = readBootPrefs();
+        if (bootPrefs.lang) settings.lang = bootPrefs.lang;
         if (bootPrefs.themeMode) settings.themeMode = bootPrefs.themeMode;
         if (bootPrefs.accentColor) settings.accentColor = bootPrefs.accentColor;
         if (bootPrefs.displayMode) settings.displayMode = bootPrefs.displayMode;
@@ -228,9 +229,10 @@ async function loadAndRestoreSettings(ctx, step, sharedSettingsPromise = null) {
         }
     }
 
-    if (isFromValidSaved && typeof settings.lang === 'string' && settings.lang && settings.lang !== getLangSetting()) {
+    const validSavedLang = normalizeBootLang(settings.lang);
+    if (isFromValidSaved && validSavedLang && validSavedLang !== getLangSetting()) {
         try {
-            await setLang(settings.lang);
+            await setLang(validSavedLang);
         } catch (err) {
             console.warn('[Settings] 同步套用 IndexedDB 語系設定失敗:', err);
         }

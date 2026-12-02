@@ -6,6 +6,7 @@ import { appContext } from '../Scripts/core/appContext.js';
 import { openSettingsModal } from '../Scripts/modals/settingsModal.js';
 import { getPlayDefaultSettings, createPlaySettingsConfig, PLAY_SETTING_KEYS } from './settingsConfig.js';
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
+import { syncBootPrefsFromSettings } from '../Scripts/core/bootCache.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
 import { SimaiRenderer } from './renderer.js';
 import { simaiDecode } from '../Scripts/decode.js';
@@ -1246,6 +1247,7 @@ const settingsSync = createSettingsSync({
                 themeMode: settings.themeMode ?? DEFAULT_THEME_MODE,
                 accentColor: settings.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
+            syncBootPrefsFromSettings(settings);
         }
         if (needsAudio) applyAudioSettings(settings);
         if (needsBrightness) tryUpdateBackgroundBrightness();
@@ -1270,7 +1272,10 @@ function persistPlaySettings() {
     });
     try {
         localStorage.setItem('simai_settings_backup', settingsStr);
-    } catch (_) { }
+    } catch (err) {
+        console.warn('寫入 Play 設定備份快取失敗:', err);
+    }
+    syncBootPrefsFromSettings(settings);
     settingsSync.broadcast(settings);
 }
 

@@ -93,8 +93,13 @@ export function showSwUpdateProgress(payload = 0, { fromEvent = false } = {}) {
         hasCompletedPrompt = false;
     }
 
+    const nextProgress = normalizeProgress(payload);
+    if (fromEvent && isDownloading) {
+        currentProgress = Math.max(currentProgress, nextProgress);
+    } else {
+        currentProgress = nextProgress;
+    }
     isDownloading = true;
-    currentProgress = normalizeProgress(payload);
 
     bindSwUpdateCapsule();
     const capsule = getSwUpdateCapsule();
@@ -116,6 +121,14 @@ export function showSwUpdateProgress(payload = 0, { fromEvent = false } = {}) {
 
 export function showSwUpdateComplete({ fromEvent = false } = {}) {
     if (fromEvent && hasCompletedPrompt) return;
+    if (mockFlowTimer) {
+        clearInterval(mockFlowTimer);
+        mockFlowTimer = null;
+    }
+    if (mockCompleteTimer) {
+        clearTimeout(mockCompleteTimer);
+        mockCompleteTimer = null;
+    }
     hasCompletedPrompt = true;
     isDownloading = false;
     currentProgress = 100;
@@ -207,6 +220,8 @@ export function initServiceWorker() {
 
             if (data.type === 'SW_UPDATE_START') {
                 hasCompletedPrompt = false;
+                isDownloading = false;
+                currentProgress = 0;
                 showSwUpdateProgress(data, { fromEvent: true });
             } else if (data.type === 'SW_UPDATE_PROGRESS') {
                 showSwUpdateProgress(data, { fromEvent: true });

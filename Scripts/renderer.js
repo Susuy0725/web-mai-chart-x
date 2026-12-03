@@ -5126,10 +5126,22 @@ export class SimaiVisualEditor {
         this.onChangeNote = null;
         this.onPlaceHold = null;
         this.onUpdateHoldDuration = null;
+        this.onUpdateSlideDelay = null;
+        this.onMoveNotes = null;
         this.draggingHold = null;
+        this.draggingNotes = null;
+        this._pendingSelectionRemap = null;
+        this._boxMenuAnchor = null;
+        this.holdAnchor = null;
+        this.placingHold = null;
+        this._pendingHoldGesture = null;
+        this._pendingHoldTailConfirm = null;
+        this._pendingSelectGesture = null;
+        this._longPressMs = 350;
         this.quantizeTime = null;
         this.hoverLane = null;
         this.onScrollTime = null;
+        this.onCancelTrackScroll = null;
         this._autoScrollTimer = null;
         this._autoScrollSpeed = 0;
         this._lastPointerMoveEvent = null;
@@ -5166,6 +5178,12 @@ export class SimaiVisualEditor {
         this.layerMode = layerMode;
         this.selectedNotes.clear();
         this.selectedTag = null;
+        this.isSelectingBox = false;
+        this.activeBoxRect = null;
+        this._boxMenuAnchor = null;
+        this._boxBaseSelection = null;
+        this._cancelPendingSelectGesture();
+        this.cancelHoldPlacement();
         this._upd();
     }
 
@@ -5180,17 +5198,62 @@ export class SimaiVisualEditor {
         this.onScrollTime = onScrollTime;
     }
 
+    setCancelTrackScrollCallback(onCancelTrackScroll) {
+        this.onCancelTrackScroll = onCancelTrackScroll;
+    }
+
     setTimebase(tb1, tb2) {
         this.tb1 = tb1;
         this.tb2 = tb2;
     }
 
+    _cancelPendingSelectGesture() {
+        if (this._pendingSelectGesture?.timerId) {
+            clearTimeout(this._pendingSelectGesture.timerId);
+        }
+        this._pendingSelectGesture = null;
+    }
+
+    cancelHoldPlacement() {
+        if (this._pendingHoldGesture?.timerId) {
+            clearTimeout(this._pendingHoldGesture.timerId);
+        }
+        const ptrId = this.placingHold?.pointerId;
+        this._pendingHoldGesture = null;
+        this._pendingHoldTailConfirm = null;
+        this.holdAnchor = null;
+        if (this.placingHold) {
+            this.placingHold = null;
+            this._stopAutoScroll();
+            this._lastPointerMoveEvent = null;
+            if (ptrId !== undefined && this.canvas?.releasePointerCapture) {
+                try { this.canvas.releasePointerCapture(ptrId); } catch (_) { }
+            }
+        }
+        if (this.canvas) {
+            this.canvas.style.cursor = (this.editMode === 'edit' && this.hoverLane !== null) ? 'crosshair' : 'grab';
+        }
+        if (!this._isLoopActive()) this._upd();
+    }
+
     setEditMode(mode) {
         this.editMode = mode;
-        if (mode === 'edit') {
+        this.isSelectingBox = false;
+        this._boxBaseSelection = null;
+        this._cancelPendingSelectGesture();
+        if (mode !== 'edit') {
+            this.cancelHoldPlacement();
+        }
+        if (mode === 'edit' || mode === 'eraser' || mode === 'modifier') {
             this.selectedNotes.clear();
             this.selectedTag = null;
-            this.isSelectingBox = false;
+            this.activeBoxRect = null;
+            this._boxMenuAnchor = null;
+            this._notifySelectionChange();
+        } else if (mode === 'select' && (this.activeBoxRect || this._boxMenuAnchor)) {
+            this.activeBoxRect = null;
+            this._boxMenuAnchor = null;
+            this._notifySelectionChange();
         }
         if (this.canvas) {
             this.canvas.style.cursor = mode === 'select' ? 'default' : 'crosshair';
@@ -5205,6 +5268,12 @@ export class SimaiVisualEditor {
     clearSelection() {
         this.selectedNotes.clear();
         this.selectedTag = null;
+        this.isSelectingBox = false;
+        this.activeBoxRect = null;
+        this._boxMenuAnchor = null;
+        this._boxBaseSelection = null;
+        this._cancelPendingSelectGesture();
+        this.cancelHoldPlacement();
         this._upd();
     }
 
@@ -5218,64 +5287,184 @@ export class SimaiVisualEditor {
         this._upd();
     }
 
+    _getBoxLogicalBounds(overrideRect = null) {
+        if (!overrideRect && this.isSelectingBox && this.selectionStart && this.selectionEnd) {
+            const minX = Math.min(this.selectionStart.x, this.selectionEnd.x);
+            const maxX = Math.max(this.selectionStart.x, this.selectionEnd.x);
+            const startY = Number.isFinite(this.selectionStart.time)
+                ? this.timeToY(this.selectionStart.time)
+                : this.selectionStart.y;
+            const endY = Number.isFinite(this.selectionEnd.time)
+                ? this.timeToY(this.selectionEnd.time)
+                : this.selectionEnd.y;
+            const minTime = (Number.isFinite(this.selectionStart.time) && Number.isFinite(this.selectionEnd.time))
+                ? Math.min(this.selectionStart.time, this.selectionEnd.time)
+                : null;
+            const maxTime = (Number.isFinite(this.selectionStart.time) && Number.isFinite(this.selectionEnd.time))
+                ? Math.max(this.selectionStart.time, this.selectionEnd.time)
+                : null;
+            return {
+                minX,
+                maxX,
+                minY: Math.min(startY, endY),
+                maxY: Math.max(startY, endY),
+                minTime,
+                maxTime
+            };
+        }
+        const rect = overrideRect || this.activeBoxRect;
+        if (rect) {
+            const { minX, maxX, minTime, maxTime } = rect;
+            const minY = Number.isFinite(maxTime) ? this.timeToY(maxTime) : rect.minY;
+            const maxY = Number.isFinite(minTime) ? this.timeToY(minTime) : rect.maxY;
+            return {
+                minX,
+                maxX,
+                minY: Math.min(minY, maxY),
+                maxY: Math.max(minY, maxY),
+                minTime: minTime ?? null,
+                maxTime: maxTime ?? null
+            };
+        }
+        return null;
+    }
+
+    _getSlideChain(note) {
+        if (!note || note.type !== 'slide') return [];
+        if (Array.isArray(note.chainGroup) && note.chainGroup.length > 0) {
+            return note.chainGroup;
+        }
+        return [note];
+    }
+
+    _getSelectionUnit(note) {
+        if (!note) return [];
+        if (note.type === 'slide') {
+            return this._getSlideChain(note);
+        }
+        return [note];
+    }
+
+    _getNoteSpanTimes(note, baseTime = note?.time) {
+        const isHold = (note?.type === 'hold' || (note?.holdDuration && note.holdDuration > 0));
+        const isSlide = (note?.type === 'slide');
+        const drag = this.draggingHold;
+        const activeDrag = Boolean(drag && (drag.note === note || drag.chainSet?.has(note)));
+
+        if (isHold) {
+            const dur = activeDrag ? drag.currentDuration : (note.holdDuration || 0);
+            return { kind: 'hold', startTime: baseTime, endTime: baseTime + dur, duration: dur, delay: 0 };
+        }
+        if (isSlide) {
+            let effDelay = note.slideDelay || 0;
+            let effDur = note.slideDuration || 0;
+            if (activeDrag) {
+                if (drag.mode === 'delay') {
+                    effDelay = Math.max(0, effDelay + (drag.currentDelay - drag.originalDelay));
+                } else if (drag.chainRatios && drag.chainRatios.has(note)) {
+                    const ratio = drag.chainRatios.get(note);
+                    effDelay = drag.originalDelay + drag.currentDuration * ratio.startFrac;
+                    effDur = drag.currentDuration * ratio.durFrac;
+                } else {
+                    effDur = drag.currentDuration;
+                }
+            }
+            const start = baseTime + effDelay;
+            return { kind: 'slide', startTime: start, endTime: start + effDur, duration: effDur, delay: effDelay };
+        }
+        return { kind: 'note', startTime: baseTime, endTime: baseTime, duration: 0, delay: 0 };
+    }
+
+    _getSlideChainBounds(chain, dragMap = null) {
+        if (!Array.isArray(chain) || chain.length === 0) return null;
+        const size = (this.settings?.noteBaseSize || 11) * 1.1;
+        let minX = Infinity;
+        let maxX = -Infinity;
+        for (const seg of chain) {
+            const dragItem = dragMap ? dragMap.get(seg) : null;
+            const lane = dragItem ? dragItem.targetLane : seg.pos;
+            const lx = visualNoteRefPos[lane - 1]?.x;
+            if (lx !== undefined) {
+                if (lx < minX) minX = lx;
+                if (lx > maxX) maxX = lx;
+            }
+        }
+        if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
+
+        const first = chain[0];
+        const last = chain[chain.length - 1];
+        const firstDrag = dragMap ? dragMap.get(first) : null;
+        const lastDrag = dragMap ? dragMap.get(last) : null;
+        const headLane = firstDrag ? firstDrag.targetLane : first.pos;
+        const tailLane = lastDrag ? lastDrag.targetLane : last.pos;
+        const headX = visualNoteRefPos[headLane - 1]?.x;
+        const tailX = visualNoteRefPos[tailLane - 1]?.x;
+
+        const headSpan = this._getNoteSpanTimes(first, firstDrag ? firstDrag.targetTime : first.time);
+        const tailSpan = this._getNoteSpanTimes(last, lastDrag ? lastDrag.targetTime : last.time);
+        const startY = this.timeToY(headSpan.startTime);
+        const endY = this.timeToY(tailSpan.endTime);
+        const topY = Math.min(startY, endY);
+        const boxH = Math.max(size, Math.abs(endY - startY));
+
+        return {
+            minX: minX - size / 2,
+            maxX: maxX + size / 2,
+            boxW: (maxX - minX) + size,
+            topY,
+            boxH,
+            startY,
+            endY,
+            headX,
+            tailX,
+            headSpan,
+            tailSpan,
+            totalDuration: Math.max(0, tailSpan.endTime - headSpan.startTime)
+        };
+    }
+
     _updateBoxSelection() {
         if (!this._state || !this._state.visualBuckets) return;
+        const box = this._getBoxLogicalBounds();
+        if (!box) return;
 
-        const minX = Math.min(this.selectionStart.x, this.selectionEnd.x);
-        const maxX = Math.max(this.selectionStart.x, this.selectionEnd.x);
-        const minY = Math.min(this.selectionStart.y, this.selectionEnd.y);
-        const maxY = Math.max(this.selectionStart.y, this.selectionEnd.y);
+        const { minX, maxX, minY, maxY, minTime, maxTime } = box;
+        const nextSelection = this._boxBaseSelection ? new Set(this._boxBaseSelection) : new Set();
 
-        const gt = this.globalTime;
+        const candidates = Array.isArray(this._state.allNotes)
+            ? this._state.allNotes
+            : [
+                ...(this._state.visualBuckets.tapnhold || []),
+                ...(this._state.visualBuckets.slide || []),
+                ...(this._state.visualBuckets.touch || [])
+            ];
 
-        const checkNoteInBox = (note, noteX) => {
-            const noteY = this.timeToY(note.time);
-            return noteX >= minX && noteX <= maxX && noteY >= minY && noteY <= maxY;
-        };
-
-        const buckets = [
-            ...(this._state.visualBuckets.tapnhold || []),
-            ...(this._state.visualBuckets.slide || []),
-            ...(this._state.visualBuckets.touch || [])
-        ];
-
-        for (const note of buckets) {
+        for (const note of candidates) {
+            if (!note) continue;
             let noteX = visualNoteRefPos[note.pos - 1]?.x;
-            if (note.touchPos && touchRefPos[note.touchPos]) {
-                const posInfo = touchRefPos[note.touchPos][note.touchPos === "C" ? 0 : note.pos - 1];
-                if (posInfo) noteX = posInfo.x;
+            if (note.type === 'touch' || note.touchPos) {
+                noteX = visualNoteRefPos[8]?.x;
             }
-            if (noteX === undefined) continue;
+            if (noteX === undefined || noteX < minX || noteX > maxX) continue;
 
-            if (checkNoteInBox(note, noteX)) {
-                this.selectedNotes.add(note);
+            const span = this._getNoteSpanTimes(note);
+            let inRange = false;
+            if (minTime !== null && maxTime !== null) {
+                inRange = (span.endTime >= minTime - 1e-5 && span.startTime <= maxTime + 1e-5);
+            } else {
+                const startY = this.timeToY(span.startTime);
+                const endY = this.timeToY(span.endTime);
+                inRange = (Math.max(startY, endY) >= minY && Math.min(startY, endY) <= maxY);
             }
-        }
-    }
 
-    setNoteEditCallbacks(onPlace, onDelete, onChange) {
-        this.onPlaceNote = onPlace;
-        this.onDeleteNote = onDelete;
-        this.onChangeNote = onChange;
-    }
-
-    setTimeQuantizer(quantizer) {
-        this.quantizeTime = quantizer;
-    }
-
-    _hitTestLane(mouseX) {
-        let closestLane = null;
-        let minDiff = Infinity;
-        for (let i = 0; i < 8; i++) {
-            const diff = Math.abs(mouseX - visualNoteRefPos[i].x);
-            if (diff < minDiff) {
-                minDiff = diff;
-                closestLane = i + 1;
+            if (inRange) {
+                for (const u of this._getSelectionUnit(note)) {
+                    nextSelection.add(u);
+                }
             }
         }
-        if (minDiff <= this.settings.noteBaseSize * 0.5) {
-            return closestLane;
-        }
+
+        this.selectedNotes = nextSelection;
     }
 
     getMemoizedTintedImage(imgKeyOrImg, opacity, config) {
@@ -5602,11 +5791,71 @@ export class SimaiVisualEditor {
         this.ctx.restore();
     }
 
+    drawSlideChainLinks(slides) {
+        if (!Array.isArray(slides) || slides.length === 0) return;
+        const ctx = this.ctx;
+        const visited = new Set();
+
+        for (const s of slides) {
+            const chain = this._getSlideChain(s);
+            if (chain.length <= 1 || visited.has(chain[0])) continue;
+            visited.add(chain[0]);
+
+            const first = chain[0];
+            const linkColor = first.isMine
+                ? 'rgba(170, 170, 170, 0.78)'
+                : (first.isBreak ? 'rgba(255, 100, 13, 0.85)' : (first.isDouble ? 'rgba(255, 223, 0, 0.85)' : 'rgba(0, 229, 255, 0.82)'));
+
+            for (let k = 0; k < chain.length - 1; k++) {
+                const segA = chain[k];
+                const segB = chain[k + 1];
+                const xA = visualNoteRefPos[segA.pos - 1]?.x;
+                const xB = visualNoteRefPos[segB.pos - 1]?.x;
+                if (xA === undefined || xB === undefined) continue;
+
+                const spanA = this._getNoteSpanTimes(segA);
+                const spanB = this._getNoteSpanTimes(segB);
+                const yA = this.timeToY(spanA.endTime);
+                const yB = this.timeToY(spanB.startTime);
+
+                ctx.save();
+                if (this.globalTime >= spanA.endTime) {
+                    ctx.globalAlpha = this.passOpacity;
+                }
+                ctx.strokeStyle = linkColor;
+                ctx.fillStyle = linkColor;
+                ctx.lineWidth = 1.4;
+                ctx.lineCap = 'round';
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(xA, yA);
+                ctx.lineTo(xB, yB);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+                const dotR = 1.6;
+                for (const [dx, dy] of [[xA, yA], [xB, yB]]) {
+                    ctx.beginPath();
+                    if (typeof ctx.arc === 'function') {
+                        ctx.arc(dx, dy, dotR, 0, Math.PI * 2);
+                    } else {
+                        ctx.rect(dx - dotR, dy - dotR, dotR * 2, dotR * 2);
+                    }
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+    }
+
     drawSlide(s) {
         const target = this.images[s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"))];
         if (imgNotExists(target)) return;
 
-        const { time: noteTime, pos, slideDelay, slideDuration } = s;
+        const { time: noteTime, pos } = s;
+        const span = this._getNoteSpanTimes(s);
+        const slideDelay = span.delay;
+        const slideDuration = span.duration;
         const t = noteTime - this.globalTime;
         const startY = this.timeToY(noteTime + slideDelay);
         const beatLen = Math.max(0, this.timeToBeatPos(noteTime + slideDelay + slideDuration) - this.timeToBeatPos(noteTime + slideDelay));
@@ -5864,13 +6113,89 @@ export class SimaiVisualEditor {
         ctx.restore();
     }
 
-    setNoteEditCallbacks(onPlace, onDelete, onChange, onPlaceHold, onUpdateHoldDuration) {
+    setNoteEditCallbacks(onPlace, onDelete, onChange, onPlaceHold, onUpdateHoldDuration, onMoveNotes, onUpdateSlideDelay) {
         this.onPlaceNote = onPlace;
         this.onDeleteNote = onDelete;
         this.onChangeNote = onChange;
         this.onPlaceHold = onPlaceHold;
         if (onUpdateHoldDuration) {
             this.onUpdateHoldDuration = onUpdateHoldDuration;
+        }
+        if (onMoveNotes) {
+            this.onMoveNotes = onMoveNotes;
+        }
+        if (onUpdateSlideDelay) {
+            this.onUpdateSlideDelay = onUpdateSlideDelay;
+        }
+    }
+
+    setPendingSelectionRemap(targets) {
+        this._pendingSelectionRemap = Array.isArray(targets) && targets.length > 0 ? targets : null;
+    }
+
+    remapSelection(newNotes) {
+        if (!Array.isArray(newNotes)) return;
+        const targets = this._pendingSelectionRemap
+            || (this.selectedNotes.size > 0
+                ? Array.from(this.selectedNotes).map(n => ({
+                    time: n.time,
+                    pos: n.pos,
+                    touchPos: n.touchPos || null,
+                    type: n.type,
+                    hitPart: n.hitPart,
+                    slideEnd: n.slideEnd,
+                    slideMid: n.slideMid,
+                    slideType: n.slideType,
+                    slideDelay: n.slideDelay,
+                    chainIndex: n.chainIndex
+                }))
+                : null);
+
+        const hadPending = Boolean(this._pendingSelectionRemap);
+        this._pendingSelectionRemap = null;
+        if (!targets || targets.length === 0) return;
+
+        const nextSelection = new Set();
+        for (const t of targets) {
+            let best = null;
+            let bestScore = Infinity;
+            for (const candidate of newNotes) {
+                if (!candidate || candidate.type !== t.type) continue;
+                if (t.touchPos) {
+                    if (candidate.touchPos !== t.touchPos || (t.touchPos !== 'C' && candidate.pos !== t.pos)) continue;
+                } else {
+                    if (candidate.touchPos || candidate.pos !== t.pos) continue;
+                }
+                const dt = Math.abs(candidate.time - t.time);
+                if (dt > 0.01) continue;
+                let penalty = dt;
+                if (t.type === 'slide') {
+                    if (t.slideEnd !== undefined && candidate.slideEnd !== t.slideEnd) penalty += 1;
+                    if (t.slideMid !== undefined && candidate.slideMid !== t.slideMid) penalty += 0.5;
+                    if (t.slideType !== undefined && candidate.slideType !== t.slideType) penalty += 0.5;
+                    if (t.chainIndex !== undefined && candidate.chainIndex !== t.chainIndex) penalty += 0.35;
+                    if (t.slideDelay !== undefined && Math.abs((candidate.slideDelay || 0) - t.slideDelay) > 0.01) penalty += 0.25;
+                }
+                if (penalty < bestScore) {
+                    bestScore = penalty;
+                    best = candidate;
+                }
+            }
+            if (best) {
+                if (t.hitPart) best.hitPart = t.hitPart;
+                else if (best.type === 'slide') best.hitPart = 'track';
+                for (const u of this._getSelectionUnit(best)) {
+                    nextSelection.add(u);
+                }
+            }
+        }
+
+        if (hadPending || nextSelection.size > 0) {
+            this.selectedNotes = nextSelection;
+            if (hadPending) {
+                this._notifySelectionChange();
+            }
+            if (!this._isLoopActive()) this._upd();
         }
     }
 
@@ -5905,8 +6230,18 @@ export class SimaiVisualEditor {
         if (noteX === undefined) return null;
 
         let targetTime = note.time;
-        if (note.hitPart === 'track') {
-            targetTime = note.time + (note.slideDelay || 0) + (note.slideDuration || 0) / 2;
+        if (note.type === 'slide' || note.hitPart === 'track') {
+            const chain = (note.type === 'slide') ? this._getSlideChain(note) : [];
+            if (chain.length > 1) {
+                const bounds = this._getSlideChainBounds(chain);
+                if (bounds) {
+                    noteX = (bounds.minX + bounds.maxX) / 2;
+                    targetTime = bounds.headSpan.startTime + bounds.totalDuration / 2;
+                }
+            } else {
+                const span = this._getNoteSpanTimes(note);
+                targetTime = span.startTime + span.duration / 2;
+            }
         }
         const noteY = this.timeToY(targetTime);
 
@@ -5946,14 +6281,51 @@ export class SimaiVisualEditor {
     _hitTestNote(mouseX, mouseY) {
         if (!this._state || !this._state.visualBuckets) return null;
         const tolerance = this.settings.noteBaseSize * 0.7;
+        const gridDiv = Math.max(1, parseInt(this.settings?.gridDivision, 10) || 4);
+        const subStepY = (2.0 / gridDiv) * (this.zoom || 100);
+        // 編輯模式下若切分線間距小於音符熱區，限縮垂直判定高度，避免鄰近切分點被現有音符吸附搶走
+        const dyTolerance = (this.editMode === 'edit')
+            ? Math.min(tolerance, Math.max(2.5, subStepY * 0.42))
+            : tolerance;
 
         // Helper check for a candidate note head
         const checkCandidate = (note, noteX) => {
             const noteY = this.timeToY(note.time);
             const dx = Math.abs(mouseX - noteX);
             const dy = Math.abs(mouseY - noteY);
-            return dx <= tolerance && dy <= tolerance;
+            return dx <= tolerance && dy <= dyTolerance;
         };
+
+        const isTailHandleHit = (noteX, endY) => (
+            Math.abs(mouseX - noteX) <= tolerance * 1.2 &&
+            Math.abs(mouseY - endY) <= Math.max(tolerance * 0.7, 4)
+        );
+
+        const matchSlideHandle = (note) => {
+            const noteX = visualNoteRefPos[note.pos - 1]?.x;
+            if (noteX === undefined) return null;
+            const span = this._getNoteSpanTimes(note);
+            const startY = this.timeToY(span.startTime);
+            const endY = this.timeToY(span.endTime);
+            const hitTail = (note.lastSlide !== false) && isTailHandleHit(noteX, endY);
+            const hitDelay = (note.firstSlide !== false) && isTailHandleHit(noteX, startY);
+            if (hitTail && hitDelay) {
+                return Math.abs(mouseY - endY) <= Math.abs(mouseY - startY) ? 'tail' : 'delay';
+            }
+            if (hitTail) return 'tail';
+            if (hitDelay) return 'delay';
+            return null;
+        };
+
+        // 若已選取的 Slide 起始點 / 尾端命中，優先允許抓取手把（含 delay=0 與同軌多分支重疊時）
+        for (const note of this._state.visualBuckets.slide) {
+            if (!this.selectedNotes.has(note)) continue;
+            const part = matchSlideHandle(note);
+            if (part) {
+                note.hitPart = part;
+                return note;
+            }
+        }
 
         // 1. 優先檢查星星頭與普通音符頭部 (tapnhold)
         for (const note of this._state.visualBuckets.tapnhold) {
@@ -5961,10 +6333,9 @@ export class SimaiVisualEditor {
             if (noteX !== undefined) {
                 // 優先檢測 Hold 尾部膠囊狀手把 (Tail handle)
                 if (note.type === 'hold' && (note.holdDuration !== undefined && note.holdDuration !== null)) {
-                    const dx = Math.abs(mouseX - noteX);
-                    const effectiveDur = (this.draggingHold && this.draggingHold.note === note) ? this.draggingHold.currentDuration : (note.holdDuration || 0);
-                    const endY = this.timeToY(note.time + effectiveDur);
-                    if (dx <= tolerance * 1.2 && Math.abs(mouseY - endY) <= Math.max(tolerance * 0.7, 4)) {
+                    const span = this._getNoteSpanTimes(note);
+                    const endY = this.timeToY(span.endTime);
+                    if (isTailHandleHit(noteX, endY)) {
                         note.hitPart = 'tail';
                         return note;
                     }
@@ -5976,9 +6347,9 @@ export class SimaiVisualEditor {
                 if (note.type === 'hold' && note.holdDuration) {
                     const dx = Math.abs(mouseX - noteX);
                     if (dx <= tolerance) {
-                        const effectiveDur = (this.draggingHold && this.draggingHold.note === note) ? this.draggingHold.currentDuration : (note.holdDuration || 0);
-                        const startY = this.timeToY(note.time);
-                        const endY = this.timeToY(note.time + effectiveDur);
+                        const span = this._getNoteSpanTimes(note);
+                        const startY = this.timeToY(span.startTime);
+                        const endY = this.timeToY(span.endTime);
                         const minY = Math.min(startY, endY) - tolerance;
                         const maxY = Math.max(startY, endY) + tolerance;
                         if (mouseY >= minY && mouseY <= maxY) {
@@ -5990,31 +6361,40 @@ export class SimaiVisualEditor {
             }
         }
 
-        // 2. 檢查滑星 (slide) - 區分點擊星星頭還是軌跡
+        // 2a. 先掃描所有 Slide 的尾端拉桿與起點延遲點，避免同頭或同軌較長軌跡遮蔽短分支手把
         for (const note of this._state.visualBuckets.slide) {
+            const part = matchSlideHandle(note);
+            if (part) {
+                note.hitPart = part;
+                return note;
+            }
+        }
+
+        // 2b. 再掃描滑星星星頭與軌跡區間 (已選取者優先)
+        const slideCandidates = [
+            ...this._state.visualBuckets.slide.filter(n => this.selectedNotes.has(n)),
+            ...this._state.visualBuckets.slide.filter(n => !this.selectedNotes.has(n))
+        ];
+        for (const note of slideCandidates) {
             const noteX = visualNoteRefPos[note.pos - 1]?.x;
             if (noteX === undefined) continue;
 
             const dx = Math.abs(mouseX - noteX);
             if (dx <= tolerance) {
                 const headY = this.timeToY(note.time);
-                // A. 落在星星頭附近
-                if (Math.abs(mouseY - headY) <= tolerance) {
+                if (Math.abs(mouseY - headY) <= dyTolerance) {
                     note.hitPart = 'head';
                     return note;
                 }
 
-                // B. 落在滑星箭頭軌跡區間內 (僅在修飾模式下供點擊套用效果，非修飾模式不可選取)
-                if (this.editMode === 'modifier') {
-                    const startY = this.timeToY(note.time + (note.slideDelay || 0));
-                    const endY = this.timeToY(note.time + (note.slideDelay || 0) + (note.slideDuration || 0));
-                    const minY = Math.min(startY, endY) - tolerance;
-                    const maxY = Math.max(startY, endY) + tolerance;
-
-                    if (mouseY >= minY && mouseY <= maxY) {
-                        note.hitPart = 'track';
-                        return note;
-                    }
+                const span = this._getNoteSpanTimes(note);
+                const startY = this.timeToY(span.startTime);
+                const endY = this.timeToY(span.endTime);
+                const minY = Math.min(startY, endY) - tolerance;
+                const maxY = Math.max(startY, endY) + tolerance;
+                if (mouseY >= minY && mouseY <= maxY) {
+                    note.hitPart = 'track';
+                    return note;
                 }
             }
         }
@@ -6152,6 +6532,7 @@ export class SimaiVisualEditor {
         runVisualOverlay('beforeNotes');
         // 僅在音符圖層繪製音符物件（BPM 圖層不繪製任何音符）
         if (this.layerMode === 'note') {
+            this.drawSlideChainLinks(visualBuckets.slide);
             visualBuckets.slide.forEach(n => this.drawSlide(n));
             visualBuckets.tapnhold.forEach(n => {
                 if (n.type === "hold") this.drawHold(n);
@@ -6165,14 +6546,24 @@ export class SimaiVisualEditor {
         // 繪製選擇高亮與拉框
         this._drawSelection();
 
+        // 若畫面捲動或切分設定變更後游標仍停留在畫布上，即時重算目前切分吸附時間
+        if (this._lastPointerClientPos && this.editMode === 'edit' && !this.draggingHold && typeof this.quantizeTime === 'function' && this.zoom > 0) {
+            const rawTime = this.yToTime(this.mouseY);
+            if (Number.isFinite(rawTime)) {
+                this.snappedTime = this.quantizeTime(rawTime);
+            }
+        }
+
         // 繪製 Ghost Note 預覽 (僅在編輯模式下且未處於拖曳中)
         if (this.editMode === 'edit' && !this.draggingHold) {
             this._drawMarker();
         }
 
-        // 若正處於拖曳 Hold 狀態，繪製拉伸藍框與尾部膠囊手把
+        // 若正處於拖曳 Hold / Slide 長度或延遲狀態，繪製拉伸外框與拉桿
         if (this.draggingHold) {
-            this._drawHoldBoxAndHandle(this.draggingHold.note, this.draggingHold.currentDuration, true);
+            const isDelayDrag = (this.draggingHold.mode === 'delay');
+            const span = this._getNoteSpanTimes(this.draggingHold.note);
+            this._drawHoldBoxAndHandle(this.draggingHold.note, span.duration, !isDelayDrag, isDelayDrag);
         }
 
         runVisualOverlay('afterNotes');
@@ -6183,6 +6574,8 @@ export class SimaiVisualEditor {
     }
 
     _updMousePos(e) {
+        if (!e) return;
+        this._lastPointerClientPos = { clientX: e.clientX, clientY: e.clientY };
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
         const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
@@ -6212,232 +6605,126 @@ export class SimaiVisualEditor {
         this.snappedTime = this.quantizeTime(rawTime);
     }
 
-    _drawSelection() {
+    _drawSelectionBoxRect(x, y, w, h, options = {}) {
         const ctx = this.ctx;
-        const zoom = this.zoom;
+        const {
+            radius = 3,
+            fill = '#fff2',
+            stroke = '#fffc',
+            lineWidth = 1,
+            dash = [2, 2]
+        } = options;
+
+        ctx.save();
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.setLineDash(dash);
+
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(x, y, w, h, radius);
+        } else {
+            ctx.rect(x, y, w, h);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    _drawSelection() {
         const gt = this.globalTime;
 
         if (this.selectedNotes.size > 0) {
-            ctx.save();
-            const size = this.settings.noteBaseSize * 1.2;
-            const r = 6;
+            const size = this.settings.noteBaseSize * 1.1;
+            const dragMap = (this.draggingNotes && this.draggingNotes.active)
+                ? new Map(this.draggingNotes.notes.map(item => [item.note, item]))
+                : null;
 
+            const drawnChains = new Set();
             for (const note of this.selectedNotes) {
-                let noteX = visualNoteRefPos[note.pos - 1]?.x;
-                if (note.type === 'touch' || note.touchPos) {
-                    noteX = visualNoteRefPos[8]?.x;
+                const dragItem = dragMap ? dragMap.get(note) : null;
+                const dragBoxOpts = dragItem ? {
+                    fill: 'rgba(0, 229, 255, 0.25)',
+                    stroke: '#00E5FF'
+                } : undefined;
+
+                if (note.type === 'slide') {
+                    const chain = this._getSlideChain(note);
+                    const headSeg = chain[0];
+                    if (drawnChains.has(headSeg)) continue;
+                    drawnChains.add(headSeg);
+
+                    const bounds = this._getSlideChainBounds(chain, dragMap);
+                    if (!bounds) continue;
+                    this._drawSelectionBoxRect(bounds.minX, bounds.topY, bounds.boxW, bounds.boxH, dragBoxOpts);
+                    const isActiveChain = Boolean(this.draggingHold && (this.draggingHold.note === headSeg || this.draggingHold.chainSet?.has(headSeg)));
+                    this._drawHoldCapsuleHandle(bounds.tailX, bounds.endY, isActiveChain && this.draggingHold.mode !== 'delay');
+                    if (headSeg.firstSlide !== false) {
+                        this._drawSlideDelayDotHandle(bounds.headX, bounds.startY, isActiveChain && this.draggingHold.mode === 'delay');
+                    }
+                    continue;
                 }
+
+                const drawLane = dragItem ? dragItem.targetLane : ((note.type === 'touch' || note.touchPos) ? 'T' : note.pos);
+                const drawTime = dragItem ? dragItem.targetTime : note.time;
+
+                const noteX = (drawLane === 'T') ? visualNoteRefPos[8]?.x : visualNoteRefPos[drawLane - 1]?.x;
                 if (noteX === undefined) continue;
 
-                let noteY = this.timeToY(note.time);
-                let boxW = size;
+                let noteY = this.timeToY(drawTime);
+                const boxW = size;
                 let boxH = size;
+                const span = this._getNoteSpanTimes(note, drawTime);
+                const isSpanNote = (span.kind === 'hold');
 
-                if (note.type === 'hold' || (note.holdDuration && note.holdDuration > 0)) {
-                    const startY = this.timeToY(note.time);
-                    const endY = this.timeToY(note.time + (note.holdDuration || 0));
+                if (span.kind === 'hold') {
+                    const startY = this.timeToY(span.startTime);
+                    const endY = this.timeToY(span.endTime);
                     noteY = (startY + endY) / 2;
                     boxH = Math.max(size, Math.abs(endY - startY) + size);
-                } else if (note.hitPart === 'track') {
-                    const startY = this.timeToY(note.time + (note.slideDelay || 0));
-                    const endY = this.timeToY(note.time + (note.slideDelay || 0) + (note.slideDuration || 0));
-                    noteY = (startY + endY) / 2;
-                    boxH = Math.max(size, Math.abs(endY - startY));
                 }
 
-                ctx.save();
-                ctx.translate(noteX, noteY);
-
-                // 柔和半透明底色
-                ctx.fillStyle = 'rgba(0, 229, 255, 0.08)';
-                ctx.beginPath();
-                if (typeof ctx.roundRect === 'function') {
-                    ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, r);
-                } else {
-                    ctx.rect(-boxW / 2, -boxH / 2, boxW, boxH);
-                }
-                ctx.fill();
-
-                // 霓虹微發光邊框
-                ctx.shadowColor = 'rgba(0, 229, 255, 0.7)';
-                ctx.shadowBlur = 8;
-                ctx.strokeStyle = '#00E5FF';
-                ctx.lineWidth = 2;
-                ctx.stroke();
-
-                // 四個角的裝飾標記 (Corner Accents)
-                ctx.shadowBlur = 0;
-                ctx.strokeStyle = '#FFFFFF';
-                ctx.lineWidth = 2;
-                const bracketLen = 6;
-                const halfW = boxW / 2;
-                const halfH = boxH / 2;
-
-                // 左上角
-                ctx.beginPath();
-                ctx.moveTo(-halfW, -halfH + bracketLen);
-                ctx.lineTo(-halfW, -halfH);
-                ctx.lineTo(-halfW + bracketLen, -halfH);
-                ctx.stroke();
-
-                // 右上角
-                ctx.beginPath();
-                ctx.moveTo(halfW - bracketLen, -halfH);
-                ctx.lineTo(halfW, -halfH);
-                ctx.lineTo(halfW, -halfH + bracketLen);
-                ctx.stroke();
-
-                // 左下角
-                ctx.beginPath();
-                ctx.moveTo(-halfW, halfH - bracketLen);
-                ctx.lineTo(-halfW, halfH);
-                ctx.lineTo(-halfW + bracketLen, halfH);
-                ctx.stroke();
-
-                // 右下角
-                ctx.beginPath();
-                ctx.moveTo(halfW - bracketLen, halfH);
-                ctx.lineTo(halfW, halfH);
-                ctx.lineTo(halfW, halfH - bracketLen);
-                ctx.stroke();
-
-                ctx.restore();
+                this._drawSelectionBoxRect(noteX - boxW / 2, noteY - boxH / 2, boxW, boxH, dragBoxOpts);
 
                 // 若為選取中的 Hold 音符，於尾端繪製膠囊狀手把
-                if (note.type === 'hold' || (note.holdDuration && note.holdDuration > 0)) {
-                    const effDur = (this.draggingHold && this.draggingHold.note === note) ? this.draggingHold.currentDuration : (note.holdDuration || 0);
-                    const endY = (note.time + effDur - gt) * -zoom;
-                    this._drawHoldCapsuleHandle(noteX, endY, false);
+                if (isSpanNote) {
+                    const isActiveNote = (this.draggingHold?.note === note);
+                    const tailY = this.timeToY(span.endTime);
+                    this._drawHoldCapsuleHandle(noteX, tailY, isActiveNote && this.draggingHold.mode !== 'delay');
                 }
             }
-            ctx.restore();
         }
 
-        const boxToDraw = this.isSelectingBox ? {
-            minX: Math.min(this.selectionStart.x, this.selectionEnd.x),
-            maxX: Math.max(this.selectionStart.x, this.selectionEnd.x),
-            minY: Math.min(this.selectionStart.y, this.selectionEnd.y),
-            maxY: Math.max(this.selectionStart.y, this.selectionEnd.y)
-        } : this.activeBoxRect;
-
+        const boxToDraw = this.isSelectingBox ? this._getBoxLogicalBounds() : null;
         if ((this.editMode === 'select' || this.editMode === 'boxSelect') && boxToDraw) {
             const { minX, maxX, minY, maxY } = boxToDraw;
-            const boxW = maxX - minX;
-            const boxH = maxY - minY;
-
-            ctx.save();
-            // 柔和主題填充底色
-            ctx.fillStyle = 'rgba(0, 229, 255, 0.12)';
-            // 發光邊框
-            ctx.shadowColor = 'rgba(0, 229, 255, 0.5)';
-            ctx.shadowBlur = 6;
-            ctx.strokeStyle = '#00E5FF';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([4, 4]);
-
-            ctx.beginPath();
-            if (typeof ctx.roundRect === 'function') {
-                ctx.roundRect(minX, minY, boxW, boxH, 4);
-            } else {
-                ctx.rect(minX, minY, boxW, boxH);
-            }
-            ctx.fill();
-            ctx.stroke();
-
-            // 四個角的 Material 錨點飾角 (Corner Handles)
-            ctx.shadowBlur = 0;
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#FFFFFF';
-            const hSize = 4;
-            const halfH = hSize / 2;
-            ctx.fillRect(minX - halfH, minY - halfH, hSize, hSize);
-            ctx.fillRect(maxX - halfH, minY - halfH, hSize, hSize);
-            ctx.fillRect(minX - halfH, maxY - halfH, hSize, hSize);
-            ctx.fillRect(maxX - halfH, maxY - halfH, hSize, hSize);
-
-            ctx.restore();
+            this._drawSelectionBoxRect(minX, minY, maxX - minX, maxY - minY);
         }
 
-        // BPM 圖層：繪製選取標籤 (BPM / 時值膠囊) 的發光外框與 Material 角標
+        // BPM 圖層：繪製選取標籤 (BPM / 時值膠囊) 的選取框
         if (this.layerMode === 'bpm' && this.selectedTag && !(this.selectedTag.type === 'split' && this.selectedTag.synthetic)) {
-            ctx.save();
             const tag = this.selectedTag;
             const bs = this.settings?.noteBaseSize || 11;
             const lineWidth = bs * 4.5;
             const capsuleH = Math.max(10, bs * 0.7);
-            const tagY = (tag.time - gt) * -zoom;
-            const r = 3;
-
+            const tagY = (tag.time - gt) * -this.zoom;
             const capX = (tag.type === 'bpm') ? -lineWidth : 1;
             const capW = lineWidth - 1;
             const pad = 2;
-            const boxX = capX - pad;
-            const boxW = capW + pad * 2;
-            const boxY = tagY - capsuleH / 2 - pad;
-            const boxH = capsuleH + pad * 2;
-
-            // 柔和半透明底色
-            ctx.fillStyle = 'rgba(0, 229, 255, 0.12)';
-            ctx.beginPath();
-            if (typeof ctx.roundRect === 'function') {
-                ctx.roundRect(boxX, boxY, boxW, boxH, r + 1);
-            } else {
-                ctx.rect(boxX, boxY, boxW, boxH);
-            }
-            ctx.fill();
-
-            // 霓虹微發光邊框
-            ctx.shadowColor = 'rgba(0, 229, 255, 0.8)';
-            ctx.shadowBlur = 8;
-            ctx.strokeStyle = '#00E5FF';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // 四個角的裝飾標記 (Corner Accents)
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 2;
-            const bracketLen = 4;
-            const minX = boxX;
-            const maxX = boxX + boxW;
-            const minY = boxY;
-            const maxY = boxY + boxH;
-
-            // 左上角
-            ctx.beginPath();
-            ctx.moveTo(minX, minY + bracketLen);
-            ctx.lineTo(minX, minY);
-            ctx.lineTo(minX + bracketLen, minY);
-            ctx.stroke();
-
-            // 右上角
-            ctx.beginPath();
-            ctx.moveTo(maxX - bracketLen, minY);
-            ctx.lineTo(maxX, minY);
-            ctx.lineTo(maxX, minY + bracketLen);
-            ctx.stroke();
-
-            // 左下角
-            ctx.beginPath();
-            ctx.moveTo(minX, maxY - bracketLen);
-            ctx.lineTo(minX, maxY);
-            ctx.lineTo(minX + bracketLen, maxY);
-            ctx.stroke();
-
-            // 右下角
-            ctx.beginPath();
-            ctx.moveTo(maxX - bracketLen, maxY);
-            ctx.lineTo(maxX, maxY);
-            ctx.lineTo(maxX, maxY - bracketLen);
-            ctx.stroke();
-
-            ctx.restore();
+            this._drawSelectionBoxRect(capX - pad, tagY - capsuleH / 2 - pad, capW + pad * 2, capsuleH + pad * 2);
         }
     }
 
     getBoxScreenRect() {
-        if (!this.activeBoxRect) return null;
-        const { minX, maxX, minY, maxY } = this.activeBoxRect;
+        const anchorRect = (this._boxMenuAnchor && this.selectedNotes.size > 0)
+            ? this._boxMenuAnchor
+            : this.activeBoxRect;
+        const box = (!this.isSelectingBox && anchorRect)
+            ? this._getBoxLogicalBounds(anchorRect)
+            : null;
+        if (!box) return null;
+        const { minX, maxX, minY, maxY } = box;
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
         const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
@@ -6460,6 +6747,7 @@ export class SimaiVisualEditor {
 
     clearActiveBox() {
         this.activeBoxRect = null;
+        this._boxMenuAnchor = null;
         this.selectedNotes.clear();
         this._notifySelectionChange();
         if (!this._isLoopActive()) this._upd();
@@ -6501,95 +6789,155 @@ export class SimaiVisualEditor {
         ctx.restore();
     }
 
-    _drawHoldBoxAndHandle(note, holdDuration, isHoveredTail = false) {
+    _drawSlideDelayDotHandle(noteX, startY, isHoveredDelay = false) {
         const ctx = this.ctx;
-        const gt = this.globalTime;
-        const zoom = this.zoom;
+        const size = this.settings?.noteBaseSize || 11;
+        const dotR = Math.max(1.8, Math.round(size * 0.22 * 10) / 10);
+
+        ctx.save();
+        ctx.shadowColor = isHoveredDelay ? 'rgba(56, 189, 248, 0.9)' : 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = isHoveredDelay ? 3 : 1.5;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = isHoveredDelay ? '#38BDF8' : 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = 0.8;
+
+        ctx.beginPath();
+        if (typeof ctx.arc === 'function') {
+            ctx.arc(noteX, startY, dotR, 0, Math.PI * 2);
+        } else {
+            ctx.rect(noteX - dotR, startY - dotR, dotR * 2, dotR * 2);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    _drawHoldBoxAndHandle(note, holdDuration, isHoveredTail = false, isHoveredDelay = false) {
+        const ctx = this.ctx;
+        const size = (this.settings?.noteBaseSize || 11) * 1.1;
+
+        if (note.type === 'slide') {
+            const chain = this._getSlideChain(note);
+            const bounds = this._getSlideChainBounds(chain);
+            if (!bounds) return;
+            const headSeg = chain[0];
+            ctx.save();
+            this._drawSelectionBoxRect(bounds.minX, bounds.topY, bounds.boxW, bounds.boxH, { dash: [] });
+            this._drawHoldCapsuleHandle(bounds.tailX, bounds.endY, isHoveredTail);
+            if (headSeg.firstSlide !== false) {
+                this._drawSlideDelayDotHandle(bounds.headX, bounds.startY, isHoveredDelay);
+            }
+            if (this.draggingHold && (this.draggingHold.note === note || this.draggingHold.chainSet?.has(note))) {
+                if (this.draggingHold.mode === 'delay') {
+                    const headY = this.timeToY(headSeg.time);
+                    const delayLabel = `${Math.round(bounds.headSpan.delay * 1000) / 1000}s`;
+                    this._drawHoldGuideAndBadge(bounds.headX, headSeg.time, headY, bounds.startY, bounds.totalDuration, size, false, delayLabel);
+                } else {
+                    this._drawHoldGuideAndBadge(bounds.tailX, headSeg.time, bounds.startY, bounds.endY, bounds.totalDuration, size, false);
+                }
+            }
+            ctx.restore();
+            return;
+        }
+
         let noteX = visualNoteRefPos[note.pos - 1]?.x;
         if (note.type === 'touch' || note.touchPos) {
             noteX = visualNoteRefPos[8]?.x;
         }
         if (noteX === undefined) return;
 
+        const span = this._getNoteSpanTimes(note);
+        const effDuration = (holdDuration !== undefined && holdDuration !== null) ? holdDuration : span.duration;
         const startY = this.timeToY(note.time);
-        const endY = this.timeToY(note.time + holdDuration);
-        const size = this.settings?.noteBaseSize || 11;
-        const boxW = size * 1.05;
+        const endY = this.timeToY(note.time + effDuration);
         const topY = Math.min(startY, endY);
-        const bottomY = Math.max(startY, endY) + size * 0.25;
-        const boxH = bottomY - topY;
+        const boxH = Math.max(size, Math.abs(endY - startY) + size);
 
         ctx.save();
-        // 1. 藍框包覆 (簡約緊湊青藍框)
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.04)';
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.5;
-        ctx.shadowBlur = 0;
+        this._drawSelectionBoxRect(noteX - size / 2, topY - size / 2, size, boxH, { dash: [] });
+        this._drawHoldCapsuleHandle(noteX, endY, isHoveredTail);
+        if (this.draggingHold && this.draggingHold.note === note) {
+            this._drawHoldGuideAndBadge(noteX, note.time, startY, endY, effDuration, size, false);
+        }
 
+        ctx.restore();
+    }
+
+    _drawHoldGuideAndBadge(noteX, startTime, startY, endY, holdDuration, size, allowZeroTicks = false, labelOverride = null) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.lineWidth = 0.5;
+        ctx.setLineDash([1, 1]);
         ctx.beginPath();
-        ctx.rect(noteX - boxW / 2, topY, boxW, boxH);
+        ctx.moveTo(-this.canvas.width / 2, endY);
+        ctx.lineTo(this.canvas.width / 2, endY);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-this.canvas.width / 2, startY);
+        ctx.lineTo(this.canvas.width / 2, startY);
+        ctx.stroke();
+        ctx.restore();
+
+        let labelText = labelOverride;
+        if (!labelText) {
+            const bpm = this._getCurrentBpmAt(startTime);
+            const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
+            const tickPeriod = (240 / bpm) / gridDiv;
+            const minTicks = allowZeroTicks ? 0 : 1;
+            const numTicks = Math.max(minTicks, Math.round(holdDuration / tickPeriod));
+            labelText = `${gridDiv}:${numTicks} `;
+        }
+        ctx.save();
+        const fontSize = 6;
+        ctx.font = `${fontSize}px "Plus Jakarta Sans", "Noto Sans TC", sans-serif`;
+        ctx.translate(noteX, endY);
+        const cltx = ctx.measureText(labelText);
+        const cltxW = cltx.width;
+        const boxW = Math.max(cltxW, size) + 4;
+        const boxH = 10;
+
+        ctx.fillStyle = '#000c';
+        ctx.roundRect(-boxW / 2, boxH / 2 - 5, boxW, boxH, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, 0, 5);
+        ctx.restore();
+    }
+
+    _drawHoldPlacementPreview(lane, startTime, endTime) {
+        const ctx = this.ctx;
+        const noteX = (lane === 'T') ? visualNoteRefPos[8]?.x : visualNoteRefPos[lane - 1]?.x;
+        if (noteX === undefined) return;
+
+        const safeEnd = Math.max(startTime, endTime);
+        const startY = this.timeToY(startTime);
+        const endY = this.timeToY(safeEnd);
+        const topY = Math.min(startY, endY);
+        const bodyH = Math.max(0, Math.abs(startY - endY));
+        const size = (this.settings?.noteBaseSize || 11) * 1.1;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 110, 179, 0.28)';
+        ctx.strokeStyle = '#FF6EB3';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(noteX - size / 2, topY - size / 2, size, bodyH + size, 4);
+        } else {
+            ctx.rect(noteX - size / 2, topY - size / 2, size, bodyH + size);
+        }
         ctx.fill();
         ctx.stroke();
 
-        // 2. 尾部白色極簡膠囊狀手把 (縮小且不突出藍框左右邊緣)
-        this._drawHoldCapsuleHandle(noteX, endY, isHoveredTail);
-
-        // 3. 拍數文字顯示區 (與膠囊 1:1 一模一樣大，純黑底色 + 白色文字，顯示在左邊)
-        if (this.draggingHold && this.draggingHold.note === note) {
-            // 橫向對齊輔助虛線
-            ctx.save();
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([4, 3]);
-            ctx.beginPath();
-            ctx.moveTo(-this.canvas.width / 2, endY);
-            ctx.lineTo(this.canvas.width / 2, endY);
-            ctx.stroke();
-            ctx.restore();
-
-            const bpm = this._getCurrentBpmAt(note.time);
-            const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
-            const tickPeriod = (240 / bpm) / gridDiv;
-            const numTicks = Math.max(1, Math.round(holdDuration / tickPeriod));
-            const labelText = `${gridDiv}:${numTicks} `;
-
-            // 與膠囊手把完全 1:1 一樣大的黑底膠囊
-            const capsuleW = Math.round(boxW * 0.62 * 10) / 10;
-            const capsuleH = Math.round(capsuleW * 0.48 * 10) / 10;
-            const capsuleR = capsuleH / 2;
-            const badgeW = capsuleW;
-            const badgeH = capsuleH;
-
-            // 顯示在藍框左側 (距藍框左邊界 1.5 單位)
-            const badgeX = (noteX - boxW / 2) - badgeW - 1.5;
-            const badgeY = endY - badgeH / 2;
-
-            ctx.save();
-            ctx.fillStyle = '#000000';
-            ctx.beginPath();
-            if (typeof ctx.roundRect === 'function') {
-                ctx.roundRect(badgeX, badgeY, badgeW, badgeH, capsuleR);
-            } else {
-                ctx.rect(badgeX, badgeY, badgeW, badgeH);
-            }
-            ctx.fill();
-
-            // 自適應字體大小，保證文字不溢出黑底膠囊
-            let fontSize = 2.2;
-            ctx.font = `bold ${fontSize}px "Plus Jakarta Sans", "Noto Sans TC", sans - serif`;
-            const textMetrics = ctx.measureText(labelText);
-            if (textMetrics.width > badgeW - 1.2) {
-                fontSize = Math.max(1.3, fontSize * ((badgeW - 1.2) / textMetrics.width));
-                ctx.font = `bold ${fontSize}px "Plus Jakarta Sans", "Noto Sans TC", sans - serif`;
-            }
-
-            ctx.fillStyle = '#FFFFFF';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(labelText, badgeX + badgeW / 2, badgeY + badgeH / 2);
-            ctx.restore();
-        }
-
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(noteX - size / 2, startY - size / 2, size, size);
+        this._drawHoldCapsuleHandle(noteX, endY, true);
+        this._drawHoldGuideAndBadge(noteX, startTime, startY, endY, safeEnd - startTime, size, true);
         ctx.restore();
     }
 
@@ -6602,14 +6950,37 @@ export class SimaiVisualEditor {
             return;
         }
 
+        if (this.placingHold) {
+            this._drawHoldPlacementPreview(this.placingHold.lane, this.placingHold.startTime, this.placingHold.endTime);
+            return;
+        }
+
+        if (this.holdAnchor) {
+            const targetEnd = (this.snappedTime !== null && this.snappedTime !== undefined)
+                ? this.snappedTime
+                : this.yToTime(this.mouseY);
+            const previewEnd = Number.isFinite(targetEnd) ? Math.max(this.holdAnchor.startTime, targetEnd) : this.holdAnchor.startTime;
+            this._drawHoldPlacementPreview(this.holdAnchor.lane, this.holdAnchor.startTime, previewEnd);
+            return;
+        }
+
         // 先檢查是否懸停在現有音符上 (_hitTestNote)
         const hoveredNote = this._hitTestNote(this.mouseX, this.mouseY);
+        const isEditTrackPassThrough = (
+            this.editMode === 'edit' &&
+            hoveredNote &&
+            hoveredNote.type === 'slide' &&
+            hoveredNote.hitPart === 'track'
+        );
 
-        if (hoveredNote !== null) {
-            // 若命中 Hold 音符，改為藍框包覆與尾部膠囊狀手把
-            if (hoveredNote.type === 'hold' || (hoveredNote.holdDuration && hoveredNote.holdDuration > 0)) {
-                const effDur = (this.draggingHold && this.draggingHold.note === hoveredNote) ? this.draggingHold.currentDuration : (hoveredNote.holdDuration || 0);
-                this._drawHoldBoxAndHandle(hoveredNote, effDur, hoveredNote.hitPart === 'tail' || this.draggingHold?.note === hoveredNote);
+        if (hoveredNote !== null && !isEditTrackPassThrough) {
+            const span = this._getNoteSpanTimes(hoveredNote);
+            const activeDrag = (this.draggingHold?.note === hoveredNote);
+            const isTailHover = (hoveredNote.hitPart === 'tail' || (activeDrag && this.draggingHold.mode !== 'delay'));
+            const isDelayHover = (hoveredNote.hitPart === 'delay' || (activeDrag && this.draggingHold.mode === 'delay'));
+            // 若命中 Hold 或 Slide 軌跡/起點點/尾端，改為框覆與手把顯示
+            if (span.kind === 'hold' || (span.kind === 'slide' && (hoveredNote.hitPart === 'track' || hoveredNote.hitPart === 'tail' || hoveredNote.hitPart === 'delay'))) {
+                this._drawHoldBoxAndHandle(hoveredNote, span.duration, isTailHover, isDelayHover);
                 return;
             }
             // 若命中現有音符，Marker 精確對齊該音符的位置與時間
@@ -6619,19 +6990,8 @@ export class SimaiVisualEditor {
             }
 
             ctx.save();
-            ctx.strokeStyle = '#FF4444';
-            ctx.lineWidth = 1.5;
-
-            if (hoveredNote.hitPart === 'track') {
-                const startY = this.timeToY(hoveredNote.time + (hoveredNote.slideDelay || 0));
-                const endY = this.timeToY(hoveredNote.time + (hoveredNote.slideDelay || 0) + (hoveredNote.slideDuration || 0));
-                const topY = Math.min(startY, endY);
-                const height = Math.max(size, Math.abs(endY - startY));
-                ctx.strokeRect(noteX - size / 2, topY, size, height);
-            } else {
-                ctx.translate(noteX, this.timeToY(hoveredNote.time));
-                ctx.strokeRect(-size / 2, -size / 2, size, size);
-            }
+            ctx.translate(noteX, this.timeToY(hoveredNote.time));
+            this._drawSelectionBoxRect(-size / 2, -size / 2, size, size, { dash: [], fill: "#f004", stroke: "#fcc" });
             ctx.restore();
         } else if (this.hoverLane !== null) {
             // 若為空白位置，顯示對齊網格的預覽標記
@@ -6641,9 +7001,7 @@ export class SimaiVisualEditor {
             if (targetX !== undefined && snappedTime !== null && snappedTime !== undefined) {
                 ctx.save();
                 ctx.translate(targetX, this.timeToY(snappedTime));
-                ctx.strokeStyle = (this.hoverLane === 'T') ? '#ffb74d' : '#FFFFFF';
-                ctx.lineWidth = 1;
-                ctx.strokeRect(-size / 2, -size / 2, size, size);
+                this._drawSelectionBoxRect(-size / 2, -size / 2, size, size, { dash: [], stroke: (this.hoverLane === 'T') ? '#ea3' : '#FFFFFF' });
                 ctx.restore();
             }
         }
@@ -6653,8 +7011,53 @@ export class SimaiVisualEditor {
         e.preventDefault();
     }
 
+    _startBoxSelection(startX, startY, pointerId, preserveSelection, lastEvent) {
+        this.isSelectingBox = true;
+        this._boxMenuAnchor = null;
+        this.activeBoxRect = null;
+        this._boxBaseSelection = preserveSelection ? new Set(this.selectedNotes) : new Set();
+        const startTime = Math.max(0, this.yToTime(startY));
+        this.selectionStart = { x: startX, y: startY, time: startTime };
+        this.selectionEnd = { x: startX, y: startY, time: startTime };
+        this._boxPointerId = pointerId;
+        this._lastPointerMoveEvent = lastEvent || null;
+        if (this.canvas?.setPointerCapture && pointerId !== undefined) {
+            try { this.canvas.setPointerCapture(pointerId); } catch (_) { }
+        }
+        if (this.canvas) this.canvas.style.cursor = 'crosshair';
+        if (!this._isLoopActive()) this._upd();
+    }
+
+    _promotePendingHoldToDrag(gesture, currentEvent) {
+        if (!gesture) return;
+        if (gesture.timerId) clearTimeout(gesture.timerId);
+        this._pendingHoldGesture = null;
+        if (gesture.pointerType === 'touch' && typeof this.onCancelTrackScroll === 'function') {
+            this.onCancelTrackScroll(gesture.pointerId);
+        }
+        const ev = currentEvent || gesture.lastEvent;
+        if (ev) this._updMousePos(ev);
+        const curTime = (this.snappedTime !== null && this.snappedTime !== undefined)
+            ? this.snappedTime
+            : this.yToTime(this.mouseY);
+        const endTime = Number.isFinite(curTime) ? Math.max(gesture.startTime, curTime) : gesture.startTime;
+        this.placingHold = {
+            lane: gesture.lane,
+            startTime: gesture.startTime,
+            endTime,
+            pointerId: gesture.pointerId
+        };
+        this._lastPointerMoveEvent = ev || null;
+        if (this.canvas?.setPointerCapture && gesture.pointerId !== undefined) {
+            try { this.canvas.setPointerCapture(gesture.pointerId); } catch (_) { }
+        }
+        if (this.canvas) this.canvas.style.cursor = 'ns-resize';
+        if (!this._isLoopActive()) this._upd();
+    }
+
     _onPointerDown(e) {
         this._updMousePos(e);
+        const isTouch = e.pointerType === 'touch';
 
         if (this.layerMode === 'bpm') {
             const clickedTag = this._hitTestTag(this.mouseX, this.mouseY);
@@ -6697,11 +7100,23 @@ export class SimaiVisualEditor {
                 if (this.mouseX >= -lineWidth && this.mouseX <= lineWidth) {
                     const targetTime = (clickedTag ? clickedTag.time : null) ?? this.yToTime(this.mouseY);
                     if (targetTime !== null && targetTime !== undefined) {
-                        e.stopPropagation();
                         const selectedTiming = this.settings?.visualSelectedTiming;
                         const tagType = (selectedTiming === 'bpm') ? 'bpm' : 'split';
-                        if (this.onPlaceTag) {
-                            this.onPlaceTag(tagType, targetTime);
+                        if (isTouch) {
+                            this.pendingPlace = {
+                                kind: 'tag',
+                                tagType,
+                                time: targetTime,
+                                pointerType: 'touch',
+                                startClientX: e.clientX,
+                                startClientY: e.clientY,
+                                moved: false
+                            };
+                        } else {
+                            e.stopPropagation();
+                            if (this.onPlaceTag) {
+                                this.onPlaceTag(tagType, targetTime);
+                            }
                         }
                     }
                 }
@@ -6720,13 +7135,92 @@ export class SimaiVisualEditor {
         const clickedNote = this._hitTestNote(this.mouseX, this.mouseY);
         const lane = this._hitTestLane(this.mouseX);
 
-        // 優先檢查是否點擊在 Hold 尾部膠囊狀手把上
-        if (e.button === 0 && clickedNote && clickedNote.type === 'hold' && clickedNote.hitPart === 'tail') {
+        // 若已設定 Hold 起點錨點且處於放置模式，優先完成尾端確認或右鍵取消
+        if (this.editMode === 'edit' && this.holdAnchor) {
+            if (e.button === 0) {
+                const targetT = clickedNote
+                    ? clickedNote.time
+                    : ((this.snappedTime !== null && this.snappedTime !== undefined) ? this.snappedTime : this.yToTime(this.mouseY));
+                const endTime = Number.isFinite(targetT) ? Math.max(this.holdAnchor.startTime, targetT) : this.holdAnchor.startTime;
+                if (isTouch) {
+                    this._pendingHoldTailConfirm = {
+                        pointerId: e.pointerId,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        endTime,
+                        moved: false
+                    };
+                } else {
+                    e.stopPropagation();
+                    const anchor = this.holdAnchor;
+                    this.holdAnchor = null;
+                    this.placingHold = {
+                        lane: anchor.lane,
+                        startTime: anchor.startTime,
+                        endTime,
+                        pointerId: e.pointerId
+                    };
+                    this._lastPointerMoveEvent = e;
+                    if (this.canvas?.setPointerCapture && e.pointerId !== undefined) {
+                        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { }
+                    }
+                }
+                if (!this._isLoopActive()) this._upd();
+                return;
+            } else if (e.button === 2) {
+                e.stopPropagation();
+                this.cancelHoldPlacement();
+                return;
+            }
+        }
+
+        // 優先檢查是否點擊在 Hold / Slide 尾部膠囊狀手把，或 Slide 起始延遲圓點手把上
+        if (
+            e.button === 0 &&
+            this.editMode !== 'eraser' &&
+            this.editMode !== 'modifier' &&
+            clickedNote &&
+            (
+                ((clickedNote.type === 'hold' || clickedNote.type === 'slide') && clickedNote.hitPart === 'tail') ||
+                (clickedNote.type === 'slide' && clickedNote.hitPart === 'delay')
+            )
+        ) {
             e.stopPropagation();
+            const isSlide = (clickedNote.type === 'slide');
+            const mode = clickedNote.hitPart === 'delay' ? 'delay' : 'tail';
+            const chain = isSlide ? this._getSlideChain(clickedNote) : null;
+            const anchorNote = (chain && chain.length > 0) ? chain[0] : clickedNote;
+            const origDur = isSlide
+                ? chain.reduce((sum, s) => sum + (s.slideDuration || 0), 0)
+                : (clickedNote.holdDuration || 0);
+            const origDelay = isSlide ? (anchorNote.slideDelay || 0) : 0;
+
+            let chainRatios = null;
+            let chainSet = null;
+            if (isSlide && chain && chain.length > 0) {
+                chainSet = new Set(chain);
+                chainRatios = new Map();
+                const safeTotal = origDur > 1e-6 ? origDur : chain.length;
+                let acc = 0;
+                for (const seg of chain) {
+                    const segDur = origDur > 1e-6 ? (seg.slideDuration || 0) : 1;
+                    const durFrac = segDur / safeTotal;
+                    chainRatios.set(seg, { startFrac: acc, durFrac });
+                    acc += durFrac;
+                }
+            }
+
             this.draggingHold = {
-                note: clickedNote,
-                originalDuration: clickedNote.holdDuration || 0,
-                currentDuration: clickedNote.holdDuration || 0,
+                note: anchorNote,
+                isSlide,
+                mode,
+                chain,
+                chainSet,
+                chainRatios,
+                originalDuration: origDur,
+                currentDuration: origDur,
+                originalDelay: origDelay,
+                currentDelay: origDelay,
                 pointerId: e.pointerId
             };
             this._lastPointerMoveEvent = e;
@@ -6748,32 +7242,89 @@ export class SimaiVisualEditor {
             return;
         }
 
+        const handleNoteSelectionClick = (startDragAfterMod) => {
+            const unit = this._getSelectionUnit(clickedNote);
+            const wasSelected = unit.some(u => this.selectedNotes.has(u));
+            const hadOtherSelected = Array.from(this.selectedNotes).some(n => !unit.includes(n));
+            let didNarrowClick = false;
+            if (e.ctrlKey || e.shiftKey) {
+                if (wasSelected) {
+                    for (const u of unit) this.selectedNotes.delete(u);
+                } else {
+                    for (const u of unit) this.selectedNotes.add(u);
+                }
+                if (!startDragAfterMod) {
+                    this._notifySelectionChange();
+                }
+            } else {
+                if (!wasSelected) {
+                    this.selectedNotes.clear();
+                    for (const u of unit) this.selectedNotes.add(u);
+                } else if (hadOtherSelected) {
+                    didNarrowClick = true;
+                }
+            }
+            if (startDragAfterMod) {
+                if (this.selectedNotes.has(clickedNote)) {
+                    this._beginDraggingNotes(e, clickedNote, didNarrowClick);
+                } else {
+                    this._notifySelectionChange();
+                }
+            } else if (!(e.ctrlKey || e.shiftKey)) {
+                this._beginDraggingNotes(e, clickedNote, didNarrowClick);
+            }
+        };
+
         if (this.editMode === 'select') {
             if (e.button === 0) { // 左鍵在選擇模式
+                this._cancelPendingSelectGesture();
+                this.activeBoxRect = null;
+                this._boxMenuAnchor = null;
+                this.isSelectingBox = false;
                 if (clickedNote !== null) {
-                    if (e.ctrlKey || e.shiftKey) {
-                        if (this.selectedNotes.has(clickedNote)) {
-                            this.selectedNotes.delete(clickedNote);
-                        } else {
-                            this.selectedNotes.add(clickedNote);
-                        }
-                    } else {
-                        if (!this.selectedNotes.has(clickedNote)) {
-                            this.selectedNotes.clear();
-                            this.selectedNotes.add(clickedNote);
-                        }
-                    }
-                    e.stopPropagation(); // 點擊音符時阻斷事件，專注於選取，不拖拽軌道
+                    e.stopPropagation(); // 點擊音符時阻斷事件，專注於選取或拖曳移動，不拖拽軌道
+                    handleNoteSelectionClick(true);
                 } else {
-                    // 點擊空白處：若無修飾鍵則清除選取，且不呼叫 e.stopPropagation()，
-                    // 讓事件冒泡到 visualScroller 啟動滑鼠/觸控拖拽軌道
-                    if (!e.ctrlKey && !e.shiftKey) {
-                        this.selectedNotes.clear();
-                    }
+                    // 點擊空白處：不阻斷事件讓滑鼠/觸控能直接拖曳捲動；若長按未移動則啟動框選
+                    const gesture = {
+                        pointerId: e.pointerId,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        startMouseX: this.mouseX,
+                        startMouseY: this.mouseY,
+                        ctrlKey: Boolean(e.ctrlKey),
+                        shiftKey: Boolean(e.shiftKey),
+                        lastEvent: e,
+                        moved: false,
+                        timerId: null
+                    };
+                    gesture.timerId = setTimeout(() => {
+                        if (this._pendingSelectGesture !== gesture || gesture.moved) return;
+                        this._pendingSelectGesture = null;
+                        if (typeof this.onCancelTrackScroll === 'function') {
+                            this.onCancelTrackScroll(gesture.pointerId);
+                        }
+                        if (!gesture.ctrlKey && !gesture.shiftKey) {
+                            this.selectedNotes.clear();
+                        }
+                        this._boxMenuAnchor = null;
+                        this.activeBoxRect = null;
+                        this._notifySelectionChange();
+                        this._startBoxSelection(
+                            gesture.startMouseX,
+                            gesture.startMouseY,
+                            gesture.pointerId,
+                            gesture.ctrlKey || gesture.shiftKey,
+                            gesture.lastEvent
+                        );
+                    }, this._longPressMs || 350);
+                    this._pendingSelectGesture = gesture;
                 }
-            } else if (e.button === 2) { // 右鍵在選擇模式：刪除選取音符
-                if (clickedNote !== null && !this.selectedNotes.has(clickedNote)) {
-                    this.selectedNotes.add(clickedNote);
+            } else if (e.button === 2) { // 右鍵在選擇模式：刪除選取音符，或無選取時取消殘留框選
+                if (clickedNote !== null) {
+                    for (const u of this._getSelectionUnit(clickedNote)) {
+                        this.selectedNotes.add(u);
+                    }
                 }
                 if (this.selectedNotes.size > 0) {
                     e.stopPropagation();
@@ -6781,9 +7332,15 @@ export class SimaiVisualEditor {
                         this.onDeleteNote(Array.from(this.selectedNotes));
                     }
                     this.selectedNotes.clear();
+                    this.activeBoxRect = null;
+                    this._boxMenuAnchor = null;
+                } else if (this.activeBoxRect || this._boxMenuAnchor) {
+                    e.stopPropagation();
+                    this.activeBoxRect = null;
+                    this._boxMenuAnchor = null;
                 }
+                this._notifySelectionChange();
             }
-            this._notifySelectionChange();
             if (!this._isLoopActive()) this._upd();
             return;
         }
@@ -6791,33 +7348,22 @@ export class SimaiVisualEditor {
         if (this.editMode === 'boxSelect') {
             if (e.button === 0) { // 左鍵在框選模式
                 if (clickedNote !== null) {
-                    if (e.ctrlKey || e.shiftKey) {
-                        if (this.selectedNotes.has(clickedNote)) {
-                            this.selectedNotes.delete(clickedNote);
-                        } else {
-                            this.selectedNotes.add(clickedNote);
-                        }
-                    } else {
-                        if (!this.selectedNotes.has(clickedNote)) {
-                            this.selectedNotes.clear();
-                            this.selectedNotes.add(clickedNote);
-                        }
-                    }
-                    this._notifySelectionChange();
+                    handleNoteSelectionClick(false);
                 } else {
                     if (!e.ctrlKey && !e.shiftKey) {
                         this.selectedNotes.clear();
                         this.activeBoxRect = null;
+                        this._boxMenuAnchor = null;
                         this._notifySelectionChange();
                     }
-                    this.isSelectingBox = true;
-                    this.selectionStart = { x: this.mouseX, y: this.mouseY };
-                    this.selectionEnd = { x: this.mouseX, y: this.mouseY };
+                    this._startBoxSelection(this.mouseX, this.mouseY, e.pointerId, e.ctrlKey || e.shiftKey, e);
                 }
                 e.stopPropagation();
             } else if (e.button === 2) { // 右鍵在框選模式：刪除選取音符
-                if (clickedNote !== null && !this.selectedNotes.has(clickedNote)) {
-                    this.selectedNotes.add(clickedNote);
+                if (clickedNote !== null) {
+                    for (const u of this._getSelectionUnit(clickedNote)) {
+                        this.selectedNotes.add(u);
+                    }
                 }
                 if (this.selectedNotes.size > 0) {
                     e.stopPropagation();
@@ -6825,6 +7371,7 @@ export class SimaiVisualEditor {
                         this.onDeleteNote(Array.from(this.selectedNotes));
                     }
                     this.selectedNotes.clear();
+                    this._boxMenuAnchor = null;
                     this._notifySelectionChange();
                 }
             }
@@ -6855,11 +7402,44 @@ export class SimaiVisualEditor {
                     : null;
                 const laneToUse = lane || clickedLane;
                 if (laneToUse !== null) {
-                    e.stopPropagation();
-                    this.pendingPlace = {
-                        lane: laneToUse,
-                        time: clickedNote ? clickedNote.time : startT
-                    };
+                    if (!isTouch) {
+                        e.stopPropagation();
+                    }
+                    const selectedType = this.settings?.visualSelectedNoteType;
+                    const clickPlaceTime = (clickedNote && clickedNote.hitPart !== 'track' && clickedNote.hitPart !== 'body')
+                        ? clickedNote.time
+                        : startT;
+                    if (selectedType === 'hold' && laneToUse !== 'T') {
+                        const anchorTime = clickPlaceTime;
+                        if (this._pendingHoldGesture?.timerId) {
+                            clearTimeout(this._pendingHoldGesture.timerId);
+                        }
+                        const holdGesture = {
+                            pointerId: e.pointerId,
+                            pointerType: e.pointerType || 'mouse',
+                            lane: laneToUse,
+                            startTime: anchorTime,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            lastEvent: e,
+                            timerId: null
+                        };
+                        holdGesture.timerId = setTimeout(() => {
+                            if (this._pendingHoldGesture !== holdGesture) return;
+                            this._promotePendingHoldToDrag(holdGesture, holdGesture.lastEvent);
+                        }, this._longPressMs || 350);
+                        this._pendingHoldGesture = holdGesture;
+                    } else {
+                        this.pendingPlace = {
+                            kind: 'note',
+                            lane: laneToUse,
+                            time: clickPlaceTime,
+                            pointerType: e.pointerType || 'mouse',
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            moved: false
+                        };
+                    }
                 }
             } else if (e.button === 2) { // 右鍵
                 if (clickedNote !== null) {
@@ -6882,34 +7462,203 @@ export class SimaiVisualEditor {
         if (e.button === 0) {
             this.markerPressed = false;
 
+            if (this.placingHold) {
+                e.stopPropagation();
+                this._stopAutoScroll();
+                const { lane, startTime, endTime, pointerId } = this.placingHold;
+                this.placingHold = null;
+                this._lastPointerMoveEvent = null;
+                if (pointerId !== undefined && this.canvas.releasePointerCapture) {
+                    try { this.canvas.releasePointerCapture(pointerId); } catch (_) { }
+                }
+                if (this.onPlaceHold) {
+                    this.onPlaceHold(lane, startTime, Math.max(0, endTime - startTime));
+                }
+                this.canvas.style.cursor = this.hoverLane !== null ? 'crosshair' : 'grab';
+                if (!this._isLoopActive()) this._upd();
+                return;
+            }
+
+            if (this._pendingHoldTailConfirm) {
+                const tc = this._pendingHoldTailConfirm;
+                this._pendingHoldTailConfirm = null;
+                if (!tc.moved && this.holdAnchor) {
+                    e.stopPropagation();
+                    if (typeof this.onCancelTrackScroll === 'function') {
+                        this.onCancelTrackScroll(e.pointerId);
+                    }
+                    const anchor = this.holdAnchor;
+                    this.holdAnchor = null;
+                    if (this.onPlaceHold) {
+                        this.onPlaceHold(anchor.lane, anchor.startTime, Math.max(0, tc.endTime - anchor.startTime));
+                    }
+                    if (!this._isLoopActive()) this._upd();
+                    return;
+                }
+            }
+
+            if (this._pendingHoldGesture) {
+                const hg = this._pendingHoldGesture;
+                this._pendingHoldGesture = null;
+                if (hg.timerId) clearTimeout(hg.timerId);
+                e.stopPropagation();
+                if (hg.pointerType === 'touch' && typeof this.onCancelTrackScroll === 'function') {
+                    this.onCancelTrackScroll(e.pointerId);
+                }
+                this.holdAnchor = { lane: hg.lane, startTime: hg.startTime };
+                if (!this._isLoopActive()) this._upd();
+                return;
+            }
+
+            if (this._pendingSelectGesture) {
+                const sg = this._pendingSelectGesture;
+                this._pendingSelectGesture = null;
+                if (sg.timerId) clearTimeout(sg.timerId);
+                if (!sg.moved && !sg.ctrlKey && !sg.shiftKey && !this.isSelectingBox) {
+                    this.selectedNotes.clear();
+                    this._boxMenuAnchor = null;
+                    this.activeBoxRect = null;
+                    this._notifySelectionChange();
+                }
+            }
+
             if (this.draggingHold) {
                 e.stopPropagation();
                 this._stopAutoScroll();
-                const { note, currentDuration, originalDuration, pointerId } = this.draggingHold;
+                const { note, isSlide, mode, chain, chainRatios, currentDuration, originalDuration, currentDelay, originalDelay, pointerId } = this.draggingHold;
                 this.draggingHold = null;
                 this._lastPointerMoveEvent = null;
                 if (pointerId !== undefined && this.canvas.releasePointerCapture) {
                     try { this.canvas.releasePointerCapture(pointerId); } catch (_) { }
                 }
-                if (Math.abs(currentDuration - originalDuration) > 1e-4) {
-                    if (this.onUpdateHoldDuration) {
-                        this.onUpdateHoldDuration(note, currentDuration);
+                const isDelayDrag = (mode === 'delay');
+                const changed = isDelayDrag
+                    ? (Math.abs(currentDelay - originalDelay) > 1e-4)
+                    : (Math.abs(currentDuration - originalDuration) > 1e-4);
+                if (changed) {
+                    const affected = (isSlide && Array.isArray(chain) && chain.length > 0) ? chain : [note];
+                    if (isDelayDrag) {
+                        const deltaDelay = currentDelay - originalDelay;
+                        for (const s of affected) {
+                            s.slideDelay = Math.max(0, (s.slideDelay || 0) + deltaDelay);
+                        }
+                    } else if (isSlide || note.type === 'slide') {
+                        for (const s of affected) {
+                            const ratio = chainRatios?.get(s);
+                            if (ratio) {
+                                s.slideDelay = originalDelay + currentDuration * ratio.startFrac;
+                                s.slideDuration = currentDuration * ratio.durFrac;
+                            } else {
+                                s.slideDuration = currentDuration;
+                            }
+                        }
+                    } else {
+                        note.holdDuration = currentDuration;
+                    }
+                    const selectedAffected = affected.filter(n => this.selectedNotes.has(n));
+                    if (selectedAffected.length > 0) {
+                        this.setPendingSelectionRemap(selectedAffected.map(n => ({
+                            time: n.time,
+                            pos: n.pos,
+                            touchPos: n.touchPos || null,
+                            type: n.type,
+                            hitPart: n.hitPart,
+                            slideEnd: n.slideEnd,
+                            slideMid: n.slideMid,
+                            slideType: n.slideType,
+                            chainIndex: n.chainIndex,
+                            slideDelay: n.slideDelay
+                        })));
+                        this._notifySelectionChange();
+                    }
+                    if (isDelayDrag) {
+                        this.onUpdateSlideDelay?.(note, currentDelay);
+                    } else {
+                        this.onUpdateHoldDuration?.(note, currentDuration);
                     }
                 }
                 if (!this._isLoopActive()) this._upd();
                 return;
             }
 
-            if (this.isSelectingBox) {
-                this.isSelectingBox = false;
-                const minX = Math.min(this.selectionStart.x, this.selectionEnd.x);
-                const maxX = Math.max(this.selectionStart.x, this.selectionEnd.x);
-                const minY = Math.min(this.selectionStart.y, this.selectionEnd.y);
-                const maxY = Math.max(this.selectionStart.y, this.selectionEnd.y);
-                if (maxX - minX > 8 && maxY - minY > 8 && this.selectedNotes.size > 0) {
-                    this.activeBoxRect = { minX, maxX, minY, maxY };
+            if (this.draggingNotes) {
+                e.stopPropagation();
+                this._stopAutoScroll();
+                const dragState = this.draggingNotes;
+                this.draggingNotes = null;
+                this._lastPointerMoveEvent = null;
+                if (dragState.pointerId !== undefined && this.canvas.releasePointerCapture) {
+                    try { this.canvas.releasePointerCapture(dragState.pointerId); } catch (_) { }
+                }
+                if (dragState.active) {
+                    const anyChanged = dragState.notes.some(item =>
+                        Math.abs(item.targetTime - item.origTime) > 1e-4 || item.targetLane !== item.origLane
+                    );
+                    if (anyChanged && typeof this.onMoveNotes === 'function') {
+                        const targets = dragState.notes.map(item => {
+                            const laneShift = item.isTouch ? 0 : (item.targetLane - item.origLane);
+                            const rotLane = (l) => (l !== undefined && l !== null && !item.isTouch && laneShift !== 0)
+                                ? (((Number(l) - 1 + laneShift) % 8 + 8) % 8 + 1)
+                                : l;
+                            return {
+                                time: item.targetTime,
+                                pos: item.isTouch ? item.note.pos : item.targetLane,
+                                touchPos: item.note.touchPos || null,
+                                type: item.note.type,
+                                hitPart: item.note.hitPart,
+                                slideEnd: rotLane(item.note.slideEnd),
+                                slideMid: rotLane(item.note.slideMid),
+                                slideType: item.note.slideType,
+                                chainIndex: item.note.chainIndex,
+                                slideDelay: item.note.slideDelay
+                            };
+                        });
+                        this.setPendingSelectionRemap(targets);
+                        this.onMoveNotes(dragState.notes.map(item => ({
+                            note: item.note,
+                            targetLane: item.targetLane,
+                            targetTime: item.targetTime
+                        })));
+                    } else {
+                        this._notifySelectionChange();
+                    }
                 } else {
-                    this.activeBoxRect = null;
+                    if (dragState.didNarrowClick && dragState.anchorNote) {
+                        this.selectedNotes.clear();
+                        for (const u of this._getSelectionUnit(dragState.anchorNote)) {
+                            this.selectedNotes.add(u);
+                        }
+                    }
+                    this._notifySelectionChange();
+                }
+                this.canvas.style.cursor = 'pointer';
+                if (!this._isLoopActive()) this._upd();
+                return;
+            }
+
+            if (this.isSelectingBox) {
+                this._stopAutoScroll();
+                if (this._boxPointerId !== undefined && this.canvas.releasePointerCapture) {
+                    try { this.canvas.releasePointerCapture(this._boxPointerId); } catch (_) { }
+                }
+                this._boxPointerId = undefined;
+                this._lastPointerMoveEvent = null;
+
+                const box = this._getBoxLogicalBounds();
+                this.isSelectingBox = false;
+                this._boxBaseSelection = null;
+                this.activeBoxRect = null;
+                if (box && (box.maxX - box.minX) > 8 && (box.maxY - box.minY) > 8 && this.selectedNotes.size > 0) {
+                    this._boxMenuAnchor = {
+                        minX: box.minX,
+                        maxX: box.maxX,
+                        minTime: box.minTime ?? 0,
+                        maxTime: box.maxTime ?? 0,
+                        minY: box.minY,
+                        maxY: box.maxY
+                    };
+                } else {
+                    this._boxMenuAnchor = null;
                 }
                 this._notifySelectionChange();
             }
@@ -6928,10 +7677,19 @@ export class SimaiVisualEditor {
             }
 
             if (this.pendingPlace) {
-                const { lane, time } = this.pendingPlace;
+                const pp = this.pendingPlace;
                 this.pendingPlace = null;
-                if (this.onPlaceNote) {
-                    this.onPlaceNote(lane, time);
+                if (!pp.moved) {
+                    if (pp.pointerType === 'touch' && typeof this.onCancelTrackScroll === 'function') {
+                        this.onCancelTrackScroll(e.pointerId);
+                    }
+                    if (pp.kind === 'tag') {
+                        if (this.onPlaceTag) {
+                            this.onPlaceTag(pp.tagType, pp.time);
+                        }
+                    } else if (this.onPlaceNote) {
+                        this.onPlaceNote(pp.lane, pp.time);
+                    }
                 }
             }
         }
@@ -6943,7 +7701,13 @@ export class SimaiVisualEditor {
 
     _onPointerLeave(e) {
         this.markerPressed = false;
-        if (!this.draggingHold) {
+        this._lastPointerClientPos = null;
+        this._cancelPendingSelectGesture();
+        if (this._pendingHoldGesture?.timerId) {
+            clearTimeout(this._pendingHoldGesture.timerId);
+        }
+        this._pendingHoldGesture = null;
+        if (!this.draggingHold && !this.draggingNotes && !this.placingHold && !this.isSelectingBox) {
             this.hoverLane = null;
             this.isSelectingBox = false;
             this.canvas.style.cursor = (this.editMode === 'boxSelect') ? 'crosshair' : ((this.editMode === 'eraser' || this.editMode === 'modifier') ? 'default' : 'grab');
@@ -6955,6 +7719,21 @@ export class SimaiVisualEditor {
 
     _onPointerCancel(e) {
         this._stopAutoScroll();
+        this._cancelPendingSelectGesture();
+        if (this._pendingHoldGesture?.timerId) {
+            clearTimeout(this._pendingHoldGesture.timerId);
+        }
+        this._pendingHoldGesture = null;
+        this._pendingHoldTailConfirm = null;
+        this.pendingPlace = null;
+        if (this.placingHold) {
+            const { pointerId } = this.placingHold;
+            this.placingHold = null;
+            this._lastPointerMoveEvent = null;
+            if (pointerId !== undefined && this.canvas.releasePointerCapture) {
+                try { this.canvas.releasePointerCapture(pointerId); } catch (_) { }
+            }
+        }
         if (this.draggingHold) {
             const { pointerId } = this.draggingHold;
             this.draggingHold = null;
@@ -6963,7 +7742,145 @@ export class SimaiVisualEditor {
                 try { this.canvas.releasePointerCapture(pointerId); } catch (_) { }
             }
         }
+        if (this.draggingNotes) {
+            const { pointerId } = this.draggingNotes;
+            this.draggingNotes = null;
+            this._lastPointerMoveEvent = null;
+            if (pointerId !== undefined && this.canvas.releasePointerCapture) {
+                try { this.canvas.releasePointerCapture(pointerId); } catch (_) { }
+            }
+        }
+        if (this.isSelectingBox) {
+            this.isSelectingBox = false;
+            this._boxBaseSelection = null;
+            if (this._boxPointerId !== undefined && this.canvas.releasePointerCapture) {
+                try { this.canvas.releasePointerCapture(this._boxPointerId); } catch (_) { }
+            }
+            this._boxPointerId = undefined;
+            this._lastPointerMoveEvent = null;
+        }
         this._onPointerLeave(e);
+    }
+
+    _hitTestButtonLaneClosest(mouseX) {
+        let best = 1;
+        let minDiff = Infinity;
+        for (let i = 0; i < 8; i++) {
+            const diff = Math.abs(mouseX - visualNoteRefPos[i].x);
+            if (diff < minDiff) {
+                minDiff = diff;
+                best = i + 1;
+            }
+        }
+        return best;
+    }
+
+    _beginDraggingNotes(e, anchorNote, didNarrowClick = false) {
+        if (!anchorNote || this.selectedNotes.size === 0) return;
+        const dragList = Array.from(this.selectedNotes);
+        const anchorIsTouch = (anchorNote.type === 'touch' || Boolean(anchorNote.touchPos));
+        const isSpanGrab = (anchorNote.hitPart === 'body' || anchorNote.hitPart === 'track');
+        const pointerGrabTime = (this.snappedTime !== null && this.snappedTime !== undefined)
+            ? this.snappedTime
+            : Math.max(0, this.yToTime(this.mouseY));
+        const anchorGrabTime = (isSpanGrab && Number.isFinite(pointerGrabTime))
+            ? pointerGrabTime
+            : anchorNote.time;
+        this.draggingNotes = {
+            anchorNote,
+            anchorTime: anchorNote.time,
+            anchorBeatPos: this.timeToBeatPos(anchorGrabTime),
+            anchorLane: anchorIsTouch ? 'T' : anchorNote.pos,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            active: false,
+            didNarrowClick,
+            pointerId: e.pointerId,
+            notes: dragList.map(n => {
+                const isTouch = (n.type === 'touch' || Boolean(n.touchPos));
+                const origLane = isTouch ? 'T' : n.pos;
+                return {
+                    note: n,
+                    isTouch,
+                    origTime: n.time,
+                    origBeatPos: this.timeToBeatPos(n.time),
+                    origLane,
+                    targetTime: n.time,
+                    targetLane: origLane
+                };
+            })
+        };
+        this._lastPointerMoveEvent = e;
+        if (this.canvas.setPointerCapture && e.pointerId !== undefined) {
+            try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { }
+        }
+    }
+
+    _updateDraggingNotes(e) {
+        if (!this.draggingNotes) return;
+        if (e) {
+            this._updMousePos(e);
+            if (!this.draggingNotes.active) {
+                const dist = Math.hypot(e.clientX - this.draggingNotes.startClientX, e.clientY - this.draggingNotes.startClientY);
+                if (dist < 4) return;
+                this.draggingNotes.active = true;
+                this.activeBoxRect = null;
+                this._boxMenuAnchor = null;
+                if (typeof this.onSelectionChange === 'function') {
+                    this.onSelectionChange(new Set());
+                }
+            }
+        }
+        if (!this.draggingNotes.active) return;
+
+        const targetAnchorTime = (this.snappedTime !== null && this.snappedTime !== undefined)
+            ? this.snappedTime
+            : Math.max(0, this.yToTime(this.mouseY));
+        const targetAnchorBp = this.timeToBeatPos(targetAnchorTime);
+        const deltaBp = targetAnchorBp - this.draggingNotes.anchorBeatPos;
+
+        let clampedLaneDelta = 0;
+        if (this.draggingNotes.anchorLane !== 'T') {
+            const targetAnchorLane = this._hitTestButtonLaneClosest(this.mouseX);
+            const rawDelta = targetAnchorLane - this.draggingNotes.anchorLane;
+            let minDelta = -7;
+            let maxDelta = 7;
+            for (const item of this.draggingNotes.notes) {
+                if (item.isTouch) continue;
+                minDelta = Math.max(minDelta, 1 - item.origLane);
+                maxDelta = Math.min(maxDelta, 8 - item.origLane);
+            }
+            clampedLaneDelta = Math.max(minDelta, Math.min(maxDelta, rawDelta));
+        }
+
+        for (const item of this.draggingNotes.notes) {
+            item.targetLane = item.isTouch ? 'T' : (item.origLane + clampedLaneDelta);
+            const rawT = Math.max(0, this.beatPosToTime(item.origBeatPos + deltaBp));
+            item.targetTime = (typeof this.quantizeTime === 'function') ? (this.quantizeTime(rawT) ?? rawT) : rawT;
+        }
+
+        this.canvas.style.cursor = 'grabbing';
+        if (!this._isLoopActive()) this._upd();
+    }
+
+    _getMinResizeEndTime(note) {
+        const { startTime } = this._getNoteSpanTimes(note);
+        const currentBpm = this._getCurrentBpmAt(note.time);
+        const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
+        const tickPeriod = (240 / currentBpm) / gridDiv;
+
+        // 計算離起點最近的第一個吸附點作為最小值下限
+        let minEndTime = startTime + tickPeriod;
+        if (typeof this.quantizeTime === 'function') {
+            const candidate = this.quantizeTime(startTime + tickPeriod * 0.6);
+            if (candidate !== null && candidate > startTime + 1e-4) {
+                minEndTime = candidate;
+            }
+        }
+        return {
+            startTime,
+            minEndTime: Math.max(minEndTime, startTime + 0.001)
+        };
     }
 
     _updateDraggingHoldDuration(e) {
@@ -6976,37 +7893,52 @@ export class SimaiVisualEditor {
             ? this.snappedTime
             : this.yToTime(this.mouseY);
 
-        const currentBpm = this._getCurrentBpmAt(note.time);
-        const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
-        const tickPeriod = (240 / currentBpm) / gridDiv;
-
-        // 計算離起點最近的第一個吸附點作為最小值下限
-        let minEndTime = note.time + tickPeriod;
-        if (typeof this.quantizeTime === 'function') {
-            const candidate = this.quantizeTime(note.time + tickPeriod * 0.6);
-            if (candidate !== null && candidate > note.time + 1e-4) {
-                minEndTime = candidate;
-            }
+        if (this.draggingHold.mode === 'delay') {
+            this.draggingHold.currentDelay = Math.max(0, mouseTime - note.time);
+        } else {
+            const { startTime, minEndTime: safeMinEndTime } = this._getMinResizeEndTime(note);
+            const targetEndTime = Math.max(safeMinEndTime, mouseTime);
+            const newDuration = Math.max(safeMinEndTime - startTime, targetEndTime - startTime);
+            this.draggingHold.currentDuration = newDuration;
         }
-        const safeMinEndTime = Math.max(minEndTime, note.time + 0.001);
-
-        let targetEndTime = mouseTime;
-        if (targetEndTime < safeMinEndTime) {
-            targetEndTime = safeMinEndTime;
-        }
-
-        let newDuration = targetEndTime - note.time;
-        if (newDuration < (safeMinEndTime - note.time)) {
-            newDuration = safeMinEndTime - note.time;
-        }
-
-        this.draggingHold.currentDuration = newDuration;
         this.canvas.style.cursor = 'ns-resize';
         if (!this._isLoopActive()) this._upd();
     }
 
+    _updateDraggingBox(e) {
+        if (!this.isSelectingBox) return;
+        if (e) {
+            this._updMousePos(e);
+        }
+        this.selectionEnd = {
+            x: this.mouseX,
+            y: this.mouseY,
+            time: Math.max(0, this.yToTime(this.mouseY))
+        };
+        this._updateBoxSelection();
+        if (!this._isLoopActive()) this._upd();
+    }
+
+    _updatePlacingHold(e) {
+        if (!this.placingHold) return;
+        if (e) {
+            this._updMousePos(e);
+        }
+        const rawEnd = (this.snappedTime !== null && this.snappedTime !== undefined)
+            ? this.snappedTime
+            : this.yToTime(this.mouseY);
+        if (Number.isFinite(rawEnd)) {
+            this.placingHold.endTime = Math.max(this.placingHold.startTime, rawEnd);
+        }
+        if (this.canvas) this.canvas.style.cursor = 'ns-resize';
+        if (!this._isLoopActive()) this._upd();
+    }
+
     _checkAutoScroll(e) {
-        if (!this.draggingHold || !this.onScrollTime) {
+        const isMovingNotes = Boolean(this.draggingNotes && this.draggingNotes.active);
+        const isBoxSelecting = Boolean(this.isSelectingBox);
+        const isPlacingHold = Boolean(this.placingHold);
+        if ((!this.draggingHold && !isPlacingHold && !isMovingNotes && !isBoxSelecting) || !this.onScrollTime) {
             this._stopAutoScroll();
             return;
         }
@@ -7023,24 +7955,26 @@ export class SimaiVisualEditor {
             speed = (pxPerSec / (this.zoom || 100)) * (120 / curBpm);
         } else if (e.clientY > bottomEdge) {
             // 向下拖曳超出或靠近底端：時間往回倒退 (過去方向，deltaSec < 0)
-            const note = this.draggingHold.note;
-            const currentBpm = this._getCurrentBpmAt(note.time);
-            const gridDiv = parseInt(this.settings?.gridDivision, 10) || 4;
-            const tickPeriod = (240 / currentBpm) / gridDiv;
-            let minEndTime = note.time + tickPeriod;
-            if (typeof this.quantizeTime === 'function') {
-                const candidate = this.quantizeTime(note.time + tickPeriod * 0.6);
-                if (candidate !== null && candidate > note.time + 1e-4) {
-                    minEndTime = candidate;
+            let stopReverse = false;
+            if (this.draggingHold) {
+                const mouseTime = this.yToTime(this.mouseY);
+                if (this.draggingHold.mode === 'delay') {
+                    if (this.draggingHold.currentDelay <= 1e-4 && mouseTime <= this.draggingHold.note.time) {
+                        stopReverse = true;
+                    }
+                } else {
+                    const { startTime, minEndTime: safeMinEndTime } = this._getMinResizeEndTime(this.draggingHold.note);
+                    if (this.draggingHold.currentDuration <= (safeMinEndTime - startTime) + 1e-4 && mouseTime <= safeMinEndTime) {
+                        stopReverse = true;
+                    }
+                }
+            } else if (this.placingHold) {
+                const mouseTime = this.yToTime(this.mouseY);
+                if (this.placingHold.endTime <= this.placingHold.startTime + 1e-4 && mouseTime <= this.placingHold.startTime) {
+                    stopReverse = true;
                 }
             }
-            const safeMinEndTime = Math.max(minEndTime, note.time + 0.001);
-            const mouseTime = this.yToTime(this.mouseY);
-
-            // 若長度已縮到最小吸附點且滑鼠已在該吸附點下方，停止繼續向下回溯滾動
-            if (this.draggingHold.currentDuration <= (safeMinEndTime - note.time) + 1e-4 && mouseTime <= safeMinEndTime) {
-                speed = 0;
-            } else {
+            if (!stopReverse && this.globalTime > 0) {
                 const dist = e.clientY - bottomEdge;
                 const pxPerSec = Math.min(800, dist * 8 + 40);
                 const curBpm = this._getCurrentBpmAt(this.globalTime);
@@ -7062,7 +7996,10 @@ export class SimaiVisualEditor {
         if (this._autoScrollTimer) return;
         let lastTime = performance.now();
         const step = (now) => {
-            if (!this.draggingHold || !this._autoScrollSpeed) {
+            const isMovingNotes = Boolean(this.draggingNotes && this.draggingNotes.active);
+            const isBoxSelecting = Boolean(this.isSelectingBox);
+            const isPlacingHold = Boolean(this.placingHold);
+            if ((!this.draggingHold && !isPlacingHold && !isMovingNotes && !isBoxSelecting) || !this._autoScrollSpeed) {
                 this._stopAutoScroll();
                 return;
             }
@@ -7074,6 +8011,15 @@ export class SimaiVisualEditor {
             }
             if (this.draggingHold && this._lastPointerMoveEvent) {
                 this._updateDraggingHoldDuration(this._lastPointerMoveEvent);
+                this._checkAutoScroll(this._lastPointerMoveEvent);
+            } else if (isPlacingHold && this._lastPointerMoveEvent) {
+                this._updatePlacingHold(this._lastPointerMoveEvent);
+                this._checkAutoScroll(this._lastPointerMoveEvent);
+            } else if (isMovingNotes && this._lastPointerMoveEvent) {
+                this._updateDraggingNotes(this._lastPointerMoveEvent);
+                this._checkAutoScroll(this._lastPointerMoveEvent);
+            } else if (isBoxSelecting && this._lastPointerMoveEvent) {
+                this._updateDraggingBox(this._lastPointerMoveEvent);
                 this._checkAutoScroll(this._lastPointerMoveEvent);
             }
             this._autoScrollTimer = requestAnimationFrame(step);
@@ -7093,6 +8039,13 @@ export class SimaiVisualEditor {
         this._updMousePos(e);
         this._lastPointerMoveEvent = e;
 
+        if (this.placingHold) {
+            e.stopPropagation();
+            this._updatePlacingHold(e);
+            this._checkAutoScroll(e);
+            return;
+        }
+
         if (this.draggingHold) {
             e.stopPropagation();
             this._updateDraggingHoldDuration(e);
@@ -7100,11 +8053,69 @@ export class SimaiVisualEditor {
             return;
         }
 
-        if ((this.editMode === 'select' || this.editMode === 'boxSelect') && this.isSelectingBox) {
-            this.selectionEnd = { x: this.mouseX, y: this.mouseY };
-            this._updateBoxSelection();
-            if (!this._isLoopActive()) this._upd();
+        if (this.draggingNotes) {
+            e.stopPropagation();
+            this._updateDraggingNotes(e);
+            if (this.draggingNotes.active) {
+                this._checkAutoScroll(e);
+            }
             return;
+        }
+
+        if ((this.editMode === 'select' || this.editMode === 'boxSelect') && this.isSelectingBox) {
+            e.stopPropagation();
+            this._updateDraggingBox(e);
+            this._checkAutoScroll(e);
+            return;
+        }
+
+        if (this._pendingHoldGesture) {
+            const g = this._pendingHoldGesture;
+            g.lastEvent = e;
+            const dist = Math.hypot(e.clientX - g.startClientX, e.clientY - g.startClientY);
+            if (dist > 6) {
+                if (g.pointerType === 'touch') {
+                    if (g.timerId) clearTimeout(g.timerId);
+                    this._pendingHoldGesture = null;
+                    this.markerPressed = false;
+                } else {
+                    e.stopPropagation();
+                    this._promotePendingHoldToDrag(g, e);
+                    this._checkAutoScroll(e);
+                    return;
+                }
+            }
+        }
+
+        if (this._pendingHoldTailConfirm && !this._pendingHoldTailConfirm.moved) {
+            const dist = Math.hypot(
+                e.clientX - this._pendingHoldTailConfirm.startClientX,
+                e.clientY - this._pendingHoldTailConfirm.startClientY
+            );
+            if (dist > 6) {
+                this._pendingHoldTailConfirm.moved = true;
+                this.markerPressed = false;
+            }
+        }
+
+        if (this.pendingPlace && !this.pendingPlace.moved) {
+            const dist = Math.hypot(e.clientX - this.pendingPlace.startClientX, e.clientY - this.pendingPlace.startClientY);
+            if (dist > 6) {
+                this.pendingPlace.moved = true;
+                this.markerPressed = false;
+            }
+        }
+
+        if (this._pendingSelectGesture) {
+            const sg = this._pendingSelectGesture;
+            sg.lastEvent = e;
+            if (!sg.moved && Math.hypot(e.clientX - sg.startClientX, e.clientY - sg.startClientY) > 6) {
+                sg.moved = true;
+                if (sg.timerId) {
+                    clearTimeout(sg.timerId);
+                    sg.timerId = null;
+                }
+            }
         }
 
         this.hoverLane = this._hitTestLane(this.mouseX);
@@ -7120,16 +8131,21 @@ export class SimaiVisualEditor {
             }
         } else {
             const hoveredNote = this._hitTestNote(this.mouseX, this.mouseY);
-            if (hoveredNote && hoveredNote.type === 'hold' && hoveredNote.hitPart === 'tail') {
+            if (hoveredNote && (
+                ((hoveredNote.type === 'hold' || hoveredNote.type === 'slide') && hoveredNote.hitPart === 'tail') ||
+                (hoveredNote.type === 'slide' && hoveredNote.hitPart === 'delay')
+            )) {
                 this.canvas.style.cursor = 'ns-resize';
                 if (!this._isLoopActive()) this._upd();
                 return;
             }
 
             if (this.editMode === 'boxSelect') {
-                this.canvas.style.cursor = hoveredNote !== null ? 'pointer' : 'crosshair';
+                this.canvas.style.cursor = hoveredNote !== null
+                    ? (this.selectedNotes.has(hoveredNote) ? 'move' : 'pointer')
+                    : 'crosshair';
             } else if (this.editMode === 'select') {
-                this.canvas.style.cursor = hoveredNote !== null ? 'pointer' : 'grab';
+                this.canvas.style.cursor = hoveredNote !== null ? 'move' : 'grab';
             } else if (this.editMode === 'eraser') {
                 this.canvas.style.cursor = hoveredNote !== null ? 'pointer' : 'not-allowed';
             } else if (this.editMode === 'modifier') {

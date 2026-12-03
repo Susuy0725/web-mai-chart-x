@@ -1286,6 +1286,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     const totalLen = segments.reduce((sum, s) => sum + s.len, 0);
                     let currentDelay = dlay;
                     let cullSkipSum = 0;
+                    const chainGroup = [];
 
                     for (let index = 0; index < segments.length; index++) {
                         const seg = segments[index];
@@ -1296,7 +1297,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                         }
                         cullSkipSum += segmentDuration;
 
-                        commaNotes.push({
+                        const slideNoteObj = {
                             type: 'slide',
                             index: noteObj.index,
                             props: noteObj.props,
@@ -1306,6 +1307,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             pos: seg.head,
                             firstSlide: index === 0,
                             lastSlide: index === segments.length - 1,
+                            chainGroup,
+                            chainIndex: index,
+                            chainLength: segments.length,
                             noHead: noHeadSlide,
                             hideHead: hideHeadSlide ? true : index !== 0,
                             isDouble: sameTimeSlide || doubleSlide,
@@ -1324,7 +1328,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             isIllegal: seg.illegal,
                             cullSkipExtend: d - cullSkipSum,
                             endTangent: seg.path.endTangent(),
-                        });
+                        };
+                        chainGroup.push(slideNoteObj);
+                        commaNotes.push(slideNoteObj);
 
                         if (index === segments.length - 1) {
                             if (isSlideBreak) breakCounts++;

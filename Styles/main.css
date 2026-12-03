@@ -28,7 +28,9 @@
     --ui-active-text: #ffffff;
     --ui-border: rgba(255, 255, 255, 0.08);
     --ui-border-strong: rgba(255, 255, 255, 0.18);
-    --ui-shadow-floating: 0 4px 16px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.25);
+    --ui-shadow-floating:
+        0 5px 6px rgba(0, 0, 0, 0.4),
+        0 2px 3px rgba(0, 0, 0, 0.4);
     --ui-shadow-menu: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.6);
     --ui-ripple-bg: rgba(255, 255, 255, 0.4);
     --splitter-line: #3a3a3a;
@@ -1879,7 +1881,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     -webkit-user-select: none;
 }
 
-.visual-toolbar > * {
+.visual-toolbar>* {
     pointer-events: auto;
 }
 

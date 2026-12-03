@@ -272,3 +272,40 @@ export function beatWindowToTimeRange(timeline, centerTime, halfBeatSpan) {
         maxTime: beatPosToTime(timeline, centerBp + span),
     };
 }
+
+/**
+ * 將時間點嚴格吸附至全域切分網格（與 drawGlobalGrid 使用完全相同的 BPM 時間軸與 segStartBp）
+ * @param {Array<{time: number, bpm: number, beatPos: number}>} timeline
+ * @param {number} time
+ * @param {number} [gridDivision=4]
+ * @returns {number}
+ */
+export function quantizeTimeToGrid(timeline, time, gridDivision = 4) {
+    const safeTime = Number.isFinite(time) ? Math.max(0, time) : 0;
+    const div = Math.max(1, parseInt(gridDivision, 10) || 4);
+    const subBp = 2.0 / div;
+
+    if (!timeline || timeline.length === 0) {
+        const bp = safeTime;
+        return Math.max(0, Math.round(bp / subBp) * subBp);
+    }
+
+    const rawBp = Math.max(0, timeToBeatPos(timeline, safeTime));
+    const idx = findSegmentIndexByField(timeline, rawBp, 'beatPos');
+    const seg = timeline[idx];
+    const nextSeg = timeline[idx + 1];
+    const segStartBp = Math.max(0, seg.beatPos);
+    const segEndBp = nextSeg ? nextSeg.beatPos : Infinity;
+
+    const kFloor = Math.max(0, Math.floor((rawBp - segStartBp) / subBp));
+    const kCeil = Math.max(0, Math.ceil((rawBp - segStartBp) / subBp));
+
+    const bpLow = segStartBp + kFloor * subBp;
+    let bpHigh = segStartBp + kCeil * subBp;
+    if (bpHigh >= segEndBp - 1e-6 && Number.isFinite(segEndBp)) {
+        bpHigh = segEndBp;
+    }
+
+    const bestBp = Math.abs(rawBp - bpLow) <= Math.abs(bpHigh - rawBp) ? bpLow : bpHigh;
+    return Math.max(0, beatPosToTime(timeline, bestBp));
+}

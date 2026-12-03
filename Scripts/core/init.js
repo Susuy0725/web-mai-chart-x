@@ -301,7 +301,9 @@ function initRenderers(ctx, settings, loadedImages) {
         ctx.visualDeleteNote,
         ctx.visualChangeNote,
         ctx.visualPlaceHoldNote,
-        ctx.visualUpdateHoldDuration
+        ctx.visualUpdateHoldDuration,
+        ctx.visualMoveNotes,
+        ctx.visualUpdateSlideDelay
     );
     visualEditorRenderer.setTimeQuantizer(ctx.quantizeTime);
     if (typeof ctx.onSelectionChange === 'function') {
@@ -323,6 +325,9 @@ function initRenderers(ctx, settings, loadedImages) {
             const current = (typeof ctx.getRealTime === 'function' ? ctx.getRealTime() : visualEditorRenderer.globalTime) || 0;
             ctx.updateVisualTime(current + deltaSec);
         });
+    }
+    if (typeof ctx.cancelTrackScroll === 'function' && typeof visualEditorRenderer.setCancelTrackScrollCallback === 'function') {
+        visualEditorRenderer.setCancelTrackScrollCallback(ctx.cancelTrackScroll);
     }
 
     // 安全讀取拍號輸入值

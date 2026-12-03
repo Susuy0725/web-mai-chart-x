@@ -20,7 +20,7 @@ import {
     computeCanvasAnimationRect,
     parseCanvasAspectRatio,
 } from './core/panelLayout.js';
-import { buildBpmTimeline, beatWindowToTimeRange } from './core/chartGeometry.js';
+import { buildBpmTimeline, beatWindowToTimeRange, quantizeTimeToGrid } from './core/chartGeometry.js';
 import { eventBus, EVENTS } from './core/eventBus.js';
 import { appContext } from './core/appContext.js';
 import { commandRegistry } from './core/commandRegistry.js';
@@ -995,6 +995,9 @@ const noteTypeSubMenu = new VisualSubMenu({
     },
     onSelect: (noteType) => {
         settings.visualSelectedNoteType = noteType;
+        if (noteType !== 'hold' && typeof visualEditorRenderer?.cancelHoldPlacement === 'function') {
+            visualEditorRenderer.cancelHoldPlacement();
+        }
         const placeRadio = document.getElementById('tool-mode-place');
         if (placeRadio && !placeRadio.checked) {
             placeRadio.checked = true;
@@ -1935,10 +1938,9 @@ function applyDecodeResult(result, simaiDataValue) {
     warningItems = syntaxCheckEnabled ? (result.warningItems || []) : [];
 
     updateDiagnosticBadge(errors.length, warnings.length);
-    /*if (syntaxCheckEnabled) {
-        if (errors.length > 0) console.error('Decode dangerous:', errors);
-        if (warnings.length > 0) console.warn('Decode warnings:', warnings);
-    }*/
+    if (visualEditorRenderer && typeof visualEditorRenderer.remapSelection === 'function') {
+        visualEditorRenderer.remapSelection(notes);
+    }
     draw();
     // 立即以 Worker/同步解析出的最新 errorPositions / warningPositions 重新繪製編輯器紅/橘底線
     applyHighlight(editorInput.value, true);
@@ -2781,40 +2783,33 @@ function getGridSlots(maxTime) {
         return slots;
     }
 
-    const boundarySet = new Set([0, fallbackEndTime]);
-    for (const tag of bpmTags) {
-        if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
-    }
-    const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
-
-    let currentBpm = bpmTags[0].value || ((clockBpm && clockBpm > 0) ? clockBpm : 60);
-
-    for (let k = 0; k < boundaries.length - 1; k++) {
-        const tStart = boundaries[k];
-        const tEnd = boundaries[k + 1];
-        if (tEnd <= tStart) continue;
-
-        const effectiveBpmTag = bpmTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
-        if (effectiveBpmTag) currentBpm = effectiveBpmTag.value;
-
-        // 全域套用目前的切分 globalGridDiv，不再受局部 {split} tag 限制
-        const gridPeriod = (240 / currentBpm) / globalGridDiv;
-        if (isFinite(gridPeriod) && gridPeriod > 0.0001) {
-            let t = tStart;
-            let count = 0;
-            while (t < tEnd - 0.0001 && count < 20000) {
-                slots.push(t);
-                t += gridPeriod;
-                count++;
-            }
+    if (bpmTags.length > 0) {
+        const boundarySet = new Set([0, fallbackEndTime]);
+        for (const tag of bpmTags) {
+            if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
         }
-    }
+        const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
 
-    if (dataIndexToTime && dataIndexToTime.length > 0) {
-        for (let i = 0; i < dataIndexToTime.length; i++) {
-            const t = dataIndexToTime[i];
-            if (t !== undefined && t !== null && isFinite(t) && t <= fallbackEndTime) {
-                slots.push(t);
+        let currentBpm = bpmTags[0].value || ((clockBpm && clockBpm > 0) ? clockBpm : 60);
+
+        for (let k = 0; k < boundaries.length - 1; k++) {
+            const tStart = boundaries[k];
+            const tEnd = boundaries[k + 1];
+            if (tEnd <= tStart) continue;
+
+            const effectiveBpmTag = bpmTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
+            if (effectiveBpmTag) currentBpm = effectiveBpmTag.value;
+
+            // 全域套用目前的切分 globalGridDiv，不再受局部 {split} tag 限制
+            const gridPeriod = (240 / currentBpm) / globalGridDiv;
+            if (isFinite(gridPeriod) && gridPeriod > 0.0001) {
+                let count = 0;
+                for (let step = 0; count < 20000; step++) {
+                    const t = tStart + step * gridPeriod;
+                    if (t >= tEnd - 0.0001) break;
+                    slots.push(t);
+                    count++;
+                }
             }
         }
     }
@@ -2833,25 +2828,10 @@ function getGridSlots(maxTime) {
 
 const quantizeTime = (time) => {
     if (time === null || time === undefined || isNaN(time) || !isFinite(time)) return null;
-    const slots = getGridSlots(time + 2.0);
-    if (!slots || slots.length === 0) return null;
-
-    let low = 0;
-    let high = slots.length - 1;
-    while (low <= high) {
-        const mid = (low + high) >> 1;
-        if (slots[mid] === time) return slots[mid];
-        if (slots[mid] < time) low = mid + 1;
-        else high = mid - 1;
-    }
-
-    const idx1 = Math.max(0, high);
-    const idx2 = Math.min(slots.length - 1, low);
-    const diff1 = Math.abs(slots[idx1] - time);
-    const diff2 = Math.abs(slots[idx2] - time);
-    const closest = (diff1 <= diff2) ? slots[idx1] : slots[idx2];
-    if (Math.abs(closest - time) > 2.0) return null;
-    return closest;
+    const globalGridDiv = Math.max(1, parseInt(settings.gridDivision, 10) || 4);
+    const fallbackBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
+    const timeline = buildBpmTimeline(decodedTags, fallbackBpm);
+    return quantizeTimeToGrid(timeline, time, globalGridDiv);
 };
 
 function updateEditorAndSave(newContent) {
@@ -2879,7 +2859,9 @@ const {
     visualPlaceTimingTag,
     visualDeleteTag,
     visualEditTag,
-    visualUpdateHoldDuration
+    visualUpdateHoldDuration,
+    visualUpdateSlideDelay,
+    visualMoveNotes
 } = createVisualNoteCallbacks({
     quantizeTime,
     getRawData: () => rawData,
@@ -2929,9 +2911,20 @@ const onVisualSelectionChange = (selectedNotes) => {
     }
     hideBoxFloatingMenu();
 
-    // 2. 單一音符選取 (支援 Tap、Hold、Slide、Touch 等所有單選音符選單與刪除)
-    if (selectedNotes && selectedNotes.size === 1) {
-        const note = Array.from(selectedNotes)[0];
+    // 2. 單一音符選取 (支援 Tap、Hold、Slide、連鎖 Chain Slide、Touch 等單選音符選單與刪除)
+    const resolveSingleLogicalNote = (notesSet) => {
+        if (!notesSet || notesSet.size === 0) return null;
+        const arr = Array.from(notesSet);
+        if (arr.length === 1) return arr[0];
+        const firstChain = arr[0]?.chainGroup;
+        if (Array.isArray(firstChain) && firstChain.length > 1 && arr.every(n => n?.chainGroup === firstChain)) {
+            return firstChain[0];
+        }
+        return null;
+    };
+    const singleNote = resolveSingleLogicalNote(selectedNotes);
+    if (singleNote) {
+        const note = singleNote;
         const props = getNoteCurrentProperties(note) || {};
         const screenPos = visualEditorRenderer?.getNoteScreenPos(note);
         if (screenPos) {
@@ -4101,7 +4094,7 @@ const smoothBpmLauncher = initSmoothBpmLauncher({
     t
 });
 
-const { visualScroller, startMomentum, stopSmoothWheel, bindScrollerEvents } = initVisualScroller({
+const { visualScroller, startMomentum, stopSmoothWheel, bindScrollerEvents, cancelTrackScroll } = initVisualScroller({
     visualEditor,
     previewCanvas,
     getVisualEditorRenderer: () => visualEditorRenderer,
@@ -5352,6 +5345,7 @@ function draw(dt = 0) {
     visualEditorRenderer?.render(isVisualModeFlag, ensureVisualEditorContext, {
         globalTime,
         visualBuckets,
+        allNotes: notes,
         audioBuffer: audioManager.bgmBuffer,
         offset: musicDelay,
         clockBpm,
@@ -5635,6 +5629,8 @@ async function _init() {
         visualChangeNote,
         visualPlaceHoldNote,
         visualUpdateHoldDuration,
+        visualUpdateSlideDelay,
+        visualMoveNotes,
         visualPlaceTimingTag,
         visualDeleteTag,
         visualEditTag,
@@ -5648,6 +5644,7 @@ async function _init() {
         draw,
         updateSlider,
         updateVisualTime,
+        cancelTrackScroll,
         getRealTime: () => playbackEngine.realTime,
         projGet,
         setEditorCss,

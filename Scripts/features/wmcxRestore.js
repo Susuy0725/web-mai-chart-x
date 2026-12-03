@@ -9,7 +9,9 @@
 
 import { ensureJSZip } from './wmcxPackage.js';
 import { projectCreate, projectList, idbSetProject, idbSet } from '../indexDB.js';
-import { t } from '../i18n.js';
+import { t, getLangSetting, setLang } from '../i18n.js';
+import { normalizeBootLang, syncBootPrefsFromSettings } from '../core/bootCache.js';
+import { applyThemeSettings, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../core/themeManager.js';
 
 /**
  * 解析 maidata.txt 內容為鍵值物件
@@ -182,18 +184,43 @@ export async function restoreWmcxZip(zipFile, options = {}) {
             const envelope = JSON.parse(settingsJsonText);
 
             // 取出 settings 本體與 projectsMeta
-            const settingsToSave = envelope.settings ? envelope.settings : envelope;
-            projectsMeta = envelope.projectsMeta || {};
+            const hasEnvelopeSettings = envelope && typeof envelope === 'object' && !Array.isArray(envelope) && envelope.settings !== undefined;
+            const settingsToSave = hasEnvelopeSettings ? envelope.settings : envelope;
+            projectsMeta = (envelope && typeof envelope === 'object' && !Array.isArray(envelope) && envelope.projectsMeta) || {};
 
-            // 寫入 IndexedDB
-            await idbSet('simai_settings', JSON.stringify(settingsToSave));
+            if (!settingsToSave || typeof settingsToSave !== 'object' || Array.isArray(settingsToSave)) {
+                console.warn('[wmcxRestore] 略過無效的 settings.json 結構');
+            } else {
+                const validLang = normalizeBootLang(settingsToSave.lang);
 
-            // 若在視窗環境，同步更新全域 settings
-            if (typeof window !== 'undefined' && window.settings) {
-                Object.assign(window.settings, settingsToSave);
+                // 寫入 IndexedDB
+                await idbSet('simai_settings', JSON.stringify(settingsToSave));
+                try {
+                    localStorage.setItem('simai_settings_backup', JSON.stringify(settingsToSave));
+                    if (validLang) {
+                        localStorage.setItem('simai_lang', validLang);
+                    }
+                } catch (storageErr) {
+                    console.warn('[wmcxRestore] 寫入本機設定快取失敗:', storageErr);
+                }
+                syncBootPrefsFromSettings(settingsToSave, { resetMissing: true });
+
+                // 若在視窗環境，同步更新全域 settings 並即時套用主題與語系
+                if (typeof window !== 'undefined') {
+                    if (window.settings) {
+                        Object.assign(window.settings, settingsToSave);
+                    }
+                    applyThemeSettings({
+                        themeMode: settingsToSave.themeMode ?? DEFAULT_THEME_MODE,
+                        accentColor: settingsToSave.accentColor ?? DEFAULT_ACCENT_COLOR,
+                    });
+                    if (validLang && validLang !== getLangSetting()) {
+                        await setLang(validLang);
+                    }
+                }
+
+                settingsRestored = true;
             }
-
-            settingsRestored = true;
         } catch (e) {
             console.warn('[wmcxRestore] 還原 settings.json 失敗:', e);
         }

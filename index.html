@@ -64,6 +64,160 @@
             href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=account_circle,add,arrow_back,arrow_drop_down,arrow_selector_tool,block,check_circle,chevron_right,close,close_small,cloud_done,cloud_download,cloud_off,cloud_sync,cloud_upload,computer,dangerous,delete,description,download,drag_indicator,edit,edit_square,error,extension,file_open,find_replace,folder_open,folder_zip,fullscreen,fullscreen_exit,graphic_eq,help,info,ink_eraser,input,keyboard,keyboard_arrow_down,keyboard_arrow_up,menu,my_location,open_in_new,pause,person_play,play_arrow,redo,remove,restart_alt,right_panel_close,right_panel_open,rotate_left,rotate_right,search,select_all,settings,skip_next,skip_previous,smart_toy,south_west,speed,splitscreen,stop,swap_horiz,swap_vert,sync,text_select_move_forward_character,undo,videocam,visibility,visibility_off,warning">
     </noscript>
 
+    <!-- Pre-paint Boot Preferences (Theme, Palette, Display Mode, Locale) -->
+    <script>
+        (function () {
+            var DEFAULT_ACCENT = '#4499ee';
+            var VALID_LANGS = ['auto', 'zh-TW', 'zh-CN', 'en', 'ja', 'ko'];
+            var VALID_THEMES = ['dark', 'light', 'auto'];
+            var VALID_DISPLAY_MODES = ['simai', 'visual'];
+            var AVAILABLE_LOCALES = ['zh-TW', 'en', 'ja', 'zh-CN', 'ko'];
+            var DEFAULT_DARK_HL = {
+                note: '#d4d4d4', comment: '#508564', bpm: '#ffbf5f', split: '#c97554',
+                time: '#b5cea8', slide: '#7ebaf0', customSlide: '#c492bf', hold: '#9fd47b',
+                break: '#ff9707', ex: '#d1c70f', mine: '#c24e61', hanabi: '#d092ef',
+                touch: '#7ebaf0', comma: '#656b6d'
+            };
+            var DEFAULT_LIGHT_HL = {
+                note: '#1f2328', comment: '#1a7f37', bpm: '#b45309', split: '#9a3412',
+                time: '#2f6f44', slide: '#0369a1', customSlide: '#7e22ce', hold: '#15803d',
+                break: '#c2410c', ex: '#a16207', mine: '#be123c', hanabi: '#9333ea',
+                touch: '#0284c7', comma: '#6b7280'
+            };
+
+            function normHex(raw) {
+                if (typeof raw !== 'string') return null;
+                var c = raw.trim().replace(/^#/, '');
+                if (/^[0-9a-fA-F]{3}$/.test(c)) {
+                    return '#' + (c[0] + c[0] + c[1] + c[1] + c[2] + c[2]).toLowerCase();
+                }
+                if (/^[0-9a-fA-F]{6}$/.test(c)) return '#' + c.toLowerCase();
+                return null;
+            }
+            function normLang(raw) {
+                if (typeof raw !== 'string') return null;
+                var t = raw.trim().toLowerCase();
+                for (var i = 0; i < VALID_LANGS.length; i++) {
+                    if (VALID_LANGS[i].toLowerCase() === t) return VALID_LANGS[i];
+                }
+                return null;
+            }
+            function normTheme(raw) {
+                if (typeof raw !== 'string') return null;
+                var t = raw.trim().toLowerCase();
+                if (t === 'system') return 'auto';
+                return VALID_THEMES.indexOf(t) !== -1 ? t : null;
+            }
+            function normDisplayMode(raw) {
+                if (typeof raw !== 'string') return null;
+                var t = raw.trim().toLowerCase();
+                return VALID_DISPLAY_MODES.indexOf(t) !== -1 ? t : null;
+            }
+            function readJson(key) {
+                try {
+                    var s = localStorage.getItem(key);
+                    if (!s) return null;
+                    var p = JSON.parse(s);
+                    return (p && typeof p === 'object' && !Array.isArray(p)) ? p : null;
+                } catch (_) { return null; }
+            }
+            function detectLang() {
+                var langs = (typeof navigator !== 'undefined' && navigator.languages && navigator.languages.length > 0)
+                    ? navigator.languages
+                    : [(typeof navigator !== 'undefined' && navigator.language) ? navigator.language : 'en'];
+                for (var i = 0; i < langs.length; i++) {
+                    var u = langs[i];
+                    if (!u) continue;
+                    var n = String(u).trim();
+                    var ln = n.toLowerCase();
+                    for (var j = 0; j < AVAILABLE_LOCALES.length; j++) {
+                        if (AVAILABLE_LOCALES[j].toLowerCase() === ln) return AVAILABLE_LOCALES[j];
+                    }
+                    if (ln.indexOf('zh') === 0) {
+                        if (ln.indexOf('hans') !== -1 || ln.indexOf('cn') !== -1 || ln.indexOf('sg') !== -1 || ln.indexOf('my') !== -1) return 'zh-CN';
+                        if (ln.indexOf('hant') !== -1 || ln.indexOf('tw') !== -1 || ln.indexOf('hk') !== -1 || ln.indexOf('mo') !== -1) return 'zh-TW';
+                    }
+                    var base = ln.split('-')[0];
+                    for (var k = 0; k < AVAILABLE_LOCALES.length; k++) {
+                        if (AVAILABLE_LOCALES[k].split('-')[0].toLowerCase() === base) return AVAILABLE_LOCALES[k];
+                    }
+                }
+                return 'en';
+            }
+            function contrastColor(hex) {
+                var s = hex.slice(1);
+                var r = parseInt(s.slice(0, 2), 16) / 255;
+                var g = parseInt(s.slice(2, 4), 16) / 255;
+                var b = parseInt(s.slice(4, 6), 16) / 255;
+                var lin = function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+                var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+                return lum > 0.45 ? '#111827' : '#ffffff';
+            }
+
+            var primary = null;
+            var legacyLang = null;
+            var legacyBackup = null;
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    primary = readJson('wmcx_boot_prefs');
+                    legacyLang = normLang(localStorage.getItem('simai_lang'));
+                    if (!primary || !normLang(primary.lang) || !normTheme(primary.themeMode) || !normHex(primary.accentColor) || !normDisplayMode(primary.displayMode) || !('syntaxColors' in primary)) {
+                        legacyBackup = readJson('simai_settings_backup');
+                    }
+                }
+            } catch (_) { }
+
+            var langSetting = normLang(primary && primary.lang) || legacyLang || normLang(legacyBackup && legacyBackup.lang) || 'auto';
+            var effectiveLang = langSetting === 'auto' ? detectLang() : langSetting;
+            var themeMode = normTheme(primary && primary.themeMode) || normTheme(legacyBackup && legacyBackup.themeMode) || 'dark';
+            var effectiveTheme = themeMode;
+            if (themeMode === 'auto') {
+                effectiveTheme = 'dark';
+                try {
+                    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                        effectiveTheme = 'light';
+                    }
+                } catch (_) { }
+            }
+            var accentColor = normHex(primary && primary.accentColor) || normHex(legacyBackup && legacyBackup.accentColor) || DEFAULT_ACCENT;
+            var displayMode = normDisplayMode(primary && primary.displayMode) || normDisplayMode(legacyBackup && legacyBackup.displayMode) || 'simai';
+            var savedSyntax = (primary && 'syntaxColors' in primary) ? primary.syntaxColors : (legacyBackup && legacyBackup.syntaxColors);
+
+            var root = document.documentElement;
+            if (root) {
+                root.lang = effectiveLang === 'zh-TW' ? 'zh-Hant' : (effectiveLang === 'zh-CN' ? 'zh-Hans' : effectiveLang);
+                root.dataset.theme = effectiveTheme;
+                root.dataset.themeMode = themeMode;
+                root.dataset.displayMode = displayMode;
+                root.style.colorScheme = effectiveTheme;
+                root.style.setProperty('--accent-color', accentColor);
+                root.style.setProperty('--accent-contrast-text', contrastColor(accentColor));
+                if (displayMode === 'visual') {
+                    root.style.setProperty('--playControls-height', '90px');
+                }
+                for (var key in DEFAULT_DARK_HL) {
+                    if (!Object.prototype.hasOwnProperty.call(DEFAULT_DARK_HL, key)) continue;
+                    var customHex = savedSyntax && typeof savedSyntax === 'object' ? normHex(savedSyntax[key]) : null;
+                    var rawHex = customHex || DEFAULT_DARK_HL[key];
+                    var resolved = (effectiveTheme === 'light' && rawHex === DEFAULT_DARK_HL[key] && DEFAULT_LIGHT_HL[key])
+                        ? DEFAULT_LIGHT_HL[key]
+                        : rawHex;
+                    var cssVar = '--hl-' + key.replace(/([A-Z])/g, '-$1').toLowerCase();
+                    root.style.setProperty(cssVar, resolved);
+                }
+            }
+
+            window.__WMCX_BOOT__ = {
+                langSetting: langSetting,
+                effectiveLang: effectiveLang,
+                themeMode: themeMode,
+                effectiveTheme: effectiveTheme,
+                accentColor: accentColor,
+                displayMode: displayMode
+            };
+        })();
+    </script>
+
     <!-- Stylesheets -->
     <link rel="stylesheet" href="Styles/playControls.css">
     <link rel="stylesheet" href="Styles/main.css?v=select_10">
@@ -388,7 +542,7 @@
                         </span>
                         <svg class="corner-arrow" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true"
                             focusable="false">
-                            <polygon points="0,6 0,0 6,6" fill="rgba(255, 255, 255, 0.85)" />
+                            <polygon points="0,6 0,0 6,6" fill="currentColor" />
                         </svg>
                     </label>
 
@@ -403,7 +557,7 @@
                         </span>
                         <svg class="corner-arrow" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true"
                             focusable="false">
-                            <polygon points="0,6 0,0 6,6" fill="rgba(255, 255, 255, 0.85)" />
+                            <polygon points="0,6 0,0 6,6" fill="currentColor" />
                         </svg>
                     </label>
 
@@ -803,6 +957,143 @@
         </div>
         <div id="quick-panel-label" class="quick-panel-label" aria-live="polite" style="display: none;"></div>
     </main>
+    <script>
+        (function () {
+            var boot = window.__WMCX_BOOT__ || {};
+            var displayMode = boot.displayMode === 'visual' ? 'visual' : 'simai';
+            var dmSelect = document.querySelector('.utilityButton[data-buttonAction="displayMode"] select[name="displayMode"]');
+            if (dmSelect) dmSelect.value = displayMode;
+            if (displayMode === 'visual') {
+                var hideIds = ['editor-input', 'highlight-layer', 'editor-highlight-canvas', 'miniPreviewContainer'];
+                for (var i = 0; i < hideIds.length; i++) {
+                    var hEl = document.getElementById(hideIds[i]);
+                    if (hEl) hEl.style.display = 'none';
+                }
+                var ve = document.getElementById('visualEditor');
+                if (ve) ve.style.display = 'block';
+                var vt = document.getElementById('visualToolBar');
+                if (vt) vt.style.display = 'flex';
+            }
+
+            var effectiveLang = boot.effectiveLang || 'en';
+            var FALLBACK_VISIBLE = {
+                'zh-TW': {
+                    'textarea.placeholder': '在此輸入譜面資料...',
+                    'menu.displayMode': '編輯模式',
+                    'menu.displayModeSimai': 'Simai',
+                    'menu.displayModeVisual': '視覺化',
+                    'menu.changeDifficulty': '難度',
+                    'menu.offset': '偏移',
+                    'menu.timeSignature': '拍號'
+                },
+                'en': {
+                    'textarea.placeholder': 'Enter chart data here...',
+                    'menu.displayMode': 'Edit mode',
+                    'menu.displayModeSimai': 'Simai',
+                    'menu.displayModeVisual': 'Visualization',
+                    'menu.changeDifficulty': 'Difficulty',
+                    'menu.offset': 'Offset',
+                    'menu.timeSignature': 'Time signature'
+                },
+                'ja': {
+                    'textarea.placeholder': 'ここに譜面データを入力してください...',
+                    'menu.displayMode': '編集モード',
+                    'menu.displayModeSimai': 'Simai',
+                    'menu.displayModeVisual': '視覚化',
+                    'menu.changeDifficulty': '難易度',
+                    'menu.offset': 'オフセット',
+                    'menu.timeSignature': '拍子記号'
+                },
+                'zh-CN': {
+                    'textarea.placeholder': '在此输入谱面数据...',
+                    'menu.displayMode': '编辑模式',
+                    'menu.displayModeSimai': 'Simai',
+                    'menu.displayModeVisual': '视觉化',
+                    'menu.changeDifficulty': '难度',
+                    'menu.offset': '偏移',
+                    'menu.timeSignature': '拍号'
+                },
+                'ko': {
+                    'textarea.placeholder': '여기에 채보 데이터를 입력하세요...',
+                    'menu.displayMode': '편집 모드',
+                    'menu.displayModeSimai': 'Simai',
+                    'menu.displayModeVisual': '심상',
+                    'menu.changeDifficulty': '난이도 전환',
+                    'menu.offset': '오프셋',
+                    'menu.timeSignature': '박자표'
+                }
+            };
+
+            var cachedDict = null;
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    var rawI18n = localStorage.getItem('wmcx_boot_i18n');
+                    if (rawI18n) {
+                        var parsedI18n = JSON.parse(rawI18n);
+                        if (parsedI18n && parsedI18n.lang === effectiveLang && parsedI18n.dict && typeof parsedI18n.dict === 'object') {
+                            cachedDict = parsedI18n.dict;
+                        }
+                    }
+                }
+            } catch (_) { }
+
+            var fallbackMap = FALLBACK_VISIBLE[effectiveLang] || FALLBACK_VISIBLE['en'];
+            var tr = function (key) {
+                if (cachedDict && typeof cachedDict[key] === 'string' && cachedDict[key] !== '') {
+                    return cachedDict[key];
+                }
+                if (fallbackMap && typeof fallbackMap[key] === 'string' && fallbackMap[key] !== '') {
+                    return fallbackMap[key];
+                }
+                return null;
+            };
+
+            var elements = document.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-aria-label], [data-i18n-placeholder]');
+            for (var idx = 0; idx < elements.length; idx++) {
+                var el = elements[idx];
+                var vTitle = el.hasAttribute('data-i18n-title') ? tr(el.getAttribute('data-i18n-title')) : null;
+                if (vTitle !== null) el.setAttribute('title', vTitle);
+                var vAria = el.hasAttribute('data-i18n-aria-label') ? tr(el.getAttribute('data-i18n-aria-label')) : null;
+                if (vAria !== null) el.setAttribute('aria-label', vAria);
+                var vPh = el.hasAttribute('data-i18n-placeholder') ? tr(el.getAttribute('data-i18n-placeholder')) : null;
+                if (vPh !== null) el.setAttribute('placeholder', vPh);
+
+                if (el.hasAttribute('data-i18n')) {
+                    var val = tr(el.getAttribute('data-i18n'));
+                    if (val === null) continue;
+                    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                        if (el.hasAttribute('placeholder')) {
+                            el.placeholder = val;
+                        } else if (el.type === 'button' || el.type === 'submit') {
+                            el.value = val;
+                        }
+                    } else if (el.tagName === 'OPTION') {
+                        el.textContent = val;
+                    } else {
+                        var attr = el.getAttribute('data-i18n-attr');
+                        if (attr) {
+                            el.setAttribute(attr, val);
+                        } else {
+                            var textNode = null;
+                            for (var c = 0; c < el.childNodes.length; c++) {
+                                if (el.childNodes[c].nodeType === 3) {
+                                    textNode = el.childNodes[c];
+                                    break;
+                                }
+                            }
+                            if (textNode) {
+                                textNode.nodeValue = val;
+                            } else if (el.children.length === 0) {
+                                el.textContent = val;
+                            } else {
+                                el.appendChild(document.createTextNode(val));
+                            }
+                        }
+                    }
+                }
+            }
+        })();
+    </script>
 </body>
 <script type="module" src="Scripts/main.js?v=select_2"></script>
 

@@ -1,8 +1,9 @@
 import { popupWindow } from '../helper.js';
-import { t } from '../i18n.js';
+import { t, getLangSetting, setLang } from '../i18n.js';
 import { openDB } from '../indexDB.js';
 import { clearAcceptLog } from './legalVersionManager.js';
 import { normalizeAndMigrateSettings } from './settingsConfig.js';
+import { normalizeBootLang, readBootPrefs, syncBootPrefsFromSettings } from './bootCache.js';
 
 /**
  * 執行編輯器初始化載入流程彈窗
@@ -217,6 +218,26 @@ async function loadAndRestoreSettings(ctx, step, sharedSettingsPromise = null) {
         defaults: ctx.defaultSettings,
     });
 
+    if (!parsedSettings) {
+        const bootPrefs = readBootPrefs();
+        if (bootPrefs.lang) settings.lang = bootPrefs.lang;
+        if (bootPrefs.themeMode) settings.themeMode = bootPrefs.themeMode;
+        if (bootPrefs.accentColor) settings.accentColor = bootPrefs.accentColor;
+        if (bootPrefs.displayMode) settings.displayMode = bootPrefs.displayMode;
+        if (bootPrefs.syntaxColors) {
+            settings.syntaxColors = { ...(settings.syntaxColors || {}), ...bootPrefs.syntaxColors };
+        }
+    }
+
+    const validSavedLang = normalizeBootLang(settings.lang);
+    if (isFromValidSaved && validSavedLang && validSavedLang !== getLangSetting()) {
+        try {
+            await setLang(validSavedLang);
+        } catch (err) {
+            console.warn('[Settings] 同步套用 IndexedDB 語系設定失敗:', err);
+        }
+    }
+
     // 關鍵修復：絕不在「載入階段」無條件複寫 IndexedDB！
     // 只有在確認成功讀取到有效的使用者設定、且確實有新鍵值需要補齊時，才非同步在背景回寫，絕不阻塞首屏與破壞原有設定
     if (isFromValidSaved && hasNewKeys) {
@@ -238,6 +259,7 @@ async function loadAndRestoreSettings(ctx, step, sharedSettingsPromise = null) {
     try {
         localStorage.setItem(BACKUP_SETTINGS_KEY, JSON.stringify(settings));
     } catch (_) { }
+    syncBootPrefsFromSettings(settings, { lang: settings.lang || getLangSetting() });
 
     ctx.setSettings(settings);
     ctx.applyAudioSettings(settings);

@@ -385,6 +385,7 @@
     "swDelay": "後で",
     "swUpdate": "更新",
     "swPreparing": "リソースのダウンロードを準備中...",
+    "swDownloading": "アップデートをダウンロード中",
     "swApplyUpdate": "クリックして更新を適用"
   },
   "quickPanel": {
@@ -1108,7 +1109,8 @@
       "thanksDesc": "素材や判定ロジックはオープンソースコミュニティの貢献によるものです：Jian04/MajdataViewAlpha、LingFeng-bbben/MajdataView、TeamMajdata/MajdataPlay、re-poem/MajdataViewX。",
       "legalTitle": "規約とポリシー",
       "privacyPolicy": "プライバシーポリシー",
-      "termsOfService": "利用規約"
+      "termsOfService": "利用規約",
+      "communityTitle": "コミュニティリンク"
     },
     "changelog": {
       "title": "更新履歴",

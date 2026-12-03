@@ -385,6 +385,7 @@
     "swDelay": "나중에",
     "swUpdate": "업데이트",
     "swPreparing": "리소스 다운로드 준비 중...",
+    "swDownloading": "업데이트 다운로드 중",
     "swApplyUpdate": "클릭하여 업데이트 적용"
   },
   "quickPanel": {
@@ -1108,7 +1109,8 @@
       "thanksDesc": "오픈 소스 커뮤니티의 아낌없는 공유 덕분에 다음 프로젝트의 리소스와 판정 시스템을 활용할 수 있었습니다: Jian04/MajdataViewAlpha, LingFeng-bbben/MajdataView, TeamMajdata/MajdataPlay, re-poem/MajdataViewX.",
       "legalTitle": "약관 및 정책",
       "privacyPolicy": "개인정보처리방침",
-      "termsOfService": "서비스 약관"
+      "termsOfService": "서비스 약관",
+      "communityTitle": "커뮤니티 링크"
     },
     "changelog": {
       "title": "변경 내역",

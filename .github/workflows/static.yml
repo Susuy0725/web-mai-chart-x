@@ -3,6 +3,7 @@ name: Auto Update SW Cache and Push
 on:
   push:
     branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,6 +33,9 @@ jobs:
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           sed -i "s/__CACHE_VERSION__/$SHORT_SHA/g" sw.js
+
+      - name: Inject Build Info
+        run: node .github/scripts/inject-build-info.mjs Scripts/modals/aboutModal.js "${{ github.sha }}"
 
       - name: Minify Static Files
         run: |

@@ -1,3 +1,11 @@
+import {
+    readBootPrefs,
+    writeBootPrefs,
+    readBootI18nCache,
+    writeBootI18nCache,
+    extractDomI18nSubset,
+} from './core/bootCache.js';
+
 let manifest = {
     defaultLocale: 'en',
     locales: [
@@ -190,8 +198,16 @@ export async function loadLocale(lang) {
     }
 }
 
+function syncHtmlLangAttr(effectiveLang) {
+    if (typeof document === 'undefined' || !document.documentElement || !effectiveLang) return;
+    const htmlLang = effectiveLang === 'zh-TW'
+        ? 'zh-Hant'
+        : (effectiveLang === 'zh-CN' ? 'zh-Hans' : effectiveLang);
+    document.documentElement.lang = htmlLang;
+}
+
 // 同步判斷儲存的語言設定（可能是 'auto' 或實際語系代碼）
-const savedLang = typeof localStorage !== 'undefined' ? localStorage.getItem('simai_lang') : null;
+const savedLang = readBootPrefs().lang;
 
 // 儲存的設定值（'auto' 或語系代碼），供 getCurrentLang() 回傳
 let currentLangSetting = savedLang || AUTO_LANG;
@@ -200,6 +216,9 @@ let currentLangSetting = savedLang || AUTO_LANG;
 if (currentLangSetting !== AUTO_LANG && !manifest.locales.some(l => l.code === currentLangSetting)) {
     currentLangSetting = AUTO_LANG;
 }
+
+const initialEffectiveLang = resolveEffectiveLang(currentLangSetting);
+let bootSubsetDict = readBootI18nCache(initialEffectiveLang);
 
 // Non-blocking initialization Promise
 export const i18nReady = (async () => {
@@ -220,7 +239,15 @@ export const i18nReady = (async () => {
     if (!toLoad.includes(detectedLang)) toLoad.push(detectedLang);
     await Promise.all(toLoad.map(loadLocale));
 
+    syncHtmlLangAttr(effectiveLang);
     applyI18nToDOM();
+    if (translations[effectiveLang]) {
+        const subset = extractDomI18nSubset((k) => t(k, {}, effectiveLang));
+        if (Object.keys(subset).length > 0) {
+            bootSubsetDict = subset;
+            writeBootI18nCache(effectiveLang, subset);
+        }
+    }
     listeners.forEach(cb => cb(effectiveLang));
 })();
 
@@ -253,11 +280,22 @@ export async function setLang(lang) {
 
     currentLangSetting = lang;
 
-    if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('simai_lang', lang);
-    }
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('simai_lang', lang);
+        }
+    } catch (_) { }
+    writeBootPrefs({ lang });
 
+    syncHtmlLangAttr(effectiveLang);
     applyI18nToDOM();
+    if (translations[effectiveLang]) {
+        const subset = extractDomI18nSubset((k) => t(k, {}, effectiveLang));
+        if (Object.keys(subset).length > 0) {
+            bootSubsetDict = subset;
+            writeBootI18nCache(effectiveLang, subset);
+        }
+    }
     listeners.forEach(cb => cb(effectiveLang));
     return true;
 }
@@ -288,6 +326,14 @@ export function t(key, params = {}, targetLang = null) {
             }
             if (fallbackValue !== null) {
                 value = fallbackValue;
+                break;
+            } else if (
+                effectiveLang === resolveEffectiveLang(currentLangSetting)
+                && bootSubsetDict
+                && typeof bootSubsetDict[key] === 'string'
+            ) {
+                value = bootSubsetDict[key];
+                break;
             } else {
                 return key;
             }

@@ -385,6 +385,7 @@
     "swDelay": "延迟",
     "swUpdate": "更新",
     "swPreparing": "准备下载新版本资源...",
+    "swDownloading": "正在下载更新",
     "swApplyUpdate": "点击以应用更新"
   },
   "quickPanel": {
@@ -1108,7 +1109,8 @@
       "thanksDesc": "素材资源与判定机制得益于开源社群无私分享：Jian04/MajdataViewAlpha、LingFeng-bbben/MajdataView、TeamMajdata/MajdataPlay 与 re-poem/MajdataViewX。",
       "legalTitle": "条款与政策",
       "privacyPolicy": "隐私权政策",
-      "termsOfService": "服务条款"
+      "termsOfService": "服务条款",
+      "communityTitle": "社群链接"
     },
     "changelog": {
       "title": "更新日志",

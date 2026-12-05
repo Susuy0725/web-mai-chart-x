@@ -484,6 +484,7 @@
       "judgeTiming": "判定延迟（B判，帧）",
       "fatFinger": "扩大触控判定范围",
       "fatFingerRadius": "触控判定半径",
+      "fatFingerRadii": "各感应区触控外扩半径",
       "slideIllegalRed": "以红色标记异常滑轨",
       "minimumBrightness": "最低亮度",
       "sensorHighlight": "高亮显示已触发的感应区",
@@ -634,6 +635,13 @@
       "touch": "Touch 触控音",
       "touchHold_riser": "Touch Hold 蓄力音",
       "hanabi": "烟火音效"
+    },
+    "fatFingerZoneOpts": {
+      "A": "A 区",
+      "B": "B 区",
+      "C": "C 区",
+      "D": "D 区",
+      "E": "E 区"
     }
   },
   "popup": {

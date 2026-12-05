@@ -22,7 +22,13 @@ export const defaultSettings = {
     showFastLate: true, // 顯示 fast / late
     autoPlay: 'computer', // Play 遊玩模式：'computer' | 'simulate' | 'off'
     fatFinger: true, // 擴大觸控判定範圍
-    fatFingerRadius: 4.2, // 觸控判定半徑
+    fatFingerRadii: { // 各感應區 (A/B/C/D/E) 擴張判定半徑
+        A: 4.2,
+        B: 4.2,
+        C: 4.2,
+        D: 4.2,
+        E: 4.2,
+    },
     slideDebug: false, // Slide 判定隊列 Debug 視圖
     adjustTiming: 0, // 音訊延遲 (A判，單位：幀 1/60s，-2.0 ~ +2.0)
     judgeTiming: 0, // 判定延遲 (B判，單位：幀 1/60s，-2.0 ~ +2.0)
@@ -886,6 +892,34 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
     }
 
     let hasNewKeys = false;
+    if (base.fatFingerRadii) {
+        const legacyR = (typeof parsedSettings?.fatFingerRadius === 'number' && Number.isFinite(parsedSettings.fatFingerRadius))
+            ? Math.max(0, parsedSettings.fatFingerRadius)
+            : null;
+        const zoneDefaults = { ...base.fatFingerRadii };
+        const incomingZones = (parsedSettings?.fatFingerRadii && typeof parsedSettings.fatFingerRadii === 'object')
+            ? parsedSettings.fatFingerRadii
+            : null;
+        const nextRadii = {};
+        for (const z of Object.keys(zoneDefaults)) {
+            if (incomingZones && typeof incomingZones[z] === 'number' && Number.isFinite(incomingZones[z])) {
+                nextRadii[z] = Math.max(0, incomingZones[z]);
+            } else if (!incomingZones && legacyR !== null) {
+                nextRadii[z] = legacyR;
+                hasNewKeys = true;
+            } else {
+                nextRadii[z] = zoneDefaults[z];
+            }
+        }
+        merged.fatFingerRadii = nextRadii;
+    }
+    if ('fatFingerRadius' in merged) {
+        delete merged.fatFingerRadius;
+        if (parsedSettings && 'fatFingerRadius' in parsedSettings) {
+            hasNewKeys = true;
+        }
+    }
+
     if (parsedSettings && typeof parsedSettings === 'object') {
         if (merged.autoPlay === true) {
             merged.autoPlay = 'computer';

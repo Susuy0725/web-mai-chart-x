@@ -12,6 +12,7 @@ import { videoRender } from '../features/videoRender.js';
 import { SimplayVideoSession } from '../features/simplayRenderEngine.js';
 import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
+import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
 import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
 import { t } from '../i18n.js';
@@ -82,7 +83,11 @@ export async function openRecordVideoModal({
 
     const previewCtx = previewCanvas.getContext('2d');
     const previewRenderer = new SimaiRenderer(previewCanvas, settings);
-    const previewSimRenderer = new PlaySimaiRenderer(previewCanvas, settings, { useEditorAuxiliaryHud: true });
+    const previewSimRenderer = new PlaySimaiRenderer(previewCanvas, settings, {
+        useEditorAuxiliaryHud: true,
+        overlayRegistry: renderOverlayRegistry,
+        outlineElementId: 'canvasOutline',
+    });
     for (const r of [previewRenderer, previewSimRenderer]) {
         r._isRenderingVideo = true;
         if (mainRenderer) {

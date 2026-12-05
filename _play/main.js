@@ -542,6 +542,25 @@ function areSetsEqual(a, b) {
     return true;
 }
 
+function resolvePlayZoneRadii(settingsObj, pointerEvent = null, dpr = 1, p = 1) {
+    if (!settingsObj || settingsObj.fatFinger === false) return 0;
+    const src = settingsObj.fatFingerRadii;
+    const fallback = (typeof settingsObj.fatFingerRadius === 'number' && Number.isFinite(settingsObj.fatFingerRadius))
+        ? Math.max(0, settingsObj.fatFingerRadius)
+        : 4.2;
+    const touchR = (pointerEvent?.width && pointerEvent.width > 0 && p > 0)
+        ? Math.min(8.0, (pointerEvent.width * dpr * 0.5) / p)
+        : 0;
+    const radii = {};
+    for (const zone of ['A', 'B', 'C', 'D', 'E']) {
+        const val = (src && typeof src[zone] === 'number' && Number.isFinite(src[zone]))
+            ? Math.max(0, src[zone])
+            : fallback;
+        radii[zone] = (val > 0 && touchR > val) ? touchR : val;
+    }
+    return radii;
+}
+
 function getSensorsFromPointer(e) {
     if (!renderer) return new Set();
     const rect = canvas.getBoundingClientRect();
@@ -553,16 +572,7 @@ function getSensorsFromPointer(e) {
     const rx = (x * dpr - canvas.width * 0.5) / p;
     const ry = (y * dpr - canvas.height * 0.5) / p;
 
-    let radius = 0;
-    if (settings.fatFinger !== false) {
-        radius = settings.fatFingerRadius ?? 4.2;
-        if (e.width && e.width > 0 && p > 0) {
-            const touchR = (e.width * dpr * 0.5) / p;
-            if (touchR > radius) {
-                radius = Math.min(8.0, touchR);
-            }
-        }
-    }
+    const radiusSpec = resolvePlayZoneRadii(settings, e, dpr, p);
 
     const centerR = Math.hypot(rx, ry);
     const outerRingStart = (scaleBase * 0.889 / 2) * 1.05;
@@ -571,8 +581,8 @@ function getSensorsFromPointer(e) {
         return keyId ? new Set([keyId]) : new Set();
     }
     return renderer.getTouchSensorsAtPointWithRadius
-        ? renderer.getTouchSensorsAtPointWithRadius(rx, ry, radius)
-        : renderer.getSensorsAtPointWithRadius(rx, ry, radius);
+        ? renderer.getTouchSensorsAtPointWithRadius(rx, ry, radiusSpec)
+        : renderer.getSensorsAtPointWithRadius(rx, ry, radiusSpec);
 }
 
 if (canvas) {
@@ -875,7 +885,11 @@ function setDataEmpty() {
     playScoreRes = buildPlayScoreRes();
     playCombo = 0;
     playScore = 0;
-    if (renderer) renderer.clearJudgeEffects();
+    if (renderer) {
+        renderer.clearJudgeEffects();
+        renderer.judgeOffsetStats = null;
+        renderer.judgeGradeQuantity = null;
+    }
 
     if (audioManager) {
         audioManager.removeBackgroundMusic().catch(() => { });
@@ -1123,6 +1137,7 @@ function restart() {
             n._mineTouched = false;
             n._settledCommitted = false;
             n._simplayAutoCompleted = false;
+            n._seekAutoCompleted = false;
             if (n.touchGroup) {
                 n.touchGroup.isResolved = false;
                 n.touchGroup.lastJudgeResult = null;
@@ -1628,13 +1643,7 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
                         finishSlideNote(note);
                         note._slideJudged = true;
                         note._judgeSettleTime = endTiming;
-                        note.judgeResult = {
-                            grade: 'CRITICAL_PERFECT',
-                            subGrade: '',
-                            scoreMultiplier: 1.0,
-                            breakMultiplier: 1.0,
-                            breakScoreValue: note.isBreak ? 2600 : 0
-                        };
+                        note.judgeResult = makeCriticalPerfectResult(note);
                         const isGroupPartEnd = note.lastSlide || !note.nextSlide;
                         if (isGroupPartEnd) {
                             spawnJudgeEffect(note, note.judgeResult);
@@ -1806,6 +1815,8 @@ function draw() {
         playScoreMinus,
         noteQuantity,
         playScoreRes,
+        judgeGradeQuantity: frameStats.gradeQuantity,
+        judgeOffsetStats: frameStats.offsetStats,
         nowIndex,
         isPlaying: playing,
     });

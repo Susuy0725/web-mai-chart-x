@@ -328,7 +328,11 @@ export async function videoRender(audioManager, canvas, renderer, {
         try {
             if (isSimulateMode) {
                 const { SimaiRenderer: PlaySimaiRenderer } = await import('../../_play/renderer.js');
-                exportRenderer = new PlaySimaiRenderer(off, settings, { useEditorAuxiliaryHud: true });
+                exportRenderer = new PlaySimaiRenderer(off, settings, {
+                    useEditorAuxiliaryHud: true,
+                    overlayRegistry: renderOverlayRegistry,
+                    outlineElementId: 'canvasOutline',
+                });
                 exportRenderer.isPlaying = false;
             } else {
                 exportRenderer = new SimaiRenderer(off, settings);

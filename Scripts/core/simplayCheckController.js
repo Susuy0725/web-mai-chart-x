@@ -1,5 +1,6 @@
 import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
 import { SimulatedPlayController } from '../../_play/simplay.js';
+import { renderOverlayRegistry } from './renderOverlayRegistry.js';
 import { t } from '../i18n.js';
 import {
     prepareChartForPlayJudge,
@@ -131,7 +132,11 @@ export class SimPlayCheckController {
 
         if (nextEnabled) {
             if (!this.playRenderer && canvas) {
-                this.playRenderer = new PlaySimaiRenderer(canvas, settings, { useEditorAuxiliaryHud: true });
+                this.playRenderer = new PlaySimaiRenderer(canvas, settings, {
+                    useEditorAuxiliaryHud: true,
+                    overlayRegistry: renderOverlayRegistry,
+                    outlineElementId: 'canvasOutline',
+                });
             }
             if (this.playRenderer && images) {
                 this.playRenderer.setImages(images);

@@ -1,8 +1,42 @@
 import { idbGet, idbSet, idbDelete } from "./indexDB.js";
 import { audioManager } from "./audioManager.js";
-import { getSkinCandidateUrls, skinAliases } from "./core/skinConfig.js";
+import { loadSkinImages } from "./render/skinLoader.js";
+import {
+    imgNotExists,
+    exColor,
+    drawImgAtcenter,
+    touchPaths,
+    getTouchPaths,
+    parseMaidata,
+    generatePath,
+    getTintedImage,
+    clearTintCache,
+    getBrightenedImage,
+    clearBrightnessCache,
+    wSlideRatio,
+    clamp,
+    easeOutQuad,
+    easeInBack,
+} from "./render/renderPrimitives.js";
 export { audioManager };
 export const GRADE_DETUNE = audioManager.GRADE_DETUNE;
+export {
+    imgNotExists,
+    exColor,
+    drawImgAtcenter,
+    touchPaths,
+    getTouchPaths,
+    parseMaidata,
+    generatePath,
+    getTintedImage,
+    clearTintCache,
+    getBrightenedImage,
+    clearBrightnessCache,
+    wSlideRatio,
+    clamp,
+    easeOutQuad,
+    easeInBack,
+};
 
 import {
     scaleBase,
@@ -29,81 +63,8 @@ export { SimaiLogicControler };
 import { videoRender } from "./features/videoRender.js";
 export { videoRender };
 
-export function imgNotExists(image) {
-    if (!image) return true;
-    if ('complete' in image) {
-        return !image.complete || image.naturalWidth === 0;
-    }
-    return (image.width || 0) <= 0 || (image.height || 0) <= 0;
-}
-
 const baseURL = new URL('../Skin/', import.meta.url).href;
 
-// 核心渲染素材（首屏 Canvas 必備打擊元件，優先載入以大幅加速 LCP）
-const coreImageKeys = [
-    'no_image',
-    'outline',
-    'tap', 'tap_break', 'tap_each', 'tap_ex',
-    'NormalArc', 'BreakArc', 'EachArc', 'SlideArc',
-    'EachLine1', 'EachLine2', 'EachLine3', 'EachLine4',
-    'hold', 'hold_break', 'hold_each', 'hold_ex',
-    'hold_break_on', 'hold_each_on', 'hold_on', 'hold_off',
-    'Hold_End', 'Hold_Break_End', 'Hold_Each_End',
-    'touch', 'touch_each', 'touch_break', 'touch_point', 'touch_point_each', 'touch_break_point',
-    'touch_border_2', 'touch_border_3', 'touch_border_2_each', 'touch_border_3_each', 'touch_break_border_2', 'touch_break_border_3',
-    'star', 'star_pink', 'star_break', 'star_each', 'star_ex',
-    'slide', 'slide_each', 'slide_break',
-    'touchhold_0', 'touchhold_1', 'touchhold_2', 'touchhold_3', 'touchhold_border',
-    'touchhold_break_0', 'touchhold_break_1', 'touchhold_break_2', 'touchhold_break_3', 'touchhold_break_border',
-    'touch_just', 'touchhold_off',
-    'judge_text_good', 'judge_text_miss', 'judge_text_great',
-    'judge_text_perfect', 'judge_text_normal', 'judge_text_break',
-    'judge_text_cPerfect_break', 'judge_text_perfect_break',
-    'fast', 'late',
-    // Slide 專屬 JUST 判定素材
-    'just_curv_l', 'just_curv_l_p', 'just_curv_l_fast_gd', 'just_curv_l_fast_gr', 'just_curv_l_late_gd', 'just_curv_l_late_gr',
-    'just_curv_r', 'just_curv_r_p', 'just_curv_r_fast_gd', 'just_curv_r_fast_gr', 'just_curv_r_late_gd', 'just_curv_r_late_gr',
-    'just_str_l', 'just_str_l_p', 'just_str_l_fast_gd', 'just_str_l_fast_gr', 'just_str_l_late_gd', 'just_str_l_late_gr',
-    'just_str_r', 'just_str_r_p', 'just_str_r_fast_gd', 'just_str_r_fast_gr', 'just_str_r_late_gd', 'just_str_r_late_gr',
-    'just_wifi_d', 'just_wifi_d_p', 'just_wifi_d_fast_gd', 'just_wifi_d_fast_gr', 'just_wifi_d_late_gd', 'just_wifi_d_late_gr',
-    'just_wifi_u', 'just_wifi_u_p', 'just_wifi_u_fast_gd', 'just_wifi_u_fast_gr', 'just_wifi_u_late_gd', 'just_wifi_u_late_gr',
-    // Slide 專屬 MISS 判定素材
-    'miss_curv_l', 'miss_curv_r', 'miss_str_l', 'miss_str_r', 'miss_wifi_d', 'miss_wifi_u'
-];
-
-// 次要/特殊素材（WiFi 連續動畫幀、地雷、雙押星等，由背景非同步載入不阻塞首屏）
-const secondaryImageKeys = [
-    'tap_mine', 'tap_break_mine', 'MineArc',
-    'hold_mine', 'hold_mine_on', 'hold_break_mine', 'hold_break_mine_on', 'Hold_Mine_End',
-    'touch_mine', 'touch_point_mine', 'touch_border_2_mine', 'touch_border_3_mine',
-    'touch_break_mine', 'touch_break_point_mine', 'touch_break_mine_border_2', 'touch_break_mine_border_3',
-    'star_mine', 'star_break_mine', 'star_double', 'star_pink_double', 'star_break_double', 'star_each_double', 'star_ex_double', 'star_mine_double', 'star_break_double_mine',
-    'slide_mine', 'slide_break_mine',
-    'ColorBall', 'HexEffect', 'HoldEffect', 'StarEffect', 'HoldEffect', 'TouchEffparts_01', 'TouchEffparts_02',
-    'touchhold_0_mine', 'touchhold_1_mine', 'touchhold_2_mine', 'touchhold_3_mine', 'touchhold_border_mine', 'touchhold_break_mine'
-];
-const wifiPrefixes = ['wifi_', 'wifi_break_', 'wifi_each_', 'wifi_mine_'];
-
-export const exColor = {
-    tap: '#D8A2C9',
-    star: '#00DBF4',
-    double: '#DCDA6B',
-    break: '#EBBA63',
-};
-export function drawImgAtcenter(ctx, img, size, offsetX = 0, offsetY = 0, imgWidthMul = 1, imgHeightMul = 1) {
-    if (!img || typeof img === 'string') return;
-    try {
-        ctx.drawImage(
-            img,
-            -size / 2 * imgWidthMul + offsetX,
-            -size / 2 * imgHeightMul + offsetY,
-            size * imgWidthMul,
-            size * imgHeightMul
-        );
-    } catch (e) {
-        console.warn('drawImgAtcenter 繪製失敗:', e);
-    }
-}
 export function getButton(action, type = "control") {
     return document.querySelector(`${type === "control" ? "#playControls .controlButton" : "#utilityContainer .utilityButton"}[data-buttonAction="${action}"]`);
 }
@@ -180,68 +141,6 @@ export function throttle(func, delay = 16) {
     ctx.fill();
 }*/
 
-
-const touchPathConfigs = {
-    A: { points: [[0.31, 1.0], [0.31, 0.65], [0.15, 0.6]] },
-    B: { points: [[0.22, 0.53], [0.46, 0.415], [0.45, 0.35], [0, 0.275]] },
-    D: { points: [[0.167, 1], [0.155, 0.66], [0, 0.732]] },
-    E: { points: [[0, 0.7], [0.29, 0.585], [0, 0.437]] }
-};
-
-export const touchPaths = [];
-
-for (let i = 1; i <= 8; i++) {
-    // 根據圖片，A/B 的 base 與 D/E 的 base 角度有位移
-    // 這裡我們把 A/B 設在中心，D/E 設在間隔處
-    const baseAngles = { A: i - 2.5, B: i - 2.5, D: i - 3, E: i - 3 };
-
-    ['B', 'E', 'A', 'D'].forEach(type => {
-        const path = new Path2D();
-        const config = touchPathConfigs[type];
-        const len = config.points.length;
-        const base = baseAngles[type];
-
-        for (let j = 0; j < len * 2; j++) {
-            let [angleOffset, radiusMult] = (j < len)
-                ? config.points[j]
-                : config.points[len - 1 - (j - len)];
-
-            if (j >= len) angleOffset = -angleOffset;
-
-            const angle = (base - angleOffset) * (Math.PI / 4);
-            const radius = innerCirleBase * radiusMult * 1.135;
-            const x = Math.cos(angle) * radius;
-            const y = Math.sin(angle) * radius;
-
-            if (j === 0) path.moveTo(x, y);
-            else path.lineTo(x, y);
-        }
-        path.closePath();
-
-        // 將路徑與資訊存入陣列
-        touchPaths.push({ id: `${type}${i}`, type, path });
-    });
-
-}
-const c1 = new Path2D();
-c1.moveTo(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135 - 3, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-c1.lineTo(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135);
-c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135);
-c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135 - 3, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-c1.closePath();
-touchPaths.push({ id: `C1`, type: 'C1', path: c1 });
-const c2 = new Path2D();
-// mirrored horizontally: negate x and adjust offset
-c2.moveTo(-(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135 - 3), Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-c2.lineTo(-Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135);
-c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135);
-c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-c2.lineTo(-(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135 - 3), Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-c2.closePath();
-touchPaths.push({ id: `C2`, type: 'C2', path: c2 });
 
 export const defaultSyntaxColors = {
     note: '#d4d4d4',
@@ -519,19 +418,6 @@ export function getHighlight(text, errpos = []) {
     }
 
     return html + (text.endsWith('\n') ? ' ' : '');
-}
-
-export function parseMaidata(raw) {
-    if (!raw) { console.warn("empty rawdata!"); return {} };
-    console.log("Parsing Maidata...");
-    const maidata = {};
-    raw.split("&").forEach(part => {
-        const [key, value] = part.split("=");
-        if (key && value) {
-            maidata[key] = value.trim();
-        }
-    });
-    return maidata;
 }
 
 export function getSimaiDataString(maidata) {
@@ -1351,407 +1237,25 @@ export function simpleToast(options = {}) {
     return controller;
 }
 
+const idbSkinCacheAdapter = {
+    get: (key) => idbGet(key),
+    set: (key, val) => idbSet(key, val),
+    delete: (key) => idbDelete(key),
+};
+
 /**
- * 載入所有圖片素材，支援進度回報
+ * 載入所有圖片素材，支援進度回報（委派給獨立跨環境 loadSkinImages 並注入 IndexedDB 快取）。
  * @param {Function} onProgress - 回傳 (目前百分比, 當前 Key)
  */
 export async function loadAllImages(onProgress, skinName = 'Default') {
-    const images = {};
-
-    const totalCore = coreImageKeys.length;
-    let loadedCore = 0;
-
-    const report = (key) => {
-        loadedCore++;
-        if (onProgress) onProgress((loadedCore / totalCore) * 100, key);
-    };
-
-    const registerImgWithAliases = (key, img) => {
-        images[key] = img;
-        const alias = skinAliases[key];
-        if (alias && !images[alias]) images[alias] = img;
-    };
-
-    // 1. 優先載入首屏必需的核心元件（大幅縮減 LCP 阻塞時間）
-    const coreQueue = coreImageKeys.map(async key => {
-        const candidates = getSkinCandidateUrls(key, baseURL, skinName);
-        try {
-            try {
-                const img = await getImgWithCandidates(candidates, key, skinName);
-                if (img) registerImgWithAliases(key, img);
-            } catch (err) {
-                console.warn(`[資源缺失] 無法載入 ${key}:`, err);
-            }
-        } finally {
-            report(key);
-        }
+    return await loadSkinImages({
+        baseUrl: baseURL,
+        skinName,
+        onProgress,
+        loadSecondary: 'background',
+        cache: idbSkinCacheAdapter,
+        legacyFallbackCacheKeys: true,
     });
-
-    await Promise.all(coreQueue);
-
-    // 2. 次要素材（44 張 WiFi 動畫幀、地雷變形等）改於背景以小批次非同步載入，不阻塞首屏渲染與彈窗關閉
-    const secondaryKeys = [
-        ...secondaryImageKeys,
-        ...wifiPrefixes.flatMap(prefix => Array.from({ length: 11 }, (_, i) => `${prefix}${i}`))
-    ];
-
-    (async () => {
-        const batchSize = 6;
-        for (let i = 0; i < secondaryKeys.length; i += batchSize) {
-            const batch = secondaryKeys.slice(i, i + batchSize);
-            await Promise.all(batch.map(async key => {
-                const candidates = getSkinCandidateUrls(key, baseURL, skinName);
-                try {
-                    const img = await getImgWithCandidates(candidates, key, skinName);
-                    if (img) registerImgWithAliases(key, img);
-                } catch (err) {
-                    console.warn(`[背景資源缺失] 無法載入 ${key}:`, err);
-                }
-            }));
-        }
-    })();
-
-    return images;
-}
-
-/**
- * 載入指定 key 的圖片素材，依優先序回退：
- * 1. 優先從 Skin/{skinName}/{type}/{fileName} 載入
- * 2. 若指定皮膚不存在且非 Default，嘗試 Skin/Default/...
- * 3. 嘗試 Skin/Shared/{type}/{fileName} (或 Skin/Shared/{fileName}) 載入
- * 4. 降級保底原有的 Skin/{fileName} 載入
- * @param {string[]} candidateUrls 候選 URL 陣列 (依優先序排列)
- * @param {string} key 素材識別碼
- * @param {string} [skinName='Default']
- */
-async function getImgWithCandidates(candidateUrls, key, skinName = 'Default') {
-    const loadBlobAsImage = (b) => new Promise((resolve, reject) => {
-        const img = new Image();
-        const objUrl = URL.createObjectURL(b);
-        img.onload = () => {
-            // 注意：不要在 onload 立即 revokeObjectURL，因為 images[key] 是全域常駐字典，
-            // 其它 DOM 元件 (如專案總管封面、譜面資訊彈窗) 會直接讀取 img.src。
-            resolve(img);
-        };
-        img.onerror = async () => {
-            URL.revokeObjectURL(objUrl);
-            await idbDelete(`img_cache_skin_${skinName}_${key}`).catch(() => { });
-            reject(new Error(`Failed to decode image blob for key: ${key}`));
-        };
-        img.src = objUrl;
-    });
-
-    const cacheKey = `img_cache_skin_${skinName}_${key}`;
-
-    // 1. 嘗試從 IndexedDB 取得皮膚快取 (依 skinName 隔離快取，Default 支援向下相容舊 key)
-    let blob = await idbGet(cacheKey).catch(() => null);
-    if (!blob && skinName === 'Default') {
-        blob = await idbGet(`img_cache_skin_${key}`).catch(() => null);
-    }
-
-    if (blob && blob.type && !blob.type.startsWith('image/')) {
-        await idbDelete(cacheKey).catch(() => { });
-        blob = null;
-    }
-
-    if (blob) {
-        try {
-            return await loadBlobAsImage(blob);
-        } catch {
-            blob = null;
-        }
-    }
-
-    // 2. 依候選路徑依序嘗試載入：優先指定皮膚 -> 其次 Default -> 再次 Shared -> 最後 Fallback
-    let lastError = null;
-    for (const url of candidateUrls) {
-        try {
-            const response = await fetch(url);
-            if (!response.ok) continue; // 404 或其他狀態碼，嘗試下一個候選
-            const contentType = response.headers.get('content-type');
-            if (contentType && contentType.includes('text/html')) continue; // Vite SPA fallback
-            blob = await response.blob();
-            const img = await loadBlobAsImage(blob);
-            await idbSet(cacheKey, blob).catch(() => { });
-            return img;
-        } catch (err) {
-            lastError = err;
-        }
-    }
-
-    throw lastError || new Error(`All candidate skin URLs failed for ${key}`);
-}
-
-async function getImgWithCache(url, key, skinName = 'Default') {
-    const candidates = [url, ...getSkinCandidateUrls(key, baseURL, skinName)];
-    return await getImgWithCandidates(candidates, key, skinName);
-}
-export function generatePath(startPos, endPos) {
-    console.warn("path missing, using straight line as fallback");
-    const recorder = new PathRecorder();
-    const startInfo = noteRefPos[startPos - 1];
-    const endInfo = noteRefPos[endPos - 1];
-
-    recorder.moveTo(startInfo.x, startInfo.y);
-    recorder.lineTo(endInfo.x, endInfo.y);
-
-    return recorder;
-}
-/**
- * 對圖像套用色調 (Flat Tint)
- */
-function tintImage(img, r, g, b, amount = 0.5) {
-    const w = img.width || img.naturalWidth || 0;
-    const h = img.height || img.naturalHeight || 0;
-    if (w === 0 || h === 0) return null;
-
-    // 1. 優先使用 OffscreenCanvas (效能較佳且不影響 DOM)
-    let canvas;
-    if (typeof OffscreenCanvas !== 'undefined') {
-        canvas = new OffscreenCanvas(w, h);
-    } else {
-        canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-    }
-
-    const ctx = canvas.getContext('2d');
-
-    // 2. 繪製原始圖像
-    ctx.drawImage(img, 0, 0, w, h);
-
-    if (amount <= 0) return canvas;
-
-    // 3. 使用 GPU 混合模式套用色彩乘法混合 (若有 CORS 限制則會拋錯降級)
-    try {
-        // 建立一個暫時的 Canvas 用來染色
-        let tintCanvas;
-        if (typeof OffscreenCanvas !== 'undefined') {
-            tintCanvas = new OffscreenCanvas(w, h);
-        } else {
-            tintCanvas = document.createElement('canvas');
-            tintCanvas.width = w;
-            tintCanvas.height = h;
-        }
-        const tctx = tintCanvas.getContext('2d');
-
-        // a. 在 tintCanvas 上繪製原圖
-        tctx.drawImage(img, 0, 0, w, h);
-
-        // b. 將顏色填充至非透明區域 (source-in 取得純色剪影)
-        tctx.save();
-        tctx.globalCompositeOperation = 'source-in';
-        tctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-        tctx.fillRect(0, 0, w, h);
-        tctx.restore();
-
-        // c. 與原圖進行色彩乘法混合 (multiply)
-        tctx.save();
-        tctx.globalCompositeOperation = 'multiply';
-        tctx.drawImage(img, 0, 0, w, h);
-        tctx.restore();
-
-        // d. 確保透明度通道完全正確
-        tctx.save();
-        tctx.globalCompositeOperation = 'destination-in';
-        tctx.drawImage(img, 0, 0, w, h);
-        tctx.restore();
-
-        // 4. 將染色圖像按 amount 的透明度疊加至主 canvas 上
-        ctx.save();
-        ctx.globalAlpha = amount;
-        ctx.drawImage(tintCanvas, 0, 0);
-        ctx.restore();
-    } catch (e) {
-        console.warn("GPU tint failed: falling back to source-atop method.", e);
-        ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-        ctx.globalAlpha = Math.max(0, Math.min(1, amount));
-        ctx.fillRect(0, 0, w, h);
-        ctx.restore();
-    }
-
-    return canvas;
-}
-// 建議定義在全域或模組頂層
-let _tintCache = new WeakMap();
-
-/**
- * 取得染色後的圖片 (具備快取機制)
- */
-export function getTintedImage(img, amount = 0.5, { r = 255, g = 255, b = 255, colorCode = null } = {}) {
-    if (!img) return null;
-
-    // 快速通道：若不需染色，直接回傳原圖，避開快取與 Canvas 染色負載
-    if (amount <= 0) return img;
-
-    // 1. 初始化圖片對應的快取 Map (使用 WeakMap 避免記憶體洩漏)
-    let map = _tintCache.get(img);
-    if (!map) {
-        map = new Map();
-        _tintCache.set(img, map);
-    }
-
-    // 2. 處理 Hex 色碼 (支援 #號、3位與6位格式)
-    if (colorCode !== null) {
-        let hex = colorCode.replace('#', '');
-        if (hex.length === 3) {
-            hex = hex.split('').map(c => c + c).join('');
-        }
-
-        if (/^[0-9A-Fa-f]{6}$/.test(hex)) {
-            r = parseInt(hex.slice(0, 2), 16);
-            g = parseInt(hex.slice(2, 4), 16);
-            b = parseInt(hex.slice(4, 6), 16);
-        } else {
-            console.warn("Invalid tint color code:", colorCode);
-        }
-    }
-
-    // 3. 數值邊界檢查與正規化
-    const clampVal = (v) => Math.max(0, Math.min(255, Math.round(v)));
-    r = clampVal(r); g = clampVal(g); b = clampVal(b);
-
-    // Amount 正規化為 0.05 粒度，提高閃爍時的快取命中率
-    const normalizedAmount = Math.round(amount * 20) / 20;
-
-    // 4. 快取檢索
-    const key = `${r}|${g}|${b}|${normalizedAmount}`;
-    if (map.has(key)) return map.get(key);
-
-    // 5. 執行真正的染色邏輯
-    const canvas = tintImage(img, r, g, b, normalizedAmount);
-    map.set(key, canvas);
-
-    return canvas;
-}
-
-/**
- * 清除 tint 快取
- * 如果傳入 img 只清該圖的快取；不傳則清除全部快取
- * @param {HTMLImageElement} [img]
- */
-export function clearTintCache(img) {
-    if (img) {
-        _tintCache.delete(img);
-    } else {
-        _tintCache = new WeakMap();
-    }
-}
-
-function createWorkCanvas(w, h) {
-    if (typeof OffscreenCanvas !== 'undefined') {
-        return new OffscreenCanvas(w, h);
-    }
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    return canvas;
-}
-
-/**
- * 對圖像調整亮度 (1.0 為原始亮度，< 1 變暗，> 1 變亮，完整保留透明通道)
- * @param {HTMLImageElement|HTMLCanvasElement|OffscreenCanvas} img
- * @param {number} [brightness=1]
- */
-function brightenImage(img, brightness = 1) {
-    const w = img.naturalWidth || img.width || 0;
-    const h = img.naturalHeight || img.height || 0;
-    if (w === 0 || h === 0) return null;
-
-    const canvas = createWorkCanvas(w, h);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-
-    ctx.drawImage(img, 0, 0, w, h);
-    if (Math.abs(brightness - 1) < 1e-4) return canvas;
-
-    // 調暗 (< 1)：使用 source-atop + 黑色遮罩，全程 GPU 加速且不受 CORS 或 Safari ctx.filter 限制
-    if (brightness < 1) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = '#000000';
-        ctx.globalAlpha = Math.max(0, Math.min(1, 1 - brightness));
-        ctx.fillRect(0, 0, w, h);
-        ctx.restore();
-        return canvas;
-    }
-
-    // 調亮 (> 1)：優先使用 GPU 原生 filter / 混合管線，徹底避免同步 getImageData 造成主執行緒 GPU 阻塞卡頓
-    try {
-        if (typeof ctx.filter === 'string') {
-            ctx.clearRect(0, 0, w, h);
-            ctx.save();
-            ctx.filter = `brightness(${brightness})`;
-            ctx.drawImage(img, 0, 0, w, h);
-            ctx.restore();
-            return canvas;
-        }
-    } catch (_) { }
-
-    const extraPasses = Math.min(4, brightness - 1);
-    let remain = extraPasses;
-    while (remain > 0.01) {
-        const alpha = Math.min(1, remain);
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(img, 0, 0, w, h);
-        ctx.restore();
-        remain -= alpha;
-    }
-
-    return canvas;
-}
-
-let _brightnessCache = new WeakMap();
-
-/**
- * 取得調整亮度後的圖片 (具備 WeakMap 快取與 0.05 粒度量化機制)
- * @param {HTMLImageElement|HTMLCanvasElement|OffscreenCanvas} img
- * @param {number} [brightness=1] 亮度倍率 (0 = 全黑, 1 = 原圖, > 1 = 提亮)
- * @returns {HTMLImageElement|HTMLCanvasElement|OffscreenCanvas|null}
- */
-export function getBrightenedImage(img, brightness = 1) {
-    if (!img) return null;
-
-    const safeBrightness = Number.isFinite(brightness) ? Math.max(0, brightness) : 1;
-    // 量化為 0.05 粒度，提高動畫期間快取命中率
-    const normalized = Math.round(safeBrightness * 20) / 20;
-
-    // 快速通道：若亮度為 1.0，直接回傳原圖
-    if (normalized === 1) return img;
-
-    let map = _brightnessCache.get(img);
-    if (!map) {
-        map = new Map();
-        _brightnessCache.set(img, map);
-    }
-
-    const key = `${normalized.toFixed(2)}`;
-    if (map.has(key)) return map.get(key);
-
-    const result = brightenImage(img, normalized);
-    if (!result) return img;
-
-    map.set(key, result);
-    return result;
-}
-
-/**
- * 清除 brightness 快取
- * 如果傳入 img 只清該圖的快取；不傳則清除全部快取
- * @param {HTMLImageElement|HTMLCanvasElement|OffscreenCanvas} [img]
- */
-export function clearBrightnessCache(img) {
-    if (img) {
-        _brightnessCache.delete(img);
-    } else {
-        _brightnessCache = new WeakMap();
-    }
 }
 
 async function cacheFontWithAPI(url) {
@@ -1775,20 +1279,6 @@ export function formatSize(size) {
         if (size < 1024) return `${size.toFixed(1)} ${unit}`;
     }
 }
-export const wSlideRatio = [
-    111, 68, -3, 0,
-    160, 90, -3.5, -0.004,
-    204, 110, -4.6, -0.0035,
-    253, 136, -5.5, -0.004,
-    298, 154, -6.5, -0.003,
-    353, 179, -6.2, -0.003,
-    410, 205, -5.75, -0.003,
-    464, 226, -5.45, -0.003,
-    519, 251, -5.4, -0.004,
-    571, 271, -5.2, -0.003,
-    653, 313, -3.9, -0.003,
-];
-
 export const contantRotate = (selected, direction) => {
     if (typeof selected !== 'string' || selected.length === 0) return selected;
 
@@ -1996,9 +1486,6 @@ export function flipSelectedText(selected, deMap, transformDigit, swapPairs = {}
         return prefix + processContent(content) + suffix;
     }).join('');
 }
-export function clamp(value, min, max) {
-    return Math.min(Math.max(value, min), max);
-}
 
 // 確保 .backgroundContainer 永遠為父容器內最大的正方形
 function updateBackgroundSquare(canvasContainerEl) {
@@ -2168,16 +1655,6 @@ const activeDebug = () => {
 }
 
 window.activeDebug = activeDebug;
-
-export function easeOutQuad(x) {
-    return 1 - (1 - x) * (1 - x);
-}
-export function easeInBack(x) {
-    const c1 = 1.70158;
-    const c3 = c1 + 1;
-
-    return c3 * x * x * x - c1 * x * x;
-}
 
 export function loadScript(src) {
     return new Promise((resolve, reject) => {

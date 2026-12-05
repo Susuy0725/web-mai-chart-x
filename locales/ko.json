@@ -484,6 +484,7 @@
       "judgeTiming": "판정 지연 (판정 조정 B, 프레임)",
       "fatFinger": "터치 판정 영역 확대",
       "fatFingerRadius": "터치 판정 반경",
+      "fatFingerRadii": "영역별 터치 확장 반경",
       "slideIllegalRed": "유효하지 않은 슬라이드 경로를 빨간색으로 표시",
       "minimumBrightness": "최저 밝기",
       "sensorHighlight": "입력이 감지된 센서 강조",
@@ -634,6 +635,13 @@
       "touch": "Touch 효과음",
       "touchHold_riser": "Touch Hold 차징음",
       "hanabi": "불꽃 효과음"
+    },
+    "fatFingerZoneOpts": {
+      "A": "A 영역",
+      "B": "B 영역",
+      "C": "C 영역",
+      "D": "D 영역",
+      "E": "E 영역"
     }
   },
   "popup": {

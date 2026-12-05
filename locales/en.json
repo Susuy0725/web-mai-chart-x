@@ -484,6 +484,7 @@
       "judgeTiming": "Judge Offset (Adjust B, frames)",
       "fatFinger": "Expand the touch detection area",
       "fatFingerRadius": "Touch detection radius",
+      "fatFingerRadii": "Zone Touch Expansion Radius",
       "slideIllegalRed": "Highlight invalid slide paths in red",
       "minimumBrightness": "Minimum brightness",
       "sensorHighlight": "Highlight active sensors",
@@ -634,6 +635,13 @@
       "touch": "Touch SFX",
       "touchHold_riser": "Touch Hold Charge Sound",
       "hanabi": "Fireworks SFX"
+    },
+    "fatFingerZoneOpts": {
+      "A": "Zone A",
+      "B": "Zone B",
+      "C": "Zone C",
+      "D": "Zone D",
+      "E": "Zone E"
     }
   },
   "popup": {

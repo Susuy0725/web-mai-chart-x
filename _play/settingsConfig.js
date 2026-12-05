@@ -18,7 +18,7 @@ export const PLAY_SETTING_KEYS = [
     'adjustTiming',
     'judgeTiming',
     'fatFinger',
-    'fatFingerRadius',
+    'fatFingerRadii',
     'themeMode',
     'accentColor',
     'rotateStars',
@@ -66,6 +66,7 @@ export function getPlayDefaultSettings() {
     return {
         ...defaultSettings,
         ...PLAY_DEFAULT_OVERRIDES,
+        fatFingerRadii: { ...defaultSettings.fatFingerRadii },
         sfxVolumes: { ...defaultSettings.sfxVolumes },
         syntaxColors: { ...defaultSettings.syntaxColors },
         customKeybindings: { ...defaultSettings.customKeybindings },
@@ -194,16 +195,17 @@ export function createPlaySettingsConfig({
                     },
                 },
                 {
-                    id: 'fatFingerRadius',
-                    type: 'range',
-                    label: 'settings.items.fatFingerRadius',
-                    min: 1,
+                    id: 'fatFingerRadii',
+                    type: 'object',
+                    label: 'settings.items.fatFingerRadii',
+                    labelPrefix: 'settings.fatFingerZoneOpts',
+                    min: 0,
                     max: 10,
                     step: 0.2,
-                    def: playDefaults.fatFingerRadius ?? 4.2,
+                    def: { ...playDefaults.fatFingerRadii },
                     visibleWhen: (s) => Boolean(s.fatFinger),
                     apply: (val) => {
-                        if (settings) settings.fatFingerRadius = parseFloat(val);
+                        if (settings) settings.fatFingerRadii = { ...val };
                     },
                 },
                 { type: 'header', label: 'settings.sections.language' },

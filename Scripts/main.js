@@ -1711,9 +1711,8 @@ let lastTimeCapsuleText = '';
  * @param {number} time
  */
 let lastTimeCapsuleUpdateTime = 0;
-const updateTimeCapsule = (time, force = false) => {
+const updateTimeCapsule = (time, force = false, now = performance.now()) => {
     if (!timeDisplayCapsule || settings.timeDisplayCapsule === false) return;
-    const now = performance.now();
     const minInterval = (playbackEngine?.isPlaying && !isTimelineDragging) ? 100 : 33;
     if (!force && now - lastTimeCapsuleUpdateTime < minInterval) return;
     lastTimeCapsuleUpdateTime = now;
@@ -1760,13 +1759,14 @@ const syncTimelineProgress = (time, force = false) => {
 };
 
 const updateSlider = (time, force = false) => {
-    updateTimeCapsule(time, force);
+    const now = performance.now();
+    updateTimeCapsule(time, force, now);
     if (!timeline || timeline.style.display === 'none') {
         return;
     }
-    const now = performance.now();
     if (!force && !isTimelineDragging) {
-        if (now - lastSliderUpdateTime < 66) {
+        const minInterval = playbackEngine?.isPlaying ? 100 : 33;
+        if (now - lastSliderUpdateTime < minInterval) {
             return;
         }
         if (Math.abs(time - lastSliderValue) < 0.02) {

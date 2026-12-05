@@ -4,6 +4,8 @@ import { touchRefPos } from '../Scripts/core/chartGeometry.js';
 import { getSlideJudgeQueue } from './slidetables.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
+export const OFFSET_HEATMAP_BINS = 31;
+export const OFFSET_HEATMAP_HALF_MS = 155; // 31 bins * 10ms = [-155, +155]，中心 bin 15 = [-5, +5)ms
 
 export const JUDGE_WINDOWS = {
     TAP: {
@@ -77,6 +79,21 @@ function compareComboEvents(a, b) {
     return 0;
 }
 
+export function createFreshOffsetStats() {
+    return {
+        bins: new Int32Array(OFFSET_HEATMAP_BINS),
+        eventsTime: [],
+        eventsBin: [],
+        hitCount: 0,
+        fastCount: 0,
+        lateCount: 0,
+        missCount: 0,
+        sumMs: 0,
+        sumSqMs: 0,
+        revision: 0,
+    };
+}
+
 export function createFreshScoreState() {
     return {
         settledCursor: 0,
@@ -87,10 +104,63 @@ export function createFreshScoreState() {
         committedLostNormalScore: 0,
         committedLostBonusScore: 0,
         committedQty: { tap: 0, hold: 0, slide: 0, touch: 0, break: 0 },
+        committedGradeQty: {
+            tap: { cp: 0, perfect: 0, great: 0, good: 0, miss: 0 },
+            hold: { cp: 0, perfect: 0, great: 0, good: 0, miss: 0 },
+            slide: { cp: 0, perfect: 0, great: 0, good: 0, miss: 0 },
+            touch: { cp: 0, perfect: 0, great: 0, good: 0, miss: 0 },
+            break: { cp: 0, perfect: 0, great: 0, good: 0, miss: 0 },
+        },
         committedCombo: 0,
         pendingComboEvents: [],
         lastGlobalTime: -Infinity,
+        offsetStats: createFreshOffsetStats(),
     };
+}
+
+function recordJudgeOffsetSample(scoreState, note, sampleTime) {
+    const stats = scoreState?.offsetStats;
+    if (!stats || !note || note.isMine || note._seekAutoCompleted) return;
+    const diffMSec = note.judgeResult?.diffMSec;
+    if (!Number.isFinite(diffMSec)) return;
+
+    const binWidth = (OFFSET_HEATMAP_HALF_MS * 2) / OFFSET_HEATMAP_BINS;
+    const rawBin = Math.floor((diffMSec + OFFSET_HEATMAP_HALF_MS) / binWidth);
+    const binIdx = rawBin < 0 ? 0 : (rawBin >= OFFSET_HEATMAP_BINS ? OFFSET_HEATMAP_BINS - 1 : rawBin);
+
+    stats.bins[binIdx]++;
+    stats.eventsTime.push(Number.isFinite(sampleTime) ? sampleTime : (note.time || 0));
+    stats.eventsBin.push(binIdx);
+    stats.hitCount++;
+    if (diffMSec < 0) stats.fastCount++;
+    else if (diffMSec > 0) stats.lateCount++;
+    stats.sumMs += diffMSec;
+    stats.sumSqMs += diffMSec * diffMSec;
+    stats.revision++;
+}
+
+function recordJudgeMiss(scoreState, note) {
+    const stats = scoreState?.offsetStats;
+    if (!stats || !note || note.isMine || note._seekAutoCompleted) return;
+    stats.missCount++;
+    stats.revision++;
+}
+
+function resolveJudgeGradeKey(note, isHit) {
+    if (!isHit) return 'miss';
+    const grade = note?.judgeResult?.grade;
+    if (grade === 'CRITICAL_PERFECT') return 'cp';
+    if (grade === 'PERFECT') return 'perfect';
+    if (grade === 'GREAT') return 'great';
+    if (grade === 'GOOD') return 'good';
+    if (grade === 'MISS') return 'miss';
+    return 'cp';
+}
+
+function commitNoteGradeQty(scoreState, category, note, isHit) {
+    const bucket = scoreState?.committedGradeQty?.[category];
+    if (!bucket) return;
+    bucket[resolveJudgeGradeKey(note, isHit)]++;
 }
 
 export function linkChainSlides(notes) {
@@ -699,9 +769,12 @@ export function evaluateHoldTotalGrade(note, headJudge, releaseDuration, holdDur
             breakMultiplier: bMult,
             breakScoreValue: bScore,
         });
+        const hasHeadTiming = headGrade !== 'MISS' && Number.isFinite(headJudge?.diffMSec);
         return {
             grade,
             subGrade: grade === 'CRITICAL_PERFECT' || grade === 'MISS' ? '' : subGrade,
+            isFast: hasHeadTiming ? Boolean(headJudge.isFast) : false,
+            diffMSec: hasHeadTiming ? headJudge.diffMSec : null,
             isBreak,
             scoreMultiplier: sMult,
             breakMultiplier: bMult,
@@ -810,6 +883,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note._slideStartPlayed = true;
                     note._endEffectPlayed = true;
                     note._simplayAutoCompleted = false;
+                    note._seekAutoCompleted = true;
                     note._mineTouched = false;
                     note.judgeResult = makeCriticalPerfectResult(note);
                 }
@@ -823,6 +897,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                 note._judgeSettleTime = null;
                 note.judgeResult = null;
                 note._simplayAutoCompleted = false;
+                note._seekAutoCompleted = false;
                 note._mineTouched = false;
 
                 if (startTargetT >= targetGlobalTime) {
@@ -860,6 +935,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note.isHolding = false;
                     note.holdFinish = true;
                     note._headMiss = false;
+                    note._seekAutoCompleted = true;
                     note._mineTouched = false;
                     note._headJudge = makeCriticalPerfectResult(note);
                     note.judgeResult = makeCriticalPerfectResult(note);
@@ -877,6 +953,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                 note._holdPressed = false;
                 note._releaseDuration = 0;
                 note._waitReleaseSec = 0;
+                note._seekAutoCompleted = false;
                 note._mineTouched = false;
                 note.judgeResult = null;
 
@@ -909,6 +986,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note._judgeSettleTime = note.time;
                     note.judgeResult = cpRes;
                     note._missReported = false;
+                    note._seekAutoCompleted = true;
                     note._mineTouched = false;
                     note._startEffectPlayed = true;
                     note._answerSoundPlayed = true;
@@ -927,6 +1005,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                 note.judgeResult = null;
                 note._judgeSettleTime = null;
                 note._missReported = false;
+                note._seekAutoCompleted = false;
                 note._mineTouched = false;
                 if (note.touchGroup) {
                     note.touchGroup.isResolved = false;
@@ -1980,7 +2059,11 @@ export function evaluatePlayFrameScoreAndBuckets({
                 if (isHit) {
                     if (note.isBreak) activeScoreState.committedQty.break++;
                     else activeScoreState.committedQty.slide++;
+                    recordJudgeOffsetSample(activeScoreState, note, settleTime);
+                } else {
+                    recordJudgeMiss(activeScoreState, note);
                 }
+                commitNoteGradeQty(activeScoreState, note.isBreak ? 'break' : 'slide', note, isHit);
                 activeScoreState.pendingComboEvents.push({ time: settleTime, isHit: !!isHit });
             }
             return false;
@@ -2022,6 +2105,8 @@ export function evaluatePlayFrameScoreAndBuckets({
                     note._settledCommitted = true;
                     activeScoreState.committedLostNormalScore += normalMax;
                     activeScoreState.committedLostBonusScore += bonusMax;
+                    recordJudgeMiss(activeScoreState, note);
+                    commitNoteGradeQty(activeScoreState, note.isBreak ? 'break' : 'hold', note, false);
                     activeScoreState.pendingComboEvents.push({ time: note.time + holdDuration, isHit: false });
                 }
                 return false;
@@ -2044,7 +2129,11 @@ export function evaluatePlayFrameScoreAndBuckets({
                 if (isHit) {
                     if (note.isBreak) activeScoreState.committedQty.break++;
                     else activeScoreState.committedQty.hold++;
+                    recordJudgeOffsetSample(activeScoreState, note, note.triggeredTime ?? note.time);
+                } else {
+                    recordJudgeMiss(activeScoreState, note);
                 }
+                commitNoteGradeQty(activeScoreState, note.isBreak ? 'break' : 'hold', note, isHit);
                 activeScoreState.pendingComboEvents.push({ time: holdSettleTime, isHit: !!isHit });
             }
             return false;
@@ -2066,7 +2155,11 @@ export function evaluatePlayFrameScoreAndBuckets({
                 if (isHit) {
                     if (note.isBreak) activeScoreState.committedQty.break++;
                     else activeScoreState.committedQty[noteType]++;
+                    recordJudgeOffsetSample(activeScoreState, note, triggerSettleTime);
+                } else {
+                    recordJudgeMiss(activeScoreState, note);
                 }
+                commitNoteGradeQty(activeScoreState, note.isBreak ? 'break' : noteType, note, isHit);
                 activeScoreState.pendingComboEvents.push({ time: triggerSettleTime, isHit });
             }
             return false;
@@ -2095,10 +2188,14 @@ export function evaluatePlayFrameScoreAndBuckets({
                     activeScoreState.committedLostBonusScore += (bonusMax - earned.bonusScore);
                     if (note.isBreak) activeScoreState.committedQty.break++;
                     else activeScoreState.committedQty[noteType]++;
+                    recordJudgeOffsetSample(activeScoreState, note, settleAt);
+                    commitNoteGradeQty(activeScoreState, note.isBreak ? 'break' : noteType, note, true);
                     activeScoreState.pendingComboEvents.push({ time: settleAt, isHit: true });
                 } else {
                     activeScoreState.committedLostNormalScore += normalMax;
                     activeScoreState.committedLostBonusScore += bonusMax;
+                    recordJudgeMiss(activeScoreState, note);
+                    commitNoteGradeQty(activeScoreState, note.isBreak ? 'break' : noteType, note, false);
                     activeScoreState.pendingComboEvents.push({ time: settleAt, isHit: false });
                 }
             }
@@ -2359,5 +2456,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         playScore,
         playScoreMinus,
         noteQuantity: _noteQuantity,
+        gradeQuantity: activeScoreState.committedGradeQty,
+        offsetStats: activeScoreState.offsetStats,
     };
 }

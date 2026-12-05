@@ -1,0 +1,438 @@
+import {
+    innerCirleBase,
+    PathRecorder,
+    noteRefPos,
+} from '../core/chartGeometry.js';
+
+/**
+ * 建立離屏工作畫布：優先使用外部注入之 createCanvas，其次 OffscreenCanvas，最後 DOM canvas。
+ * 若環境完全不支援畫布建立（例如無圖形環境），安全回傳 null。
+ * @param {number} w
+ * @param {number} h
+ * @param {Function|null} [createCanvas=null]
+ * @returns {HTMLCanvasElement|OffscreenCanvas|null}
+ */
+export function createWorkCanvas(w, h, createCanvas = null, options = null) {
+    const width = Math.max(1, Math.round(w) || 1);
+    const height = Math.max(1, Math.round(h) || 1);
+    if (typeof createCanvas === 'function') {
+        try {
+            const c = createCanvas(width, height);
+            if (c) {
+                if (c.width !== width) c.width = width;
+                if (c.height !== height) c.height = height;
+                return c;
+            }
+        } catch (_) { }
+    }
+    const preferDomCanvas = Boolean(options?.preferDomCanvas);
+    if (preferDomCanvas && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        return canvas;
+    }
+    if (typeof OffscreenCanvas !== 'undefined') {
+        return new OffscreenCanvas(width, height);
+    }
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        return canvas;
+    }
+    return null;
+}
+
+export function imgNotExists(image) {
+    if (!image) return true;
+    if ('complete' in image) {
+        return !image.complete || image.naturalWidth === 0;
+    }
+    return (image.width || 0) <= 0 || (image.height || 0) <= 0;
+}
+
+export const exColor = {
+    tap: '#D8A2C9',
+    star: '#00DBF4',
+    double: '#DCDA6B',
+    break: '#EBBA63',
+};
+
+export function drawImgAtcenter(ctx, img, size, offsetX = 0, offsetY = 0, imgWidthMul = 1, imgHeightMul = 1) {
+    if (!ctx || !img || typeof img === 'string') return;
+    try {
+        ctx.drawImage(
+            img,
+            -size / 2 * imgWidthMul + offsetX,
+            -size / 2 * imgHeightMul + offsetY,
+            size * imgWidthMul,
+            size * imgHeightMul
+        );
+    } catch (e) {
+        console.warn('drawImgAtcenter 繪製失敗:', e);
+    }
+}
+
+export function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+}
+
+export function easeOutQuad(x) {
+    return 1 - (1 - x) * (1 - x);
+}
+
+export function easeInBack(x) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return c3 * x * x * x - c1 * x * x;
+}
+
+export function parseMaidata(raw) {
+    if (!raw) {
+        console.warn("empty rawdata!");
+        return {};
+    }
+    console.log("Parsing Maidata...");
+    const maidata = {};
+    raw.split("&").forEach(part => {
+        const [key, value] = part.split("=");
+        if (key && value) {
+            maidata[key] = value.trim();
+        }
+    });
+    return maidata;
+}
+
+export function generatePath(startPos, endPos) {
+    console.warn("path missing, using straight line as fallback");
+    const recorder = new PathRecorder();
+    const startInfo = noteRefPos[startPos - 1];
+    const endInfo = noteRefPos[endPos - 1];
+
+    recorder.moveTo(startInfo.x, startInfo.y);
+    recorder.lineTo(endInfo.x, endInfo.y);
+
+    return recorder;
+}
+
+export const wSlideRatio = [
+    111, 68, -3, 0,
+    160, 90, -3.5, -0.004,
+    204, 110, -4.6, -0.0035,
+    253, 136, -5.5, -0.004,
+    298, 154, -6.5, -0.003,
+    353, 179, -6.2, -0.003,
+    410, 205, -5.75, -0.003,
+    464, 226, -5.45, -0.003,
+    519, 251, -5.4, -0.004,
+    571, 271, -5.2, -0.003,
+    653, 313, -3.9, -0.003,
+];
+
+const touchPathConfigs = {
+    A: { points: [[0.31, 1.0], [0.31, 0.65], [0.15, 0.6]] },
+    B: { points: [[0.22, 0.53], [0.46, 0.415], [0.45, 0.35], [0, 0.275]] },
+    D: { points: [[0.167, 1], [0.155, 0.66], [0, 0.732]] },
+    E: { points: [[0, 0.7], [0.29, 0.585], [0, 0.437]] }
+};
+
+let _touchPathsCache = new WeakMap();
+
+/**
+ * 惰性建立 maimai 內圈感應區幾何路徑清單（A1~A8, B1~B8, D1~D8, E1~E8, C1, C2）。
+ * 若環境未提供 Path2D 且未傳入 Path2DCtor，安全回傳空陣列。
+ * @param {Function|null} [Path2DCtor=null]
+ * @returns {Array<{id: string, type: string, path: Path2D}>}
+ */
+export function getTouchPaths(Path2DCtor = null) {
+    const Ctor = Path2DCtor || (typeof Path2D !== 'undefined' ? Path2D : null);
+    if (!Ctor) return [];
+
+    const cached = _touchPathsCache.get(Ctor);
+    if (cached) return cached;
+
+    const paths = [];
+    for (let i = 1; i <= 8; i++) {
+        // 根據圖片，A/B 的 base 與 D/E 的 base 角度有位移
+        // 這裡我們把 A/B 設在中心，D/E 設在間隔處
+        const baseAngles = { A: i - 2.5, B: i - 2.5, D: i - 3, E: i - 3 };
+
+        ['B', 'E', 'A', 'D'].forEach(type => {
+            const path = new Ctor();
+            const config = touchPathConfigs[type];
+            const len = config.points.length;
+            const base = baseAngles[type];
+
+            for (let j = 0; j < len * 2; j++) {
+                let [angleOffset, radiusMult] = (j < len)
+                    ? config.points[j]
+                    : config.points[len - 1 - (j - len)];
+
+                if (j >= len) angleOffset = -angleOffset;
+
+                const angle = (base - angleOffset) * (Math.PI / 4);
+                const radius = innerCirleBase * radiusMult * 1.135;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+
+                if (j === 0) path.moveTo(x, y);
+                else path.lineTo(x, y);
+            }
+            path.closePath();
+
+            paths.push({ id: `${type}${i}`, type, path });
+        });
+    }
+
+    const c1 = new Ctor();
+    c1.moveTo(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135 - 3, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
+    c1.lineTo(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
+    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135);
+    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135);
+    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
+    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135 - 3, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
+    c1.closePath();
+    paths.push({ id: `C1`, type: 'C1', path: c1 });
+
+    const c2 = new Ctor();
+    c2.moveTo(-(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135 - 3), Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
+    c2.lineTo(-Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
+    c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135);
+    c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135);
+    c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
+    c2.lineTo(-(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135 - 3), Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
+    c2.closePath();
+    paths.push({ id: `C2`, type: 'C2', path: c2 });
+
+    _touchPathsCache.set(Ctor, paths);
+    return paths;
+}
+
+export const touchPaths = (typeof Path2D !== 'undefined') ? getTouchPaths(Path2D) : [];
+
+let _tintScratchCanvas = null;
+let _tintScratchCtx = null;
+
+/**
+ * 對圖像套用色調 (Flat Tint)
+ */
+function tintImage(img, r, g, b, amount = 0.5, createCanvas = null) {
+    const w = img.width || img.naturalWidth || 0;
+    const h = img.height || img.naturalHeight || 0;
+    if (w === 0 || h === 0) return null;
+
+    const canvas = createWorkCanvas(w, h, createCanvas);
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(img, 0, 0, w, h);
+
+    if (amount <= 0) return canvas;
+
+    try {
+        let tintCanvas;
+        let tctx;
+        if (createCanvas == null) {
+            if (!_tintScratchCanvas) {
+                _tintScratchCanvas = createWorkCanvas(w, h, null);
+                _tintScratchCtx = _tintScratchCanvas ? _tintScratchCanvas.getContext('2d') : null;
+            }
+            tintCanvas = _tintScratchCanvas;
+            tctx = _tintScratchCtx;
+            if (!tintCanvas || !tctx) {
+                _tintScratchCanvas = null;
+                _tintScratchCtx = null;
+                return canvas;
+            }
+            if (tintCanvas.width !== w || tintCanvas.height !== h) {
+                tintCanvas.width = w;
+                tintCanvas.height = h;
+            } else {
+                tctx.setTransform(1, 0, 0, 1, 0, 0);
+                tctx.globalCompositeOperation = 'source-over';
+                tctx.globalAlpha = 1;
+                tctx.clearRect(0, 0, w, h);
+            }
+        } else {
+            tintCanvas = createWorkCanvas(w, h, createCanvas);
+            if (!tintCanvas) return canvas;
+            tctx = tintCanvas.getContext('2d');
+            if (!tctx) return canvas;
+        }
+
+        tctx.drawImage(img, 0, 0, w, h);
+
+        tctx.save();
+        tctx.globalCompositeOperation = 'source-in';
+        tctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+        tctx.fillRect(0, 0, w, h);
+        tctx.restore();
+
+        tctx.save();
+        tctx.globalCompositeOperation = 'multiply';
+        tctx.drawImage(img, 0, 0, w, h);
+        tctx.restore();
+
+        tctx.save();
+        tctx.globalCompositeOperation = 'destination-in';
+        tctx.drawImage(img, 0, 0, w, h);
+        tctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = amount;
+        ctx.drawImage(tintCanvas, 0, 0);
+        ctx.restore();
+    } catch (e) {
+        console.warn("GPU tint failed: falling back to source-atop method.", e);
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+        ctx.globalAlpha = Math.max(0, Math.min(1, amount));
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+    }
+
+    return canvas;
+}
+
+let _tintCache = new WeakMap();
+
+/**
+ * 取得染色後的圖片 (具備快取機制)
+ */
+export function getTintedImage(img, amount = 0.5, { r = 255, g = 255, b = 255, colorCode = null, createCanvas = null } = {}) {
+    if (!img) return null;
+    if (amount <= 0) return img;
+
+    let map = _tintCache.get(img);
+    if (!map) {
+        map = new Map();
+        _tintCache.set(img, map);
+    }
+
+    if (colorCode !== null) {
+        let hex = colorCode.replace('#', '');
+        if (hex.length === 3) {
+            hex = hex.split('').map(c => c + c).join('');
+        }
+
+        if (/^[0-9A-Fa-f]{6}$/.test(hex)) {
+            r = parseInt(hex.slice(0, 2), 16);
+            g = parseInt(hex.slice(2, 4), 16);
+            b = parseInt(hex.slice(4, 6), 16);
+        } else {
+            console.warn("Invalid tint color code:", colorCode);
+        }
+    }
+
+    const clampVal = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    r = clampVal(r); g = clampVal(g); b = clampVal(b);
+
+    const normalizedAmount = Math.round(amount * 20) / 20;
+    const key = `${r}|${g}|${b}|${normalizedAmount}`;
+    if (map.has(key)) return map.get(key);
+
+    const canvas = tintImage(img, r, g, b, normalizedAmount, createCanvas);
+    if (!canvas) return img;
+    map.set(key, canvas);
+
+    return canvas;
+}
+
+export function clearTintCache(img) {
+    if (img) {
+        _tintCache.delete(img);
+    } else {
+        _tintCache = new WeakMap();
+    }
+}
+
+/**
+ * 對圖像調整亮度 (1.0 為原始亮度，< 1 變暗，> 1 變亮，完整保留透明通道)
+ */
+function brightenImage(img, brightness = 1, createCanvas = null) {
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (w === 0 || h === 0) return null;
+
+    const canvas = createWorkCanvas(w, h, createCanvas);
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(img, 0, 0, w, h);
+    if (Math.abs(brightness - 1) < 1e-4) return canvas;
+
+    if (brightness < 1) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = '#000000';
+        ctx.globalAlpha = Math.max(0, Math.min(1, 1 - brightness));
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+        return canvas;
+    }
+
+    try {
+        if (typeof ctx.filter === 'string') {
+            ctx.clearRect(0, 0, w, h);
+            ctx.save();
+            ctx.filter = `brightness(${brightness})`;
+            ctx.drawImage(img, 0, 0, w, h);
+            ctx.restore();
+            return canvas;
+        }
+    } catch (_) { }
+
+    const extraPasses = Math.min(4, brightness - 1);
+    let remain = extraPasses;
+    while (remain > 0.01) {
+        const alpha = Math.min(1, remain);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.restore();
+        remain -= alpha;
+    }
+
+    return canvas;
+}
+
+let _brightnessCache = new WeakMap();
+
+export function getBrightenedImage(img, brightness = 1, createCanvas = null) {
+    if (!img) return null;
+
+    const safeBrightness = Number.isFinite(brightness) ? Math.max(0, brightness) : 1;
+    const normalized = Math.round(safeBrightness * 20) / 20;
+
+    if (normalized === 1) return img;
+
+    let map = _brightnessCache.get(img);
+    if (!map) {
+        map = new Map();
+        _brightnessCache.set(img, map);
+    }
+
+    const key = `${normalized.toFixed(2)}`;
+    if (map.has(key)) return map.get(key);
+
+    const result = brightenImage(img, normalized, createCanvas);
+    if (!result) return img;
+
+    map.set(key, result);
+    return result;
+}
+
+export function clearBrightnessCache(img) {
+    if (img) {
+        _brightnessCache.delete(img);
+    } else {
+        _brightnessCache = new WeakMap();
+    }
+}

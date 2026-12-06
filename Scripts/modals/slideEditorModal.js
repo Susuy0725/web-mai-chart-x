@@ -509,6 +509,7 @@ function ensureSlideEditorStyles() {
             width: 250px;
             height: 250px;
             border-radius: 50%;
+            background: #000;
             box-shadow: var(--ui-shadow-floating, 0 4px 20px rgba(0, 0, 0, 0.65));
         }
 

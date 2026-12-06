@@ -64,22 +64,25 @@ class AudioManager {
         this.sfxMasterVolume = 0.5; // 音效主音量
         this.MAX_VOLUME_LIMIT = 1.0; // 聲音音效閾值
         this.activeLongSounds = new Map();
-
-        // 初始化 Web Audio 上下文與 AudioNode 節點圖
-        this.reinitContext();
-
-        this.bufferMap = new Map();
-        this.playingSources = new Map();
-
-        this.soundQueue = [];
-        this.lastQueuedTimes = new Map();
-        this.MIN_INTERVAL = 15; // ms (防重複發聲/機槍音)
-
+        this._resumePromise = null;
+        this._bgmSourceVolume = 1;
         this.bgmBuffer = null;
         this.bgmSource = null;
         this.bgmStartTime = 0;
         this.bgmOffset = 0;
         this.playbackRate = 1.0;
+        this.playingSources = new Map();
+        this.scheduledSources = new Set();
+
+        // 初始化 Web Audio 上下文與 AudioNode 節點圖
+        this.reinitContext();
+
+        this.bufferMap = new Map();
+
+        this.soundQueue = [];
+        this.lastQueuedTimes = new Map();
+        this.MIN_INTERVAL = 15; // ms (防重複發聲/機槍音)
+
         this.bgmReady = Promise.resolve();
         this._bgmLoadId = 0;
 
@@ -127,11 +130,9 @@ class AudioManager {
             'all_perfect': 1.0,
         };
 
-        this.activeLongSounds = new Map();
         this.loopPoints = {
             'touchHold_riser': { start: 10, end: 11.8 }
         };
-        this.scheduledSources = new Set();
 
         this.lastResumeAttemptTime = 0;
         this.lastReinitTime = 0;
@@ -141,23 +142,87 @@ class AudioManager {
     }
 
     /**
-     * 綁定頁面互動事件，當 AudioContext 被瀏覽器自動防禦掛起時自動 Resume
+     * 判斷 AudioContext 是否處於非 running 且非 closed 的可恢復狀態（包含 suspended 與 iOS Safari 的 interrupted）
+     */
+    _needsResume() {
+        return Boolean(this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed');
+    }
+
+    /**
+     * 嘗試恢復 AudioContext，並附帶逾時保護與防重入鎖定，避免 iOS Safari 上 resume() 懸置
+     */
+    _resumeContext(reason = 'sync') {
+        if (!this._needsResume() || this._resumePromise) return;
+
+        const targetCtx = this.ctx;
+        let timerId = null;
+        let timedOut = false;
+
+        const timeoutPromise = new Promise((resolve) => {
+            timerId = setTimeout(() => {
+                timedOut = true;
+                resolve('timeout');
+            }, 1000);
+        });
+
+        const resumeAttempt = targetCtx.resume().then(() => 'resumed').catch((err) => {
+            if (timedOut) {
+                console.warn(`[Audio] Late resume rejection after timeout (${reason}):`, err);
+                return 'late-error';
+            }
+            throw err;
+        });
+
+        let currentPromise = null;
+        currentPromise = Promise.race([resumeAttempt, timeoutPromise])
+            .then((result) => {
+                if (result === 'resumed') {
+                    console.log(`[Audio] AudioContext resumed (${reason}).`);
+                } else if (timedOut && this.ctx === targetCtx && this.ctx.state !== 'running') {
+                    console.warn(`[Audio] AudioContext resume timed out (${reason}, state: ${this.ctx.state}). Re-initializing...`);
+                    this.reinitContext();
+                }
+            })
+            .catch((err) => {
+                console.warn(`[Audio] Failed to resume AudioContext (${reason}):`, err);
+            })
+            .finally(() => {
+                if (timerId !== null) {
+                    clearTimeout(timerId);
+                    timerId = null;
+                }
+                if (this._resumePromise === currentPromise) {
+                    this._resumePromise = null;
+                }
+            });
+
+        this._resumePromise = currentPromise;
+    }
+
+    /**
+     * 綁定頁面互動與前景切換事件，當 AudioContext 被瀏覽器掛起或系統中斷時自動恢復
      */
     setupUnlockListeners() {
         if (typeof window === 'undefined') return;
         const unlock = () => {
-            if (this.ctx && this.ctx.state === 'suspended') {
-                this.ctx.resume().then(() => {
-                    console.log('[Audio] AudioContext unlocked by user gesture.');
-                }).catch(() => { });
-            }
+            if (!this._needsResume()) return;
+            this._resumeContext('gesture');
         };
-        window.addEventListener('pointerdown', unlock, { once: true, capture: true });
-        window.addEventListener('keydown', unlock, { once: true, capture: true });
+        window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+        window.addEventListener('touchend', unlock, { capture: true, passive: true });
+        window.addEventListener('keydown', unlock, { capture: true, passive: true });
+
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && this._needsResume()) {
+                    this._resumeContext('visibility');
+                }
+            });
+        }
     }
 
     /**
-     * 重新初始化 AudioContext，主要用於裝置故障、關閉重啟等防禦性復原
+     * 重新初始化 AudioContext，主要用於裝置故障、關閉重啟或恢復逾時等防禦性復原
      */
     reinitContext() {
         const now = Date.now();
@@ -170,10 +235,52 @@ class AudioManager {
         }
 
         try {
+            this._resumePromise = null;
+
+            const wasPlayingBGM = Boolean(this.bgmSource && this.bgmBuffer);
+            let resumeOffset = Math.max(0, this.bgmOffset || 0);
+            if (wasPlayingBGM && this.ctx) {
+                const elapsed = Math.max(0, (this.ctx.currentTime || 0) - (this.bgmStartTime || 0));
+                resumeOffset = Math.max(0, (elapsed * (this.playbackRate || 1.0)) + (this.bgmOffset || 0));
+            }
+
+            if (this.bgmSource) {
+                try {
+                    this.bgmSource.stop();
+                } catch (e) {
+                    console.warn('[Audio] Failed to stop previous BGM source during reinit:', e);
+                }
+                this.bgmSource = null;
+            }
+
+            if (this.scheduledSources && this.scheduledSources.size > 0) {
+                for (const src of this.scheduledSources) {
+                    try {
+                        src.stop();
+                    } catch (e) {
+                        console.warn('[Audio] Failed to stop scheduled source during reinit:', e);
+                    }
+                }
+                this.scheduledSources.clear();
+            }
+
+            if (this.playingSources && this.playingSources.size > 0) {
+                for (const src of this.playingSources.values()) {
+                    try {
+                        src.stop();
+                    } catch (e) {
+                        console.warn('[Audio] Failed to stop playing source during reinit:', e);
+                    }
+                }
+                this.playingSources.clear();
+            }
+
             if (this.ctx) {
                 try {
                     this.ctx.close();
-                } catch (e) { }
+                } catch (e) {
+                    console.warn('[Audio] Failed to close previous AudioContext:', e);
+                }
             }
 
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -224,6 +331,19 @@ class AudioManager {
             this.ctx.addEventListener('statechange', () => {
                 console.log(`[Audio] AudioContext state changed to: ${this.ctx.state}`);
             });
+
+            if (this.bgmBuffer && typeof this.ctx.createBuffer === 'function') {
+                const oldBuf = this.bgmBuffer;
+                const rebuiltBuf = this.ctx.createBuffer(oldBuf.numberOfChannels, oldBuf.length, oldBuf.sampleRate);
+                for (let ch = 0; ch < oldBuf.numberOfChannels; ch++) {
+                    rebuiltBuf.getChannelData(ch).set(oldBuf.getChannelData(ch));
+                }
+                this.bgmBuffer = rebuiltBuf;
+            }
+
+            if (wasPlayingBGM && this.bgmBuffer && resumeOffset < this.bgmBuffer.duration) {
+                this.playBGM(resumeOffset, this._bgmSourceVolume, { skipEnsure: true });
+            }
         } catch (e) {
             console.error('[Audio] Failed to initialize AudioContext:', e);
         }
@@ -238,23 +358,20 @@ class AudioManager {
             this.reinitContext();
             return;
         }
-        if (this.ctx && this.ctx.state === 'suspended') {
+        if (this._needsResume()) {
             const now = Date.now();
             if (typeof window !== 'undefined') {
                 window.__lastAudioResumeAttemptTime = window.__lastAudioResumeAttemptTime || 0;
                 if (now - window.__lastAudioResumeAttemptTime > 3000) {
                     window.__lastAudioResumeAttemptTime = now;
-                    console.log('[Audio] AudioContext is suspended. Attempting to resume...');
-                    this.ctx.resume().catch((err) => {
-                        console.warn('[Audio] Failed to resume AudioContext:', err);
-                    });
+                    console.log(`[Audio] AudioContext is ${this.ctx.state}. Attempting to resume...`);
+                    this._resumeContext('sync');
                 }
             } else {
                 if (!this.lastResumeAttemptTime || now - this.lastResumeAttemptTime > 3000) {
                     this.lastResumeAttemptTime = now;
-                    this.ctx.resume().catch((err) => {
-                        console.warn('[Audio] Failed to resume AudioContext:', err);
-                    });
+                    console.log(`[Audio] AudioContext is ${this.ctx.state}. Attempting to resume...`);
+                    this._resumeContext('sync');
                 }
             }
         }
@@ -348,11 +465,14 @@ class AudioManager {
     /**
      * 播放背景音樂
      */
-    playBGM(startTime = 0, volume = 1) {
+    playBGM(startTime = 0, volume = 1, options = {}) {
         if (!this.bgmBuffer) return;
-        this.ensureContextSync();
+        if (!options.skipEnsure) {
+            this.ensureContextSync();
+        }
         this.stopBGM();
 
+        this._bgmSourceVolume = volume;
         this.bgmSource = this.ctx.createBufferSource();
         this.bgmSource.buffer = this.bgmBuffer;
         this.bgmSource.playbackRate.value = this.playbackRate;
@@ -363,7 +483,9 @@ class AudioManager {
         this.bgmSource.connect(sourceGain);
         sourceGain.connect(this.bgmGainNode);
 
-        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (this._needsResume()) {
+            this._resumeContext('playBGM');
+        }
 
         this.bgmStartTime = this.ctx.currentTime;
         this.bgmOffset = Math.max(0, startTime);
@@ -403,7 +525,7 @@ class AudioManager {
      * 取得目前 BGM 播放的精確秒數 (同步核心)
      */
     getBGMTime() {
-        if (!this.bgmSource || this.ctx.state === 'suspended') return null;
+        if (!this.bgmSource || !this.ctx || this.ctx.state !== 'running') return null;
         const elapsedContextTime = this.ctx.currentTime - this.bgmStartTime;
         return (elapsedContextTime * this.playbackRate) + this.bgmOffset;
     }

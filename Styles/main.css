@@ -2567,7 +2567,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
         height: auto !important;
         max-height: 100% !important;
         overflow-y: auto !important;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+        box-shadow: var(--ui-shadow-floating);
     }
 }
 

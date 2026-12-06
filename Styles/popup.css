@@ -1934,8 +1934,8 @@
 
 .popup-btn-danger {
     background: var(--popup-danger-bg);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--popup-danger);
+    border: 1px solid color-mix(in srgb, var(--popup-danger) 35%, transparent);
 }
 
 .popup-btn-danger:hover:not(:disabled) {
@@ -1946,8 +1946,8 @@
 
 .popup-btn-success {
     background: var(--popup-success-bg);
-    color: #6ee7b7;
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--popup-success);
+    border: 1px solid color-mix(in srgb, var(--popup-success) 35%, transparent);
 }
 
 .popup-btn-success:hover:not(:disabled) {
@@ -1963,7 +1963,7 @@
 }
 
 .popup-btn-ghost:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--popup-surface-hover);
     color: var(--popup-text-main);
 }
 
@@ -2110,25 +2110,25 @@
 }
 
 .popup-badge-accent {
-    background: rgba(68, 153, 238, 0.18);
-    color: #38bdf8;
-    border: 1px solid rgba(68, 153, 238, 0.3);
+    background: color-mix(in srgb, var(--popup-accent) 16%, transparent);
+    color: var(--popup-accent);
+    border: 1px solid color-mix(in srgb, var(--popup-accent) 32%, transparent);
 }
 
 .popup-badge-success {
     background: var(--popup-success-bg);
-    color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--popup-success);
+    border: 1px solid color-mix(in srgb, var(--popup-success) 35%, transparent);
 }
 
 .popup-badge-danger {
     background: var(--popup-danger-bg);
-    color: #f87171;
-    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--popup-danger);
+    border: 1px solid color-mix(in srgb, var(--popup-danger) 35%, transparent);
 }
 
 .popup-badge-muted {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--popup-surface-hover);
     color: var(--popup-text-sub);
     border: 1px solid var(--popup-border);
 }
@@ -2882,7 +2882,7 @@
         margin-top: 0;
         padding: 10px 14px;
         padding-bottom: max(10px, env(safe-area-inset-bottom));
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        border-top: 1px solid var(--popup-border);
         display: flex;
         gap: 8px;
         justify-content: stretch;

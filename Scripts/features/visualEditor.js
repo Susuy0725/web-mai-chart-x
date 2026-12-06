@@ -524,18 +524,18 @@ export function rebuildPeeledNote(peeled) {
  */
 export function openBpmInputModal({ currentBpm = 120, onApply }) {
     const container = document.createElement('div');
-    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: #e2e8f0; font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
+    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: var(--popup-text-main); font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
 
     container.innerHTML = `
-        <div style="font-size: 13px; color: #94a3b8;">${t('visualEditor.setBpmPrompt')}</div>
+        <div style="font-size: 13px; color: var(--popup-text-sub);">${t('visualEditor.setBpmPrompt')}</div>
         <div style="display: flex; align-items: center; gap: 8px;">
             <input type="number" id="wmc-bpm-input" step="0.1" min="1" max="999" value="${currentBpm}" 
-                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #ffffff; outline: none; transition: border-color 0.15s ease;">
+                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: var(--popup-surface); border: 1px solid var(--popup-border-light); border-radius: 8px; color: var(--popup-text-main); outline: none; transition: border-color 0.15s ease;">
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${[-10, -5, -1, 1, 5, 10].map(delta => `
                 <button type="button" class="wmc-bpm-delta-btn" data-delta="${delta}"
-                    style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
+                    style="background: var(--popup-button-bg); border: 1px solid var(--popup-button-border); color: var(--popup-text-main); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
                     ${delta > 0 ? `+${delta}` : delta}
                 </button>
             `).join('')}
@@ -602,20 +602,20 @@ export function openBpmInputModal({ currentBpm = 120, onApply }) {
  */
 export function openDivisionInputModal({ currentDiv = 4, onApply }) {
     const container = document.createElement('div');
-    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: #e2e8f0; font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
+    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: var(--popup-text-main); font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
 
     const presets = [4, 8, 12, 16, 24, 32, 48, 64];
 
     container.innerHTML = `
-        <div style="font-size: 13px; color: #94a3b8;">${t('visualEditor.setDivisionPrompt') || '設定此拍點的時值標籤 (如 4, 8, 16 或 #0.5)：'}</div>
+        <div style="font-size: 13px; color: var(--popup-text-sub);">${t('visualEditor.setDivisionPrompt') || '設定此拍點的時值標籤 (如 4, 8, 16 或 #0.5)：'}</div>
         <div style="display: flex; align-items: center; gap: 8px;">
             <input type="text" id="wmc-div-input" value="${currentDiv}" 
-                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #ffffff; outline: none; transition: border-color 0.15s ease;">
+                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: var(--popup-surface); border: 1px solid var(--popup-border-light); border-radius: 8px; color: var(--popup-text-main); outline: none; transition: border-color 0.15s ease;">
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${presets.map(p => `
                 <button type="button" class="wmc-div-preset-btn" data-preset="${p}"
-                    style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
+                    style="background: var(--popup-button-bg); border: 1px solid var(--popup-button-border); color: var(--popup-text-main); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
                     1/${p}
                 </button>
             `).join('')}

@@ -222,18 +222,18 @@ function ensureSubdivisionStyles() {
             display: flex;
             justify-content: space-between;
             font-size: 11px;
-            color: #888;
+            color: var(--popup-text-muted);
             font-weight: 500;
         }
 
         .subdiv-preview-content {
-            background: #141416;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: var(--popup-surface);
+            border: 1px solid var(--popup-border);
             border-radius: 6px;
             padding: 8px;
             font-family: Consolas, "Courier New", monospace;
             font-size: 12px;
-            color: #a5d6a7;
+            color: var(--popup-success);
             height: 90px;
             overflow-y: auto;
             white-space: pre-wrap;
@@ -242,7 +242,7 @@ function ensureSubdivisionStyles() {
         }
 
         .subdiv-preview-content.original {
-            color: #bbb;
+            color: var(--popup-text-sub);
         }
 
         .subdiv-stats-bar {
@@ -250,7 +250,7 @@ function ensureSubdivisionStyles() {
             align-items: center;
             justify-content: space-between;
             font-size: 12px;
-            color: #9e9e9e;
+            color: var(--popup-text-sub);
             padding: 4px 6px;
         }
 
@@ -258,9 +258,9 @@ function ensureSubdivisionStyles() {
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            color: #f87171;
+            background: var(--popup-danger-bg);
+            border: 1px solid color-mix(in srgb, var(--popup-danger) 40%, transparent);
+            color: var(--popup-danger);
             padding: 2px 6px;
             border-radius: 4px;
             font-size: 11px;
@@ -270,9 +270,9 @@ function ensureSubdivisionStyles() {
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            background: rgba(16, 185, 129, 0.15);
-            border: 1px solid rgba(16, 185, 129, 0.4);
-            color: #34d399;
+            background: var(--popup-success-bg);
+            border: 1px solid color-mix(in srgb, var(--popup-success) 40%, transparent);
+            color: var(--popup-success);
             padding: 2px 6px;
             border-radius: 4px;
             font-size: 11px;
@@ -367,7 +367,7 @@ export function openSubdivisionModal({
     bannerInfo.innerHTML = `
         <span>${t('subdivision.detectedDivision') || '目前切分'}:</span>
         <span class="subdiv-tag">{${detectedDiv}}</span>
-        ${hasSelection ? `<span style="color:#888; font-size:12px;">(${selEnd - selStart} ${t('subdivision.scopeChars') || '字元'})</span>` : ''}
+        ${hasSelection ? `<span style="color: var(--popup-text-muted); font-size:12px;">(${selEnd - selStart} ${t('subdivision.scopeChars') || '字元'})</span>` : ''}
     `;
 
     const scopeSegmented = document.createElement('div');
@@ -463,7 +463,7 @@ export function openSubdivisionModal({
                 <div class="subdiv-custom-row">
                     <span>${t('subdivision.customMultiplier') || '自訂倍數'}:</span>
                     <input type="number" min="2" max="16" value="${multiplier}" class="subdiv-custom-input" id="subdiv-custom-mul">
-                    <span style="color:#888; font-size:12px;">(每個拍點擴充為 N 個逗號)</span>
+                    <span style="color: var(--popup-text-muted); font-size:12px;">(每個拍點擴充為 N 個逗號)</span>
                 </div>
             `;
         } else if (mode === 'compress') {
@@ -486,7 +486,7 @@ export function openSubdivisionModal({
                 <div class="subdiv-custom-row">
                     <span>${t('subdivision.customDivisor') || '自訂除數'}:</span>
                     <input type="number" min="2" max="16" value="${divisor}" class="subdiv-custom-input" id="subdiv-custom-div">
-                    <span style="color:#888; font-size:12px;">(每 N 個拍點合併為 1 個拍點)</span>
+                    <span style="color: var(--popup-text-muted); font-size:12px;">(每 N 個拍點合併為 1 個拍點)</span>
                 </div>
             `;
         } else if (mode === 'convert') {
@@ -496,14 +496,14 @@ export function openSubdivisionModal({
                 <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <span>來源:</span>
-                        <select id="subdiv-from-div" style="background:#18181b; color:#fff; border:1px solid #444; border-radius:4px; padding:4px 8px;">
+                        <select id="subdiv-from-div" style="background: var(--popup-surface); color: var(--popup-text-main); border: 1px solid var(--popup-border-light); border-radius: 4px; padding: 4px 8px;">
                             ${divs.map(d => `<option value="${d}" ${d === fromDivision ? 'selected' : ''}>{${d}} (${d}分音符)</option>`).join('')}
                         </select>
                     </div>
-                    <span style="color:#888;">➔</span>
+                    <span style="color: var(--popup-text-muted);">➔</span>
                     <div style="display:flex; align-items:center; gap:6px;">
                         <span>目標:</span>
-                        <select id="subdiv-to-div" style="background:#18181b; color:#fff; border:1px solid #444; border-radius:4px; padding:4px 8px;">
+                        <select id="subdiv-to-div" style="background: var(--popup-surface); color: var(--popup-text-main); border: 1px solid var(--popup-border-light); border-radius: 4px; padding: 4px 8px;">
                             ${divs.map(d => `<option value="${d}" ${d === toDivision ? 'selected' : ''}>{${d}} (${d}分音符)</option>`).join('')}
                         </select>
                     </div>

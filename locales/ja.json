@@ -66,7 +66,6 @@
     "toolsRecordVideo": "動画を録画",
     "toolsEditMusic": "BGM・オフセット編集",
     "toolsTapBpm": "BPM・オフセット計測",
-    "toolsQuickGenerate": "クイック生成",
     "toolsFetchFromMainote": "Mainoteから取得",
     "toolsI18nEditor": "i18n翻訳エディタ",
     "toolsPopup": "ポップアウトプレビュー",
@@ -1051,17 +1050,6 @@
       "speedMode": "書き出しエンコードモード",
       "speedFast": "速度優先",
       "speedQuality": "画質優先"
-    },
-    "quickGenerate": {
-      "title": "クイック生成",
-      "titleLabel": "曲名:",
-      "artistLabel": "アーティスト:",
-      "bpmLabel": "BPM:",
-      "beatLabel": "拍子:",
-      "offsetLabel": "最初の拍のオフセット:",
-      "musicLabel": "楽曲URL (任意):",
-      "generateBtn": "生成",
-      "invalidInput": "すべての入力欄に有効な数値を入力してください"
     },
     "download": {
       "title": "譜面データをダウンロード",

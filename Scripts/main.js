@@ -219,7 +219,6 @@ const playButton = getButton("play/pause", "control");
 const hideButton = getButton("hide", "control");
 const stopButton = getButton("stop", "control");
 const resetButton = getButton("reset", "control");
-const quickGenerateButton = getButton("quickGenerate", "utility");
 const hideEditorButton = getButton("hideEditor", "utility");
 const hideUtilityButton = getButton("hideUtility", "utility");
 const showUtilityButton = document.getElementById("showUtilityBtn");
@@ -4110,34 +4109,6 @@ utilityDropdowns.forEach((utilityDropdown) => {
 
 document.addEventListener('click', () => {
     closeAllDropdowns();
-});
-
-
-quickGenerateButton.addEventListener('click', () => {
-    popupWindow({
-        title: t('popup.quickGenerate.title'),
-        content: `
-${t('popup.quickGenerate.bpmLabel')} <input type="number" id="quickBpm" value="60" style="width: 80px;"><br>
-${t('popup.quickGenerate.beatLabel')} <input type="number" id="quickBeat" value="4" style="width: 80px;"><br>`,
-        buttons: [
-            {
-                text: t('popup.quickGenerate.generateBtn'),
-                onClick: (ctx) => {
-                    const bpm = ctx.elements.content.querySelector('#quickBpm').value;
-                    const beat = ctx.elements.content.querySelector('#quickBeat').value;
-                    if (isNaN(parseFloat(bpm)) || isNaN(parseFloat(beat))) {
-                        popupWindow({ title: t('popup.quickGenerate.invalidInput') });
-                        return;
-                    }
-                    const generated = `(${parseFloat(bpm)}){${parseFloat(beat)}}`;
-                    editorInput.value += generated;
-                    applyHighlight(editorInput.value);
-                    inputDebounce();
-                    ctx.close();
-                }
-            }
-        ]
-    });
 });
 
 editorInput.addEventListener('scroll', () => {

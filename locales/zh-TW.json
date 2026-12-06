@@ -66,7 +66,6 @@
     "toolsRecordVideo": "錄製影片",
     "toolsEditMusic": "編輯音樂開頭",
     "toolsTapBpm": "測量BPM/延遲",
-    "toolsQuickGenerate": "快速生成",
     "toolsFetchFromMainote": "從Mainote抓取資料",
     "toolsI18nEditor": "多語言編輯器",
     "toolsPopup": "預覽彈出",
@@ -1051,17 +1050,6 @@
       "speedMode": "匯出編碼模式",
       "speedFast": "速度優先",
       "speedQuality": "畫質優先"
-    },
-    "quickGenerate": {
-      "title": "快速生成",
-      "titleLabel": "標題:",
-      "artistLabel": "藝術家:",
-      "bpmLabel": "BPM:",
-      "beatLabel": "拍數 (Beat):",
-      "offsetLabel": "第一拍偏移:",
-      "musicLabel": "音樂 URL (選擇性):",
-      "generateBtn": "生成",
-      "invalidInput": "請確保所有輸入都是有效的數字"
     },
     "download": {
       "title": "下載譜面資料",

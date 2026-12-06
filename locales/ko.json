@@ -66,7 +66,6 @@
     "toolsRecordVideo": "영상 녹화",
     "toolsEditMusic": "음악 시작 부분 편집",
     "toolsTapBpm": "BPM/오프셋 측정",
-    "toolsQuickGenerate": "빠른 생성",
     "toolsFetchFromMainote": "Mainote에서 가져오기",
     "toolsI18nEditor": "다국어 편집기",
     "toolsPopup": "미리보기 팝업",
@@ -1051,17 +1050,6 @@
       "speedMode": "내보내기 인코딩 모드",
       "speedFast": "속도 우선",
       "speedQuality": "화질 우선"
-    },
-    "quickGenerate": {
-      "title": "빠른 생성",
-      "titleLabel": "제목:",
-      "artistLabel": "아티스트:",
-      "bpmLabel": "BPM:",
-      "beatLabel": "박자 수 (Beat):",
-      "offsetLabel": "첫 박자 오프셋:",
-      "musicLabel": "음악 URL (선택 사항):",
-      "generateBtn": "생성",
-      "invalidInput": "모든 입력값이 유효한 숫자인지 확인해 주세요"
     },
     "download": {
       "title": "채보 데이터 다운로드",

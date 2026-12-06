@@ -66,7 +66,6 @@
     "toolsRecordVideo": "Record Video",
     "toolsEditMusic": "Edit BGM & Offset",
     "toolsTapBpm": "Measure BPM / Offset",
-    "toolsQuickGenerate": "Quick Generate",
     "toolsFetchFromMainote": "Fetch from Mainote",
     "toolsI18nEditor": "i18n Translation Editor",
     "toolsPopup": "Popout Preview",
@@ -1051,17 +1050,6 @@
       "speedMode": "Export Speed Mode",
       "speedFast": "Speed Priority",
       "speedQuality": "Quality Priority"
-    },
-    "quickGenerate": {
-      "title": "Quick Generate",
-      "titleLabel": "Title:",
-      "artistLabel": "Artist:",
-      "bpmLabel": "BPM:",
-      "beatLabel": "Beat:",
-      "offsetLabel": "First Beat Offset:",
-      "musicLabel": "Music URL (Optional):",
-      "generateBtn": "Generate",
-      "invalidInput": "Please ensure all inputs are valid numbers"
     },
     "download": {
       "title": "Download Chart Data",

@@ -802,7 +802,7 @@
       "beatsPerMeasure": "박자 수",
       "offsetLabel": "오프셋 (s)",
       "detectOffsetResult": "감지 결과: {offset} 초",
-      "jumpToOffset": "오프셋 위치로 이동",
+      "setOffsetHere": "현재 위치를 오프셋으로",
       "subdivision": "세분화",
       "sfxVolume": "효과음 음량",
       "startAudition": "미리 듣기 재생",
@@ -1080,6 +1080,12 @@
       "content": "현재 편집 중인 내용이 있습니다.\n어떻게 처리할지 선택해 주세요:",
       "overwrite": "현재 프로젝트 덮어쓰기",
       "newProject": "새 프로젝트로 열기"
+    },
+    "addMusicBpmPrompt": {
+      "title": "BPM 및 음악 오프셋 설정",
+      "content": "BPM과 음악 오프셋을 설정하시겠습니까?\n\"예\"를 선택하면 \"BPM/오프셋 측정\" 창이 열립니다.",
+      "yes": "예",
+      "no": "아니요"
     },
     "help": {
       "title": "도움말",

@@ -19,15 +19,15 @@ export const JUDGE_WINDOWS = {
         GOOD: 9 * FRAME_SEC                         // <= 150.00ms (Good，分 Fast/Late)
     },
     TOUCH: {
-        FAST_WINDOW: 36 * FRAME_SEC,                // 提前擦玻璃容許窗口 (600ms)
-        CRITICAL_PERFECT: 9 * FRAME_SEC,            // -9 至 +9 幀 (150ms) 均為 Critical Perfect
-        PERMISSIVE_CRITICAL_PERFECT: 10.5 * FRAME_SEC, // 寬鬆 CP 上限 (+175ms)
-        PERFECT_LATE_2ND: 10.5 * FRAME_SEC,         // +9 至 +10.5 幀
-        PERFECT_LATE: 12 * FRAME_SEC,               // +10.5 至 +12 幀 (200ms)
-        GREAT_LATE_1ST: 13 * FRAME_SEC,        // +12 至 +13 幀
-        GREAT_LATE_2ND: 14 * FRAME_SEC,        // +13 至 +14 幀
-        GREAT_LATE: 15 * FRAME_SEC,            // +14 至 +15 幀 (250ms)
-        GOOD_LATE: 18 * FRAME_SEC              // +15 至 +18 幀 (300ms)
+        FAST_WINDOW: 9 * FRAME_SEC,                 // -9 至 0 幀 (-150ms) 起進入 Touch 判定窗口 (NoteJudge.GetNoteCheckStart(Touch) = -9f)
+        CRITICAL_PERFECT: 9 * FRAME_SEC,            // -9 至 +9 幀 (±150ms) 均為 Critical Perfect
+        PERMISSIVE_CRITICAL_PERFECT: 9 * FRAME_SEC, // Touch CP 已達 ±9 幀 (300ms)，維持 +9 幀以保留 +9~+10.5 幀 LatePerfect (Break 2550)
+        PERFECT_LATE_2ND: 10.5 * FRAME_SEC,         // +9 至 +10.5 幀 (LatePerfect, Break 2550)
+        PERFECT_LATE: 12 * FRAME_SEC,               // +10.5 至 +12 幀 (LatePerfect2nd, Break 2500, 200ms)
+        GREAT_LATE_1ST: 13 * FRAME_SEC,        // +12 至 +13 幀 (LateGreat, Break 2000)
+        GREAT_LATE_2ND: 14 * FRAME_SEC,        // +13 至 +14 幀 (LateGreat2nd, Break 1500)
+        GREAT_LATE: 15 * FRAME_SEC,            // +14 至 +15 幀 (LateGreat3rd, Break 1250, 250ms)
+        GOOD_LATE: 18 * FRAME_SEC              // +15 至 +18 幀 (LateGood, Break 1000, 300ms)
     },
     SLIDE: {
         BASE_3RD_PERFECT_SEC: 14 * FRAME_SEC,  // 基礎 ±14 幀
@@ -795,7 +795,7 @@ export function evaluateHoldTotalGrade(note, headJudge, releaseDuration, holdDur
     }
 
     const realityHT = holdDuration - totalIgnoreSec;
-    const fallbackSub = (headGrade === 'CRITICAL_PERFECT') ? 'LATE' : headSub;
+    const fallbackSub = (headGrade === 'CRITICAL_PERFECT' || headGrade === 'MISS') ? 'LATE' : headSub;
 
     if (!bodyPressed) {
         return (headGrade === 'MISS') ? makeResult('MISS', '') : makeResult('GOOD', fallbackSub);
@@ -804,7 +804,7 @@ export function evaluateHoldTotalGrade(note, headJudge, releaseDuration, holdDur
     const releasePercent = Math.min(100, Math.ceil((Math.max(0, releaseDuration) / realityHT) * 100));
 
     if (releasePercent <= 0) {
-        if (headGrade === 'MISS') return makeResult('GOOD', '');
+        if (headGrade === 'MISS') return makeResult('GOOD', 'LATE');
         return makeResult(
             headGrade,
             headSub,
@@ -816,7 +816,7 @@ export function evaluateHoldTotalGrade(note, headJudge, releaseDuration, holdDur
 
     if (releasePercent <= 33) {
         if (headGrade === 'CRITICAL_PERFECT') return makeResult('PERFECT', 'LATE', 1.0, 0.75, 2550);
-        if (headGrade === 'MISS') return makeResult('GOOD', '');
+        if (headGrade === 'MISS') return makeResult('GOOD', 'LATE');
         return makeResult(
             headGrade,
             headSub,
@@ -838,11 +838,11 @@ export function evaluateHoldTotalGrade(note, headJudge, releaseDuration, holdDur
                 headJudge?.breakScoreValue ?? 2000
             );
         }
-        return makeResult('GOOD', headGrade === 'MISS' ? '' : headSub);
+        return makeResult('GOOD', fallbackSub);
     }
 
     if (releasePercent <= 95) {
-        return makeResult('GOOD', headGrade === 'MISS' ? '' : fallbackSub);
+        return makeResult('GOOD', fallbackSub);
     }
 
     return (headGrade === 'MISS') ? makeResult('MISS', '') : makeResult('GOOD', fallbackSub);
@@ -1195,9 +1195,8 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         if (note.triggered) continue;
 
         if (isTouch) {
-            const fastLimit = note.isMine ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TOUCH.FAST_WINDOW;
             const lateLimit = note.isMine ? (isHoldNoteType ? holdDuration : 0) : JUDGE_WINDOWS.TOUCH.GOOD_LATE;
-            if (noteT > fastLimit || noteT < -lateLimit) {
+            if (noteT > JUDGE_WINDOWS.TOUCH.FAST_WINDOW || noteT < -lateLimit) {
                 continue;
             }
         } else {
@@ -1532,7 +1531,7 @@ export function updateManualPlayState({
             const elapsedHold = -noteT;
 
             if (note.isMine) {
-                const earlyHoldWin = (noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
+                const earlyHoldWin = (noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.FAST_WINDOW : JUDGE_WINDOWS.TAP.GOOD;
                 const holdDur = note.holdDuration ?? 0;
                 if (!note.holdFinish) {
                     if (elapsedHold >= holdDur) {
@@ -1560,21 +1559,7 @@ export function updateManualPlayState({
                     note._holdPressed = true;
                     note._waitReleaseSec = 0;
 
-                    if (noteT <= 0 && !note._startEffectPlayed) {
-                        if (!note.triggered) {
-                            note.triggered = true;
-                            note.triggeredTime = globalTime;
-                            note._headJudge = {
-                                grade: 'CRITICAL_PERFECT',
-                                subGrade: '',
-                                isFast: false,
-                                diffMSec: 0,
-                                isBreak: !!note.isBreak,
-                                scoreMultiplier: 1.0,
-                                breakMultiplier: 1.0,
-                                breakScoreValue: note.isBreak ? 2600 : 0
-                            };
-                        }
+                    if (note.triggered && noteT <= 0 && !note._startEffectPlayed) {
                         const headGrade = note._headJudge?.grade || 'CRITICAL_PERFECT';
                         audioManager?.queueHitSound?.(note, audioNow, headGrade);
                         note._startEffectPlayed = true;

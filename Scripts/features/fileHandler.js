@@ -291,7 +291,8 @@ export function initFileHandlers(ctx) {
         setBackgroundVideo,
         editorBackgroundVideo,
         settings,
-        applyMovieBrightness
+        applyMovieBrightness,
+        openTapBpm
     } = ctx;
     const projSet = typeof ctx.projSet === 'function' ? ctx.projSet : () => Promise.resolve();
 
@@ -341,6 +342,26 @@ export function initFileHandlers(ctx) {
                     await audioManager.setBackgroundMusic(url, file);
                     setEndtime(getEndTime());
                     projSet('resource_bgm', file);
+                    const hasAudioBuffer = !audioManager || !('bgmBuffer' in audioManager) || Boolean(audioManager.bgmBuffer);
+                    if (hasAudioBuffer && typeof openTapBpm === 'function') {
+                        popupWindow({
+                            title: t('popup.addMusicBpmPrompt.title'),
+                            content: t('popup.addMusicBpmPrompt.content'),
+                            buttons: [
+                                {
+                                    text: t('popup.addMusicBpmPrompt.yes'),
+                                    onClick: (popup) => {
+                                        popup.close();
+                                        openTapBpm();
+                                    },
+                                },
+                                {
+                                    text: t('popup.addMusicBpmPrompt.no'),
+                                    hideOnClick: true,
+                                },
+                            ],
+                        });
+                    }
                 }
             };
             input.click();

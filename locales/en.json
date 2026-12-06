@@ -802,7 +802,7 @@
       "beatsPerMeasure": "Beats / Bar",
       "offsetLabel": "Offset (s)",
       "detectOffsetResult": "Detected: {offset} s",
-      "jumpToOffset": "Jump to Offset",
+      "setOffsetHere": "Use Playhead as Offset",
       "subdivision": "Subdivision",
       "sfxVolume": "Clock Volume",
       "startAudition": "Play Audition",
@@ -1080,6 +1080,12 @@
       "content": "Existing chart edits detected.\nChoose how to proceed:",
       "overwrite": "Overwrite Current Project",
       "newProject": "Open as New Project"
+    },
+    "addMusicBpmPrompt": {
+      "title": "Set BPM & Music Offset",
+      "content": "Would you like to set BPM and music offset?\nSelecting \"Yes\" will open the Measure BPM / Offset dialog.",
+      "yes": "Yes",
+      "no": "No"
     },
     "help": {
       "title": "Help Guide",

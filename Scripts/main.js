@@ -1811,7 +1811,7 @@ editMusicButton.addEventListener('click', () => {
     });
 });
 
-tapBpmButton.addEventListener('click', () => {
+function openTapBpmModal() {
     openTapBpm({
         audioManager,
         settings,
@@ -1834,7 +1834,9 @@ tapBpmButton.addEventListener('click', () => {
         setEditorCss,
         draw,
     });
-});
+}
+
+tapBpmButton.addEventListener('click', openTapBpmModal);
 
 function setDataEmpty(skipPersist = false) {
     if (playbackEngine) {
@@ -3267,7 +3269,8 @@ initFileHandlers({
     editorBackgroundVideo,
     getSettings: () => settings,
     applyMovieBrightness,
-    projSet
+    projSet,
+    openTapBpm: openTapBpmModal
 });
 
 hideEditorButton.addEventListener('click', () => {

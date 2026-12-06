@@ -802,7 +802,7 @@
       "beatsPerMeasure": "計數拍",
       "offsetLabel": "偏移 (s)",
       "detectOffsetResult": "檢測結果：{offset} 秒",
-      "jumpToOffset": "定位到偏移位置",
+      "setOffsetHere": "設目前位置為偏移",
       "subdivision": "細分",
       "sfxVolume": "音效音量",
       "startAudition": "播放試聽",
@@ -1080,6 +1080,12 @@
       "content": "偵測到目前已有編輯內容。\n請選擇要如何處理：",
       "overwrite": "覆蓋目前專案",
       "newProject": "開啟為新專案"
+    },
+    "addMusicBpmPrompt": {
+      "title": "設定 BPM 與音樂偏移",
+      "content": "是否要設定 BPM 與音樂偏移？\n選擇「是」將開啟「測量BPM/延遲」視窗。",
+      "yes": "是",
+      "no": "否"
     },
     "help": {
       "title": "幫助說明",

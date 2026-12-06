@@ -37,11 +37,11 @@ export const defaultSettings = {
     simplayPerfect: true, // 模擬輸入採用完美判定
     simplayTouchFirst: false, // 模擬輸入內框優先 (A1~A8)
     simplayVirtualFinger: true, // 啟用虛擬手指模擬
-    simplayShowVirtualFinger: true, // 顯示虛擬手指
+    simplayShowVirtualFinger: false, // 顯示虛擬手指
     simplayVirtualFingerRadius: 3.6, // 虛擬手指擴張判定半徑
     simplayUnlockHoldLock: false, // 遊玩模擬時解除其他難度的 Hold 按鍵鎖
     randomOffset: 0, // 模擬輸入最大時間偏移（秒）
-    sensorHighlight: true, // 感應區觸發高亮
+    sensorHighlight: false, // 感應區觸發高亮
     // Misc
     displayMode: 'simai', // simai 或 visual
     middleDistance: 0.25,

@@ -3331,11 +3331,13 @@ export class SimaiPreviewRenderer {
             ctx.globalAlpha *= opacity;
         }
 
+        const isLightTheme = typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'light';
+
         if (tag.type === 'bpm') {
             const parts = (this.tb1 * this.tb2) / 4;
 
             if (parts > 1) {
-                ctx.strokeStyle = '#ffe865';
+                ctx.strokeStyle = isLightTheme ? '#ca8a04' : '#ffe865';
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 const midY1 = h / 3;
@@ -3352,7 +3354,7 @@ export class SimaiPreviewRenderer {
                 ctx.stroke();
             }
 
-            ctx.strokeStyle = 'rgb(255, 217, 0)';
+            ctx.strokeStyle = isLightTheme ? '#d97706' : 'rgb(255, 217, 0)';
             ctx.lineWidth = 2;
             ctx.beginPath();
             for (let i = minI; i <= maxI; i++) {
@@ -3374,7 +3376,7 @@ export class SimaiPreviewRenderer {
             ctx.stroke();
 
             if (minI <= 0 && maxI >= 0 && !tag.nohead) {
-                ctx.strokeStyle = '#ffffff';
+                ctx.strokeStyle = isLightTheme ? '#334155' : '#ffffff';
                 ctx.beginPath();
                 const posx = delta * zoom + hw;
                 ctx.moveTo(posx, 0);

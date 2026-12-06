@@ -926,6 +926,7 @@
     flex-direction: column;
     gap: 12px;
     font-size: 13px;
+    color: var(--popup-text-main);
 }
 
 .popup-tap-preview-wrap {
@@ -959,7 +960,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background 0.15s ease;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .popup-tap-zoom-btn:hover {
@@ -973,7 +974,7 @@
     height: 92px;
     border-radius: 6px;
     overflow: hidden;
-    background: #050508;
+    background: var(--preview-background, #050508);
     cursor: grab;
 }
 
@@ -998,7 +999,7 @@
     font-size: 14px;
     font-weight: 600;
     margin-left: 2px;
-    color: rgba(255, 255, 255, 0.82);
+    color: var(--popup-title-color, rgba(255, 255, 255, 0.82));
 }
 
 .popup-tap-segments-list {
@@ -1207,7 +1208,7 @@
 
 .popup-tap-label {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--popup-text-main, rgba(255, 255, 255, 0.85));
     padding-top: 7px;
     user-select: none;
 }
@@ -1222,6 +1223,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
 }
 
 .popup-tap-input {
@@ -1229,8 +1231,7 @@
     min-width: 0;
 }
 
-.popup-tap-detect-btn,
-.popup-tap-jump-btn {
+.popup-tap-detect-btn {
     flex-shrink: 0;
     white-space: nowrap;
 }
@@ -1258,10 +1259,13 @@
 
 .popup-tap-manual-header {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+}
+
+#tapBpmCount {
+    font-variant-numeric: tabular-nums;
 }
 
 .popup-tap-manual-actions {
@@ -1398,9 +1402,9 @@
     border: none;
     border-radius: 10px;
     background: transparent;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     cursor: pointer;
-    transition: background 0.12s ease, transform 0.08s ease;
+    transition: background 0.12s ease, transform 0.08s ease, color 0.12s ease;
 }
 
 .popup-tap-transport-btn .material-symbols-outlined {
@@ -1409,12 +1413,12 @@
 }
 
 .popup-tap-transport-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--popup-surface-hover, rgba(255, 255, 255, 0.1));
 }
 
 .popup-tap-transport-btn:active {
     transform: scale(0.94);
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--popup-surface-active, rgba(255, 255, 255, 0.05));
 }
 
 .popup-tap-transport-btn.is-playing {
@@ -1422,9 +1426,175 @@
 }
 
 .popup-tap-message {
-    color: #cccccc;
+    color: var(--popup-text-sub, #cccccc);
     font-size: 12px;
     line-height: 1.4;
+    height: calc(2 * 1.4em);
+    min-height: calc(2 * 1.4em);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 測量BPM/延遲 淺色模式適配 */
+:root[data-theme="light"] .popup-tap-preview-wrap {
+    background: var(--popup-content-bg);
+    border-color: var(--popup-border-light);
+}
+
+:root[data-theme="light"] .popup-tap-zoom-btn {
+    border-color: var(--popup-button-border);
+    background: var(--popup-button-bg);
+    color: var(--popup-text-main);
+}
+
+:root[data-theme="light"] .popup-tap-zoom-btn:hover {
+    background: var(--popup-button-hover-bg);
+    border-color: var(--popup-button-hover-border);
+}
+
+:root[data-theme="light"] .popup-tap-preview-canvas-host {
+    border: 1px solid var(--popup-border);
+}
+
+:root[data-theme="light"] .popup-tap-preview-time {
+    color: var(--popup-text-main);
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--popup-border);
+}
+
+:root[data-theme="light"] .popup-tap-segments-section,
+:root[data-theme="light"] .popup-tap-manual-card {
+    background: var(--popup-surface);
+    border-color: var(--popup-border);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item {
+    background: var(--popup-button-bg);
+    border-color: var(--popup-border);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item:hover {
+    background: var(--popup-surface-hover);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item.active {
+    background: color-mix(in srgb, var(--popup-accent) 14%, #ffffff);
+    border-color: var(--popup-accent);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item-btn {
+    color: var(--popup-text-main);
+}
+
+:root[data-theme="light"] .popup-tap-seg-idx {
+    color: var(--popup-text-muted);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item.active .popup-tap-seg-idx {
+    color: color-mix(in srgb, var(--popup-accent) 82%, #000000);
+}
+
+:root[data-theme="light"] .popup-tap-seg-bpm {
+    color: var(--popup-title-color);
+}
+
+:root[data-theme="light"] .popup-tap-seg-time {
+    color: var(--popup-text-sub);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item-del {
+    border-left-color: var(--popup-border);
+    color: var(--popup-text-muted);
+}
+
+:root[data-theme="light"] .popup-tap-seg-item-del:hover {
+    background: var(--popup-danger-bg);
+    color: var(--popup-danger);
+}
+
+:root[data-theme="light"] .popup-tap-seg-add-btn {
+    background: rgba(217, 119, 6, 0.12);
+    color: #b45309;
+    border: 1px solid rgba(217, 119, 6, 0.25);
+}
+
+:root[data-theme="light"] .popup-tap-seg-add-btn:hover {
+    background: rgba(217, 119, 6, 0.22);
+}
+
+:root[data-theme="light"] .popup-tap-span-card {
+    background: rgba(5, 150, 105, 0.08);
+    border-color: rgba(5, 150, 105, 0.28);
+}
+
+:root[data-theme="light"] .popup-tap-span-title,
+:root[data-theme="light"] .popup-tap-span-result {
+    color: #047857;
+}
+
+:root[data-theme="light"] .popup-tap-span-start {
+    color: var(--popup-text-sub);
+}
+
+:root[data-theme="light"] .popup-tap-span-sub-label {
+    color: var(--popup-text-main);
+}
+
+:root[data-theme="light"] .popup-tap-detect-result {
+    color: color-mix(in srgb, var(--popup-accent) 85%, #000000);
+}
+
+:root[data-theme="light"] .popup-tap-btn {
+    background: var(--popup-button-bg);
+    color: var(--popup-title-color);
+    border-color: var(--popup-button-border);
+}
+
+:root[data-theme="light"] .popup-tap-btn:hover {
+    background: var(--popup-button-hover-bg);
+    border-color: var(--popup-button-hover-border);
+}
+
+:root[data-theme="light"] .popup-tap-reset-btn {
+    background: var(--popup-content-bg);
+    color: var(--popup-text-main);
+    border-color: var(--popup-button-border);
+}
+
+:root[data-theme="light"] .popup-tap-reset-btn:hover {
+    background: var(--popup-button-hover-bg);
+    border-color: var(--popup-button-hover-border);
+}
+
+:root[data-theme="light"] .popup-tap-divider {
+    background: var(--popup-border);
+}
+
+:root[data-theme="light"] .popup-tap-sub-btn,
+:root[data-theme="light"] .popup-tap-sfx-toggle {
+    border-color: var(--popup-button-border);
+    background: var(--popup-button-bg);
+    color: var(--popup-text-sub);
+}
+
+:root[data-theme="light"] .popup-tap-sub-btn:hover,
+:root[data-theme="light"] .popup-tap-sfx-toggle:hover {
+    background: var(--popup-button-hover-bg);
+    color: var(--popup-text-main);
+}
+
+:root[data-theme="light"] .popup-tap-sub-btn.active,
+:root[data-theme="light"] .popup-tap-sfx-toggle.active {
+    background: color-mix(in srgb, var(--popup-accent) 16%, #ffffff);
+    border-color: var(--popup-accent);
+    color: color-mix(in srgb, var(--popup-accent) 82%, #000000);
+}
+
+:root[data-theme="light"] .popup-tap-transport-btn.is-playing {
+    color: var(--popup-accent);
 }
 
 /* 彈窗內通用表單元素 */
@@ -1726,7 +1896,7 @@
 
 .popup-btn:hover:not(:disabled) {
     background: var(--popup-surface-hover);
-    border-color: rgba(255, 255, 255, 0.25);
+    border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.25));
 }
 
 .popup-btn:active:not(:disabled) {

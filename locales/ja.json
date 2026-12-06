@@ -802,7 +802,7 @@
       "beatsPerMeasure": "拍数",
       "offsetLabel": "オフセット (s)",
       "detectOffsetResult": "検出結果：{offset} 秒",
-      "jumpToOffset": "オフセット位置へ移動",
+      "setOffsetHere": "現在位置をオフセットに設定",
       "subdivision": "細分化",
       "sfxVolume": "効果音音量",
       "startAudition": "試聴再生",
@@ -1080,6 +1080,12 @@
       "content": "編集中の譜面データがあります。\n続行方法を選択してください:",
       "overwrite": "現在のプロジェクトを上書き",
       "newProject": "新規プロジェクトとして開く"
+    },
+    "addMusicBpmPrompt": {
+      "title": "BPM・音楽オフセットの設定",
+      "content": "BPM と音楽オフセットを設定しますか？\n「はい」を選ぶと「BPM・オフセット計測」画面を開きます。",
+      "yes": "はい",
+      "no": "いいえ"
     },
     "help": {
       "title": "ヘルプガイド",

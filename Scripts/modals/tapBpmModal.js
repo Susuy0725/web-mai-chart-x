@@ -1,6 +1,7 @@
 import { popupWindow, simpleToast, clamp } from '../helper.js';
 import { t } from '../i18n.js';
 import { appContext } from '../core/appContext.js';
+import { onThemeChange } from '../core/themeManager.js';
 import { SimaiPreviewRenderer } from '../renderer.js';
 import { createSettingRangeInput } from './settingsModal.js';
 import {
@@ -158,11 +159,28 @@ export function openTapBpm(options = {}) {
         previewRenderer.resize(w, h, dpr, false);
     };
 
+    const isLightTheme = () => typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'light';
+
     const drawPreviewOverlay = () => {
         const ctx = previewCanvas.getContext('2d');
         const w = previewCanvas.width;
         const h = previewCanvas.height;
         if (!ctx || w <= 0 || h <= 0) return;
+
+        const isLight = isLightTheme();
+        const spanFill = isLight ? 'rgba(5, 150, 105, 0.16)' : 'rgba(16, 185, 129, 0.16)';
+        const spanStroke = isLight ? '#059669' : '#34d399';
+        const activeColor = isLight ? '#0284c7' : '#38bdf8';
+        const inactiveLineColor = isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.5)';
+        const activeBadgeBg = isLight ? 'rgba(2, 132, 199, 0.94)' : 'rgba(14, 116, 144, 0.92)';
+        const inactiveBadgeBg = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(20, 24, 34, 0.85)';
+        const inactiveBadgeBorder = isLight ? 'rgba(15, 23, 42, 0.24)' : 'rgba(255, 255, 255, 0.25)';
+        const inactiveBadgeText = isLight ? '#0f172a' : '#ffffff';
+        const hoverInsertStroke = isLight ? '#d97706' : '#fde047';
+        const hoverInsertBorder = isLight ? '#d97706' : '#facc15';
+        const hoverBg = isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(15, 23, 42, 0.9)';
+        const hoverAnchorText = isLight ? '#0369a1' : '#7dd3fc';
+        const hoverInsertText = isLight ? '#b45309' : '#fef08a';
 
         const hw = w * 0.5;
         const zoom = previewZoom || 200;
@@ -181,11 +199,11 @@ export function openTapBpm(options = {}) {
             const leftX = Math.max(0, Math.min(x1, x2));
             const rightX = Math.min(w, Math.max(x1, x2));
             if (rightX > leftX) {
-                ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+                ctx.fillStyle = spanFill;
                 ctx.fillRect(leftX, 0, rightX - leftX, h);
             }
             if (x2 >= -20 && x2 <= w + 20) {
-                ctx.strokeStyle = '#34d399';
+                ctx.strokeStyle = spanStroke;
                 ctx.lineWidth = 2;
                 ctx.setLineDash([4, 3]);
                 ctx.beginPath();
@@ -195,7 +213,7 @@ export function openTapBpm(options = {}) {
                 ctx.setLineDash([]);
 
                 // 底部菱形手柄
-                ctx.fillStyle = '#34d399';
+                ctx.fillStyle = spanStroke;
                 ctx.beginPath();
                 ctx.moveTo(x2, h - 10);
                 ctx.lineTo(x2 + 6, h - 4);
@@ -213,7 +231,7 @@ export function openTapBpm(options = {}) {
             if (sx < -40 || sx > w + 40) continue;
             const isActive = i === activeSegIndex;
 
-            ctx.strokeStyle = isActive ? '#38bdf8' : 'rgba(255, 255, 255, 0.5)';
+            ctx.strokeStyle = isActive ? activeColor : inactiveLineColor;
             ctx.lineWidth = isActive ? 2 : 1.5;
             ctx.beginPath();
             ctx.moveTo(sx, 0);
@@ -225,8 +243,8 @@ export function openTapBpm(options = {}) {
             const tw = ctx.measureText(badge).width + 8;
             const bx = clamp(sx + 3, 2, Math.max(2, w - tw - 2));
             const by = 4;
-            ctx.fillStyle = isActive ? 'rgba(14, 116, 144, 0.92)' : 'rgba(20, 24, 34, 0.85)';
-            ctx.strokeStyle = isActive ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+            ctx.fillStyle = isActive ? activeBadgeBg : inactiveBadgeBg;
+            ctx.strokeStyle = isActive ? activeColor : inactiveBadgeBorder;
             ctx.lineWidth = 1;
             ctx.beginPath();
             if (typeof ctx.roundRect === 'function') {
@@ -236,7 +254,7 @@ export function openTapBpm(options = {}) {
             }
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = isActive ? '#ffffff' : inactiveBadgeText;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText(badge, bx + 4, by + 7.5);
@@ -246,7 +264,7 @@ export function openTapBpm(options = {}) {
         if (hoverTarget) {
             const hx = relTimeToX(hoverTarget.relTime);
             if (hx >= 0 && hx <= w) {
-                ctx.strokeStyle = hoverTarget.kind === 'anchor' ? '#38bdf8' : '#fde047';
+                ctx.strokeStyle = hoverTarget.kind === 'anchor' ? activeColor : hoverInsertStroke;
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.moveTo(hx, 0);
@@ -261,8 +279,8 @@ export function openTapBpm(options = {}) {
                 const hwText = ctx.measureText(hintText).width + 10;
                 const tx = clamp(hx - hwText * 0.5, 2, Math.max(2, w - hwText - 2));
                 const ty = h - 19;
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-                ctx.strokeStyle = hoverTarget.kind === 'anchor' ? '#38bdf8' : '#facc15';
+                ctx.fillStyle = hoverBg;
+                ctx.strokeStyle = hoverTarget.kind === 'anchor' ? activeColor : hoverInsertBorder;
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 if (typeof ctx.roundRect === 'function') {
@@ -272,7 +290,7 @@ export function openTapBpm(options = {}) {
                 }
                 ctx.fill();
                 ctx.stroke();
-                ctx.fillStyle = hoverTarget.kind === 'anchor' ? '#7dd3fc' : '#fef08a';
+                ctx.fillStyle = hoverTarget.kind === 'anchor' ? hoverAnchorText : hoverInsertText;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(hintText, tx + hwText * 0.5, ty + 7.5);
@@ -421,6 +439,8 @@ export function openTapBpm(options = {}) {
         <span>${t('popup.tapBpm.count')}<strong id="tapBpmCount">0</strong></span>
         <span id="tapBpmMsg" class="popup-tap-message">${t('popup.tapBpm.msgNotStarted')}</span>
     `;
+    const initialMsgElem = tapStats.querySelector('#tapBpmMsg');
+    if (initialMsgElem) initialMsgElem.title = initialMsgElem.textContent;
 
     const tapActions = document.createElement('div');
     tapActions.className = 'popup-tap-manual-actions';
@@ -480,17 +500,16 @@ export function openTapBpm(options = {}) {
     detectOffsetBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn';
     detectOffsetBtn.textContent = t('popup.tapBpm.autoDetect');
 
-    const jumpOffsetBtn = document.createElement('button');
-    jumpOffsetBtn.type = 'button';
-    jumpOffsetBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-jump-btn';
-    jumpOffsetBtn.textContent = '⌖';
-    jumpOffsetBtn.title = t('popup.tapBpm.jumpToOffset');
+    const setOffsetHereBtn = document.createElement('button');
+    setOffsetHereBtn.type = 'button';
+    setOffsetHereBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn';
+    setOffsetHereBtn.textContent = t('popup.tapBpm.setOffsetHere');
 
     const offsetResultText = document.createElement('div');
     offsetResultText.className = 'popup-tap-detect-result';
     offsetResultText.style.display = 'none';
 
-    offsetLine.append(offsetField, detectOffsetBtn, jumpOffsetBtn);
+    offsetLine.append(offsetField, setOffsetHereBtn, detectOffsetBtn);
     offsetControl.append(offsetLine, offsetResultText);
     offsetRow.append(offsetLabel, offsetControl);
     formGrid.appendChild(offsetRow);
@@ -562,9 +581,16 @@ export function openTapBpm(options = {}) {
     volRow.append(volLabel, volControl);
     formGrid.appendChild(volRow);
 
-    // 2H. 試聽傳輸控制列 (圖 2：Stop + Play/Pause)
+    // 2H. 試聽傳輸控制列 (Reset to Start + Stop + Play/Pause)
     const auditionRow = document.createElement('div');
     auditionRow.className = 'popup-tap-transport-bar';
+
+    const resetToStartBtn = document.createElement('button');
+    resetToStartBtn.type = 'button';
+    resetToStartBtn.className = 'popup-tap-transport-btn';
+    resetToStartBtn.title = t('a11y.resetToStart');
+    resetToStartBtn.setAttribute('aria-label', t('a11y.resetToStart'));
+    resetToStartBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">skip_previous</span>';
 
     const stopBtn = document.createElement('button');
     stopBtn.type = 'button';
@@ -580,7 +606,7 @@ export function openTapBpm(options = {}) {
     auditionBtn.setAttribute('aria-label', t('popup.tapBpm.startAudition'));
     auditionBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">play_arrow</span>';
 
-    auditionRow.append(stopBtn, auditionBtn);
+    auditionRow.append(resetToStartBtn, stopBtn, auditionBtn);
     container.appendChild(auditionRow);
 
     container.appendChild(formGrid);
@@ -833,6 +859,12 @@ export function openTapBpm(options = {}) {
         auditionRafId = requestAnimationFrame(tick);
     }
 
+    resetToStartBtn.addEventListener('click', () => {
+        previewTime = 0;
+        lastAuditionStartTime = 0;
+        stopAudition(false);
+    });
+
     auditionBtn.addEventListener('click', () => {
         if (isAuditioning) stopAudition(false);
         else startAudition(true);
@@ -924,25 +956,35 @@ export function openTapBpm(options = {}) {
         }
     });
 
-    offsetField.addEventListener('input', () => {
-        const v = parseFloat(offsetField.value);
-        if (isFinite(v)) {
-            currentOffset = v;
-            updateSpanUI();
-            renderSegmentsBar();
-            resetAuditionSchedule();
-            drawPreview();
+    const applyOffsetValue = (val, { updateInput = true, movePreview = false } = {}) => {
+        currentOffset = val;
+        if (updateInput) {
+            offsetField.value = val.toFixed(3);
         }
-    });
-
-    jumpOffsetBtn.addEventListener('click', () => {
-        const target = Math.max(0, Math.min(getAudioDuration() || Infinity, currentOffset + getActiveSegment().time));
-        previewTime = target;
-        if (isAuditioning) {
+        if (movePreview) {
+            previewTime = Math.max(0, currentOffset);
+        }
+        updateSpanUI();
+        renderSegmentsBar();
+        resetAuditionSchedule();
+        applyOffsetToProject();
+        if (movePreview && isAuditioning) {
             startAudition();
         } else {
             drawPreview();
         }
+    };
+
+    offsetField.addEventListener('input', () => {
+        const v = parseFloat(offsetField.value);
+        if (isFinite(v)) {
+            applyOffsetValue(v, { updateInput: false });
+        }
+    });
+
+    setOffsetHereBtn.addEventListener('click', () => {
+        const nextOffset = Math.max(0, Math.round(previewTime * 1000) / 1000);
+        applyOffsetValue(nextOffset);
     });
 
     detectBpmBtn.addEventListener('click', () => {
@@ -985,24 +1027,12 @@ export function openTapBpm(options = {}) {
             simpleToast({ content: t('toast.tapBpmError'), type: 'error' });
             return;
         }
-        currentOffset = res.offset;
-        offsetField.value = res.offset.toFixed(3);
-        previewTime = Math.max(0, currentOffset);
-        updateSpanUI();
-        renderSegmentsBar();
+        applyOffsetValue(res.offset, { movePreview: true });
         offsetResultText.textContent = t('popup.tapBpm.detectOffsetResult', { offset: res.offset.toFixed(3) });
         offsetResultText.style.display = 'block';
         offsetResultText.onclick = () => {
-            currentOffset = res.offset;
-            offsetField.value = res.offset.toFixed(3);
-            previewTime = Math.max(0, currentOffset);
-            updateSpanUI();
-            renderSegmentsBar();
-            if (isAuditioning) startAudition();
-            else drawPreview();
+            applyOffsetValue(res.offset, { movePreview: true });
         };
-        if (isAuditioning) startAudition();
-        else drawPreview();
     });
 
     // Tap BPM 邏輯
@@ -1013,9 +1043,11 @@ export function openTapBpm(options = {}) {
 
         if (taps.length < 2) {
             if (msgElem) {
-                msgElem.textContent = taps.length === 0
+                const msgText = taps.length === 0
                     ? t('popup.tapBpm.msgNotStarted')
                     : t('popup.tapBpm.msgOneMore');
+                msgElem.textContent = msgText;
+                msgElem.title = msgText;
             }
             return;
         }
@@ -1031,7 +1063,9 @@ export function openTapBpm(options = {}) {
             getActiveSegment().bpm = rounded;
             bpmInput.value = bpm.toFixed(2);
             if (msgElem) {
-                msgElem.textContent = `${bpm.toFixed(2)} BPM (${t('popup.tapBpm.msgIntervals', { count: intervals.length })})`;
+                const msgText = `${bpm.toFixed(2)} BPM (${t('popup.tapBpm.msgIntervals', { count: intervals.length })})`;
+                msgElem.textContent = msgText;
+                msgElem.title = msgText;
             }
             resetAuditionSchedule();
             renderSegmentsBar();
@@ -1230,6 +1264,7 @@ export function openTapBpm(options = {}) {
 
     const onWindowResize = () => drawPreview();
     window.addEventListener('resize', onWindowResize);
+    const unsubscribeTheme = onThemeChange(() => drawPreview());
 
     // === 7. 套用 / 寫回編輯器輔助 ===
     const applyOffsetToProject = () => {
@@ -1266,6 +1301,7 @@ export function openTapBpm(options = {}) {
         maxWidth: '560px',
         onClose: () => {
             stopAudition();
+            unsubscribeTheme?.();
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', endDrag);
             window.removeEventListener('touchmove', onTouchMove, { passive: true });
@@ -1274,14 +1310,20 @@ export function openTapBpm(options = {}) {
         },
         buttons: [
             {
-                text: t('popup.tapBpm.btnApplyOffset'),
-                onClick: () => {
+                text: t('popup.tapBpm.btnGenerateSkeleton'),
+                onClick: (ctx) => {
+                    if (editorInput && editorInput.value.trim().length > 0) {
+                        if (!confirm(t('popup.tapBpm.confirmOverwriteSkeleton'))) return;
+                    }
+                    const skeleton = buildMultiBpmChartSkeleton(segments, beatsPerMeasure, subdivision);
+                    commitEditorText(skeleton, 0, skeleton.length);
                     applyOffsetToProject();
                     simpleToast({
-                        content: t('toast.offsetApplied', { offset: currentOffset.toFixed(3) }),
+                        content: t('toast.multiBpmSkeletonGenerated', { count: segments.length }),
                         type: 'success',
                         timeout: 1800
                     });
+                    ctx.close();
                 }
             },
             {
@@ -1305,27 +1347,6 @@ export function openTapBpm(options = {}) {
                     simpleToast({ content: t('toast.tapBpmSuccess', { bpm: formatBpmValue(seg.bpm) }), type: 'success', timeout: 1800 });
                     ctx.close();
                 }
-            },
-            {
-                text: t('popup.tapBpm.btnGenerateSkeleton'),
-                onClick: (ctx) => {
-                    if (editorInput && editorInput.value.trim().length > 0) {
-                        if (!confirm(t('popup.tapBpm.confirmOverwriteSkeleton'))) return;
-                    }
-                    const skeleton = buildMultiBpmChartSkeleton(segments, beatsPerMeasure, subdivision);
-                    commitEditorText(skeleton, 0, skeleton.length);
-                    applyOffsetToProject();
-                    simpleToast({
-                        content: t('toast.multiBpmSkeletonGenerated', { count: segments.length }),
-                        type: 'success',
-                        timeout: 1800
-                    });
-                    ctx.close();
-                }
-            },
-            {
-                text: t('popup.close'),
-                hideOnClick: true
             }
         ]
     });

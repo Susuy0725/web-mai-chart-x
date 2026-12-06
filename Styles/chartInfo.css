@@ -199,6 +199,7 @@
 
 .chart-info-custom-row {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
     width: 100%;
@@ -218,13 +219,6 @@
     min-width: 0;
     max-width: none;
     box-sizing: border-box;
-}
-
-.chart-info-custom-eq {
-    flex: 0 0 auto;
-    color: var(--popup-text-sub, #bbb);
-    font-size: 13px;
-    user-select: none;
 }
 
 .chart-info-custom-del-btn {
@@ -285,9 +279,5 @@
 
     .chart-info-img-wrapper {
         max-width: 200px;
-    }
-
-    .chart-info-custom-row {
-        flex-wrap: wrap;
     }
 }

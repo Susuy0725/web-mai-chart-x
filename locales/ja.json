@@ -76,7 +76,7 @@
     "toolsToggleEx": "EX 切替/追加",
     "toolsConnectMajdataView": "MajdataView に接続（実験的）",
     "manageResources": "リソース管理",
-    "chartInfo": "譜面情報",
+    "chartInfo": "プロジェクト情報",
     "settings": "設定",
     "edit": "編集",
     "editUndo": "元に戻す",
@@ -868,11 +868,11 @@
       "btnAriaLabel": "譜面のエラーと警告情報"
     },
     "chartInfo": {
-      "title": "譜面情報",
+      "title": "プロジェクト情報",
       "titleLabel": "曲名",
       "artistLabel": "アーティスト:",
       "designerLabel": "全域ノーツデザインナ",
-      "diffLabel": "難易度",
+      "diffLabel": "各難易度情報",
       "saveBtn": "保存",
       "noTitle": "タイトルなし",
       "clickToChangeImage": "クリックして画像を変更",

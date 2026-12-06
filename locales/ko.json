@@ -76,7 +76,7 @@
     "toolsToggleEx": "EX 전환/추가",
     "toolsConnectMajdataView": "MajdataView 연결 (실험적)",
     "manageResources": "리소스 관리",
-    "chartInfo": "채보 정보",
+    "chartInfo": "프로젝트 정보",
     "settings": "설정",
     "edit": "편집",
     "editUndo": "실행 취소",
@@ -868,11 +868,11 @@
       "btnAriaLabel": "채보 오류 및 경고 정보"
     },
     "chartInfo": {
-      "title": "채보 정보",
+      "title": "프로젝트 정보",
       "titleLabel": "노래 제목",
       "artistLabel": "구성하다",
       "designerLabel": "글로벌 차트 디자인",
-      "diffLabel": "난이도",
+      "diffLabel": "난이도별 정보",
       "saveBtn": "저장",
       "noTitle": "제목 없음",
       "clickToChangeImage": "클릭하여 이미지 변경",

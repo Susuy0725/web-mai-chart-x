@@ -326,11 +326,6 @@ export function openChartInfoModal(options = {}) {
                     entry.key = keyInput.value;
                 });
 
-                const eqSpan = document.createElement('span');
-                eqSpan.className = 'chart-info-custom-eq';
-                eqSpan.textContent = '=';
-                eqSpan.setAttribute('aria-hidden', 'true');
-
                 const valInput = document.createElement('input');
                 valInput.type = 'text';
                 valInput.className = 'popup-setting-input popup-setting-input-text chart-info-custom-val';
@@ -352,7 +347,7 @@ export function openChartInfoModal(options = {}) {
                     renderCustomRows(false);
                 });
 
-                row.append(keyInput, eqSpan, valInput, delBtn);
+                row.append(keyInput, valInput, delBtn);
                 customList.appendChild(row);
                 lastKeyInput = keyInput;
             });

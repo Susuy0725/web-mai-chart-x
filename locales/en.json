@@ -76,7 +76,7 @@
     "toolsToggleEx": "Toggle EX",
     "toolsConnectMajdataView": "Connect to MajdataView (Experimental)",
     "manageResources": "Resource Manager",
-    "chartInfo": "Chart Info",
+    "chartInfo": "Project Info",
     "settings": "Settings",
     "edit": "Edit",
     "editUndo": "Undo",
@@ -868,11 +868,11 @@
       "btnAriaLabel": "Chart errors and warnings"
     },
     "chartInfo": {
-      "title": "Chart Info",
+      "title": "Project Info",
       "titleLabel": "Song title",
       "artistLabel": "Artist",
       "designerLabel": "Global Note Designer",
-      "diffLabel": "Difficulty",
+      "diffLabel": "Difficulty Info",
       "saveBtn": "Save",
       "noTitle": "Untitled",
       "clickToChangeImage": "Click to change image",

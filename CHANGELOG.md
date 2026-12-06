@@ -1,8 +1,10 @@
 # Changelog
 
 本檔案將記錄Web mai Chart X 的可記錄變更
+## [2026.12.07 (1)]
 
-## [2026.12.06 (2)]
+### Changed
+- 調整文案及UI設計
 
 ### Fixed
 

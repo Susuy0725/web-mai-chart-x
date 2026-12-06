@@ -323,7 +323,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 position: relative;
                 width: 100%;
                 aspect-ratio: 1 / 1;
-                background: #141414;
+                background: var(--popup-background, #141414);
                 overflow: hidden;
                 user-select: none;
                 -webkit-user-select: none;

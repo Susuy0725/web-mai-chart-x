@@ -76,7 +76,7 @@
     "toolsToggleEx": "切換/加入 EX",
     "toolsConnectMajdataView": "連接 MajdataView (實驗性)",
     "manageResources": "資源管理",
-    "chartInfo": "譜面資訊",
+    "chartInfo": "專案資訊",
     "settings": "設定",
     "edit": "編輯",
     "editUndo": "復原",
@@ -868,11 +868,11 @@
       "btnAriaLabel": "譜面錯誤與警告資訊"
     },
     "chartInfo": {
-      "title": "譜面資訊",
+      "title": "專案資訊",
       "titleLabel": "曲名",
       "artistLabel": "作曲",
       "designerLabel": "全域譜面設計",
-      "diffLabel": "難度",
+      "diffLabel": "各難度資訊",
       "saveBtn": "儲存",
       "noTitle": "無標題",
       "clickToChangeImage": "點擊更換圖片",

@@ -76,7 +76,7 @@
     "toolsToggleEx": "切换/加入 EX",
     "toolsConnectMajdataView": "连接 MajdataView (实验性)",
     "manageResources": "资源管理",
-    "chartInfo": "谱面信息",
+    "chartInfo": "项目信息",
     "settings": "设置",
     "edit": "编辑",
     "editUndo": "撤销",
@@ -868,11 +868,11 @@
       "btnAriaLabel": "谱面错误与警告信息"
     },
     "chartInfo": {
-      "title": "谱面信息",
+      "title": "项目信息",
       "titleLabel": "曲名",
       "artistLabel": "作曲",
       "designerLabel": "全域谱面设计",
-      "diffLabel": "难度",
+      "diffLabel": "各难度信息",
       "saveBtn": "保存",
       "noTitle": "无标题",
       "clickToChangeImage": "点击更换图片",

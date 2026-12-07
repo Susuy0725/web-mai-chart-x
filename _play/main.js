@@ -1522,9 +1522,9 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
                     note.triggeredTime = note.time;
                     note.isHolding = true;
                     note._holdPressed = true;
-                    note._startEffectPlayed = true;
                     note._headJudge = makeCriticalPerfectResult(note);
                     audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    note._startEffectPlayed = true;
                 }
 
                 // 長按期間
@@ -1538,11 +1538,6 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
                         note.holdFinish = true;
                         note.judgeResult = makeCriticalPerfectResult(note);
                         spawnJudgeEffect(note, note.judgeResult);
-
-                        if (settings.playHoldEnd !== false && noteType !== 'tap') {
-                            const soundKey = note.isBreak ? 'judge_break' : (note.isEx ? 'judge_ex' : 'judge');
-                            audioManager.queueSoundSingle(soundKey, audioNow);
-                        }
 
                         if (note.isHanabi && !note._hanabiSoundPlayed) {
                             note._hanabiSoundPlayed = true;

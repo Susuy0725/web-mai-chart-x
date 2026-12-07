@@ -42,30 +42,55 @@
 .chart-info-img-wrapper {
     width: 100%;
     aspect-ratio: 1 / 1;
-    overflow: hidden;
-    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
+    box-sizing: border-box;
     border-radius: 8px;
     cursor: pointer;
     position: relative;
-    background: #050508;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    isolation: isolate;
+    background: var(--popup-surface, #111);
+    transition: box-shadow 0.2s;
+}
+
+.chart-info-img-clip {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    clip-path: inset(0 round 8px);
+}
+
+.chart-info-img-wrapper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 2;
+    transition: border-color 0.2s;
 }
 
 .chart-info-img-wrapper:hover {
-    border-color: var(--accent-color, #4499ee);
     box-shadow: 0 0 0 3px var(--popup-accent-glow, rgba(68, 153, 238, 0.28));
+}
+
+.chart-info-img-wrapper:hover::after {
+    border-color: var(--accent-color, #4499ee);
 }
 
 .chart-info-overlay {
     position: absolute;
-    bottom: 0;
-    width: 100%;
+    left: -1px;
+    right: -1px;
+    bottom: -1px;
+    box-sizing: border-box;
     background: rgba(0, 0, 0, 0.65);
     color: #ffffff;
     font-size: 11px;
     text-align: center;
-    padding: 5px 0;
+    padding: 5px 7px 6px;
     backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
     transition: background 0.2s;
 }
 

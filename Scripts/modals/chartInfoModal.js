@@ -180,12 +180,16 @@ export function openChartInfoModal(options = {}) {
         const imgWrapper = document.createElement('div');
         imgWrapper.className = 'chart-info-img-wrapper';
 
+        const imgClip = document.createElement('div');
+        imgClip.className = 'chart-info-img-clip';
+
         const overlay = document.createElement('div');
         overlay.className = 'chart-info-overlay';
         overlay.textContent = t('popup.chartInfo.clickToChangeImage');
 
-        imgWrapper.appendChild(img);
-        imgWrapper.appendChild(overlay);
+        imgClip.appendChild(img);
+        imgClip.appendChild(overlay);
+        imgWrapper.appendChild(imgClip);
         imgWrapper.addEventListener('click', () => {
             const fileInput = document.createElement('input');
             fileInput.type = 'file';

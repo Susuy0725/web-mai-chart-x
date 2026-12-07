@@ -1,0 +1,166 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const SCRIPTS_DIR = path.join(ROOT_DIR, 'Scripts');
+const LOCALES_DIR = path.join(ROOT_DIR, 'locales');
+const REQUIRED_LOCALES = ['zh-TW.json', 'zh-CN.json', 'en.json', 'ja.json', 'ko.json'];
+
+function walkJsFiles(dir) {
+    const results = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            results.push(...walkJsFiles(fullPath));
+        } else if (entry.isFile() && entry.name.endsWith('.js')) {
+            results.push(fullPath);
+        }
+    }
+    return results;
+}
+
+function checkSyntax(files) {
+    const errors = [];
+    for (const file of files) {
+        try {
+            execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
+        } catch (err) {
+            const msg = err.stderr ? err.stderr.toString('utf8').trim() : err.message;
+            errors.push(`${path.relative(ROOT_DIR, file)}: ${msg}`);
+        }
+    }
+    return errors;
+}
+
+function stripCommentsAndTemplateStrings(source) {
+    return source
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+}
+
+function checkEsmExtensions(files) {
+    const errors = [];
+    const staticImportRe = /(?:^|[;\n])\s*(?:import|export)\s+(?:[^'"\n;]*?\s+from\s+)?['"](\.[^'"]+)['"]/g;
+    const dynamicImportRe = /\bimport\s*\(\s*['"](\.[^'"]+)['"]\s*\)/g;
+    const validExtRe = /\.(?:js|mjs|cjs|json)(?:[?#].*)?$/;
+
+    for (const file of files) {
+        const raw = fs.readFileSync(file, 'utf8');
+        const cleaned = stripCommentsAndTemplateStrings(raw);
+        const rel = path.relative(ROOT_DIR, file);
+
+        for (const re of [staticImportRe, dynamicImportRe]) {
+            re.lastIndex = 0;
+            let match;
+            while ((match = re.exec(cleaned)) !== null) {
+                const specifier = match[1];
+                if (!validExtRe.test(specifier)) {
+                    errors.push(`${rel}: 相對路徑缺少副檔名 "${specifier}"`);
+                }
+            }
+        }
+    }
+    return errors;
+}
+
+function flattenKeys(obj, prefix = '') {
+    const keys = new Set();
+    for (const [k, v] of Object.entries(obj)) {
+        const nextKey = prefix ? `${prefix}.${k}` : k;
+        if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+            for (const child of flattenKeys(v, nextKey)) {
+                keys.add(child);
+            }
+        } else {
+            keys.add(nextKey);
+        }
+    }
+    return keys;
+}
+
+function checkLocales() {
+    const errors = [];
+    const maps = new Map();
+
+    for (const file of REQUIRED_LOCALES) {
+        const fullPath = path.join(LOCALES_DIR, file);
+        if (!fs.existsSync(fullPath)) {
+            errors.push(`缺少語系檔: locales/${file}`);
+            continue;
+        }
+        try {
+            const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+            maps.set(file, flattenKeys(parsed));
+        } catch (err) {
+            errors.push(`locales/${file} JSON 解析失敗: ${err.message}`);
+        }
+    }
+
+    const base = maps.get('zh-TW.json');
+    if (!base) return errors;
+
+    for (const [file, keys] of maps.entries()) {
+        if (file === 'zh-TW.json') continue;
+        const missing = [...base].filter((k) => !keys.has(k));
+        const extra = [...keys].filter((k) => !base.has(k));
+        if (missing.length > 0) {
+            errors.push(`locales/${file} 缺少 ${missing.length} 個鍵值（例如: ${missing.slice(0, 5).join(', ')}）`);
+        }
+        if (extra.length > 0) {
+            errors.push(`locales/${file} 多出 ${extra.length} 個鍵值（例如: ${extra.slice(0, 5).join(', ')}）`);
+        }
+    }
+    return errors;
+}
+
+function checkSwGuards() {
+    const errors = [];
+    const swPath = path.join(ROOT_DIR, 'sw.js');
+    const swMgrPath = path.join(SCRIPTS_DIR, 'core', 'swManager.js');
+
+    if (!fs.existsSync(swPath)) {
+        errors.push('缺少 sw.js');
+    } else {
+        const swText = fs.readFileSync(swPath, 'utf8');
+        if (!/self\.registration\.active/.test(swText)) {
+            errors.push('sw.js 缺少 self.registration.active 雙層守衛判定');
+        }
+    }
+
+    if (!fs.existsSync(swMgrPath)) {
+        errors.push('缺少 Scripts/core/swManager.js');
+    } else {
+        const swMgrText = fs.readFileSync(swMgrPath, 'utf8');
+        if (!/navigator\.serviceWorker\.controller/.test(swMgrText)) {
+            errors.push('Scripts/core/swManager.js 缺少 navigator.serviceWorker.controller 雙層守衛判定');
+        }
+        if (!/!\s*hasExistingController/.test(swMgrText)) {
+            errors.push('Scripts/core/swManager.js 缺少初次安裝靜默快取守衛');
+        }
+    }
+    return errors;
+}
+
+const scriptFiles = walkJsFiles(SCRIPTS_DIR);
+const syntaxFiles = [...scriptFiles, path.join(ROOT_DIR, 'sw.js')];
+
+const failures = [
+    ...checkSyntax(syntaxFiles),
+    ...checkEsmExtensions(scriptFiles),
+    ...checkLocales(),
+    ...checkSwGuards(),
+];
+
+if (failures.length > 0) {
+    console.error(`[check-repo] 檢查失敗，共 ${failures.length} 項問題：`);
+    for (const line of failures) {
+        console.error(`  - ${line}`);
+    }
+    process.exit(1);
+}
+
+console.log(
+    `[check-repo] 全部通過：語法 ${syntaxFiles.length} 檔、ESM 相對路徑 ${scriptFiles.length} 檔、語系 ${REQUIRED_LOCALES.length} 檔、Service Worker 雙層守衛正常。`
+);

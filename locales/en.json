@@ -359,6 +359,10 @@
     "majdataAlreadyConnected": "Already connected to MajdataView ({url})",
     "majdataDisconnected": "Disconnected from MajdataView",
     "majdataConnectError": "Failed to connect to MajdataView ({url}). Please make sure MajdataView is running.",
+    "majdataMemoryPackUnsupported": "MajdataViewX v6.2.0 transfers charts via local shared memory, so the browser cannot send notes directly. Use v6.1.1 or a version that supports MajProtocol 2.0.",
+    "majdataError": "MajdataView error: {message}",
+    "majdataPlayFailed": "Playback failed",
+    "majdataProtocolMismatch": "Protocol version mismatch",
     "videoSaved": "Background video saved",
     "videoImportSuccess": "Imported background video and audio from video",
     "mediabunnyMissing": "Mediabunny not loaded, cannot record",
@@ -1087,8 +1091,8 @@
       "basicTab": "Basic Operations",
       "basicTitle": "Editing & File Operations",
       "basicItems": [
-        "<b>Load & New</b>: Click \"File\" in the top-left menu to create a new project, load a folder, or read a ZIP archive.",
-        "<b>Download</b>: Click \"File > Download\" in the top-left menu to download your project as a compressed package.",
+        "<b>Load & New</b>: Click \"File\" in the top-left <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> menu to create a new project, load a folder, or read a ZIP archive.",
+        "<b>Download</b>: Click \"File > Download\" in the top-left <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> menu to download your project as a compressed package.",
         "<b>Panel Split & Snap Fullscreen</b>: Drag the center splitter to resize layout ratio; drag left to snap and expand editor to 100% full width.",
         "<b>Note Flag Toggle</b>: Use menu options \"Toggle Break (bk)\" or \"Toggle EX (ex)\" to batch toggle flags for selection or full text.",
         "<b>Bottom Bar</b>: Use <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> to hide, and <span class=\"material-symbols-outlined\" translate=\"no\">text_select_move_forward_character</span> to focus the editor.",
@@ -1103,8 +1107,8 @@
         "<b>Undo / Redo</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Z</span> / <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Y</span>.",
         "<b>Speed Up Playback</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">P</span>.",
         "<b>Slow Down Playback</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">O</span>.",
-        "<b>Scale Rate</b>: <span class=\"code-highlight\">Ctrl</span> + Mouse Wheel to zoom timeline flow velocity.",
-        "<b>Quick Panel</b>: After enabling in settings, hold <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span>, move cursor to target action, and release."
+        "<b>Zoom</b>: <span class=\"code-highlight\">Ctrl</span> + Mouse Wheel to zoom timeline flow velocity.",
+        "<b>Quick Panel</b>: After enabling in settings, hold <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span>, move cursor to target action, and release <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span>."
       ],
       "customizeShortcutsBtn": "Customization",
       "shortcutScopeVisual": "Visual mode only"

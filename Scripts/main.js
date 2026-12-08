@@ -1986,7 +1986,7 @@ const splitSimaiPreservingAll = (text) => {
 function applyDecodeResult(result, simaiDataValue) {
     if (!result || result._isStale) return;
     if (result.failed) {
-        simpleToast({ content: '解析譜面失敗，請檢查格式是否正確', type: 'error', timeout: 2000 });
+        simpleToast({ content: t('toast.parseError') || '解析譜面失敗，請檢查格式是否正確', type: 'error', timeout: 2000 });
         return;
     }
 

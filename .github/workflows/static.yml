@@ -29,6 +29,9 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Run Repository Checks
+        run: node .github/scripts/check-repo.mjs
+
       - name: Update Service Worker Cache Name
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
@@ -56,6 +59,9 @@ jobs:
 
       - name: Generate Service Worker Asset Hashes
         run: node .github/scripts/inject-sw-hashes.mjs
+
+      - name: Remove Dev Scripts Before Upload
+        run: rm -rf dev-scripts
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

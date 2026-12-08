@@ -271,8 +271,8 @@ export function detectBpmFromAudioBuffer(audioBuffer, options = {}) {
         }
     }
 
-    // 若極接近整數（例如 174.002 與 174.000 分數幾乎一致），不強行修改但保留 3 位小數精度
-    const roundedBpm = Math.round(finalBpm * 1000) / 1000;
+    // 若極接近整數（例如 174.002 與 174.000 分數幾乎一致），不強行修改並四捨五入至小數點後兩位
+    const roundedBpm = Math.round(finalBpm * 100) / 100;
 
     let meanOnset = 0;
     for (let i = 0; i < evalFrames; i++) meanOnset += onset[i];

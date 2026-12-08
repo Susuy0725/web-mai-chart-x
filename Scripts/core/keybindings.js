@@ -372,12 +372,6 @@ export const KEYBINDING_DEFINITIONS = [
         labelKey: 'keybindings.actions.editSubdivision',
         defaultShortcut: '',
     },
-    {
-        id: 'edit.smoothBpm',
-        category: 'editing',
-        labelKey: 'keybindings.actions.editSmoothBpm',
-        defaultShortcut: '',
-    },
 
     // --- 視覺化編輯模式 ---
     {

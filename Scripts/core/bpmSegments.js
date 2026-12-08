@@ -5,7 +5,7 @@
 
 export function formatBpmValue(bpm) {
     if (!isFinite(bpm) || bpm <= 0) return '';
-    return Number.isInteger(bpm) ? String(bpm) : parseFloat(bpm.toFixed(3)).toString();
+    return Number.isInteger(bpm) ? String(bpm) : parseFloat(bpm.toFixed(2)).toString();
 }
 
 /**
@@ -21,7 +21,7 @@ export function normalizeBpmSegments(rawSegments, fallbackBpm = 120) {
 
     const valid = rawSegments
         .filter(s => s && isFinite(s.time) && s.time >= 0 && isFinite(s.bpm) && s.bpm > 0)
-        .map(s => ({ time: Math.round(s.time * 10000) / 10000, bpm: Math.round(s.bpm * 1000) / 1000 }))
+        .map(s => ({ time: Math.round(s.time * 10000) / 10000, bpm: Math.round(s.bpm * 100) / 100 }))
         .sort((a, b) => a.time - b.time);
 
     if (valid.length === 0) {
@@ -186,7 +186,7 @@ export function computeBpmFromSpan(startAudioTime, endAudioTime, spanCount, span
     const totalBeats = spanUnit === 'beat' ? count : count * tb1;
     const bpm = (60 * totalBeats) / dt;
     if (!isFinite(bpm) || bpm <= 0) return null;
-    return Math.round(bpm * 1000) / 1000;
+    return Math.round(bpm * 100) / 100;
 }
 
 /**

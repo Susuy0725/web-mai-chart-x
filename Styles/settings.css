@@ -547,7 +547,7 @@
     transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.popup-setting-input:hover {
+.popup-setting-input:hover:not(:disabled) {
     border-color: var(--popup-border-light, rgba(255, 255, 255, 0.32));
     background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
 }
@@ -555,6 +555,13 @@
 .popup-setting-input:focus {
     border-color: var(--accent-color, #4499ee);
     box-shadow: 0 0 0 2px var(--popup-accent-glow, rgba(68, 153, 238, 0.28));
+}
+
+.popup-setting-input:disabled {
+    opacity: 0.45;
+    color: var(--popup-text-muted, #8e8e93);
+    background: var(--popup-content-bg, rgba(255, 255, 255, 0.03));
+    cursor: not-allowed;
 }
 
 .popup-setting-input[type="number"],

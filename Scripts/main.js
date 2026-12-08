@@ -74,8 +74,6 @@ import { toggleNoteFlag, handleToggleBkEx, applySelectedRotation, applyVerticalF
 import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
 import { openSubdivisionModal } from './modals/subdivisionModal.js';
-import { generateSmoothBpmByDuration, initSmoothBpmLauncher } from './features/smoothBpm.js';
-import { openSmoothBpmModal } from './modals/smoothBpmModal.js';
 import { handleFormatDocument, formatDocument, formatSimai } from './features/formatter.js';
 export { toggleNoteFlag };
 
@@ -303,7 +301,6 @@ const getCursorNoteIndex = getButton("getCursorNoteIndex", "utility");
 const visualEditor = document.getElementById('visualEditor');
 const downloadButton = getButton("download", "utility");
 const warnEl = document.querySelector("#utilityContainer .warnbtn");
-const editMusicButton = getButton("editMusic", "utility");
 const rCwiseButton = getButton("rotateClockwise", "utility");
 const rCCwiseButton = getButton("rotateCounterClockwise", "utility");
 const r180Button = getButton("rotate180", "utility");
@@ -351,8 +348,6 @@ const toggleExButton = getButton("toggleEx", "utility");
 const connectMajdataViewButton = getButton("connectMajdataView", "utility");
 const recordVideoButton = getButton("recordVideo", "utility");
 const fetchFromMainoteButton = getButton("fetchFromMainote", "utility");
-const smoothBpmMenuButton = getButton("smoothBpm", "utility");
-const smoothBpmBtn = document.getElementById("mpSmoothBpmBtn");
 const previewContainer = document.getElementById('miniPreviewContainer');
 const previewCanvas = document.getElementById('miniPreview');
 const previewZoomInButton = document.getElementById('mpzoomIn');
@@ -1795,22 +1790,7 @@ if (manageResourcesButton) {
     });
 }
 
-editMusicButton.addEventListener('click', () => {
-    openBgmEditor({
-        audioManager,
-        getMusicDelay: () => musicDelay,
-        setMusicDelay: (val) => { musicDelay = val; },
-        getClockBpm: () => clockBpm,
-        offsetInput,
-        editorInput,
-        applyHighlight,
-        inputDebounce,
-        offsetInputDebounce,
-        projSet,
-    });
-});
-
-function openTapBpmModal() {
+function openTapBpmModal(extraOptions = {}) {
     openTapBpm({
         audioManager,
         settings,
@@ -1832,10 +1812,16 @@ function openTapBpmModal() {
         inputDebounce,
         setEditorCss,
         draw,
+        projSet,
+        onAudioChanged: () => {
+            setEndtime(endTime);
+            draw();
+        },
+        ...extraOptions
     });
 }
 
-tapBpmButton.addEventListener('click', openTapBpmModal);
+tapBpmButton.addEventListener('click', () => openTapBpmModal());
 
 function setDataEmpty(skipPersist = false) {
     if (playbackEngine) {
@@ -4147,21 +4133,6 @@ const updateVisualTime = (newTime) => {
     }
 };
 
-const smoothBpmLauncher = initSmoothBpmLauncher({
-    smoothBpmBtn,
-    getRealTime: () => playbackEngine.realTime,
-    getDecodedTags: () => decodedTags,
-    getClockBpm: () => clockBpm,
-    getDataIndexToTime: () => dataIndexToTime,
-    getAudioBuffer: () => audioManager.bgmBuffer,
-    getMusicDelay: () => musicDelay,
-    editorInput,
-    findCommaCharIndex,
-    updateEditorAndSave,
-    simpleToast,
-    t
-});
-
 const { visualScroller, startMomentum, stopSmoothWheel, bindScrollerEvents, cancelTrackScroll } = initVisualScroller({
     visualEditor,
     previewCanvas,
@@ -4996,11 +4967,6 @@ if (subdivisionButton) {
         });
     });
 }
-if (smoothBpmMenuButton) {
-    smoothBpmMenuButton.addEventListener('click', () => {
-        smoothBpmLauncher?.openModal();
-    });
-}
 if (formatDocumentButton) {
     formatDocumentButton.addEventListener('click', () => {
         handleFormatDocument(editorInput, { simpleToast, t });
@@ -5177,7 +5143,6 @@ const KEYBINDING_HANDLERS = {
     'edit.flipVertical': () => flipVertical(),
     'edit.flipHorizontal': () => flipHorizontal(),
     'edit.subdivision': () => openSubdivisionModal({ editorInput, applyHighlight, recordEditorHistory, inputDebounce }),
-    'edit.smoothBpm': () => smoothBpmLauncher?.openModal(),
     'visual.toolPlace': () => switchVisualTool('edit'),
     'visual.toolSelect': () => switchVisualTool('select', false),
     'visual.toolBoxSelect': () => switchVisualTool('boxSelect'),
@@ -5802,9 +5767,6 @@ window.findCommaCharIndex = findCommaCharIndex;
 window.indexFromCursor = indexFromCursor;
 window.getNoteRangeAtIndex = getNoteRangeAtIndex;
 window.getCharOffsetAtIndex = getCharOffsetAtIndex;
-window.generateSmoothBpmByDuration = generateSmoothBpmByDuration;
-window.openSmoothBpmModal = openSmoothBpmModal;
-window.smoothBpmLauncher = smoothBpmLauncher;
 
 let currentSkin = settings?.skin || 'Default';
 let isSwitchingSkin = false;
@@ -5862,8 +5824,6 @@ appContext.register('getVisualEditorRenderer', () => visualEditorRenderer);
 appContext.register('getPreviewRender', () => previewRender);
 appContext.register('draw', draw);
 appContext.register('resize', resize);
-appContext.register('generateSmoothBpmByDuration', generateSmoothBpmByDuration);
-appContext.register('smoothBpmLauncher', smoothBpmLauncher);
 appContext.register('saveSettingsDebounce', saveSettingsDebounce);
 appContext.register('setEditorCss', setEditorCss);
 appContext.register('applyMovieBrightness', applyMovieBrightness);

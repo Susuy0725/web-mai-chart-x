@@ -255,6 +255,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px combo'),
         document.fonts.load('10px mono'),
         document.fonts.load('10px title'),
+        document.fonts.load('10px ending'),
     ]).then(() => {
         if (renderer) {
             renderer._sensorCacheParams = { w: 0, h: 0, scale: 0 };

@@ -191,6 +191,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px combo'),
         document.fonts.load('10px mono'),
         document.fonts.load('10px title'),
+        document.fonts.load('10px ending'),
     ]).then(() => {
         simPlayCheckController.invalidateCaches();
         if (renderer) {

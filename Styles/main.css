@@ -119,6 +119,12 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: 'ending';
+    src: url('../Fonts/Audiowide-Regular.ttf') format('truetype');
+    font-display: swap;
+}
+
 *,
 *::before,
 *::after {

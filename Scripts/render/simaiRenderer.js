@@ -3162,6 +3162,118 @@ export class SimaiRenderer {
         ctx.restore();
     }
 
+    /**
+     * 繪製 ALL PERFECT 動畫（文字 placeholder 版本，供外部／影片共用）。
+     * 預設時間軸（秒）：
+     * - 0.0 ~ 2.5s：主文字「ALL PERFECT」進場動畫，之後維持靜止
+     * - 1.5 ~ 3.0s：「PLUS」動畫於起播 1.5s 後開始、歷時 1.5s，之後維持靜止
+     * - 5.5 ~ 6.5s：整體於 5.5s 後進行 1.0s 淡出
+     * @param {Object} [options]
+     * @param {number} [options.t=0] 動畫經過時間（秒）
+     * @param {number} [options.duration=6.5] 動畫總長度（秒）
+     * @param {boolean} [options.isPlus=true] 是否顯示 AP+ 標記
+     * @param {boolean} [options.plus] isPlus 的別名
+     * @param {string} [options.text='ALL PERFECT'] 主文字內容
+     * @param {string} [options.plusText='PLUS'] Plus 標記文字
+     * @param {boolean} [options.clipToCircle=true] 是否裁切在圓盤範圍內
+     */
+    drawAllPerfect({
+        t = 0, duration = 6.5, isPlus = true, plus,
+        text = 'ALL', text1 = 'PERFECT', clipToCircle = true
+    } = {}) {
+        const ctx = this.ctx;
+        const totalDuration = Number.isFinite(duration) && duration > 0 ? duration : 6.5;
+        if (!ctx || !Number.isFinite(t) || t < 0 || t >= totalDuration) return;
+
+        const fadeProgress = clamp((t - Math.max(0, totalDuration - 1)) / 1, 0, 1);
+        const globalAlpha = 1 - fadeProgress;
+        if (globalAlpha <= 0.001) return;
+
+        const quartOut = (a, b, p) => a + (b - a) * (1 - (1 - p) ** 4);
+        const smooth = (a, b, p) => a + (b - a) * (p * p * (3 - 2 * p));
+        const getAnimValue = (p) => p <= 0 ? 0
+            : p <= 0.2 ? quartOut(0, 1, p / 0.2)
+                : p <= 1.2 ? smooth(1, 0.75, (p - 0.2) / 1)
+                    : p <= 1.35 ? smooth(0.85, -0.5, (p - 1.2) / 0.15)
+                        : p <= 1.5 ? quartOut(-0.5, 0, (p - 1.35) / 0.15) : 0;
+
+        ctx.save();
+        this.updateCanvasMetrics();
+        this.resetBaseTransform();
+        Object.assign(ctx, {
+            globalAlpha, globalCompositeOperation: 'source-over', letterSpacing: '0px',
+            shadowColor: 'transparent', shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0,
+            textAlign: 'center', textBaseline: 'middle'
+        });
+
+        if (clipToCircle) {
+            ctx.beginPath();
+            ctx.arc(0, 0, scaleBase / 2, 0, TWO_PI);
+            ctx.clip();
+        }
+
+        const drawStyledText = (label, fontSize, y) => {
+            ctx.lineJoin = 'round';
+            ctx.font = `${fontSize}px "ending", sans-serif`;
+
+            [
+                [0.16, '#E63', y + fontSize * 0.07],
+                [0.16, '#DA8', y],
+                [0.08, '#E63', y]
+            ].forEach(([w, strokeStyle, sy]) => {
+                ctx.lineWidth = fontSize * w;
+                ctx.strokeStyle = strokeStyle;
+                ctx.strokeText(label, 0, sy);
+            });
+
+            let x = -ctx.measureText(label).width / 2;
+            const y0 = y - fontSize * 0.55, y1 = y + fontSize * 0.55, h = y1 - y0;
+
+            ctx.save();
+            ctx.textAlign = 'left';
+            for (const char of label) {
+                const cw = ctx.measureText(char).width;
+                const cx = x + cw / 2;
+                const grad = ctx.createLinearGradient(cx - h / 2, y0, cx + h / 2, y1);
+                [[0, '#FFF'], [0.25, '#FFF'], [0.251, '#FA5'], [0.45, '#FA5'],
+                [0.451, '#FD0'], [0.65, '#FD0'], [0.651, '#FFF'], [1, '#FFF']]
+                    .forEach(([s, c]) => grad.addColorStop(s, c));
+
+                ctx.fillStyle = grad;
+                ctx.fillText(char, x, y);
+                x += cw;
+            }
+            ctx.restore();
+        };
+
+        const tpr = clamp(t, 0, 2.5);
+        const scale = 1.25 + getAnimValue(tpr) * 0.7;
+        const textY = tpr <= 0 ? 1 : tpr <= 1.2 ? smooth(1, 0, (tpr - 0.2) / 1) : 0;
+
+        ctx.save();
+        ctx.globalAlpha = globalAlpha * clamp(tpr / 0.5, 0, 1);
+        ctx.scale(scale, scale);
+        ctx.letterSpacing = `${(tpr <= 0.3 ? quartOut(-6, 1, tpr / 0.3) : 1).toFixed(2)}px`;
+        drawStyledText(text, 8.2, -4.1);
+        drawStyledText(text1, 8.2, 4.1 + textY);
+        ctx.restore();
+
+        const plusProgress = clamp((t - 1.5) / 1.5, 0, 1);
+        if ((plus ?? isPlus) && plusProgress > 0) {
+            const pe = easeOutQuad(plusProgress);
+            const ps = 1.45 - 0.45 * pe;
+            ctx.save();
+            ctx.globalAlpha = globalAlpha * clamp(plusProgress / 0.25, 0, 1);
+            ctx.translate(30, 6.8 + (1 - pe) * 2.5);
+            ctx.scale(ps, ps);
+            ctx.letterSpacing = `${(0.35 + (1 - pe) * 0.6).toFixed(2)}px`;
+            drawStyledText('+', 5.4, 0);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
     drawUI(dt, globalTime) {
         const { ctx } = this;
         const { width: w, height: h } = this.getCanvasWH();

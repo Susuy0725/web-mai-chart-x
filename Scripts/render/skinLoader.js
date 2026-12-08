@@ -247,6 +247,7 @@ export async function loadRendererFonts(fontBaseUrl = DEFAULT_FONT_BASE_URL) {
         ['combo', `${base}Inter.ttf`],
         ['mono', `${base}ShareTechMono-Regular.ttf`],
         ['title', `${base}FOT-NewRodin Pro B.otf`],
+        ['ending', `${base}Audiowide-Regular.ttf`],
     ];
     const loaded = [];
     for (const [family, url] of specs) {

@@ -1596,11 +1596,6 @@ export function updateManualPlayState({
                         const finalGrade = note.judgeResult.grade;
                         emitJudgeFx(note, note.judgeResult);
 
-                        if (settings.playHoldEnd !== false && noteType !== 'tap' && finalGrade !== 'MISS') {
-                            const soundKey = note.isBreak ? 'judge_break' : (note.isEx ? 'judge_ex' : 'judge');
-                            audioManager?.queueSoundSingle?.(soundKey, audioNow);
-                        }
-
                         if (note.isHanabi && finalGrade !== 'MISS' && !note._hanabiSoundPlayed) {
                             note._hanabiSoundPlayed = true;
                             audioManager?.queueSoundSingle?.('hanabi', audioNow);
@@ -2341,7 +2336,7 @@ export function evaluatePlayFrameScoreAndBuckets({
                 const holdEndTargetT = note.time + (note.holdDuration ?? 0);
                 const holdEndDiffT = holdEndTargetT - audioNow;
                 if (holdEndDiffT <= lookAhead && !note._holdEndAnswerPlayed) {
-                    if (holdEndDiffT >= -0.1) {
+                    if (settings.playHoldEnd !== false && holdEndDiffT >= -0.1) {
                         audioManager.queueSoundSingle('answer', holdEndTargetT);
                     }
                     note._holdEndAnswerPlayed = true;

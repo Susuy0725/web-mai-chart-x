@@ -1,0 +1,15 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../../../Downloads/Trace"
+		}
+	],
+	"settings": {
+		"chat.tools.terminal.autoApprove": {
+			"type": true
+		}
+	}
+}

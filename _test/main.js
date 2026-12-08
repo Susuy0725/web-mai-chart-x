@@ -101,6 +101,12 @@ const debugState = {
     pinJudgeEffect: false,
     introPreviewEnabled: false,
     introTime: 1.2,
+    apPreviewEnabled: false,
+    apPlaying: false,
+    apTime: 0,
+    apDuration: 6.5,
+    apIsPlus: true,
+    apLoop: true,
     chartInfo: {
         title: 'Renderer Debug Chart',
         artist: 'Web mai Chart X',
@@ -363,6 +369,14 @@ function renderNow() {
         hitFx: r.hitEffects?.length || 0,
         hanabiFx: r.hanabiEffect ? r.hanabiEffect.filter(h => !h.cleared).length : 0,
     };
+
+    if (debugState.apPreviewEnabled) {
+        r.drawAllPerfect({
+            t: debugState.apTime,
+            duration: debugState.apDuration,
+            isPlus: debugState.apIsPlus,
+        });
+    }
 }
 
 // ============================================================
@@ -396,6 +410,18 @@ function createDebugPanel() {
     const statBuckets = panel.querySelector('#dbgStatBuckets');
     const statFx = panel.querySelector('#dbgStatFx');
     const bodyEl = panel.querySelector('#dbgBody');
+
+    const syncApControls = () => {
+        const rangeEl = panel.querySelector('#dbgApTimeRange');
+        const valEl = panel.querySelector('#dbgApTimeVal');
+        const playApBtn = panel.querySelector('#dbgApPlayBtn');
+        if (rangeEl) rangeEl.value = String(clamp(debugState.apTime, 0, debugState.apDuration));
+        if (valEl) valEl.textContent = `${debugState.apTime.toFixed(2)}s / ${debugState.apDuration.toFixed(2)}s`;
+        if (playApBtn) {
+            playApBtn.textContent = debugState.apPlaying ? '暫停 AP' : '播放 AP';
+            playApBtn.classList.toggle('is-primary', !debugState.apPlaying);
+        }
+    };
 
     const syncTimeControls = () => {
         const minT = -1;
@@ -594,6 +620,13 @@ function createDebugPanel() {
         `;
         secIntro.querySelector('#dbgIntroToggle').addEventListener('change', (e) => {
             debugState.introPreviewEnabled = e.target.checked;
+            if (debugState.introPreviewEnabled) {
+                debugState.apPreviewEnabled = false;
+                debugState.apPlaying = false;
+                const apToggle = container.querySelector('#dbgApToggle');
+                if (apToggle) apToggle.checked = false;
+                syncApControls();
+            }
             renderNow();
         });
         secIntro.querySelector('#dbgIntroTimeRange').addEventListener('input', (e) => {
@@ -614,6 +647,83 @@ function createDebugPanel() {
             if (debugState.introPreviewEnabled) renderNow();
         });
         container.appendChild(secIntro);
+
+        // ALL PERFECT 動畫預覽區塊
+        const secAp = document.createElement('div');
+        secAp.className = 'dbg-section';
+        secAp.innerHTML = `
+            <div class="dbg-section-title">ALL PERFECT 動畫 (drawAllPerfect) 測試</div>
+            <label class="dbg-check">
+                <span>啟用 AP 動畫預覽</span>
+                <input type="checkbox" id="dbgApToggle" ${debugState.apPreviewEnabled ? 'checked' : ''}>
+            </label>
+            <label class="dbg-check">
+                <span>顯示 PLUS (AP+)</span>
+                <input type="checkbox" id="dbgApPlusCheck" ${debugState.apIsPlus ? 'checked' : ''}>
+            </label>
+            <div class="dbg-range-row">
+                <div class="dbg-range-head"><span>動畫時間 t</span><b id="dbgApTimeVal">${debugState.apTime.toFixed(2)}s / ${debugState.apDuration.toFixed(2)}s</b></div>
+                <input type="range" id="dbgApTimeRange" min="0" max="${debugState.apDuration}" step="0.01" value="${debugState.apTime}">
+            </div>
+            <div class="dbg-row">
+                <button type="button" class="dbg-btn ${debugState.apPlaying ? '' : 'is-primary'}" id="dbgApPlayBtn">${debugState.apPlaying ? '暫停 AP' : '播放 AP'}</button>
+                <button type="button" class="dbg-btn" id="dbgApResetBtn">重播 (0s)</button>
+                <label class="dbg-check" style="margin-left:auto;gap:4px;">
+                    <input type="checkbox" id="dbgApLoopCheck" ${debugState.apLoop ? 'checked' : ''}>
+                    <span>循環</span>
+                </label>
+            </div>
+        `;
+        const enableApOnly = () => {
+            debugState.apPreviewEnabled = true;
+            debugState.introPreviewEnabled = false;
+            const apToggle = secAp.querySelector('#dbgApToggle');
+            const introToggle = secIntro.querySelector('#dbgIntroToggle');
+            if (apToggle) apToggle.checked = true;
+            if (introToggle) introToggle.checked = false;
+        };
+        secAp.querySelector('#dbgApToggle').addEventListener('change', (e) => {
+            debugState.apPreviewEnabled = e.target.checked;
+            if (debugState.apPreviewEnabled) {
+                enableApOnly();
+            } else {
+                debugState.apPlaying = false;
+                syncApControls();
+            }
+            renderNow();
+        });
+        secAp.querySelector('#dbgApPlusCheck').addEventListener('change', (e) => {
+            debugState.apIsPlus = e.target.checked;
+            if (debugState.apPreviewEnabled) renderNow();
+        });
+        secAp.querySelector('#dbgApTimeRange').addEventListener('input', (e) => {
+            debugState.apTime = Number(e.target.value);
+            if (!debugState.apPreviewEnabled) enableApOnly();
+            syncApControls();
+            renderNow();
+        });
+        secAp.querySelector('#dbgApPlayBtn').addEventListener('click', () => {
+            debugState.apPlaying = !debugState.apPlaying;
+            if (debugState.apPlaying) {
+                enableApOnly();
+                if (debugState.apTime >= debugState.apDuration) {
+                    debugState.apTime = 0;
+                }
+            }
+            syncApControls();
+            renderNow();
+        });
+        secAp.querySelector('#dbgApResetBtn').addEventListener('click', () => {
+            debugState.apTime = 0;
+            debugState.apPlaying = true;
+            enableApOnly();
+            syncApControls();
+            renderNow();
+        });
+        secAp.querySelector('#dbgApLoopCheck').addEventListener('change', (e) => {
+            debugState.apLoop = e.target.checked;
+        });
+        container.appendChild(secAp);
     }
 
     function renderEffectsTab(container) {
@@ -921,7 +1031,7 @@ function createDebugPanel() {
         }
     });
 
-    return { syncTimeControls, refreshDiagnostics };
+    return { syncTimeControls, syncApControls, refreshDiagnostics };
 }
 
 // ============================================================
@@ -943,6 +1053,7 @@ function createDebugPanel() {
             document.fonts.load('10px combo'),
             document.fonts.load('10px mono'),
             document.fonts.load('10px title'),
+            document.fonts.load('10px ending'),
         ]).then(() => resizeCanvas()).catch(() => { });
     }
 
@@ -977,6 +1088,7 @@ function createDebugPanel() {
             }
         }
 
+        let needRender = false;
         if (debugState.playing) {
             debugState.globalTime += debugState.dt * debugState.playbackSpeed;
             if (debugState.globalTime > decodedChart.endTime + 1) {
@@ -989,8 +1101,26 @@ function createDebugPanel() {
                 }
             }
             ui.syncTimeControls();
-            renderNow();
+            needRender = true;
         } else if (debugState.pinJudgeEffect || debugState.useMockVirtualFingers) {
+            needRender = true;
+        }
+
+        if (debugState.apPreviewEnabled && debugState.apPlaying) {
+            debugState.apTime += debugState.dt * debugState.playbackSpeed;
+            if (debugState.apTime >= debugState.apDuration) {
+                if (debugState.apLoop) {
+                    debugState.apTime = 0;
+                } else {
+                    debugState.apTime = debugState.apDuration;
+                    debugState.apPlaying = false;
+                }
+            }
+            ui.syncApControls();
+            needRender = true;
+        }
+
+        if (needRender) {
             renderNow();
         }
 

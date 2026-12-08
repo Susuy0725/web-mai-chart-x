@@ -909,9 +909,7 @@ class AudioManager {
                     key = includeAnswer ? 'answer' : '';
                     break;
                 }
-                if (note.isEx) {
-                    key = 'judge_ex';
-                } else if (note.isBreak) {
+                if (note.isBreak) {
                     key = getJudgeSampleKey(grade, true);
                     if (grade === 'CRITICAL_PERFECT') events.push({
                         key: 'break',
@@ -920,6 +918,8 @@ class AudioManager {
                         volume: clampVolume(this.sfxVolumes['break'], this.MAX_VOLUME_LIMIT),
                         detune: 0
                     });
+                } else if (note.isEx) {
+                    key = 'judge_ex';
                 } else {
                     key = getJudgeSampleKey(grade, false);
                 }
@@ -947,8 +947,8 @@ class AudioManager {
                         detune: 0
                     });
                 }
-                // 只要是打擊判定命中 (isHitSound)，或尚未播放過開頭音效，都必須播放開頭打擊音
-                if (isHitSound || !note._startEffectPlayed) {
+                // 僅在打擊判定命中且尚未播放過開頭音效時播放起手打擊音（Hold 結尾對齊主編輯器，不播放判定音）
+                if (isHitSound && !note._startEffectPlayed) {
                     if (note.isBreak) {
                         key = getJudgeSampleKey(grade, true);
                         if (grade === 'CRITICAL_PERFECT') events.push({

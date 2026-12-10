@@ -126,13 +126,13 @@ async function _verifyDriveTokenAndFetchUser(token) {
     });
 
     if (!resp.ok) {
-        throw new Error(`Drive 權限驗證失敗: HTTP ${resp.status}`);
+        throw new Error(t('popup.drive.authVerifyFailed', { status: resp.status }));
     }
 
     const data = await resp.json();
     return {
         email: data.user?.emailAddress || '',
-        name: data.user?.displayName || data.user?.emailAddress || 'Google 使用者',
+        name: data.user?.displayName || data.user?.emailAddress || t('popup.drive.defaultUserName'),
         picture: data.user?.photoLink || null,
     };
 }
@@ -223,7 +223,7 @@ export async function signIn() {
                 },
                 error_callback: (err) => {
                     console.warn('[DriveAuth] GIS 彈窗錯誤:', err);
-                    reject(new Error(err?.message || '授權彈窗無法開啟'));
+                    reject(new Error(err?.message || t('popup.drive.authPopupFailed')));
                 }
             });
 

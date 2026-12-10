@@ -17,15 +17,16 @@ function _authHeader(token) {
     return { 'Authorization': `Bearer ${token}` };
 }
 
-async function _checkResponse(resp, actionName = 'Drive API 操作') {
+async function _checkResponse(resp, actionName) {
     if (resp.ok) return;
+    const resolvedAction = actionName || t('popup.drive.actionDefault');
     let detail = `HTTP ${resp.status}`;
     try {
         const errorData = await resp.json();
         detail = errorData?.error?.message || detail;
     } catch (_) {}
 
-    const err = new Error(t('popup.drive.apiOperationFailed', { msg: `${actionName}: ${detail}` }));
+    const err = new Error(t('popup.drive.apiOperationFailed', { msg: `${resolvedAction}: ${detail}` }));
     err.status = resp.status;
     err.isUnauthorized = resp.status === 401;
     throw err;
@@ -81,7 +82,7 @@ export async function getOrCreateAppFolder(token) {
         const searchResp = await fetch(`${API_BASE}/files?${params.toString()}`, {
             headers: _authHeader(activeToken),
         });
-        await _checkResponse(searchResp, '搜尋應用程式資料夾');
+        await _checkResponse(searchResp, t('popup.drive.actionSearchAppFolder'));
         const searchResult = await searchResp.json();
 
         if (searchResult.files && searchResult.files.length > 0) {
@@ -100,7 +101,7 @@ export async function getOrCreateAppFolder(token) {
                 mimeType: 'application/vnd.google-apps.folder',
             }),
         });
-        await _checkResponse(createResp, '建立應用程式資料夾');
+        await _checkResponse(createResp, t('popup.drive.actionCreateAppFolder'));
         const newFolder = await createResp.json();
         _cachedFolderId = newFolder.id;
         return _cachedFolderId;
@@ -126,7 +127,7 @@ export async function trashFile(fileId, token) {
             }),
         });
 
-        await _checkResponse(resp, '移至垃圾桶');
+        await _checkResponse(resp, t('popup.drive.actionTrashFile'));
         return true;
     });
 }
@@ -149,7 +150,7 @@ export async function listWmcxFiles(token) {
             headers: _authHeader(activeToken),
         });
 
-        await _checkResponse(resp, '讀取雲端檔案清單');
+        await _checkResponse(resp, t('popup.drive.actionListFiles'));
         const result = await resp.json();
         return result.files || [];
     });
@@ -175,7 +176,7 @@ export async function getFileMeta(fileId, token) {
             return null;
         }
 
-        await _checkResponse(resp, '檢視檔案狀態');
+        await _checkResponse(resp, t('popup.drive.actionGetFileMeta'));
         const file = await resp.json();
         if (file.trashed) return null;
         return file;
@@ -195,7 +196,7 @@ export async function downloadFile(fileId, token, onProgress) {
             headers: _authHeader(activeToken),
         });
 
-        await _checkResponse(resp, '下載雲端檔案');
+        await _checkResponse(resp, t('popup.drive.actionDownloadFile'));
 
         const contentLength = resp.headers.get('Content-Length');
         const total = contentLength ? parseInt(contentLength, 10) : null;

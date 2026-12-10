@@ -211,7 +211,7 @@ async function executeUploadSync(localProjectId, file, token) {
         // 檢查雲端檔案是否仍有效
         const isFileValid = await checkFileStillValid(file.id, token);
         if (!isFileValid) {
-            throw new Error(t('popup.drive.loadFailed', { msg: 'File invalid or not found' }));
+            throw new Error(t('popup.drive.loadFailed', { msg: t('popup.drive.fileNotFound') }));
         }
 
         // 打包本地專案（直接由 IndexedDB 打包，無需切換或開啟專案）
@@ -280,7 +280,7 @@ export function buildDriveTab(ctx) {
     // 左側頭像（已登入彩色頭像）
     const accountAvatar = document.createElement('img');
     accountAvatar.className = 'drive-account-avatar';
-    accountAvatar.alt = 'Avatar';
+    accountAvatar.alt = t('popup.drive.avatarAlt');
     accountAvatar.style.display = 'none';
 
     // 左側頭像（未登入灰色頭像佔位）
@@ -338,15 +338,15 @@ export function buildDriveTab(ctx) {
 
     const optAll = document.createElement('option');
     optAll.value = 'all';
-    optAll.textContent = t('popup.drive.filterAll') || '全部專案';
+    optAll.textContent = t('popup.drive.filterAll');
 
     const optMine = document.createElement('option');
     optMine.value = 'mine';
-    optMine.textContent = t('popup.drive.filterMine') || '我的專案';
+    optMine.textContent = t('popup.drive.filterMine');
 
     const optShared = document.createElement('option');
     optShared.value = 'shared';
-    optShared.textContent = t('popup.drive.filterShared') || '與我共享';
+    optShared.textContent = t('popup.drive.filterShared');
 
     filterSelect.append(optAll, optMine, optShared);
     filterSelect.value = 'all';
@@ -453,7 +453,7 @@ export function buildDriveTab(ctx) {
                 accountAvatar.style.display = 'none';
                 accountPlaceholder.style.display = 'flex';
             }
-            accountName.textContent = user?.name || user?.email || 'Google User';
+            accountName.textContent = user?.name || user?.email || t('popup.drive.defaultUserName');
 
             accountActions.append(filterSelect, refreshBtn, signOutBtn);
 
@@ -550,8 +550,8 @@ export function buildDriveTab(ctx) {
         if (!canEdit) {
             const roBadge = document.createElement('div');
             roBadge.className = 'drive-badge drive-badge--readonly';
-            roBadge.textContent = t('popup.drive.badgeReadOnly') || '唯讀';
-            roBadge.title = t('popup.drive.tooltipReadOnly') || '此專案為唯讀權限，不開放上傳複寫';
+            roBadge.textContent = t('popup.drive.badgeReadOnly');
+            roBadge.title = t('popup.drive.tooltipReadOnly');
             iconArea.appendChild(roBadge);
         }
 

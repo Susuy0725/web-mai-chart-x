@@ -925,7 +925,12 @@
       "toastDeleteAndSwitch": "已刪除專案，並切換至「{name}」",
       "toastDeleteAndNew": "已刪除專案，並建立新空白專案",
       "toastDeleted": "已刪除專案",
-      "toastSwitched": "已切換至專案：{name}"
+      "toastSwitched": "已切換至專案：{name}",
+      "unknownTime": "未知時間",
+      "badgeCurrent": "使用中",
+      "cloudLinked": "已關聯雲端檔案：{name}",
+      "cloudLinkedReadOnly": "已關聯唯讀雲端檔案：{name}",
+      "renamePrompt": "請輸入新的專案名稱："
     },
     "drive": {
       "localTab": "本地專案",
@@ -986,7 +991,20 @@
       "authInitFailed": "Google 授權初始化失敗",
       "authConnectFailed": "無法連線至 Google 授權服務",
       "userCancelledAuth": "使用者已取消授權",
-      "invalidAccessToken": "未取得有效的 Access Token"
+      "invalidAccessToken": "未取得有效的 Access Token",
+      "fileNotFound": "檔案無效或不存在",
+      "avatarAlt": "帳號頭像",
+      "defaultUserName": "Google 使用者",
+      "actionDefault": "Drive API 操作",
+      "actionSearchAppFolder": "搜尋應用程式資料夾",
+      "actionCreateAppFolder": "建立應用程式資料夾",
+      "actionTrashFile": "移至垃圾桶",
+      "actionListFiles": "讀取雲端檔案清單",
+      "actionGetFileMeta": "檢視檔案狀態",
+      "actionDownloadFile": "下載雲端檔案",
+      "authVerifyFailed": "Drive 權限驗證失敗: HTTP {status}",
+      "authPopupFailed": "授權彈窗無法開啟",
+      "syncMetaMissingIds": "儲存關聯失敗: 缺少專案 ID 或 雲端檔案 ID"
     },
     "driveOpen": {
       "title": "開啟 Google 雲端硬碟專案",

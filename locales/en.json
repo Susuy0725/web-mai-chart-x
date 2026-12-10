@@ -925,7 +925,12 @@
       "toastDeleteAndSwitch": "Project deleted, switched to \"{name}\"",
       "toastDeleteAndNew": "Project deleted, a new blank project was created",
       "toastDeleted": "Project deleted",
-      "toastSwitched": "Switched to project: {name}"
+      "toastSwitched": "Switched to project: {name}",
+      "unknownTime": "Unknown time",
+      "badgeCurrent": "Active",
+      "cloudLinked": "Linked to cloud file: {name}",
+      "cloudLinkedReadOnly": "Linked to read-only cloud file: {name}",
+      "renamePrompt": "Please enter a new project name:"
     },
     "drive": {
       "localTab": "Local",
@@ -986,7 +991,20 @@
       "authInitFailed": "Google Authorization initialization failed",
       "authConnectFailed": "Unable to connect to Google Authorization service",
       "userCancelledAuth": "User cancelled authorization",
-      "invalidAccessToken": "Invalid or missing Access Token"
+      "invalidAccessToken": "Invalid or missing Access Token",
+      "fileNotFound": "File is invalid or not found",
+      "avatarAlt": "Account avatar",
+      "defaultUserName": "Google User",
+      "actionDefault": "Drive API operation",
+      "actionSearchAppFolder": "Search app folder",
+      "actionCreateAppFolder": "Create app folder",
+      "actionTrashFile": "Move to trash",
+      "actionListFiles": "List cloud files",
+      "actionGetFileMeta": "Check file status",
+      "actionDownloadFile": "Download cloud file",
+      "authVerifyFailed": "Drive permission verification failed: HTTP {status}",
+      "authPopupFailed": "Unable to open authorization popup",
+      "syncMetaMissingIds": "Failed to save link: missing project ID or cloud file ID"
     },
     "driveOpen": {
       "title": "Open Google Drive Project",

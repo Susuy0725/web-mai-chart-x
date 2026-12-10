@@ -925,7 +925,12 @@
       "toastDeleteAndSwitch": "プロジェクトを削除し、「{name}」に切り替えました",
       "toastDeleteAndNew": "プロジェクトを削除し、新規プロジェクトを作成しました",
       "toastDeleted": "プロジェクトを削除しました",
-      "toastSwitched": "プロジェクトに切り替えました：{name}"
+      "toastSwitched": "プロジェクトに切り替えました：{name}",
+      "unknownTime": "不明な日時",
+      "badgeCurrent": "使用中",
+      "cloudLinked": "クラウドファイルと連携済み：{name}",
+      "cloudLinkedReadOnly": "読み取り専用クラウドファイルと連携済み：{name}",
+      "renamePrompt": "新しいプロジェクト名を入力してください："
     },
     "drive": {
       "localTab": "ローカル",
@@ -986,7 +991,20 @@
       "authInitFailed": "Google 認証の初期化に失敗しました",
       "authConnectFailed": "Google 認証サービスに接続できません",
       "userCancelledAuth": "ユーザーによって認証がキャンセルされました",
-      "invalidAccessToken": "有効な Access Token が取得できませんでした"
+      "invalidAccessToken": "有効な Access Token が取得できませんでした",
+      "fileNotFound": "ファイルが無効または見つかりません",
+      "avatarAlt": "アカウントのアバター",
+      "defaultUserName": "Google ユーザー",
+      "actionDefault": "Drive API 操作",
+      "actionSearchAppFolder": "アプリフォルダの検索",
+      "actionCreateAppFolder": "アプリフォルダの作成",
+      "actionTrashFile": "ゴミ箱へ移動",
+      "actionListFiles": "クラウドファイル一覧の取得",
+      "actionGetFileMeta": "ファイル状態の確認",
+      "actionDownloadFile": "クラウドファイルのダウンロード",
+      "authVerifyFailed": "Drive 権限の確認に失敗しました: HTTP {status}",
+      "authPopupFailed": "認証ポップアップを開けません",
+      "syncMetaMissingIds": "連携の保存に失敗しました: プロジェクトIDまたはクラウドファイルIDが不足しています"
     },
     "driveOpen": {
       "title": "Google ドライブから開く",

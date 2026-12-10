@@ -925,7 +925,12 @@
       "toastDeleteAndSwitch": "프로젝트를 삭제하고 「{name}」으로 전환했습니다",
       "toastDeleteAndNew": "프로젝트를 삭제하고 새 빈 프로젝트를 만들었습니다",
       "toastDeleted": "프로젝트를 삭제했습니다",
-      "toastSwitched": "프로젝트를 전환했습니다: {name}"
+      "toastSwitched": "프로젝트를 전환했습니다: {name}",
+      "unknownTime": "알 수 없는 시간",
+      "badgeCurrent": "사용 중",
+      "cloudLinked": "클라우드 파일과 연결됨: {name}",
+      "cloudLinkedReadOnly": "읽기 전용 클라우드 파일과 연결됨: {name}",
+      "renamePrompt": "새 프로젝트 이름을 입력하세요:"
     },
     "drive": {
       "localTab": "로컬 프로젝트",
@@ -986,7 +991,20 @@
       "authInitFailed": "Google 인증 초기화에 실패했습니다",
       "authConnectFailed": "Google 인증 서비스에 연결할 수 없습니다",
       "userCancelledAuth": "사용자가 인증을 취소했습니다",
-      "invalidAccessToken": "유효한 Access Token을 받지 못했습니다"
+      "invalidAccessToken": "유효한 Access Token을 받지 못했습니다",
+      "fileNotFound": "파일이 유효하지 않거나 찾을 수 없습니다",
+      "avatarAlt": "계정 아바타",
+      "defaultUserName": "Google 사용자",
+      "actionDefault": "Drive API 작업",
+      "actionSearchAppFolder": "앱 폴더 검색",
+      "actionCreateAppFolder": "앱 폴더 생성",
+      "actionTrashFile": "휴지통으로 이동",
+      "actionListFiles": "클라우드 파일 목록 불러오기",
+      "actionGetFileMeta": "파일 상태 확인",
+      "actionDownloadFile": "클라우드 파일 다운로드",
+      "authVerifyFailed": "Drive 권한 확인 실패: HTTP {status}",
+      "authPopupFailed": "인증 팝업을 열 수 없습니다",
+      "syncMetaMissingIds": "연결 저장 실패: 프로젝트 ID 또는 클라우드 파일 ID가 누락되었습니다"
     },
     "driveOpen": {
       "title": "Google Drive 프로젝트 열기",

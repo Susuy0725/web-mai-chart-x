@@ -205,9 +205,9 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     let projectManagerPopup;
 
     const formatLastEdit = (timestamp) => {
-        if (!timestamp) return '未知時間';
+        if (!timestamp) return t('popup.projectManager.unknownTime');
         const d = new Date(timestamp);
-        if (isNaN(d.getTime())) return '未知時間';
+        if (isNaN(d.getTime())) return t('popup.projectManager.unknownTime');
         const pad = (n) => String(n).padStart(2, '0');
         return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
@@ -267,7 +267,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 padding: 40px 16px;
                 font-size: 13px;
             `;
-            emptyEl.textContent = '尚無任何專案';
+            emptyEl.textContent = t('popup.projectManager.emptyList');
             container.innerHTML = '';
             container.appendChild(emptyEl);
             return;
@@ -330,7 +330,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             `;
 
             const imgEl = document.createElement('img');
-            imgEl.alt = proj.name || 'Cover';
+            imgEl.alt = proj.name || t('popup.projectManager.untitled');
             imgEl.draggable = false;
             imgEl.setAttribute('draggable', 'false');
             imgEl.style.cssText = `
@@ -380,7 +380,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                     border-radius: 4px;
                     box-shadow: 0 1px 4px rgba(0,0,0,0.35);
                 `;
-                badge.textContent = '使用中';
+                badge.textContent = t('popup.projectManager.badgeCurrent');
                 coverContainer.appendChild(badge);
             }
 
@@ -391,9 +391,10 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             if (driveMeta?.driveFileId) {
                 const isReadOnly = driveMeta.canEdit === false;
                 const cloudBadge = document.createElement('div');
+                const cloudFileName = driveMeta.driveName || `${t('popup.projectManager.untitled')}.wmcx.zip`;
                 cloudBadge.title = isReadOnly
-                    ? `已關聯雲端檔案（唯讀）：${driveMeta.driveName || '專案.wmcx.zip'}`
-                    : `已關聯雲端檔案：${driveMeta.driveName || '專案.wmcx.zip'}`;
+                    ? t('popup.projectManager.cloudLinkedReadOnly', { name: cloudFileName })
+                    : t('popup.projectManager.cloudLinked', { name: cloudFileName });
                 cloudBadge.style.cssText = `
                     position: absolute;
                     top: 6px;
@@ -411,7 +412,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 `;
                 const iconName = isReadOnly ? 'visibility' : 'cloud_done';
                 const badgeLabel = isReadOnly
-                    ? (t('popup.drive.badgeReadOnly') || '唯讀')
+                    ? t('popup.drive.badgeReadOnly')
                     : t('popup.drive.badgeLocalSynced');
                 cloudBadge.innerHTML = `<span class="material-symbols-outlined" style="font-size:12px;line-height:1;" translate="no">${iconName}</span><span>${badgeLabel}</span>`;
                 coverContainer.appendChild(cloudBadge);
@@ -431,8 +432,8 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
             const titleRow = document.createElement('div');
             const titleSpan = document.createElement('div');
-            titleSpan.textContent = proj.name || '未命名專案';
-            titleSpan.title = proj.name || '未命名專案';
+            titleSpan.textContent = proj.name || t('popup.projectManager.untitled');
+            titleSpan.title = proj.name || t('popup.projectManager.untitled');
             titleSpan.style.cssText = `
                 font-size: 13px;
                 font-weight: 700;
@@ -445,7 +446,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             titleRow.appendChild(titleSpan);
 
             const lastEditSpan = document.createElement('div');
-            lastEditSpan.textContent = `編輯：${formatLastEdit(proj.updatedAt || proj.createdAt)}`;
+            lastEditSpan.textContent = t('popup.projectManager.updatedAt', { time: formatLastEdit(proj.updatedAt || proj.createdAt) });
             lastEditSpan.style.cssText = `
                 font-size: 10px;
                 color: var(--popup-text-muted, #888888);
@@ -484,9 +485,9 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             }
 
             // 重新命名按鈕
-            const renameBtn = makeIconButton('edit', '重新命名', async () => {
+            const renameBtn = makeIconButton('edit', t('popup.projectManager.renameBtn'), async () => {
                 if (activeUploads.has(proj.id)) return;
-                const newName = prompt('請輸入新的專案名稱：', proj.name || '');
+                const newName = prompt(t('popup.projectManager.renamePrompt'), proj.name || '');
                 if (newName !== null && newName.trim() !== '') {
                     await projectRename(proj.id, newName.trim());
                     triggerAllListRefresh();
@@ -495,7 +496,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             btnRow.appendChild(renameBtn);
 
             // 刪除按鈕
-            const deleteBtn = makeIconButton('delete', '刪除專案', async () => {
+            const deleteBtn = makeIconButton('delete', t('popup.projectManager.deleteBtn'), async () => {
                 if (activeUploads.has(proj.id)) return;
                 const projTitle = proj.name || t('popup.projectManager.untitled');
                 if (!confirm(t('popup.projectManager.confirmDelete', { name: projTitle }))) return;
@@ -589,7 +590,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     const importFolderBtn = document.createElement('button');
     importFolderBtn.type = 'button';
     importFolderBtn.className = 'drive-signout-btn';
-    importFolderBtn.textContent = t('popup.projectManager.importFolder') || '匯入資料夾';
+    importFolderBtn.textContent = t('popup.projectManager.importFolder');
     importFolderBtn.onclick = () => {
         if (typeof getFileHandlerCtx !== 'function') {
             simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
@@ -603,7 +604,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     const importZipBtn = document.createElement('button');
     importZipBtn.type = 'button';
     importZipBtn.className = 'drive-signout-btn';
-    importZipBtn.textContent = t('popup.projectManager.importZip') || '匯入壓縮檔';
+    importZipBtn.textContent = t('popup.projectManager.importZip');
     importZipBtn.onclick = () => {
         if (typeof getFileHandlerCtx !== 'function') {
             simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
@@ -617,7 +618,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     const newBlankBtn = document.createElement('button');
     newBlankBtn.type = 'button';
     newBlankBtn.className = 'drive-signout-btn';
-    newBlankBtn.textContent = t('popup.projectManager.newBlankProject') || '新建空白專案';
+    newBlankBtn.textContent = t('popup.projectManager.newBlankProject');
     newBlankBtn.onclick = async () => {
         const name = prompt(t('popup.projectManager.newProjectPrompt'), t('popup.projectManager.untitled'));
         if (name === null) return;
@@ -675,7 +676,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     } else {
         const notice = document.createElement('div');
         notice.style.cssText = 'color:#888;padding:24px;text-align:center;font-size:13px;';
-        notice.textContent = '尚未提供檔案處理器 Context';
+        notice.textContent = t('popup.projectManager.fileHandlerNotReady');
         driveContainer.appendChild(notice);
     }
 
@@ -697,7 +698,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     mainWrapper.append(tabBar, localTabContainer, driveContainer);
 
     projectManagerPopup = popupWindow({
-        title: "專案總管",
+        title: t('popup.projectManager.title'),
         customContent: mainWrapper,
         width: 760,
         maxWidth: 840,

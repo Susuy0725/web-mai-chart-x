@@ -924,7 +924,12 @@
       "toastDeleteAndSwitch": "已删除项目，并切换至「{name}」",
       "toastDeleteAndNew": "已删除项目，并创建新空白项目",
       "toastDeleted": "已删除项目",
-      "toastSwitched": "已切换至项目：{name}"
+      "toastSwitched": "已切换至项目：{name}",
+      "unknownTime": "未知时间",
+      "badgeCurrent": "使用中",
+      "cloudLinked": "已关联云端文件：{name}",
+      "cloudLinkedReadOnly": "已关联只读云端文件：{name}",
+      "renamePrompt": "请输入新的项目名称："
     },
     "drive": {
       "localTab": "本地项目",
@@ -985,7 +990,20 @@
       "authInitFailed": "Google 授权初始化失败",
       "authConnectFailed": "无法连接至 Google 授权服务",
       "userCancelledAuth": "用户已取消授权",
-      "invalidAccessToken": "未取得有效的 Access Token"
+      "invalidAccessToken": "未取得有效的 Access Token",
+      "fileNotFound": "文件无效或不存在",
+      "avatarAlt": "账号头像",
+      "defaultUserName": "Google 用户",
+      "actionDefault": "Drive API 操作",
+      "actionSearchAppFolder": "搜索应用程序文件夹",
+      "actionCreateAppFolder": "创建应用程序文件夹",
+      "actionTrashFile": "移至回收站",
+      "actionListFiles": "读取云端文件列表",
+      "actionGetFileMeta": "查看文件状态",
+      "actionDownloadFile": "下载云端文件",
+      "authVerifyFailed": "Drive 权限验证失败: HTTP {status}",
+      "authPopupFailed": "授权弹窗无法打开",
+      "syncMetaMissingIds": "保存关联失败: 缺少项目 ID 或云端文件 ID"
     },
     "driveOpen": {
       "title": "打开 Google 云端硬盘项目",

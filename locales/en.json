@@ -462,6 +462,7 @@
       "sfxVolumes": "Individual SFX Volume",
       "playHoldEnd": "Play Hold end SFX",
       "readyBeat": "Play Prep Beats",
+      "useRenderedSfx": "Pre-rendered Playback SFX (Non-Simulation)",
       "autocomplete": "Editor Bracket Autocomplete",
       "editorAutocomplete": "Editor Syntax Autocomplete",
       "enableSyntaxCheck": "Enable Syntax Check",

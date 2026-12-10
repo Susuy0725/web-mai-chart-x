@@ -462,6 +462,7 @@
       "sfxVolumes": "個別音效音量",
       "playHoldEnd": "播放 Hold 結尾音效",
       "readyBeat": "播放預備拍",
+      "useRenderedSfx": "使用預渲染音效（非遊玩模擬模式）",
       "autocomplete": "編輯器自動補齊括號",
       "editorAutocomplete": "編輯器語法自動補全選單",
       "enableSyntaxCheck": "啟用語法檢查",

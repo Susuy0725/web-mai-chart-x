@@ -131,6 +131,12 @@ const simaiLogicControler = new SimaiLogicControler(audioManager);
 audioManager.onSoundLoaded = (key, audioBuffer) => {
     extensionOverrideRegistry.applyDefaultSoundBuffer(key, audioBuffer);
 };
+audioManager.onSfxBuffersReady = () => {
+    const pe = appContext.playbackEngine;
+    if (pe?.isPlaying && !simPlayCheckController.enabled) {
+        pe.syncRenderedSfx();
+    }
+};
 
 const isVisualMode = () => settings.displayMode === 'visual';
 
@@ -290,6 +296,9 @@ const applySimplayCheckMode = (enabled) => {
         buttonEl: simplayCheckBtn,
         resize,
     });
+    if (!next && playbackEngine?.isPlaying) {
+        playbackEngine.syncRenderedSfx();
+    }
     if (typeof draw === 'function') {
         draw();
     }
@@ -1641,6 +1650,7 @@ function applyAudioSettings(s) {
     if (s.musicVolume !== undefined) audioManager.setBGMVolume(s.musicVolume);
     if (s.SfxVolume !== undefined) audioManager.setSFXVolume(s.SfxVolume);
     if (s.sfxVolumes) audioManager.setSFXVolumes(s.sfxVolumes);
+    if (s.useRenderedSfx !== undefined) audioManager.setUseRenderedSfx(Boolean(s.useRenderedSfx));
 }
 
 
@@ -2009,6 +2019,10 @@ function applyDecodeResult(result, simaiDataValue) {
     // 預先計算二分搜尋結構與前綴和，確保播放無冷啟動延遲
     simaiLogicControler.prepare(notes, playScoreRes);
     simPlayCheckController.invalidateNotes(notes, globalTime, audioManager);
+    audioManager?.invalidateRenderedSfx?.();
+    if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+        playbackEngine.syncRenderedSfx();
+    }
 
     const syntaxCheckEnabled = settings.enableSyntaxCheck !== false;
     errors = syntaxCheckEnabled ? (result.errors || []) : [];
@@ -2197,8 +2211,7 @@ const offsetInputDebounce = debounce(() => {
     globalTime = realTime - musicDelay;
 
     if (playButton.dataset.playing === 'true') {
-        audioManager.playBGM(realTime); // 調整音樂播放位置，讓它與節拍更貼合
-        syncPlayTimer();
+        playbackEngine?.resyncPlaybackAudio?.(); // 調整音樂與預渲染音效偏移位置，讓它與節拍更貼合
     }
     maidata.first = musicDelay;
     saveMaidata();
@@ -2519,8 +2532,7 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
 
     audioManager.setPlaybackRate(speed);
     if (playing) {
-        audioManager.playBGM(realTime);
-        syncPlayTimer();
+        playbackEngine?.resyncPlaybackAudio?.();
     }
     if (editorBackgroundVideo.src) {
         editorBackgroundVideo.playbackRate = speed;
@@ -4504,6 +4516,8 @@ const playbackEngine = new PlaybackEngine({
     getNotes: () => notes,
     getEndTime: () => endTime,
     getMusicDelay: () => musicDelay,
+    getClockBpm: () => clockBpm,
+    getIsSimplayCheck: () => simPlayCheckController.enabled,
     getNowIndex: () => nowIndex,
     getRawData: () => rawData,
     getDataIndexToTime: () => dataIndexToTime,
@@ -5257,6 +5271,7 @@ function draw(dt = 0) {
 
     frameProfiler.start('1. logicGet');
     const isSimplayCheck = simPlayCheckController.enabled;
+    const useRenderedSfx = !isSimplayCheck && Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.());
     const logicResult = simaiLogicControler.get({
         renderer,
         globalTime,
@@ -5273,7 +5288,7 @@ function draw(dt = 0) {
         decodedTags,
         playScoreRes,
         nowIndex,
-        skipAudioQueue: isSimplayCheck,
+        skipAudioQueue: isSimplayCheck || useRenderedSfx,
         audioManager,
     });
     const simResult = isSimplayCheck
@@ -5370,7 +5385,9 @@ function draw(dt = 0) {
         frameProfiler.end('3. previewDraw');
     }
 
-    audioManager.update(globalTime);
+    if (!useRenderedSfx) {
+        audioManager.update(globalTime);
+    }
     if (!isVisualModeFlag || editorContainer.style.display === 'none') {
         frameProfiler.endFrame();
         return;
@@ -5994,7 +6011,29 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'globalVolume') audioManager?.setGlobalVolume(value);
     if (key === 'musicVolume') audioManager?.setBGMVolume(value);
     if (key === 'SfxVolume') audioManager?.setSFXVolume(value);
-    if (key === 'sfxVolumes') audioManager?.setSFXVolumes(value);
+    if (key === 'sfxVolumes') {
+        audioManager?.setSFXVolumes(value);
+        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+            playbackEngine.syncRenderedSfx();
+        }
+    }
+    if (key === 'playHoldEnd' || key === 'readyBeat') {
+        audioManager?.invalidateRenderedSfx?.();
+        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+            playbackEngine.syncRenderedSfx();
+        }
+    }
+    if (key === 'useRenderedSfx') {
+        const enabled = Boolean(value);
+        audioManager?.setUseRenderedSfx?.(enabled);
+        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+            if (enabled) {
+                playbackEngine.syncRenderedSfx();
+            } else {
+                playbackEngine.resetNotesPlaybackState(globalTime);
+            }
+        }
+    }
 
     // 語法高亮自訂顏色與主題 / 主色同步
     if (key === 'syntaxColors') applySyntaxColors(value);

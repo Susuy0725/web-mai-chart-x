@@ -462,6 +462,7 @@
       "sfxVolumes": "各効果音の音量",
       "playHoldEnd": "Hold終端の効果音を再生",
       "readyBeat": "予備拍を再生",
+      "useRenderedSfx": "事前レンダリング効果音を使用（非プレイ模擬時）",
       "autocomplete": "エディタの括弧自動補完",
       "editorAutocomplete": "エディタの構文オートコンプリート",
       "enableSyntaxCheck": "構文チェックを有効化",

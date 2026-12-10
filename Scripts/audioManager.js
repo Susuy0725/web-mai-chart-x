@@ -1,4 +1,5 @@
 import { idbGet, idbSet, idbDelete } from "./indexDB.js";
+import { renderNonPlayChartSfx } from "./core/sfxRenderer.js";
 
 /**
  * Utility helper to clamp volume values strictly within [min, max].
@@ -89,6 +90,18 @@ class AudioManager {
         // 模式標記：預設為主編輯器模式 (false)，在 _play 模式下啟用 (true)
         const isBrowserPlay = (typeof window !== 'undefined' && (window.location?.pathname?.includes('/_play') || window.location?.href?.includes('/_play')));
         this.isPlayMode = !!isBrowserPlay;
+
+        // 非遊玩模擬模式專用離線預渲染音效狀態（預設關閉，由設定 useRenderedSfx 控制）
+        this.useRenderedSfx = false;
+        this.sfxBuffersReady = false;
+        this._sfxVersion = 0;
+        this.renderedSfxBuffer = null;
+        this.renderedSfxOriginTime = 0;
+        this.renderedSfxSource = null;
+        this.renderedSfxDirty = true;
+        this._renderedSfxEmpty = false;
+        this._renderedSfxKey = null;
+        this.onSfxBuffersReady = null;
 
         this.soundFiles = {
             'clock': './Sounds/clock.ogg',
@@ -244,6 +257,15 @@ class AudioManager {
                 resumeOffset = Math.max(0, (elapsed * (this.playbackRate || 1.0)) + (this.bgmOffset || 0));
             }
 
+            if (this.renderedSfxSource) {
+                try {
+                    this.renderedSfxSource.onended = null;
+                    this.renderedSfxSource.stop();
+                    this.renderedSfxSource.disconnect();
+                } catch (e) { }
+                this.renderedSfxSource = null;
+            }
+
             if (this.bgmSource) {
                 try {
                     this.bgmSource.stop();
@@ -339,6 +361,15 @@ class AudioManager {
                     rebuiltBuf.getChannelData(ch).set(oldBuf.getChannelData(ch));
                 }
                 this.bgmBuffer = rebuiltBuf;
+            }
+
+            if (this.renderedSfxBuffer && typeof this.ctx.createBuffer === 'function') {
+                const oldSfxBuf = this.renderedSfxBuffer;
+                const rebuiltSfxBuf = this.ctx.createBuffer(oldSfxBuf.numberOfChannels, oldSfxBuf.length, oldSfxBuf.sampleRate);
+                for (let ch = 0; ch < oldSfxBuf.numberOfChannels; ch++) {
+                    rebuiltSfxBuf.getChannelData(ch).set(oldSfxBuf.getChannelData(ch));
+                }
+                this.renderedSfxBuffer = rebuiltSfxBuf;
             }
 
             if (wasPlayingBGM && this.bgmBuffer && resumeOffset < this.bgmBuffer.duration) {
@@ -460,6 +491,9 @@ class AudioManager {
         if (this.bgmSource) {
             this.bgmSource.playbackRate.setTargetAtTime(this.playbackRate, this.ctx.currentTime, 0.05);
         }
+        if (this.renderedSfxSource) {
+            this.renderedSfxSource.playbackRate.setTargetAtTime(this.playbackRate, this.ctx.currentTime, 0.05);
+        }
     }
 
     /**
@@ -504,6 +538,7 @@ class AudioManager {
      */
     stopBGM() {
         this.stopAllScheduledSounds();
+        this.stopRenderedSfx();
         if (this.bgmSource) {
             try {
                 this.bgmSource.stop();
@@ -638,6 +673,7 @@ class AudioManager {
             this.sfxVolumes['break_slide'] = this.sfxVolumes['judge_break_slide'] ?? this.sfxVolumes['break'] ?? this.sfxVolumes['slide'] ?? 0.4;
         }
         this._updateLongSoundGains();
+        this.invalidateRenderedSfx();
     }
 
     /**
@@ -645,6 +681,7 @@ class AudioManager {
      */
     async init(onProgress) {
         this.ensureContextSync();
+        this.sfxBuffersReady = false;
         const keys = Object.keys(this.soundFiles);
         const total = keys.length;
         let loaded = 0;
@@ -695,6 +732,9 @@ class AudioManager {
         });
 
         await Promise.all(loadTasks);
+        this.sfxBuffersReady = true;
+        this.invalidateRenderedSfx();
+        this.onSfxBuffersReady?.();
     }
 
     /**
@@ -760,6 +800,9 @@ class AudioManager {
      */
     setPlayMode(val) {
         this.isPlayMode = !!val;
+        if (this.isPlayMode) {
+            this.stopRenderedSfx();
+        }
     }
 
     /**
@@ -772,12 +815,13 @@ class AudioManager {
     }
 
     getSfxEventsForNote(note, targetTime, options = {}) {
-        const { includeAnswer = true, includeHanabi = true, isHitSound = false, grade: optGrade, detune: optDetune, isPlayMode: optPlayMode } = options;
+        const { includeAnswer = true, includeHanabi = true, isHitSound = false, grade: optGrade, detune: optDetune, isPlayMode: optPlayMode, startEffectPlayed: optStartEffectPlayed } = options;
         const events = [];
         let key = '';
         let isMono = true;
 
         const isPlay = (optPlayMode !== undefined) ? !!optPlayMode : this.isPlayMode;
+        const isStartEffectPlayed = (optStartEffectPlayed !== undefined) ? !!optStartEffectPlayed : !!note._startEffectPlayed;
 
         // ========================================================
         // 1. 主編輯器模式 (100% 保證與之前原本行為完全相同，不帶 detune)
@@ -809,7 +853,7 @@ class AudioManager {
                     if (includeAnswer) {
                         events.push({ key: 'answer', time: targetTime, isMono: false, volume: clampVolume(this.sfxVolumes['answer'], this.MAX_VOLUME_LIMIT) });
                     }
-                    if (!note._startEffectPlayed) {
+                    if (!isStartEffectPlayed) {
                         if (note.isBreak) {
                             key = 'judge_break';
                             events.push({ key: 'break', time: targetTime, isMono: true, volume: clampVolume(this.sfxVolumes['break'], this.MAX_VOLUME_LIMIT) });
@@ -834,7 +878,7 @@ class AudioManager {
                     }
                     if (note.isHanabi && includeHanabi) {
                         if (note.holdDuration >= 0) {
-                            if (note._startEffectPlayed) {
+                            if (isStartEffectPlayed) {
                                 key = 'hanabi';
                                 isMono = true;
                             } else {
@@ -845,14 +889,14 @@ class AudioManager {
                             isMono = true;
                         }
                     }
-                    if (note._startEffectPlayed && !(note.isHanabi && includeHanabi)) return events;
+                    if (isStartEffectPlayed && !(note.isHanabi && includeHanabi)) return events;
                     break;
                 case 'slide':
                     if (note.isMine) {
                         key = '';
                         break;
                     }
-                    if (!note._startEffectPlayed) {
+                    if (!isStartEffectPlayed) {
                         if (note.isBreak) {
                             key = 'break_slide_start';
                         } else {
@@ -948,7 +992,7 @@ class AudioManager {
                     });
                 }
                 // 僅在打擊判定命中且尚未播放過開頭音效時播放起手打擊音（Hold 結尾對齊主編輯器，不播放判定音）
-                if (isHitSound && !note._startEffectPlayed) {
+                if (isHitSound && !isStartEffectPlayed) {
                     if (note.isBreak) {
                         key = getJudgeSampleKey(grade, true);
                         if (grade === 'CRITICAL_PERFECT') events.push({
@@ -985,7 +1029,7 @@ class AudioManager {
                 }
                 if (note.isHanabi && includeHanabi) {
                     if (note.holdDuration >= 0) {
-                        if (note._startEffectPlayed) {
+                        if (isStartEffectPlayed) {
                             key = 'hanabi';
                             isMono = true;
                         } else {
@@ -996,14 +1040,14 @@ class AudioManager {
                         isMono = true;
                     }
                 }
-                if (!isHitSound && note._startEffectPlayed && !(note.isHanabi && includeHanabi)) return events;
+                if (!isHitSound && isStartEffectPlayed && !(note.isHanabi && includeHanabi)) return events;
                 break;
             case 'slide':
                 if (note.isMine) {
                     key = '';
                     break;
                 }
-                if (!note._startEffectPlayed) {
+                if (!isStartEffectPlayed) {
                     if (note.isBreak) {
                         key = 'break_slide_start';
                     } else {
@@ -1246,6 +1290,164 @@ class AudioManager {
             this.stopLongSound(id);
         }
         this.activeLongSounds.clear();
+    }
+
+    /**
+     * 設定是否啟用非遊玩模擬模式的預渲染音效播放
+     */
+    setUseRenderedSfx(enabled) {
+        const next = Boolean(enabled);
+        this.useRenderedSfx = next;
+        if (!next) {
+            this.stopRenderedSfx();
+            this.renderedSfxBuffer = null;
+            this.renderedSfxDirty = true;
+            this._renderedSfxKey = null;
+            this._renderedSfxEmpty = false;
+        }
+    }
+
+    /**
+     * 標記預渲染音效已過期，下次播放或同步時重新渲染
+     */
+    invalidateRenderedSfx() {
+        this._sfxVersion++;
+        this.renderedSfxDirty = true;
+        this._renderedSfxKey = null;
+        this._renderedSfxEmpty = false;
+        this.renderedSfxBuffer = null;
+        this.stopRenderedSfx();
+    }
+
+    /**
+     * 檢查目前是否可使用預渲染音效（非 Play 模式且已完成當前狀態渲染）
+     */
+    isRenderedSfxReady() {
+        return !this.isPlayMode &&
+            Boolean(this.useRenderedSfx) &&
+            !this.renderedSfxDirty &&
+            (this.renderedSfxBuffer !== null || this._renderedSfxEmpty);
+    }
+
+    /**
+     * 確保非遊玩模擬模式下的預渲染音效已針對當前譜面與設定完成混音
+     */
+    ensureRenderedSfx({ notes = [], settings = {}, clockBpm = 60 } = {}) {
+        if (this.isPlayMode || !this.useRenderedSfx || !this.ctx) {
+            return false;
+        }
+        if (!this.sfxBuffersReady && this.bufferMap.size === 0) {
+            return false;
+        }
+
+        const safeNotes = Array.isArray(notes) ? notes : [];
+        const playHoldEnd = settings?.playHoldEnd !== false;
+        const readyBeat = Boolean(settings?.readyBeat);
+        const effBpm = (readyBeat && clockBpm > 0) ? Number(clockBpm) : 0;
+
+        if (
+            !this.renderedSfxDirty &&
+            this._renderedSfxKey &&
+            this._renderedSfxKey.notes === safeNotes &&
+            this._renderedSfxKey.noteCount === safeNotes.length &&
+            this._renderedSfxKey.playHoldEnd === playHoldEnd &&
+            this._renderedSfxKey.readyBeat === readyBeat &&
+            this._renderedSfxKey.clockBpm === effBpm &&
+            this._renderedSfxKey.sfxVersion === this._sfxVersion
+        ) {
+            return this.renderedSfxBuffer !== null || this._renderedSfxEmpty;
+        }
+
+        const result = renderNonPlayChartSfx({
+            notes: safeNotes,
+            settings,
+            clockBpm,
+            audioManager: this,
+            sampleRate: this.ctx.sampleRate,
+            createBuffer: typeof this.ctx.createBuffer === 'function'
+                ? (ch, len, sr) => this.ctx.createBuffer(ch, len, sr)
+                : undefined,
+        });
+
+        this.renderedSfxBuffer = result.buffer;
+        this.renderedSfxOriginTime = result.originTime || 0;
+        this._renderedSfxEmpty = !result.buffer && result.eventCount === 0 && result.longEventCount === 0;
+        this.renderedSfxDirty = false;
+        this._renderedSfxKey = {
+            notes: safeNotes,
+            noteCount: safeNotes.length,
+            playHoldEnd,
+            readyBeat,
+            clockBpm: effBpm,
+            sfxVersion: this._sfxVersion,
+        };
+
+        return this.renderedSfxBuffer !== null || this._renderedSfxEmpty;
+    }
+
+    /**
+     * 以指定 globalTime 播放預渲染音效（支援與 BGM 同 AudioContext 時間錨點樣本級對齊）
+     */
+    playRenderedSfx(globalTime = 0, { startAtCtxTime = null } = {}) {
+        this.stopRenderedSfx();
+        if (this.isPlayMode || !this.useRenderedSfx || !this.ctx || !this.renderedSfxBuffer) {
+            return;
+        }
+
+        this.ensureContextSync();
+        if (this._needsResume()) {
+            this._resumeContext('playRenderedSfx');
+        }
+
+        const offsetSec = (Number(globalTime) || 0) - (this.renderedSfxOriginTime || 0);
+        const bufDuration = this.renderedSfxBuffer.duration;
+        if (offsetSec >= bufDuration) {
+            return;
+        }
+
+        const source = this.ctx.createBufferSource();
+        source.buffer = this.renderedSfxBuffer;
+        source.playbackRate.value = this.playbackRate || 1.0;
+        source.connect(this.sfxGainNode);
+
+        const nowCtx = this.ctx.currentTime;
+        const anchorCtx = (startAtCtxTime !== null && Number.isFinite(startAtCtxTime))
+            ? Math.max(nowCtx, startAtCtxTime)
+            : nowCtx;
+
+        this.renderedSfxSource = source;
+        source.onended = () => {
+            if (this.renderedSfxSource === source) {
+                this.renderedSfxSource = null;
+            }
+        };
+
+        try {
+            if (offsetSec >= 0) {
+                source.start(anchorCtx, offsetSec);
+            } else {
+                const rate = this.playbackRate || 1.0;
+                const delayCtxSec = (-offsetSec) / rate;
+                source.start(anchorCtx + delayCtxSec, 0);
+            }
+        } catch (e) {
+            console.warn('[Audio] playRenderedSfx start failed:', e);
+            if (this.renderedSfxSource === source) {
+                this.renderedSfxSource = null;
+            }
+        }
+    }
+
+    stopRenderedSfx() {
+        if (this.renderedSfxSource) {
+            const src = this.renderedSfxSource;
+            this.renderedSfxSource = null;
+            try {
+                src.onended = null;
+                src.stop();
+                src.disconnect();
+            } catch (e) { }
+        }
     }
 
     clearSoundQueue() {

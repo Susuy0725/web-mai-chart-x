@@ -3212,6 +3212,204 @@ export class SimaiRenderer {
             ctx.clip();
         }
 
+        // 0.0 ~ 2.5s：文字後方幾何圓環、雙層錯落旋轉扇形區塊與浮動光點動畫
+        const bgEnd = 2.5;
+        if (t < bgEnd) {
+            const bgProg = clamp(t / bgEnd, 0, 1);
+            const popIn = easeOutQuad(clamp(t / 0.2, 0, 1));
+            const bgFadeIn = 0.25 + 0.75 * clamp(t / 0.14, 0, 1);
+            const fadeOutT = clamp((t - 1.25) / (bgEnd - 1.25), 0, 1);
+            const bgFadeOut = 1 - smooth(0, 1, fadeOutT);
+            const bgAlpha = globalAlpha * bgFadeIn * bgFadeOut;
+
+            if (bgAlpha > 0.002) {
+                const ringScale = (0.58 + 0.42 * popIn) * (0.94 + 0.22 * easeOutQuad(bgProg));
+
+                ctx.save();
+
+                // 1. 中心柔和暖色光暈 + 細旋轉放射光束
+                const glowRadius = 46 * (0.85 + 0.2 * easeOutQuad(bgProg));
+                const glowGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, glowRadius);
+                glowGrad.addColorStop(0, `rgba(255, 175, 65, ${(0.32 * bgAlpha).toFixed(4)})`);
+                glowGrad.addColorStop(0.55, `rgba(235, 100, 38, ${(0.16 * bgAlpha).toFixed(4)})`);
+                glowGrad.addColorStop(1, 'rgba(235, 100, 38, 0)');
+                ctx.fillStyle = glowGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, glowRadius, 0, TWO_PI);
+                ctx.fill();
+
+                ctx.save();
+                ctx.rotate(t * 0.22);
+                const rayCount = 8;
+                const rayLen = 48 * ringScale;
+                for (let i = 0; i < rayCount; i++) {
+                    const a = (i * TWO_PI) / rayCount;
+                    const halfSpan = i % 2 === 0 ? 0.095 : 0.055;
+                    ctx.fillStyle = i % 2 === 0
+                        ? `rgba(255, 195, 85, ${(0.08 * bgAlpha).toFixed(4)})`
+                        : `rgba(255, 130, 65, ${(0.06 * bgAlpha).toFixed(4)})`;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, rayLen, a - halfSpan, a + halfSpan);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 2. 精密幾何同心圓環網格與放射分隔線
+                const ringSpecs = [
+                    { r: 14.5, lw: 0.2, dash: null, alpha: 0.34, rot: 0 },
+                    { r: 21.0, lw: 0.24, dash: [3.4, 2.2], alpha: 0.38, rot: t * 0.16 },
+                    { r: 27.5, lw: 0.18, dash: null, alpha: 0.28, rot: 0 },
+                    { r: 33.5, lw: 0.26, dash: [5.5, 2.6, 1.4, 2.6], alpha: 0.36, rot: -t * 0.12 },
+                    { r: 39.5, lw: 0.22, dash: [2.2, 2.0], alpha: 0.32, rot: t * 0.1 },
+                    { r: 44.8, lw: 0.24, dash: null, alpha: 0.3, rot: 0 }
+                ];
+                for (const ring of ringSpecs) {
+                    const rScaled = ring.r * ringScale;
+                    if (rScaled <= 0.5) continue;
+                    ctx.save();
+                    if (ring.rot) ctx.rotate(ring.rot);
+                    ctx.strokeStyle = `rgba(244, 166, 118, ${(ring.alpha * bgAlpha).toFixed(4)})`;
+                    ctx.lineWidth = ring.lw;
+                    ctx.setLineDash(ring.dash || []);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rScaled, 0, TWO_PI);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 放射狀分隔線與節點小圓
+                ctx.save();
+                ctx.rotate(t * 0.1);
+                ctx.strokeStyle = `rgba(244, 166, 118, ${(0.28 * bgAlpha).toFixed(4)})`;
+                ctx.lineWidth = 0.18;
+                const spokeInner = 13 * ringScale;
+                const spokeOuter = 45.5 * ringScale;
+                const nodeRadius = 33.5 * ringScale;
+                ctx.beginPath();
+                for (let i = 0; i < 16; i++) {
+                    const a = (i * TWO_PI) / 16;
+                    const cosA = Math.cos(a), sinA = Math.sin(a);
+                    const r0 = i % 2 === 0 ? spokeInner : 21 * ringScale;
+                    ctx.moveTo(cosA * r0, sinA * r0);
+                    ctx.lineTo(cosA * spokeOuter, sinA * spokeOuter);
+                }
+                ctx.stroke();
+
+                ctx.fillStyle = `rgba(255, 210, 130, ${(0.45 * bgAlpha).toFixed(4)})`;
+                for (let i = 0; i < 8; i++) {
+                    const a = (i * TWO_PI) / 8 + 0.18;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * nodeRadius, Math.sin(a) * nodeRadius, 0.52, 0, TWO_PI);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 3. 雙層錯落旋轉半透明彩色扇形區塊（紅橙 / 琥珀橙 / 金黃，附銳利亮邊框）
+                const wedgeLayers = [
+                    // 內中層（順時針緩轉）
+                    {
+                        speed: 0.26,
+                        expandRate: 1.0,
+                        wedges: [
+                            { a0: -0.95, span: 0.56, rIn: 11.5, rOut: 30.0, fill: [232, 93, 53], stroke: [255, 160, 110], fa: 0.42 },
+                            { a0: 0.18, span: 0.46, rIn: 14.0, rOut: 34.0, fill: [244, 154, 46], stroke: [255, 206, 118], fa: 0.38 },
+                            { a0: 1.15, span: 0.62, rIn: 12.5, rOut: 32.5, fill: [218, 198, 42], stroke: [248, 236, 112], fa: 0.40 },
+                            { a0: 2.35, span: 0.52, rIn: 13.0, rOut: 29.5, fill: [232, 93, 53], stroke: [255, 160, 110], fa: 0.40 },
+                            { a0: 3.45, span: 0.48, rIn: 15.0, rOut: 33.5, fill: [244, 154, 46], stroke: [255, 206, 118], fa: 0.36 },
+                            { a0: 4.35, span: 0.44, rIn: 13.5, rOut: 28.5, fill: [218, 198, 42], stroke: [248, 236, 112], fa: 0.38 }
+                        ]
+                    },
+                    // 中外層（逆時針交錯旋轉）
+                    {
+                        speed: -0.22,
+                        expandRate: 1.06,
+                        wedges: [
+                            { a0: -0.55, span: 0.72, rIn: 21.0, rOut: 43.0, fill: [244, 154, 46], stroke: [255, 210, 125], fa: 0.34 },
+                            { a0: 0.75, span: 0.64, rIn: 23.0, rOut: 45.0, fill: [230, 102, 54], stroke: [255, 168, 115], fa: 0.38 },
+                            { a0: 1.92, span: 0.58, rIn: 20.0, rOut: 41.5, fill: [218, 198, 42], stroke: [248, 236, 112], fa: 0.35 },
+                            { a0: 3.02, span: 0.70, rIn: 22.5, rOut: 44.5, fill: [230, 102, 54], stroke: [255, 168, 115], fa: 0.36 },
+                            { a0: 4.22, span: 0.56, rIn: 19.5, rOut: 40.5, fill: [244, 154, 46], stroke: [255, 210, 125], fa: 0.34 },
+                            { a0: 5.08, span: 0.48, rIn: 24.0, rOut: 43.5, fill: [218, 198, 42], stroke: [248, 236, 112], fa: 0.34 }
+                        ]
+                    },
+                    // 外緣細條亮片（快速順轉增添層次）
+                    {
+                        speed: 0.36,
+                        expandRate: 1.1,
+                        wedges: [
+                            { a0: -1.35, span: 0.38, rIn: 32.0, rOut: 42.5, fill: [255, 196, 72], stroke: [255, 232, 150], fa: 0.28 },
+                            { a0: 0.48, span: 0.34, rIn: 34.0, rOut: 44.0, fill: [238, 112, 58], stroke: [255, 178, 130], fa: 0.30 },
+                            { a0: 2.15, span: 0.40, rIn: 31.5, rOut: 41.5, fill: [228, 208, 56], stroke: [255, 244, 145], fa: 0.28 },
+                            { a0: 3.85, span: 0.36, rIn: 33.0, rOut: 43.5, fill: [255, 196, 72], stroke: [255, 232, 150], fa: 0.26 }
+                        ]
+                    }
+                ];
+
+                ctx.lineWidth = 0.24;
+                for (const layer of wedgeLayers) {
+                    const rot = layer.speed * t;
+                    const layerScale = ringScale * (1 + (layer.expandRate - 1) * bgProg);
+                    for (const w of layer.wedges) {
+                        const rIn = w.rIn * layerScale;
+                        const rOut = w.rOut * layerScale;
+                        const a0 = w.a0 + rot;
+                        const a1 = a0 + w.span;
+
+                        ctx.beginPath();
+                        ctx.arc(0, 0, rOut, a0, a1);
+                        ctx.arc(0, 0, rIn, a1, a0, true);
+                        ctx.closePath();
+
+                        const [fr, fg, fb] = w.fill;
+                        ctx.fillStyle = `rgba(${fr}, ${fg}, ${fb}, ${(w.fa * bgAlpha).toFixed(4)})`;
+                        ctx.fill();
+
+                        const [sr, sg, sb] = w.stroke;
+                        ctx.strokeStyle = `rgba(${sr}, ${sg}, ${sb}, ${(Math.min(0.85, w.fa * 1.9) * bgAlpha).toFixed(4)})`;
+                        ctx.stroke();
+                    }
+                }
+
+                // 4. 漂浮金橙光斑圓點與小圓環
+                const bokehDots = [
+                    { a: 0.32, r: 22, dr: 6.5, size: 2.3, color: [255, 214, 90], alpha: 0.44, ring: false },
+                    { a: 0.88, r: 34, dr: 8.0, size: 1.5, color: [255, 172, 72], alpha: 0.40, ring: true },
+                    { a: 1.45, r: 26, dr: 7.0, size: 3.1, color: [255, 224, 118], alpha: 0.34, ring: false },
+                    { a: 1.98, r: 37, dr: 5.5, size: 1.2, color: [255, 190, 92], alpha: 0.48, ring: false },
+                    { a: 2.52, r: 20, dr: 8.5, size: 2.6, color: [248, 148, 66], alpha: 0.36, ring: false },
+                    { a: 3.12, r: 32, dr: 6.0, size: 1.8, color: [255, 232, 138], alpha: 0.42, ring: true },
+                    { a: 3.68, r: 25, dr: 7.5, size: 3.4, color: [255, 202, 84], alpha: 0.32, ring: false },
+                    { a: 4.24, r: 38, dr: 5.0, size: 1.4, color: [255, 162, 78], alpha: 0.45, ring: false },
+                    { a: 4.86, r: 28, dr: 6.8, size: 2.1, color: [255, 228, 128], alpha: 0.38, ring: false },
+                    { a: 5.42, r: 19, dr: 9.0, size: 2.8, color: [245, 168, 64], alpha: 0.36, ring: false },
+                    { a: 5.95, r: 35, dr: 6.2, size: 1.6, color: [255, 212, 108], alpha: 0.44, ring: true },
+                    { a: 0.58, r: 15, dr: 7.8, size: 1.3, color: [255, 240, 175], alpha: 0.46, ring: false }
+                ];
+                for (let i = 0; i < bokehDots.length; i++) {
+                    const d = bokehDots[i];
+                    const a = d.a + (i % 2 === 0 ? 0.14 : -0.11) * t;
+                    const r = (d.r + d.dr * easeOutQuad(bgProg)) * (0.65 + 0.35 * popIn);
+                    const x = Math.cos(a) * r;
+                    const y = Math.sin(a) * r;
+                    const [cr, cg, cb] = d.color;
+                    ctx.beginPath();
+                    ctx.arc(x, y, d.size * (0.7 + 0.3 * popIn), 0, TWO_PI);
+                    if (d.ring) {
+                        ctx.strokeStyle = `rgba(${cr}, ${cg}, ${cb}, ${(d.alpha * bgAlpha).toFixed(4)})`;
+                        ctx.lineWidth = 0.24;
+                        ctx.stroke();
+                    } else {
+                        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(d.alpha * bgAlpha).toFixed(4)})`;
+                        ctx.fill();
+                    }
+                }
+
+                ctx.restore();
+            }
+        }
+
         const drawStyledText = (label, fontSize, y) => {
             ctx.lineJoin = 'round';
             ctx.font = `${fontSize}px "ending", sans-serif`;

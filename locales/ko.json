@@ -462,6 +462,7 @@
       "sfxVolumes": "개별 효과음 볼륨",
       "playHoldEnd": "Hold 종료 효과음 재생",
       "readyBeat": "준비 박자 재생",
+      "useRenderedSfx": "사전 렌더링 효과음 사용 (비시뮬레이션 모드)",
       "autocomplete": "편집기 괄호 자동 완성",
       "editorAutocomplete": "편집기 구문 자동 완성 메뉴",
       "enableSyntaxCheck": "구문 검사 활성화",

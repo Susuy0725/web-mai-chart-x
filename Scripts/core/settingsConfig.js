@@ -88,6 +88,7 @@ export const defaultSettings = {
     previewTagOpacity: 1,
     previewBpmLineOpacity: 1,
     // Sound & Playback
+    useRenderedSfx: false, // 非遊玩模擬模式播放時改用預渲染音效
     playHoldEnd: true,
     readyBeat: false,
     playbackSpeed: 1, // 播放速度，1 是正常速度
@@ -642,6 +643,12 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.readyBeat',
                 def: defaultSettings.readyBeat ?? false
+            },
+            {
+                id: 'useRenderedSfx',
+                type: 'checkbox',
+                label: 'settings.items.useRenderedSfx',
+                def: defaultSettings.useRenderedSfx ?? false
             }
         ]
     },

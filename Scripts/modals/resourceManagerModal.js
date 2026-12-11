@@ -1,4 +1,4 @@
-import { openDB, idbGet } from '../indexDB.js';
+import { openDB, idbGet, ensurePersistentStorage, getStoragePersistenceStatus } from '../indexDB.js';
 import { popupWindow, formatSize, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import { clearAcceptLog } from '../core/legalVersionManager.js';
@@ -59,7 +59,7 @@ export async function openResourceManager() {
             let size = 0;
             if (data instanceof Blob) size = data.size;
             else if (data instanceof ArrayBuffer) size = data.byteLength;
-            else size = JSON.stringify(data).length * 2;
+            else size = (JSON.stringify(data) || '').length * 2;
 
             totalSize += size;
             items.push({ key, size });
@@ -71,7 +71,10 @@ export async function openResourceManager() {
 
     const renderContent = async (container) => {
         container.innerHTML = '';
-        const { totalSize, items } = await getStorageData();
+        const [{ totalSize, items }, persistStatus] = await Promise.all([
+            getStorageData(),
+            getStoragePersistenceStatus(),
+        ]);
 
         // 頂部統計摘要卡片（對齊設定頁視覺風格）
         const summaryCard = document.createElement('div');
@@ -96,6 +99,85 @@ export async function openResourceManager() {
 
         summaryCard.append(summaryLeft, summaryBadge);
         container.appendChild(summaryCard);
+
+        // 持久化儲存狀態卡片（包含 Safari 7 天清除風險提示與手動請求按鈕）
+        const persistenceCard = document.createElement('div');
+        persistenceCard.className = 'resource-persistence-card';
+
+        const persistenceHeader = document.createElement('div');
+        persistenceHeader.className = 'resource-persistence-header';
+
+        const persistenceLabel = document.createElement('span');
+        persistenceLabel.className = 'resource-summary-label';
+        persistenceLabel.textContent = t('popup.resource.persistenceLabel');
+
+        const persistenceActions = document.createElement('div');
+        persistenceActions.className = 'resource-persistence-actions';
+
+        const statusBadge = document.createElement('span');
+        if (!persistStatus.supported) {
+            statusBadge.className = 'popup-setting-kb-badge resource-persistence-badge is-warn';
+            statusBadge.textContent = t('popup.resource.persistenceUnsupported');
+        } else if (persistStatus.persisted) {
+            statusBadge.className = 'popup-setting-kb-badge is-custom resource-persistence-badge';
+            statusBadge.textContent = t('popup.resource.persistenceEnabled');
+        } else {
+            statusBadge.className = 'popup-setting-kb-badge resource-persistence-badge is-warn';
+            statusBadge.textContent = t('popup.resource.persistenceBestEffort');
+        }
+        persistenceActions.appendChild(statusBadge);
+
+        if (persistStatus.supported && persistStatus.canPersist && !persistStatus.persisted) {
+            const enableBtn = document.createElement('button');
+            enableBtn.type = 'button';
+            enableBtn.className = 'resource-persistence-enable-btn';
+            enableBtn.textContent = t('popup.resource.persistenceEnableBtn');
+            enableBtn.addEventListener('click', async () => {
+                enableBtn.disabled = true;
+                try {
+                    const res = await ensurePersistentStorage({ force: true, fromGesture: true });
+                    simpleToast({
+                        content: res.persisted
+                            ? t('popup.resource.persistenceGrantedToast')
+                            : t('popup.resource.persistenceDeniedToast'),
+                        type: res.persisted ? 'success' : 'warning',
+                        timeout: 3200,
+                    });
+                    if (container.isConnected) {
+                        await renderContent(container);
+                    }
+                } catch (_) {
+                    if (container.isConnected) {
+                        enableBtn.disabled = false;
+                    }
+                }
+            });
+            persistenceActions.appendChild(enableBtn);
+        }
+
+        persistenceHeader.append(persistenceLabel, persistenceActions);
+        persistenceCard.appendChild(persistenceHeader);
+
+        if (persistStatus.estimate && persistStatus.estimate.quota > 0) {
+            const quotaEl = document.createElement('div');
+            quotaEl.className = 'resource-persistence-quota';
+            quotaEl.textContent = t('popup.resource.persistenceQuota', {
+                used: formatSize(persistStatus.estimate.usage),
+                quota: formatSize(persistStatus.estimate.quota),
+            });
+            persistenceCard.appendChild(quotaEl);
+        }
+
+        if (persistStatus.supported && !persistStatus.persisted) {
+            const hintEl = document.createElement('div');
+            hintEl.className = 'resource-persistence-hint';
+            hintEl.textContent = persistStatus.isSafari
+                ? t('popup.resource.persistenceSafariHint')
+                : t('popup.resource.persistenceBrowserHint');
+            persistenceCard.appendChild(hintEl);
+        }
+
+        container.appendChild(persistenceCard);
 
         // 詳細鍵值列表
         const listWrapper = document.createElement('div');

@@ -6184,6 +6184,18 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
+let lastQuotaToastAt = 0;
+window.addEventListener('wmc:storage-quota-exceeded', () => {
+    const now = Date.now();
+    if (now - lastQuotaToastAt < 10000) return;
+    lastQuotaToastAt = now;
+    simpleToast({
+        content: t('toast.storageQuotaExceeded'),
+        type: 'warning',
+        timeout: 4500,
+    });
+});
+
 onThemeChange(() => {
     try { applySyntaxColors(settings?.syntaxColors || defaultSyntaxColors); } catch (_) { }
     try {

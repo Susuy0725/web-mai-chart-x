@@ -388,7 +388,8 @@
     "swUpdate": "更新",
     "swPreparing": "準備下載新版本資源...",
     "swDownloading": "正在下載更新",
-    "swApplyUpdate": "點擊以套用更新"
+    "swApplyUpdate": "點擊以套用更新",
+    "storageQuotaExceeded": "本機儲存空間已滿，部分資料無法寫入 IndexedDB。請清理快取或刪除不需要的專案。"
   },
   "quickPanel": {
     "middle": "取消",
@@ -702,7 +703,17 @@
       "toastClearAsset": "已清理 {count} 項素材快取",
       "cleanCompleteTitle": "清理完成",
       "cleanCompleteReloadNotice": "清理完成，請重新整理以完成清理。",
-      "reloadButton": "重新整理"
+      "reloadButton": "重新整理",
+      "persistenceLabel": "持久化儲存狀態",
+      "persistenceEnabled": "已啟用持久化",
+      "persistenceBestEffort": "暫存模式（未持久化）",
+      "persistenceUnsupported": "瀏覽器不支援持久化 API",
+      "persistenceEnableBtn": "啟用持久化儲存",
+      "persistenceQuota": "瀏覽器空間配額：{used} / {quota}",
+      "persistenceSafariHint": "Safari 若未啟用持久化或加入主畫面，超過 7 天未開啟網站時本機 IndexedDB 資料可能會被系統清除。建議點擊「啟用持久化儲存」，或將本網站加入主畫面／書籤並定期匯出備份。",
+      "persistenceGrantedToast": "已成功啟用 IndexedDB 持久化儲存",
+      "persistenceDeniedToast": "瀏覽器目前未授與持久化權限（請允許儲存權限提示，或將本網站加入書籤／主畫面後再試）",
+      "persistenceBrowserHint": "目前瀏覽器尚未授與持久化儲存權限，磁碟空間吃緊時暫存資料可能會被自動清理。可點擊「啟用持久化儲存」，或將本網站加入書籤／安裝為應用程式並定期匯出備份。"
     },
     "maintenance": {
       "titleExport": "選擇匯出項目",

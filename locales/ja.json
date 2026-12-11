@@ -388,7 +388,8 @@
     "swUpdate": "更新",
     "swPreparing": "リソースのダウンロードを準備中...",
     "swDownloading": "アップデートをダウンロード中",
-    "swApplyUpdate": "クリックして更新を適用"
+    "swApplyUpdate": "クリックして更新を適用",
+    "storageQuotaExceeded": "ローカルストレージの容量上限に達したため、一部のデータを IndexedDB に保存できませんでした。キャッシュや不要なプロジェクトを削除してください。"
   },
   "quickPanel": {
     "middle": "キャンセル",
@@ -702,7 +703,17 @@
       "toastClearAsset": "{count} 件の素材キャッシュを削除しました",
       "cleanCompleteTitle": "クリーンアップ完了",
       "cleanCompleteReloadNotice": "クリーンアップが完了しました。完了するためにページを再読み込みしてください。",
-      "reloadButton": "再読み込み"
+      "reloadButton": "再読み込み",
+      "persistenceLabel": "永続ストレージ",
+      "persistenceEnabled": "有効 (永続)",
+      "persistenceBestEffort": "一時モード (非永続)",
+      "persistenceUnsupported": "ブラウザ非対応",
+      "persistenceEnableBtn": "永続ストレージを有効化",
+      "persistenceQuota": "ブラウザ容量: {used} / {quota}",
+      "persistenceSafariHint": "Safari では永続ストレージが有効でない場合やホーム画面に追加されていない場合、7日間アクセスしないとローカルの IndexedDB データが消去されることがあります。「永続ストレージを有効化」をクリックするか、ホーム画面／ブックマークに追加し、定期的にバックアップを書き出すことをおすすめします。",
+      "persistenceGrantedToast": "IndexedDB の永続ストレージを有効にしました",
+      "persistenceDeniedToast": "ブラウザにより永続ストレージの許可が保留されました（権限ダイアログを許可するか、ブックマーク／ホーム画面に追加してから再度お試しください）",
+      "persistenceBrowserHint": "ブラウザから永続ストレージがまだ許可されていないため、ディスク容量不足時に一時データが削除される場合があります。「永続ストレージを有効化」をクリックするか、ブックマーク／アプリとしてインストールし、定期的にバックアップを書き出してください。"
     },
     "maintenance": {
       "titleExport": "エクスポート項目の選択",

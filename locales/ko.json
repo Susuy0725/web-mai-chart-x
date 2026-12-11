@@ -388,7 +388,8 @@
     "swUpdate": "업데이트",
     "swPreparing": "리소스 다운로드 준비 중...",
     "swDownloading": "업데이트 다운로드 중",
-    "swApplyUpdate": "클릭하여 업데이트 적용"
+    "swApplyUpdate": "클릭하여 업데이트 적용",
+    "storageQuotaExceeded": "로컬 저장소 용량이 가득 차 일부 데이터를 IndexedDB에 저장할 수 없습니다. 캐시를 정리하거나 사용하지 않는 프로젝트를 삭제하세요."
   },
   "quickPanel": {
     "middle": "취소",
@@ -702,7 +703,17 @@
       "toastClearAsset": "{count}개의 리소스 캐시를 삭제했습니다",
       "cleanCompleteTitle": "정리 완료",
       "cleanCompleteReloadNotice": "정리가 완료되었습니다. 정리를 완료하려면 새로고침해 주세요.",
-      "reloadButton": "새로고침"
+      "reloadButton": "새로고침",
+      "persistenceLabel": "영구 저장소",
+      "persistenceEnabled": "활성화됨 (영구)",
+      "persistenceBestEffort": "임시 모드 (비영구)",
+      "persistenceUnsupported": "브라우저 미지원",
+      "persistenceEnableBtn": "영구 저장소 활성화",
+      "persistenceQuota": "브라우저 할당량: {used} / {quota}",
+      "persistenceSafariHint": "Safari에서는 영구 저장소가 허용되지 않았거나 홈 화면에 추가되지 않은 경우 7일 이상 방문하지 않으면 로컬 IndexedDB 데이터가 삭제될 수 있습니다. \"영구 저장소 활성화\"를 누르거나 홈 화면/북마크에 추가하고 정기적으로 백업을 내보내세요.",
+      "persistenceGrantedToast": "IndexedDB 영구 저장소가 활성화되었습니다",
+      "persistenceDeniedToast": "브라우저가 영구 저장소 권한을 허용하지 않았습니다 (저장소 권한 팝업을 허용하거나 북마크/홈 화면에 추가한 뒤 다시 시도해 주세요)",
+      "persistenceBrowserHint": "브라우저에서 영구 저장소 권한이 아직 허용되지 않아 저장 공간이 부족할 때 임시 데이터가 정리될 수 있습니다. \"영구 저장소 활성화\"를 누르거나 북마크/앱으로 설치하고 정기적으로 백업을 내보내세요."
     },
     "maintenance": {
       "titleExport": "내보낼 항목 선택",

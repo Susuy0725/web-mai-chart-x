@@ -2009,6 +2009,18 @@ function openSettings(initialTab = 0) {
     });
 }
 
+let lastPlayQuotaToastAt = 0;
+window.addEventListener('wmc:storage-quota-exceeded', () => {
+    const now = Date.now();
+    if (now - lastPlayQuotaToastAt < 10000) return;
+    lastPlayQuotaToastAt = now;
+    simpleToast({
+        content: t('toast.storageQuotaExceeded'),
+        type: 'warning',
+        timeout: 4500,
+    });
+});
+
 // ============================================================
 // 初始自動載入最後使用的專案
 // ============================================================

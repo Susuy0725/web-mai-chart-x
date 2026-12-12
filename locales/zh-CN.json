@@ -388,7 +388,8 @@
     "swUpdate": "更新",
     "swPreparing": "准备下载新版本资源...",
     "swDownloading": "正在下载更新",
-    "swApplyUpdate": "点击以应用更新"
+    "swApplyUpdate": "点击以应用更新",
+    "storageQuotaExceeded": "本地存储空间已满，部分数据无法写入 IndexedDB。请清理缓存或删除不需要的项目。"
   },
   "quickPanel": {
     "middle": "取消",
@@ -729,7 +730,17 @@
         "tb1": "拍号分子",
         "tb2": "拍号分母",
         "projectList": "项目列表索引"
-      }
+      },
+      "persistenceLabel": "持久化存储状态",
+      "persistenceEnabled": "已启用持久化",
+      "persistenceBestEffort": "暂存模式（未持久化）",
+      "persistenceUnsupported": "浏览器不支持持久化 API",
+      "persistenceEnableBtn": "启用持久化存储",
+      "persistenceQuota": "浏览器空间配额：{used} / {quota}",
+      "persistenceSafariHint": "Safari 若未启用持久化或添加到主屏幕，超过 7 天未打开网站时本地 IndexedDB 数据可能会被系统清除。建议点击“启用持久化存储”，或将本网站添加到主屏幕／书签并定期导出备份。",
+      "persistenceGrantedToast": "已成功启用 IndexedDB 持久化存储",
+      "persistenceDeniedToast": "浏览器当前未授予持久化权限（请允许存储权限提示，或将本网站添加到书签／主屏幕后再试）",
+      "persistenceBrowserHint": "当前浏览器尚未授予持久化存储权限，磁盘空间紧张时暂存数据可能会被自动清理。可点击“启用持久化存储”，或将本网站添加到书签／安装为应用并定期导出备份。"
     },
     "maintenance": {
       "titleExport": "选择导出项目",

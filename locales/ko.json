@@ -732,15 +732,14 @@
         "projectList": "프로젝트 목록 인덱스"
       },
       "persistenceLabel": "영구 저장소",
-      "persistenceEnabled": "활성화됨 (영구)",
-      "persistenceBestEffort": "임시 모드 (비영구)",
-      "persistenceUnsupported": "브라우저 미지원",
-      "persistenceEnableBtn": "영구 저장소 활성화",
-      "persistenceQuota": "브라우저 할당량: {used} / {quota}",
-      "persistenceSafariHint": "Safari에서는 영구 저장소가 허용되지 않았거나 홈 화면에 추가되지 않은 경우 7일 이상 방문하지 않으면 로컬 IndexedDB 데이터가 삭제될 수 있습니다. \"영구 저장소 활성화\"를 누르거나 홈 화면/북마크에 추가하고 정기적으로 백업을 내보내세요.",
-      "persistenceGrantedToast": "IndexedDB 영구 저장소가 활성화되었습니다",
-      "persistenceDeniedToast": "브라우저가 영구 저장소 권한을 허용하지 않았습니다 (저장소 권한 팝업을 허용하거나 북마크/홈 화면에 추가한 뒤 다시 시도해 주세요)",
-      "persistenceBrowserHint": "브라우저에서 영구 저장소 권한이 아직 허용되지 않아 저장 공간이 부족할 때 임시 데이터가 정리될 수 있습니다. \"영구 저장소 활성화\"를 누르거나 북마크/앱으로 설치하고 정기적으로 백업을 내보내세요."
+      "persistenceEnabled": "활성화됨",
+      "persistenceBestEffort": "비활성화됨",
+      "persistenceUnsupported": "미지원",
+      "persistenceEnableBtn": "영구 저장 활성화",
+      "persistenceGrantedToast": "영구 저장소가 활성화되었습니다",
+      "persistenceDeniedToast": "브라우저에서 영구 저장소 권한이 허용되지 않았습니다. 저장소 권한을 허용하거나 북마크 또는 홈 화면에 추가한 뒤 다시 시도해 주세요.",
+      "persistenceBrowserHint": "영구 저장소가 활성화되어 있지 않아 브라우저가 웹 데이터를 자동으로 삭제할 수 있습니다. 영구 저장소를 활성화하거나 Web mai Chart X를 홈 화면에 설치하고 정기적으로 백업을 내보내는 것을 권장합니다.",
+      "persistenceEnabledHint": "영구 저장소가 활성화되어 브라우저에 의한 자동 삭제 위험을 줄일 수 있습니다. 다만 일부 시스템에서는 저장 공간이 부족할 때 데이터가 정리될 수 있으므로 정기적인 백업 내보내기를 권장합니다."
     },
     "maintenance": {
       "titleExport": "내보낼 항목 선택",

@@ -595,21 +595,29 @@ export async function openResourceManager() {
         persistenceLabel.className = 'resource-summary-label';
         persistenceLabel.textContent = t('popup.resource.persistenceLabel');
 
-        const persistenceActions = document.createElement('div');
-        persistenceActions.className = 'resource-persistence-actions';
-
         const statusBadge = document.createElement('span');
         if (!persistStatus.supported) {
-            statusBadge.className = 'popup-setting-kb-badge resource-persistence-badge is-warn';
+            statusBadge.className = 'resource-persistence-badge is-warn';
             statusBadge.textContent = t('popup.resource.persistenceUnsupported');
         } else if (persistStatus.persisted) {
-            statusBadge.className = 'popup-setting-kb-badge is-custom resource-persistence-badge';
+            statusBadge.className = 'resource-persistence-badge is-enabled';
             statusBadge.textContent = t('popup.resource.persistenceEnabled');
         } else {
-            statusBadge.className = 'popup-setting-kb-badge resource-persistence-badge is-warn';
+            statusBadge.className = 'resource-persistence-badge is-warn';
             statusBadge.textContent = t('popup.resource.persistenceBestEffort');
         }
-        persistenceActions.appendChild(statusBadge);
+
+        persistenceHeader.append(persistenceLabel, statusBadge);
+        persistenceCard.appendChild(persistenceHeader);
+
+        if (persistStatus.supported) {
+            const hintEl = document.createElement('div');
+            hintEl.className = 'resource-persistence-hint';
+            hintEl.textContent = persistStatus.persisted
+                ? t('popup.resource.persistenceEnabledHint')
+                : t('popup.resource.persistenceBrowserHint');
+            persistenceCard.appendChild(hintEl);
+        }
 
         if (persistStatus.supported && persistStatus.canPersist && !persistStatus.persisted) {
             const enableBtn = document.createElement('button');
@@ -636,29 +644,7 @@ export async function openResourceManager() {
                     }
                 }
             });
-            persistenceActions.appendChild(enableBtn);
-        }
-
-        persistenceHeader.append(persistenceLabel, persistenceActions);
-        persistenceCard.appendChild(persistenceHeader);
-
-        if (persistStatus.estimate && persistStatus.estimate.quota > 0) {
-            const quotaEl = document.createElement('div');
-            quotaEl.className = 'resource-persistence-quota';
-            quotaEl.textContent = t('popup.resource.persistenceQuota', {
-                used: formatSize(persistStatus.estimate.usage),
-                quota: formatSize(persistStatus.estimate.quota),
-            });
-            persistenceCard.appendChild(quotaEl);
-        }
-
-        if (persistStatus.supported && !persistStatus.persisted) {
-            const hintEl = document.createElement('div');
-            hintEl.className = 'resource-persistence-hint';
-            hintEl.textContent = persistStatus.isSafari
-                ? t('popup.resource.persistenceSafariHint')
-                : t('popup.resource.persistenceBrowserHint');
-            persistenceCard.appendChild(hintEl);
+            persistenceCard.appendChild(enableBtn);
         }
 
         container.appendChild(persistenceCard);

@@ -1550,8 +1550,9 @@
     gap: 8px;
     padding: 10px 14px;
     border-radius: 8px;
-    background: var(--popup-surface, rgba(255, 255, 255, 0.03));
-    border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
+    background: rgba(128, 128, 128, 0.14);
+    border: none;
+    text-align: left;
     flex-shrink: 0;
 }
 
@@ -1563,33 +1564,26 @@
     flex-wrap: wrap;
 }
 
-.resource-persistence-actions {
-    display: flex;
+.resource-persistence-badge {
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    border-radius: 5px;
+    border: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    line-height: 1.3;
+    white-space: nowrap;
 }
 
-.resource-persistence-badge {
-    font-size: 11.5px;
-    padding: 3px 8px;
+.resource-persistence-badge.is-enabled {
+    background: var(--popup-success, #10b981);
+    color: #ffffff;
 }
 
 .resource-persistence-badge.is-warn {
-    background: rgba(245, 158, 11, 0.16);
-    color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.35);
-}
-
-:root[data-theme="light"] .resource-persistence-badge.is-warn {
-    color: #b45309;
-    background: rgba(217, 119, 6, 0.12);
-    border-color: rgba(217, 119, 6, 0.3);
-}
-
-.resource-persistence-quota {
-    font-size: 11.5px;
-    color: var(--popup-text-sub, #a0a0aa);
+    background: #d97706;
+    color: #ffffff;
 }
 
 .resource-persistence-hint {
@@ -1599,20 +1593,25 @@
 }
 
 .resource-persistence-enable-btn {
-    background: color-mix(in srgb, var(--accent-color, #4499ee) 18%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent-color, #4499ee) 45%, transparent);
-    color: var(--popup-accent, #82bfff);
-    border-radius: 5px;
-    padding: 4px 10px;
-    font-size: 11.5px;
+    align-self: flex-start;
+    background: var(--accent-color, #4499ee);
+    border: none;
+    color: var(--accent-contrast-text, #ffffff);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: filter 0.15s ease, opacity 0.15s ease;
 }
 
 .resource-persistence-enable-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent-color, #4499ee) 28%, transparent);
-    border-color: var(--popup-accent, #4499ee);
+    filter: brightness(1.08);
+}
+
+.resource-persistence-enable-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
 }
 
 .resource-persistence-enable-btn:disabled {

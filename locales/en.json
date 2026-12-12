@@ -732,15 +732,14 @@
         "projectList": "Project List Index"
       },
       "persistenceLabel": "Persistent Storage",
-      "persistenceEnabled": "Persisted",
-      "persistenceBestEffort": "Temporary (Not Persisted)",
-      "persistenceUnsupported": "Unsupported by Browser",
-      "persistenceEnableBtn": "Enable Persistent Storage",
-      "persistenceQuota": "Browser quota: {used} / {quota}",
-      "persistenceSafariHint": "In Safari, local IndexedDB data may be evicted after 7 days of inactivity unless persistent storage is granted or the site is added to the Home Screen / Dock. Click \"Enable Persistent Storage\" or add this site to your Home Screen / bookmarks, and export backups regularly.",
-      "persistenceGrantedToast": "IndexedDB persistent storage enabled",
-      "persistenceDeniedToast": "Persistent storage request was declined by the browser (allow the storage prompt, or bookmark / install this site first and try again)",
-      "persistenceBrowserHint": "Persistent storage has not been granted by your browser yet, so temporary data may be evicted under disk pressure. Click \"Enable Persistent Storage\", or bookmark / install this site as an app and export backups regularly."
+      "persistenceEnabled": "Enabled",
+      "persistenceBestEffort": "Disabled",
+      "persistenceUnsupported": "Unsupported",
+      "persistenceEnableBtn": "Enable Persistence",
+      "persistenceGrantedToast": "Persistent storage enabled",
+      "persistenceDeniedToast": "Persistent storage was not granted by the browser. Allow the storage prompt, or add this site to your bookmarks or Home Screen and try again.",
+      "persistenceBrowserHint": "Persistent storage is not enabled, so your browser may automatically clear site data. We recommend enabling persistent storage or installing Web mai Chart X to your Home Screen, and exporting backups regularly.",
+      "persistenceEnabledHint": "Persistent storage is enabled, reducing the risk of automatic browser data eviction. Some systems may still clear data when storage is low, so regular backup exports are still recommended."
     },
     "maintenance": {
       "titleExport": "Select Export Items",

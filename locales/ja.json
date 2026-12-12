@@ -732,15 +732,14 @@
         "projectList": "プロジェクト一覧索引"
       },
       "persistenceLabel": "永続ストレージ",
-      "persistenceEnabled": "有効 (永続)",
-      "persistenceBestEffort": "一時モード (非永続)",
-      "persistenceUnsupported": "ブラウザ非対応",
-      "persistenceEnableBtn": "永続ストレージを有効化",
-      "persistenceQuota": "ブラウザ容量: {used} / {quota}",
-      "persistenceSafariHint": "Safari では永続ストレージが有効でない場合やホーム画面に追加されていない場合、7日間アクセスしないとローカルの IndexedDB データが消去されることがあります。「永続ストレージを有効化」をクリックするか、ホーム画面／ブックマークに追加し、定期的にバックアップを書き出すことをおすすめします。",
-      "persistenceGrantedToast": "IndexedDB の永続ストレージを有効にしました",
-      "persistenceDeniedToast": "ブラウザにより永続ストレージの許可が保留されました（権限ダイアログを許可するか、ブックマーク／ホーム画面に追加してから再度お試しください）",
-      "persistenceBrowserHint": "ブラウザから永続ストレージがまだ許可されていないため、ディスク容量不足時に一時データが削除される場合があります。「永続ストレージを有効化」をクリックするか、ブックマーク／アプリとしてインストールし、定期的にバックアップを書き出してください。"
+      "persistenceEnabled": "有効",
+      "persistenceBestEffort": "無効",
+      "persistenceUnsupported": "非対応",
+      "persistenceEnableBtn": "永続化を有効化",
+      "persistenceGrantedToast": "永続ストレージを有効にしました",
+      "persistenceDeniedToast": "ブラウザにより永続ストレージの許可が保留されました。ストレージ権限を許可するか、ブックマークまたはホーム画面に追加してから再度お試しください。",
+      "persistenceBrowserHint": "永続ストレージが有効になっていないため、ブラウザがサイトデータを自動削除する場合があります。永続ストレージを有効にするか、Web mai Chart X をホーム画面に追加し、定期的にバックアップを書き出すことをおすすめします。",
+      "persistenceEnabledHint": "永続ストレージが有効なため、ブラウザによる自動削除のリスクを軽減できます。ただし端末の空き容量が不足した場合に一部のシステムで削除されることがあるため、定期的なバックアップ書き出しをおすすめします。"
     },
     "maintenance": {
       "titleExport": "エクスポート項目の選択",

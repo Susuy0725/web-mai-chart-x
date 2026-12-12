@@ -732,15 +732,14 @@
         "projectList": "專案清單索引"
       },
       "persistenceLabel": "持久化儲存狀態",
-      "persistenceEnabled": "已啟用持久化",
-      "persistenceBestEffort": "暫存模式（未持久化）",
-      "persistenceUnsupported": "瀏覽器不支援持久化 API",
-      "persistenceEnableBtn": "啟用持久化儲存",
-      "persistenceQuota": "瀏覽器空間配額：{used} / {quota}",
-      "persistenceSafariHint": "Safari 若未啟用持久化或加入主畫面，超過 7 天未開啟網站時本機 IndexedDB 資料可能會被系統清除。建議點擊「啟用持久化儲存」，或將本網站加入主畫面／書籤並定期匯出備份。",
-      "persistenceGrantedToast": "已成功啟用 IndexedDB 持久化儲存",
-      "persistenceDeniedToast": "瀏覽器目前未授與持久化權限（請允許儲存權限提示，或將本網站加入書籤／主畫面後再試）",
-      "persistenceBrowserHint": "目前瀏覽器尚未授與持久化儲存權限，磁碟空間吃緊時暫存資料可能會被自動清理。可點擊「啟用持久化儲存」，或將本網站加入書籤／安裝為應用程式並定期匯出備份。"
+      "persistenceEnabled": "已啟用",
+      "persistenceBestEffort": "未啟用",
+      "persistenceUnsupported": "不支援",
+      "persistenceEnableBtn": "啟用持久化",
+      "persistenceGrantedToast": "已啟用持久化儲存",
+      "persistenceDeniedToast": "瀏覽器未核准持久化權限，請允許儲存權限提示，或將本站加入書籤或主畫面後再試。",
+      "persistenceBrowserHint": "尚未啟用持久化儲存，瀏覽器可能會自動清除網頁資料。建議開啟持久化儲存或將 Web mai Chart X 安裝至主畫面並定期匯出備份。",
+      "persistenceEnabledHint": "已啟用持久化儲存，可降低網頁資料被瀏覽器自動清除的風險，但部分系統在空間不足時仍可能清理，仍建議定期匯出備份。"
     },
     "maintenance": {
       "titleExport": "選擇匯出項目",

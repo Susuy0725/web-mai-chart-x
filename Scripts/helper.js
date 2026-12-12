@@ -1273,11 +1273,15 @@ async function cacheFontWithAPI(url) {
     // 或者用上述的 FontFace API 來載入。
 }
 export function formatSize(size) {
-    if (size < 1024) return `${size} B`;
-    for (const unit of ['KiB', 'MiB', 'GiB']) {
-        size /= 1024;
-        if (size < 1024) return `${size.toFixed(1)} ${unit}`;
+    if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) return '0 B';
+    if (size < 1024) return `${Math.round(size)} B`;
+    const units = ['KiB', 'MiB', 'GiB', 'TiB'];
+    let value = size;
+    for (const unit of units) {
+        value /= 1024;
+        if (value < 1024 || unit === 'TiB') return `${value.toFixed(1)} ${unit}`;
     }
+    return `${value.toFixed(1)} TiB`;
 }
 export const contantRotate = (selected, direction) => {
     if (typeof selected !== 'string' || selected.length === 0) return selected;

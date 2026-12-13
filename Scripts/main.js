@@ -68,7 +68,7 @@ import { openMainoteFetcher } from './modals/mainoteFetcher.js';
 import { openProjectManager } from './modals/projectManager.js';
 import { checkAndHandleDriveOpenWith } from './services/driveOpenWith.js';
 import { openRecordVideoModal } from './modals/recordVideoModal.js';
-import { initFindReplace, openFindBar, closeFindBar } from './features/findReplace.js';
+import { initFindReplace, openFindBar, closeFindBar, clampFindBarPosition } from './features/findReplace.js';
 import { initEditorAutocomplete } from './features/editorAutocomplete.js';
 import { toggleNoteFlag, handleToggleBkEx, applySelectedRotation, applyVerticalFlip, applyHorizontalFlip } from './features/noteModifier.js';
 import { showWelcomeModal } from './modals/welcomeModal.js';
@@ -381,6 +381,9 @@ const editorHighlightCanvas = document.getElementById('editor-highlight-canvas')
 const findReplaceBar = document.getElementById('findReplaceBar');
 const findInput = document.getElementById('findInput');
 const replaceInput = document.getElementById('replaceInput');
+const findToggleReplaceBtn = document.getElementById('findToggleReplaceBtn');
+const findCaseToggleBtn = document.getElementById('findCaseToggleBtn');
+const findRegexToggleBtn = document.getElementById('findRegexToggleBtn');
 const findMatchCount = document.getElementById('findMatchCount');
 const findPrevBtn = document.getElementById('findPrevBtn');
 const findNextBtn = document.getElementById('findNextBtn');
@@ -687,6 +690,9 @@ initFindReplace({
     findReplaceBar,
     findInput,
     replaceInput,
+    findToggleReplaceBtn,
+    findCaseToggleBtn,
+    findRegexToggleBtn,
     findMatchCount,
     findPrevBtn,
     findNextBtn,
@@ -697,6 +703,45 @@ initFindReplace({
     findReplaceButton,
     editorInput,
     editorContainer,
+    boundsContainer: document.getElementById('app'),
+    topToolbar: document.getElementById('utilityContainer'),
+    bottomToolbar: document.getElementById('playControls'),
+    scrollToRange: (start, end, { focus = false } = {}) => {
+        if (!editorInput) return;
+        if (focus) {
+            editorInput.focus({ preventScroll: true });
+        }
+        editorInput.setSelectionRange(start, end);
+
+        const viewH = editorInput.clientHeight;
+        if (viewH > 0) {
+            const text = editorInput.value;
+            let noteTop = null;
+            let rects = editorHighlightOverlay.measureContentRects(start, Math.max(start + 1, end), 2, false);
+            if ((!rects || rects.length === 0) && text.length > 0) {
+                const anchor = Math.min(Math.max(0, start), Math.max(0, text.length - 1));
+                rects = editorHighlightOverlay.measureContentRects(anchor, anchor + 1, 2, false);
+            }
+            if (rects && rects.length > 0) {
+                noteTop = rects[0].y;
+            } else {
+                const style = getComputedStyle(editorInput);
+                const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) * 1.4) || 20;
+                const lineIdx = text.slice(0, start).split('\n').length - 1;
+                noteTop = lineIdx * lineHeight;
+            }
+            const maxScroll = Math.max(0, editorInput.scrollHeight - viewH);
+            const targetTop = Math.max(0, Math.min(maxScroll, noteTop - viewH * 0.35));
+            cancelEditorAutoScroll();
+            editorInput.scrollTop = targetTop;
+            syncHighlightLayerScroll();
+        }
+        updateUnfocusedSelectionHighlight(true);
+    },
+    onHighlightSync: () => {
+        updateUnfocusedSelectionHighlight(true);
+        syncHighlightLayerScroll();
+    },
 });
 
 let lastValidFloatingToolbarButtonDown = null;
@@ -5270,6 +5315,7 @@ function resize(force = false) {
     editorHighlightOverlay.refreshAccentColor();
     updateCurrentNoteHighlight(true);
     updateUnfocusedSelectionHighlight(true);
+    clampFindBarPosition();
     emitViewModeChanged();
 }
 

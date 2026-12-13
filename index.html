@@ -367,33 +367,6 @@
             </div>
         </div>
         <div id="editorContainer">
-            <div id="findReplaceBar" class="find-replace-bar" style="display: none;">
-                <div class="findbar-row">
-                    <span class="findbar-drag-handle material-symbols-outlined" translate="no"
-                        data-i18n-title="a11y.dragToMove" title="拖曳移動">drag_indicator</span>
-                    <input type="text" id="findInput" class="findbar-input" placeholder="尋找內容..."
-                        data-i18n-aria-label="a11y.findInputAria" aria-label="尋找內容"
-                        data-i18n-placeholder="findReplace.findPlaceholder">
-                    <span id="findMatchCount" class="findbar-count">0/0</span>
-                    <button type="button" id="findPrevBtn" class="findbar-btn" data-i18n-title="a11y.findPrevTitle"
-                        data-i18n-aria-label="a11y.findPrevAria" title="上一個" aria-label="上一個符合項目">▲</button>
-                    <button type="button" id="findNextBtn" class="findbar-btn" data-i18n-title="a11y.findNextTitle"
-                        data-i18n-aria-label="a11y.findNextAria" title="下一個" aria-label="下一個符合項目">▼</button>
-                    <button type="button" id="findCloseBtn" class="findbar-btn close-btn" data-i18n-title="popup.close"
-                        data-i18n-aria-label="a11y.findCloseAria" title="關閉" aria-label="關閉尋找與取代">✕</button>
-                </div>
-                <div class="findbar-row" id="replaceRow">
-                    <input type="text" id="replaceInput" class="findbar-input" placeholder="取代為..."
-                        data-i18n-aria-label="a11y.replaceInputAria" aria-label="取代為"
-                        data-i18n-placeholder="findReplace.replacePlaceholder">
-                    <button type="button" id="replaceOneBtn" class="findbar-btn action-btn"
-                        data-i18n-aria-label="findReplace.replaceOne" aria-label="取代"
-                        data-i18n="findReplace.replaceOne">取代</button>
-                    <button type="button" id="replaceAllBtn" class="findbar-btn action-btn"
-                        data-i18n-aria-label="findReplace.replaceAll" aria-label="全部取代"
-                        data-i18n="findReplace.replaceAll">全部取代</button>
-                </div>
-            </div>
             <canvas id="editor-highlight-canvas" aria-hidden="true"
                 style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;"></canvas>
             <div id="highlight-layer" class="editor-layer" inert aria-disabled="true" aria-hidden="true"
@@ -931,6 +904,71 @@
                     <span class="material-symbols-outlined warnIcon" translate="no">warning</span>
                     <span class="warnCount">0</span>
                 </span>
+            </div>
+        </div>
+        <div id="findReplaceBar" class="find-replace-bar" style="display: none;" aria-hidden="true">
+            <div class="findbar-grip" data-i18n-title="a11y.dragToMove" title="拖曳移動">
+                <span class="findbar-drag-handle material-symbols-outlined" translate="no">drag_indicator</span>
+            </div>
+            <div class="findbar-body">
+                <div class="findbar-row findbar-row-find">
+                    <button type="button" id="findToggleReplaceBtn"
+                        class="splitter-toolbar-btn findbar-icon-btn findbar-toggle-replace" aria-expanded="false"
+                        aria-controls="replaceRow" data-i18n-title="findReplace.toggleReplace"
+                        data-i18n-aria-label="findReplace.toggleReplace" title="切換取代欄位" aria-label="切換取代欄位">
+                        <span class="material-symbols-outlined" translate="no">chevron_right</span>
+                    </button>
+                    <div class="findbar-input-wrap">
+                        <input type="text" id="findInput" class="findbar-input" placeholder="尋找內容..."
+                            data-i18n-aria-label="a11y.findInputAria" aria-label="尋找內容"
+                            data-i18n-placeholder="findReplace.findPlaceholder">
+                        <div class="findbar-input-toggles">
+                            <button type="button" id="findCaseToggleBtn" class="findbar-chip-btn"
+                                aria-pressed="false" data-i18n-title="findReplace.matchCase"
+                                data-i18n-aria-label="findReplace.matchCase" title="區分大小寫"
+                                aria-label="區分大小寫">Aa</button>
+                            <button type="button" id="findRegexToggleBtn" class="findbar-chip-btn"
+                                aria-pressed="false" data-i18n-title="findReplace.useRegex"
+                                data-i18n-aria-label="findReplace.useRegex" title="使用正規表示式"
+                                aria-label="使用正規表示式">.*</button>
+                        </div>
+                    </div>
+                    <span id="findMatchCount" class="findbar-count">0/0</span>
+                    <div class="findbar-actions">
+                        <button type="button" id="findPrevBtn" class="splitter-toolbar-btn findbar-icon-btn"
+                            data-i18n-title="a11y.findPrevTitle" data-i18n-aria-label="a11y.findPrevAria"
+                            title="上一個" aria-label="上一個符合項目">
+                            <span class="material-symbols-outlined" translate="no">keyboard_arrow_up</span>
+                        </button>
+                        <button type="button" id="findNextBtn" class="splitter-toolbar-btn findbar-icon-btn"
+                            data-i18n-title="a11y.findNextTitle" data-i18n-aria-label="a11y.findNextAria"
+                            title="下一個" aria-label="下一個符合項目">
+                            <span class="material-symbols-outlined" translate="no">keyboard_arrow_down</span>
+                        </button>
+                        <button type="button" id="findCloseBtn"
+                            class="splitter-toolbar-btn findbar-icon-btn findbar-close-btn"
+                            data-i18n-title="popup.close" data-i18n-aria-label="a11y.findCloseAria" title="關閉"
+                            aria-label="關閉尋找與取代">
+                            <span class="material-symbols-outlined" translate="no">close_small</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="findbar-row findbar-row-replace" id="replaceRow" style="display: none;">
+                    <div class="findbar-replace-spacer" aria-hidden="true"></div>
+                    <div class="findbar-input-wrap">
+                        <input type="text" id="replaceInput" class="findbar-input" placeholder="取代為..."
+                            data-i18n-aria-label="a11y.replaceInputAria" aria-label="取代為"
+                            data-i18n-placeholder="findReplace.replacePlaceholder">
+                    </div>
+                    <div class="findbar-replace-actions">
+                        <button type="button" id="replaceOneBtn" class="findbar-btn action-btn"
+                            data-i18n-aria-label="findReplace.replaceOne" aria-label="取代"
+                            data-i18n="findReplace.replaceOne">取代</button>
+                        <button type="button" id="replaceAllBtn" class="findbar-btn action-btn"
+                            data-i18n-aria-label="findReplace.replaceAll" aria-label="全部取代"
+                            data-i18n="findReplace.replaceAll">全部取代</button>
+                    </div>
+                </div>
             </div>
         </div>
         <div id="quick-panel" class="quick-panel" data-i18n-aria-label="a11y.quickPanel" aria-label="快速操作面板">

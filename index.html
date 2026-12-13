@@ -246,7 +246,18 @@
             <div id="previewHeightResizer" role="separator" aria-orientation="horizontal" tabindex="0"
                 data-i18n-title="a11y.previewHeightResizer" data-i18n-aria-label="a11y.previewHeightResizer"
                 title="拖曳調整預覽高度（雙擊重置）" aria-label="拖曳調整預覽高度（雙擊重置）" aria-valuemin="36"
-                aria-valuemax="300" aria-valuenow="60"></div>
+                aria-valuemax="300" aria-valuenow="60">
+                <div id="previewHeightResizerToolbar" class="splitter-toolbar preview-resizer-toolbar" role="toolbar"
+                    data-i18n-aria-label="a11y.previewResizerToolbar" aria-label="預覽高度工具列">
+                    <button type="button" id="previewHeightLockBtn" class="splitter-toolbar-btn"
+                        data-preview-resizer-action="lock" aria-pressed="false"
+                        data-i18n-title="settings.items.lockMiniPreviewHeight"
+                        data-i18n-aria-label="settings.items.lockMiniPreviewHeight"
+                        title="鎖定預覽軌道高度" aria-label="鎖定預覽軌道高度">
+                        <span class="material-symbols-outlined splitter-lock-icon" translate="no">lock_open</span>
+                    </button>
+                </div>
+            </div>
             <div id="playCapsulesContainer" class="play-capsules-container" aria-hidden="true">
                 <div id="timeDisplayCapsule" class="time-display-capsule">00:00.00 / 00:00.00</div>
                 <div id="speedDisplayCapsule" class="speed-display-capsule">1.00x</div>

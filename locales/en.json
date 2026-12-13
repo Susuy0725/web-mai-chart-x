@@ -24,6 +24,7 @@
     "splitterTitle": "Drag to resize panels",
     "previewHeightResizer": "Drag to resize preview height (double-click to reset)",
     "splitterToolbar": "Splitter Actions",
+    "previewResizerToolbar": "Preview Height Actions",
     "dragToMove": "Drag to move",
     "findInputAria": "Find text",
     "findPrevTitle": "Previous",

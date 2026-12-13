@@ -24,6 +24,7 @@
     "splitterTitle": "ドラッグしてパネル比率を調整",
     "previewHeightResizer": "ドラッグしてプレビュー高さを調整（ダブルクリックでリセット）",
     "splitterToolbar": "分割線操作",
+    "previewResizerToolbar": "プレビュー高さ操作",
     "dragToMove": "ドラッグして移動",
     "findInputAria": "検索文字列",
     "findPrevTitle": "前へ",

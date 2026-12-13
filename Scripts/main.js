@@ -360,6 +360,8 @@ const recordVideoButton = getButton("recordVideo", "utility");
 const fetchFromMainoteButton = getButton("fetchFromMainote", "utility");
 const previewContainer = document.getElementById('miniPreviewContainer');
 const previewHeightResizer = document.getElementById('previewHeightResizer');
+const previewHeightResizerToolbar = document.getElementById('previewHeightResizerToolbar');
+const previewHeightLockBtn = document.getElementById('previewHeightLockBtn');
 const previewCanvas = document.getElementById('miniPreview');
 const DEFAULT_MINI_PREVIEW_HEIGHT = 60;
 const MIN_MINI_PREVIEW_HEIGHT = 36;
@@ -483,6 +485,14 @@ function syncPanelLockUI() {
     if (previewHeightResizer) {
         previewHeightResizer.classList.toggle('is-locked', lockPreview);
         previewHeightResizer.setAttribute('aria-disabled', String(lockPreview));
+    }
+    if (previewHeightLockBtn) {
+        previewHeightLockBtn.classList.toggle('is-active', lockPreview);
+        previewHeightLockBtn.setAttribute('aria-pressed', String(lockPreview));
+        const iconEl = previewHeightLockBtn.querySelector('.splitter-lock-icon');
+        if (iconEl) {
+            iconEl.textContent = lockPreview ? 'lock' : 'lock_open';
+        }
     }
 }
 
@@ -689,6 +699,36 @@ initFindReplace({
     editorContainer,
 });
 
+let lastValidFloatingToolbarButtonDown = null;
+function bindFloatingToolbarButton(btn, containerEl, toolbarEl, onAction) {
+    if (!btn || !containerEl || !toolbarEl) return;
+    btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const cs = window.getComputedStyle(toolbarEl);
+        if (cs.pointerEvents === 'none') {
+            lastValidFloatingToolbarButtonDown = null;
+            return;
+        }
+        const opacity = parseFloat(cs.opacity);
+        // 非滑鼠指標（觸控 / 觸控筆）必須先顯式開啟 toolbar-active 且按鈕已顯現，避免同一次點擊剛喚出工具列就誤觸按鈕
+        const ready = (e.pointerType && e.pointerType !== 'mouse')
+            ? (containerEl.classList.contains('toolbar-active') && Number.isFinite(opacity) && opacity >= 0.5)
+            : (!Number.isFinite(opacity) || opacity > 0.01);
+        lastValidFloatingToolbarButtonDown = ready ? btn : null;
+    });
+    btn.addEventListener('pointercancel', () => {
+        if (lastValidFloatingToolbarButtonDown === btn) lastValidFloatingToolbarButtonDown = null;
+    });
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isKeyboardActivate = (e.detail === 0);
+        const isValid = isKeyboardActivate || (lastValidFloatingToolbarButtonDown === btn);
+        lastValidFloatingToolbarButtonDown = null;
+        if (!isValid) return;
+        onAction(e);
+    });
+}
+
 if (panelSplitter) {
     let isDraggingSplitter = false;
     let hasDraggedDistance = false;
@@ -698,40 +738,8 @@ if (panelSplitter) {
     let lastHandleTapTime = 0;
     let pendingRatio = null;
     let resizeRafId = null;
-    let lastValidButtonPointerDown = null;
 
-    const isSplitterToolbarInteractiveForPointer = (e) => {
-        if (!panelSplitterToolbar) return false;
-        const cs = window.getComputedStyle(panelSplitterToolbar);
-        if (cs.pointerEvents === 'none') return false;
-        const opacity = parseFloat(cs.opacity);
-        // 非滑鼠指標（觸控 / 觸控筆）必須先顯式開啟 toolbar-active 且按鈕已顯現，避免同一次點擊剛喚出工具列就誤觸按鈕
-        if (e && e.pointerType && e.pointerType !== 'mouse') {
-            return panelSplitter.classList.contains('toolbar-active') && Number.isFinite(opacity) && opacity >= 0.5;
-        }
-        return !Number.isFinite(opacity) || opacity > 0.01;
-    };
-
-    const bindSplitterToolbarButton = (btn, onAction) => {
-        if (!btn) return;
-        btn.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-            lastValidButtonPointerDown = isSplitterToolbarInteractiveForPointer(e) ? btn : null;
-        });
-        btn.addEventListener('pointercancel', () => {
-            if (lastValidButtonPointerDown === btn) lastValidButtonPointerDown = null;
-        });
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isKeyboardActivate = (e.detail === 0);
-            const isValid = isKeyboardActivate || (lastValidButtonPointerDown === btn);
-            lastValidButtonPointerDown = null;
-            if (!isValid) return;
-            onAction(e);
-        });
-    };
-
-    bindSplitterToolbarButton(splitterDirectionBtn, () => {
+    bindFloatingToolbarButton(splitterDirectionBtn, panelSplitter, panelSplitterToolbar, () => {
         const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
         settings.layoutDirection = isVertical ? LAYOUT_DIRECTIONS.HORIZONTAL : LAYOUT_DIRECTIONS.VERTICAL;
         applyPanelSwapState();
@@ -743,7 +751,7 @@ if (panelSplitter) {
         resize(true);
     });
 
-    bindSplitterToolbarButton(splitterSwapBtn, () => {
+    bindFloatingToolbarButton(splitterSwapBtn, panelSplitter, panelSplitterToolbar, () => {
         settings.panelSwapped = !settings.panelSwapped;
         applyPanelSwapState();
         if (canvasSnapped) {
@@ -754,7 +762,7 @@ if (panelSplitter) {
         resize(true);
     });
 
-    bindSplitterToolbarButton(splitterLockBtn, () => {
+    bindFloatingToolbarButton(splitterLockBtn, panelSplitter, panelSplitterToolbar, () => {
         const nextLocked = !settings.lockSplitRatio;
         settings.lockSplitRatio = nextLocked;
         syncPanelLockUI();
@@ -4874,6 +4882,14 @@ if (previewHeightResizer) {
     let previewResizeRafId = null;
     let hasDraggedPreview = false;
 
+    bindFloatingToolbarButton(previewHeightLockBtn, previewHeightResizer, previewHeightResizerToolbar, () => {
+        const nextLocked = !settings.lockMiniPreviewHeight;
+        settings.lockMiniPreviewHeight = nextLocked;
+        syncPanelLockUI();
+        saveSettingsDebounce();
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'lockMiniPreviewHeight', value: nextLocked, source: 'resizerToolbar' });
+    });
+
     const commitPreviewHeight = (heightPx, { forceResize = true, save = true, source = 'resizer' } = {}) => {
         const clamped = applyMiniPreviewHeight(heightPx);
         settings.miniPreviewHeight = clamped;
@@ -4890,7 +4906,12 @@ if (previewHeightResizer) {
     };
 
     previewHeightResizer.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || settings.lockMiniPreviewHeight || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
+        if (e.button !== 0 || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
+        if (settings.lockMiniPreviewHeight) {
+            previewHeightResizer.classList.toggle('toolbar-active');
+            e.preventDefault();
+            return;
+        }
         isDraggingPreviewResizer = true;
         hasDraggedPreview = false;
         dragStartY = e.clientY;
@@ -4937,10 +4958,18 @@ if (previewHeightResizer) {
         } else if (hasDraggedPreview) {
             commitPreviewHeight(settings.miniPreviewHeight, { forceResize: true, save: true });
         }
+        if (!hasDraggedPreview && e.type === 'pointerup') {
+            previewHeightResizer.classList.toggle('toolbar-active');
+        }
     };
 
     previewHeightResizer.addEventListener('pointerup', stopDraggingPreviewResizer);
     previewHeightResizer.addEventListener('pointercancel', stopDraggingPreviewResizer);
+    document.addEventListener('pointerdown', (e) => {
+        if (!previewHeightResizer.contains(e.target)) {
+            previewHeightResizer.classList.remove('toolbar-active');
+        }
+    });
     previewHeightResizer.addEventListener('dblclick', (e) => {
         e.preventDefault();
         if (settings.lockMiniPreviewHeight) return;

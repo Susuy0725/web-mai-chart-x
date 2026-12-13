@@ -24,6 +24,7 @@
     "splitterTitle": "드래그하여 패널 비율 조절",
     "previewHeightResizer": "드래그하여 미리보기 높이 조절 (더블클릭으로 초기화)",
     "splitterToolbar": "분할선 작업",
+    "previewResizerToolbar": "미리보기 높이 작업",
     "dragToMove": "드래그하여 이동",
     "findInputAria": "찾을 내용",
     "findPrevTitle": "이전",

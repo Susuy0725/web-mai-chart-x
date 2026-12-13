@@ -24,6 +24,7 @@
     "splitterTitle": "拖动调整面板比例",
     "previewHeightResizer": "拖动调整预览高度（双击重置）",
     "splitterToolbar": "分割线操作",
+    "previewResizerToolbar": "预览高度操作",
     "dragToMove": "拖动移动",
     "findInputAria": "查找内容",
     "findPrevTitle": "上一个",

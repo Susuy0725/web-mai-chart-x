@@ -40,8 +40,13 @@
     transition: background 0.15s ease, height 0.15s ease, top 0.15s ease;
 }
 
-#playControls #previewHeightResizer:hover::after,
+#playControls #previewHeightResizer.toolbar-active,
+#playControls #previewHeightResizer.dragging {
+    z-index: 15;
+}
+
 #playControls #previewHeightResizer:focus-visible::after,
+#playControls #previewHeightResizer.toolbar-active::after,
 #playControls #previewHeightResizer.dragging::after {
     top: 1px;
     height: 4px;
@@ -50,11 +55,49 @@
 
 #playControls #previewHeightResizer.is-locked {
     cursor: default;
-    pointer-events: none;
 }
 
 #playControls #previewHeightResizer.is-locked::after {
     display: none;
+}
+
+#playControls #previewHeightResizer .preview-resizer-toolbar {
+    flex-direction: row;
+    height: 42px;
+    box-sizing: border-box;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+}
+
+#playControls #previewHeightResizer.toolbar-active .preview-resizer-toolbar {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+#playControls #previewHeightResizer.dragging .preview-resizer-toolbar {
+    opacity: 1;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    #playControls #previewHeightResizer:hover {
+        z-index: 15;
+    }
+
+    #playControls #previewHeightResizer:hover::after {
+        top: 1px;
+        height: 4px;
+        background: var(--accent-color);
+    }
+
+    #playControls #previewHeightResizer:hover .preview-resizer-toolbar {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, -50%) scale(1);
+    }
 }
 
 #playControls #playCapsulesContainer {

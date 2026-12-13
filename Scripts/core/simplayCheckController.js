@@ -1,5 +1,6 @@
 import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
 import { SimulatedPlayController } from '../../_play/simplay.js';
+import { renderOverlayRegistry } from './renderOverlayRegistry.js';
 import { t } from '../i18n.js';
 import {
     prepareChartForPlayJudge,
@@ -7,18 +8,23 @@ import {
     triggerManualHit,
     updateManualPlayState,
     evaluatePlayFrameScoreAndBuckets,
+    createSimplayScrubState,
+    resetSimplayScrubState,
+    computeSimplaySettingsSignature,
+    syncSimplayScrubState,
 } from '../../_play/judgeEngine.js';
 
 /**
  * 主編輯器專用 SimPlay 檢查模式控制器：
  * 切換開啟時以 Play 渲染器 + SimulatedPlayController + 真實判定引擎執行譜面預覽，
- * 讓編譜者在不離開編輯器的情況下即時檢查 Slide 撞尾與感應區衝突配置。
+ * 讓編譜者在不離開編輯器的情況下即時檢查 Slide 撞尾與感應區衝突配置（包含拖動進度條與暫停定格）。
  */
 export class SimPlayCheckController {
     constructor() {
         this.simplay = new SimulatedPlayController();
         this.usedSensorsThisFrame = new Set();
         this.buckets = { slide: [], tapnhold: [], touch: [] };
+        this.scrubState = createSimplayScrubState();
         this.datas = null;
         this.baseRenderer = null;
         this.playRenderer = null;
@@ -64,6 +70,7 @@ export class SimPlayCheckController {
         this._preparedNotes = notes;
         this.datas = { notes: Array.isArray(notes) ? notes : [] };
         prepareChartForPlayJudge(this.datas);
+        resetSimplayScrubState(this.scrubState);
         resetNotesForSeek(this.datas, currentGlobalTime, {
             usedSensorsThisFrame: this.usedSensorsThisFrame,
             audioManager,
@@ -78,20 +85,25 @@ export class SimPlayCheckController {
         this.datas = null;
         this.simplay.reset();
         this.usedSensorsThisFrame.clear();
+        resetSimplayScrubState(this.scrubState);
         if (this.enabled && notes) {
             this.ensurePrepared(notes, currentGlobalTime, audioManager);
         }
     }
 
-    onSeekOrReset(targetGlobalTime, audioManager = null) {
+    onSeekOrReset(targetGlobalTime, audioManager = null, { forceReset = false } = {}) {
         if (!this.enabled || !this.datas) return;
-        resetNotesForSeek(this.datas, targetGlobalTime, {
-            usedSensorsThisFrame: this.usedSensorsThisFrame,
-            audioManager,
-            simplayController: this.simplay,
-        });
-        this.playRenderer?.clearJudgeEffects();
-        this.playRenderer?.clearHitEffects();
+        if (forceReset) {
+            resetSimplayScrubState(this.scrubState);
+            resetNotesForSeek(this.datas, targetGlobalTime, {
+                usedSensorsThisFrame: this.usedSensorsThisFrame,
+                audioManager,
+                simplayController: this.simplay,
+                forceResetPast: true,
+            });
+            this.playRenderer?.clearJudgeEffects();
+            this.playRenderer?.clearHitEffects();
+        }
     }
 
     syncButtonUI(buttonEl, enabled) {
@@ -131,12 +143,17 @@ export class SimPlayCheckController {
 
         if (nextEnabled) {
             if (!this.playRenderer && canvas) {
-                this.playRenderer = new PlaySimaiRenderer(canvas, settings, { useEditorAuxiliaryHud: true });
+                this.playRenderer = new PlaySimaiRenderer(canvas, settings, {
+                    useEditorAuxiliaryHud: true,
+                    overlayRegistry: renderOverlayRegistry,
+                    outlineElementId: 'canvasOutline',
+                });
             }
             if (this.playRenderer && images) {
                 this.playRenderer.setImages(images);
             }
             if (this.playRenderer) {
+                this.playRenderer.preserveJudgeEffectsWhenPaused = true;
                 const targetCtx = secondCtx || canvas?.getContext('2d');
                 if (targetCtx) this.playRenderer.setContext(targetCtx);
                 this.playRenderer.clearJudgeEffects();
@@ -145,6 +162,7 @@ export class SimPlayCheckController {
             }
             audioManager?.setPlayMode?.(true);
             this._preparedNotes = null;
+            resetSimplayScrubState(this.scrubState);
             this.ensurePrepared(notes, globalTime, audioManager);
             if (prevEnabled !== nextEnabled) {
                 resize?.(true);
@@ -153,6 +171,7 @@ export class SimPlayCheckController {
         }
 
         // 關閉 SimPlay 檢查模式：清理遊玩期暫存狀態並回復編輯器原渲染器與音效模式
+        resetSimplayScrubState(this.scrubState);
         if (this.datas) {
             resetNotesForSeek(this.datas, -Infinity, {
                 usedSensorsThisFrame: this.usedSensorsThisFrame,
@@ -166,10 +185,14 @@ export class SimPlayCheckController {
         this._preparedNotes = null;
         this.datas = null;
 
-        this.playRenderer?.clearJudgeEffects();
-        this.playRenderer?.clearHitEffects();
+        if (this.playRenderer) {
+            this.playRenderer.preserveJudgeEffectsWhenPaused = false;
+            this.playRenderer.clearJudgeEffects();
+            this.playRenderer.clearHitEffects();
+        }
 
         if (this.baseRenderer) {
+            this.baseRenderer.preserveJudgeEffectsWhenPaused = false;
             if (images) {
                 this.baseRenderer.setImages(images);
             }
@@ -204,68 +227,108 @@ export class SimPlayCheckController {
         const activeRenderer = renderer || this.playRenderer || this.baseRenderer;
         if (activeRenderer) {
             activeRenderer.isPlaying = Boolean(playing);
+            activeRenderer.preserveJudgeEffectsWhenPaused = true;
         }
         const spawnJudgeEffect = (note, res) => {
             activeRenderer?.spawnJudgeEffect(note, res, globalTime);
         };
 
-        if (playing && !timeControlSliding) {
-            const forcePerfect = settings.simplayPerfect ?? true;
-            const maxOffset = Number(settings.randomOffset) || 0;
-            const touchFirst = ('simplayTouchFirst' in settings)
-                ? Boolean(settings.simplayTouchFirst)
-                : (settings.simplayUseButton === false);
-            const unlockHoldLock = (Number(difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
-            this.simplay.update({
-                globalTime,
-                notes,
+        const unlockHoldLock = (Number(difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
+        const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
+        const isLivePlayback = Boolean(playing && !timeControlSliding);
+
+        if (isLivePlayback) {
+            const needsSyncBeforeLive = !this.scrubState.hasSimulated
+                || this.scrubState.lastNotesRef !== notes
+                || this.scrubState.lastSettingsSig !== settingsSig
+                || globalTime < this.scrubState.lastSimTime - 0.05
+                || (globalTime - this.scrubState.lastSimTime) > 0.35;
+
+            if (needsSyncBeforeLive) {
+                syncSimplayScrubState({
+                    datas: this.datas,
+                    simplayController: this.simplay,
+                    scrubState: this.scrubState,
+                    targetJudgeTime: globalTime,
+                    targetVisualTime: globalTime,
+                    renderer: activeRenderer,
+                    settings,
+                    usedSensorsThisFrame: this.usedSensorsThisFrame,
+                    unlockHoldLock,
+                });
+            } else {
+                const forcePerfect = settings.simplayPerfect ?? true;
+                const maxOffset = Number(settings.randomOffset) || 0;
+                const touchFirst = ('simplayTouchFirst' in settings)
+                    ? Boolean(settings.simplayTouchFirst)
+                    : (settings.simplayUseButton === false);
+                this.simplay.update({
+                    globalTime,
+                    notes,
+                    renderer: activeRenderer,
+                    playing: true,
+                    timeControlSliding: false,
+                    onHit: (sensor, forceDiffSec = null) => {
+                        triggerManualHit(sensor, forceDiffSec, {
+                            datas: this.datas,
+                            globalTime,
+                            judgeNow: globalTime,
+                            audioNow: globalTime,
+                            playing: true,
+                            usedSensorsThisFrame: this.usedSensorsThisFrame,
+                            renderer: activeRenderer,
+                            audioManager,
+                            spawnJudgeEffect,
+                            judgePolicy: settings.judgePolicy ?? 'permissive',
+                            unlockHoldLock,
+                        });
+                    },
+                    forcePerfect,
+                    randomOffset: (!forcePerfect && maxOffset > 0) ? ((Math.random() - 0.5) * maxOffset * 2) : 0,
+                    useButton: !touchFirst,
+                    virtualFinger: settings.simplayVirtualFinger ?? true,
+                    virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
+                    unlockHoldLock,
+                });
+
+                updateManualPlayState({
+                    globalTime,
+                    visualGlobalTime: globalTime,
+                    audioTime: globalTime,
+                    datas: this.datas,
+                    notes,
+                    renderer: activeRenderer,
+                    playing: true,
+                    timeControlSliding: false,
+                    dt,
+                    sensors: this.simplay.activeSensors,
+                    audioManager,
+                    settings,
+                    isAuto: true,
+                    // 保持 Slide 以真實完成時機判定，避免撞尾提前觸發仍被強制洗為 CRITICAL_PERFECT
+                    simplayPerfect: false,
+                    spawnJudgeEffect,
+                });
+
+                this.scrubState.lastSimTime = globalTime;
+                this.scrubState.lastVisualTime = globalTime;
+                this.scrubState.lastSettingsSig = settingsSig;
+                this.scrubState.lastNotesRef = notes;
+                this.scrubState.hasSimulated = true;
+            }
+        } else {
+            // 拖動進度條、滾輪定位或暫停定格：使用局部回溯／固定步進模擬還原當下判定與無理狀態
+            syncSimplayScrubState({
+                datas: this.datas,
+                simplayController: this.simplay,
+                scrubState: this.scrubState,
+                targetJudgeTime: globalTime,
+                targetVisualTime: globalTime,
                 renderer: activeRenderer,
-                playing,
-                timeControlSliding,
-                onHit: (sensor, forceDiffSec = null) => {
-                    triggerManualHit(sensor, forceDiffSec, {
-                        datas: this.datas,
-                        globalTime,
-                        judgeNow: globalTime,
-                        audioNow: globalTime,
-                        playing,
-                        usedSensorsThisFrame: this.usedSensorsThisFrame,
-                        renderer: activeRenderer,
-                        audioManager,
-                        spawnJudgeEffect,
-                        judgePolicy: settings.judgePolicy ?? 'permissive',
-                        unlockHoldLock,
-                    });
-                },
-                forcePerfect,
-                randomOffset: (!forcePerfect && maxOffset > 0) ? ((Math.random() - 0.5) * maxOffset * 2) : 0,
-                useButton: !touchFirst,
-                virtualFinger: settings.simplayVirtualFinger ?? true,
-                virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
+                settings,
+                usedSensorsThisFrame: this.usedSensorsThisFrame,
                 unlockHoldLock,
             });
-
-            updateManualPlayState({
-                globalTime,
-                visualGlobalTime: globalTime,
-                audioTime: globalTime,
-                datas: this.datas,
-                notes,
-                renderer: activeRenderer,
-                playing,
-                timeControlSliding,
-                dt,
-                sensors: this.simplay.activeSensors,
-                audioManager,
-                settings,
-                isAuto: true,
-                // 保持 Slide 以真實完成時機判定，避免撞尾提前觸發仍被強制洗為 CRITICAL_PERFECT
-                simplayPerfect: false,
-                spawnJudgeEffect,
-            });
-        } else {
-            this.simplay.activeSensors.clear();
-            this.simplay.virtualFingers.length = 0;
         }
 
         const frameStats = evaluatePlayFrameScoreAndBuckets({
@@ -273,10 +336,10 @@ export class SimPlayCheckController {
             globalTime,
             scoreNow: globalTime,
             audioNow: globalTime,
-            playing,
-            timeControlSliding,
+            playing: isLivePlayback,
+            timeControlSliding: !isLivePlayback,
             renderer: activeRenderer,
-            audioManager,
+            audioManager: isLivePlayback ? audioManager : null,
             settings,
             playScoreRes,
             buckets: this.buckets,

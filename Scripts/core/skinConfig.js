@@ -358,6 +358,8 @@ function appendCandidateUrls(urls, targetKey, baseURL, skin) {
 export function getSkinCandidateUrls(key, baseURL, skinName = 'Default') {
     const skin = (skinName && typeof skinName === 'string') ? skinName : 'Default';
 
+    if (!baseURL.endsWith('/')) baseURL += '/';
+
     // 若該素材屬於純共用素材 (Shared)，優先從 Shared / Effects 載入以避免不必要的 404 紀錄
     if (sharedAssetKeys.has(key)) {
         const list = [

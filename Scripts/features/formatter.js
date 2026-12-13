@@ -11,6 +11,10 @@ import { detectDivisionBefore } from './subdivision.js';
 const TICKS = 80640; // 80640 ticks (2^8 * 3^2 * 5 * 7) 可精準整除 1, 2, 4, 8, 16, 32, 64, 12, 24, 48, 96, 5, 10, 20, 40, 7, 14, 28, 56, 9, 18 等連音分拍
 const STANDARD_DIVISIONS = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 3, 6, 5, 10, 20, 7, 14, 28, 56, 9, 18, 36, 40];
 
+function isExactDivision(div) {
+    return typeof div === 'number' && Number.isFinite(div) && div > 0 && Number.isInteger(TICKS / div);
+}
+
 /**
  * 將文字解析為 Simai Token 串流
  * @param {string} text 
@@ -53,13 +57,14 @@ export function parseTokens(text) {
             continue;
         }
 
-        // 4. 分拍標籤: {div}
+        // 4. 分拍標籤: {div}（注意排除 {#sec} 絕對秒數等非標準分拍，設為 NaN 以原樣保留）
         if (text[i] === '{') {
             let end = text.indexOf('}', i + 1);
             if (end === -1) end = len;
             else end += 1;
-            const inner = text.slice(i + 1, end - 1);
-            tokens.push({ type: 'div', value: text.slice(i, end), num: parseFloat(inner) });
+            const inner = (end > i + 1 && text[end - 1] === '}') ? text.slice(i + 1, end - 1).trim() : '';
+            const num = /^\d+(?:\.\d+)?$/.test(inner) ? parseFloat(inner) : NaN;
+            tokens.push({ type: 'div', value: text.slice(i, end), num });
             i = end;
             continue;
         }
@@ -82,7 +87,7 @@ export function parseTokens(text) {
             continue;
         }
 
-        // 7. 音符內容 (保護 [...] 時值參數括號)
+        // 7. 音符內容 (保護 [...] 時值參數括號與 <HS*...>/<SIZE*(x,y)>/<COLOR*...> 屬性標籤)
         let end = i;
         while (end < len) {
             if (text[end] === '[') {
@@ -94,6 +99,13 @@ export function parseTokens(text) {
                     continue;
                 }
             }
+            if (text[end] === '<') {
+                const propMatch = text.slice(end).match(/^<(?:HS|SIZE|COLOR)\*[^>\r\n]*>/i);
+                if (propMatch) {
+                    end += propMatch[0].length;
+                    continue;
+                }
+            }
             if (text[end] === ',' || text[end] === '{' || text[end] === '(' ||
                 text[end] === ' ' || text[end] === '\t' || text[end] === '\r' || text[end] === '\n' ||
                 (text[end] === '|' && (text[end + 1] === '|' || text[end + 1] === '*')) ||
@@ -102,6 +114,7 @@ export function parseTokens(text) {
             }
             end++;
         }
+        if (end === i) end = i + 1;
         tokens.push({ type: 'note', value: text.slice(i, end) });
         i = end;
     }
@@ -117,8 +130,8 @@ function findBestDivForRange(eventsInRange, startTick, endTick, candidateDivisio
     if (duration <= 0) return null;
     let best = null;
     for (const d of candidateDivisions) {
-        if (!d || d <= 0) continue;
-        const step = Math.round(TICKS / d);
+        if (!isExactDivision(d)) continue;
+        const step = TICKS / d;
         if (step <= 0 || duration % step !== 0) continue;
         const valid = eventsInRange.every(e => (e.tick - startTick) % step === 0);
         if (valid) {
@@ -161,15 +174,26 @@ function findBestDivForRange(eventsInRange, startTick, endTick, candidateDivisio
  */
 function optimizeTimedSection(events, totalTicks, activeDiv = 4, forceHeader = false, customDivs = []) {
     if (totalTicks === 0) {
-        return { text: events.map(e => e.text).join(''), finalDiv: activeDiv };
+        const prefix = forceHeader && isExactDivision(activeDiv) ? `{${activeDiv}}` : '';
+        return { text: prefix + events.map(e => e.text).join(''), finalDiv: activeDiv };
     }
 
-    const candidateDivisions = Array.from(new Set([...customDivs, ...STANDARD_DIVISIONS])).filter(d => typeof d === 'number' && d > 0);
+    const timedEvents = [];
+    const trailingEvents = [];
+    for (const e of events) {
+        if (e.tick < totalTicks) {
+            timedEvents.push(e);
+        } else {
+            trailingEvents.push(e);
+        }
+    }
+
+    const candidateDivisions = Array.from(new Set([...customDivs, ...STANDARD_DIVISIONS])).filter(isExactDivision);
 
     const pointsSet = new Set();
     pointsSet.add(0);
     pointsSet.add(totalTicks);
-    for (const e of events) {
+    for (const e of timedEvents) {
         pointsSet.add(e.tick);
     }
     for (let t = 0; t <= totalTicks; t += TICKS) {
@@ -192,7 +216,7 @@ function optimizeTimedSection(events, totalTicks, activeDiv = 4, forceHeader = f
             const duration = endTick - startTick;
             if (duration > 16 * TICKS) continue; // 限制單一子段不超過 16 拍
 
-            const eventsInRange = events.filter(e => e.tick >= startTick && e.tick < endTick);
+            const eventsInRange = timedEvents.filter(e => e.tick >= startTick && e.tick < endTick);
             const best = findBestDivForRange(eventsInRange, startTick, endTick, candidateDivisions);
             if (!best) continue;
 
@@ -236,7 +260,47 @@ function optimizeTimedSection(events, totalTicks, activeDiv = 4, forceHeader = f
         segs.unshift(dp[curr].segText);
         curr = dp[curr].prevIdx;
     }
-    return { text: segs.join(''), finalDiv: dp[n - 1].div };
+    const trailingText = trailingEvents.map(e => e.text).join('');
+    return { text: segs.join('') + trailingText, finalDiv: dp[n - 1].div };
+}
+
+/**
+ * 驗證格式化後的區段是否與原始音符內容與拍點時間 100% 等價（零遺失守衛）
+ */
+function verifyFormattedSection(candidateText, entryDiv, expectedEvents, expectedTotalTicks) {
+    const outTokens = parseTokens(candidateText);
+    let div = entryDiv;
+    let tick = 0;
+    const outEvents = [];
+
+    for (const tok of outTokens) {
+        if (tok.type === 'div') {
+            if (!isExactDivision(tok.num)) return null;
+            div = tok.num;
+        } else if (tok.type === 'note') {
+            outEvents.push({ tick, text: tok.value });
+        } else if (tok.type === 'comma') {
+            if (!isExactDivision(div)) return null;
+            tick += TICKS / div;
+        }
+    }
+
+    if (tick !== expectedTotalTicks) return null;
+
+    const expectedByTick = new Map();
+    for (const e of expectedEvents) {
+        expectedByTick.set(e.tick, (expectedByTick.get(e.tick) || '') + e.text);
+    }
+    const outByTick = new Map();
+    for (const e of outEvents) {
+        outByTick.set(e.tick, (outByTick.get(e.tick) || '') + e.text);
+    }
+    if (expectedByTick.size !== outByTick.size) return null;
+    for (const [t, txt] of expectedByTick) {
+        if (outByTick.get(t) !== txt) return null;
+    }
+
+    return { finalDiv: div };
 }
 
 /**
@@ -270,9 +334,11 @@ function mergeFragmentLines(text, options = {}) {
         let lineStartDiv = activeDiv;
         let hasComment = false;
         let hasBpm = false;
+        let hasNonExactDiv = false;
         let lineExplicitDiv = null;
         let lineTicks = 0;
         let noteCount = 0;
+        let lastNonWsType = null;
 
         for (const tok of line.tokens) {
             if (tok.type === 'comment') hasComment = true;
@@ -280,10 +346,18 @@ function mergeFragmentLines(text, options = {}) {
             if (tok.type === 'div') {
                 if (lineExplicitDiv === null) lineExplicitDiv = tok.num;
                 activeDiv = tok.num;
+                if (!isExactDivision(tok.num)) hasNonExactDiv = true;
             }
             if (tok.type === 'note') noteCount++;
             if (tok.type === 'comma') {
-                lineTicks += Math.round(TICKS / activeDiv);
+                if (isExactDivision(activeDiv)) {
+                    lineTicks += TICKS / activeDiv;
+                } else {
+                    hasNonExactDiv = true;
+                }
+            }
+            if (tok.type !== 'whitespace') {
+                lastNonWsType = tok.type;
             }
         }
 
@@ -295,6 +369,8 @@ function mergeFragmentLines(text, options = {}) {
             explicitDiv: lineExplicitDiv,
             hasComment,
             hasBpm,
+            hasNonExactDiv,
+            endsWithComma: lastNonWsType === 'comma',
             ticks: lineTicks,
             noteCount
         });
@@ -308,9 +384,10 @@ function mergeFragmentLines(text, options = {}) {
 
         while (j < lines.length) {
             const next = lines[j];
-            // 若兩行之間有空行 (例如 \n\n) 或包含註解/BPM，不合併
+            // 若兩行之間有空行 (例如 \n\n)、包含註解/BPM/非精準分拍，或前一行未以逗號結尾，不合併
             if (cur.newline.replace(/[^\n]/g, '').length > 1) break;
-            if (cur.hasComment || cur.hasBpm || next.hasComment || next.hasBpm) break;
+            if (cur.hasComment || cur.hasBpm || cur.hasNonExactDiv || !cur.endsWithComma) break;
+            if (next.hasComment || next.hasBpm || next.hasNonExactDiv) break;
 
             const sameDiv = (next.explicitDiv !== null && next.explicitDiv === cur.endDiv) ||
                             (next.explicitDiv === null && next.startDiv === cur.endDiv);
@@ -336,6 +413,7 @@ function mergeFragmentLines(text, options = {}) {
             cur.ticks += next.ticks;
             cur.noteCount += next.noteCount;
             cur.endDiv = next.endDiv;
+            cur.endsWithComma = next.endsWithComma;
             j++;
         }
 
@@ -366,42 +444,87 @@ export function formatSimai(text, options = {}) {
 
     let result = '';
     let activeDiv = options.activeDivision || 4;
+    let hasDeclaredDiv = (typeof options.activeDivision === 'number');
+    let sectionEntryDiv = activeDiv;
+    let sectionEntryHadDeclaredDiv = hasDeclaredDiv;
     let sectionEvents = [];
     let sectionRawTokens = [];
+    let trailingRawTokens = [];
     let sectionCurrentTick = 0;
-    let sectionHasExplicitDiv = false;
+    let sectionSawExplicitDiv = false;
+    let sectionHasNonExactDiv = false;
     let sectionDivisions = new Set();
 
+    function resetSectionState() {
+        sectionEntryDiv = activeDiv;
+        sectionEntryHadDeclaredDiv = hasDeclaredDiv;
+        sectionEvents = [];
+        sectionRawTokens = [];
+        trailingRawTokens = [];
+        sectionCurrentTick = 0;
+        sectionSawExplicitDiv = false;
+        sectionHasNonExactDiv = false;
+        sectionDivisions.clear();
+    }
+
     function flushCurrentSection() {
-        if (sectionEvents.length === 0 && sectionCurrentTick === 0) {
+        if (sectionRawTokens.length === 0) {
+            resetSectionState();
+            return;
+        }
+
+        // 無逗號區段或含非精準分拍（如 {#0.25}、{13}）直接完整還原原始 Token，絕不遺失任何音符或分拍標籤
+        if (sectionCurrentTick === 0 || sectionHasNonExactDiv || !isExactDivision(sectionEntryDiv)) {
             for (const t of sectionRawTokens) {
                 result += t.value;
             }
-            sectionRawTokens = [];
-            sectionDivisions.clear();
+            resetSectionState();
             return;
         }
 
         const customDivs = Array.from(sectionDivisions);
-        if (activeDiv && !customDivs.includes(activeDiv)) {
-            customDivs.push(activeDiv);
+        if (isExactDivision(sectionEntryDiv) && !customDivs.includes(sectionEntryDiv)) {
+            customDivs.push(sectionEntryDiv);
         }
 
-        const opt = optimizeTimedSection(sectionEvents, sectionCurrentTick, activeDiv, sectionHasExplicitDiv, customDivs);
+        // 僅對逗號之前的拍點進行 DP 最佳分拍，最後一個逗號之後的尾端音符與分拍標籤 (trailingRawTokens) 原樣銜接
+        const timedEvents = sectionEvents.filter(e => e.tick < sectionCurrentTick);
+        const forceHeader = !sectionEntryHadDeclaredDiv && sectionSawExplicitDiv;
+        const opt = optimizeTimedSection(timedEvents, sectionCurrentTick, sectionEntryDiv, forceHeader, customDivs);
+
+        let accepted = null;
         if (opt) {
-            result += opt.text;
-            activeDiv = opt.finalDiv;
+            let suffix = '';
+            let suffixDiv = opt.finalDiv;
+            for (const tok of trailingRawTokens) {
+                if (tok.type === 'div') {
+                    if (tok.num === suffixDiv) continue;
+                    suffixDiv = tok.num;
+                    suffix += tok.value;
+                } else {
+                    suffix += tok.value;
+                }
+            }
+            const candidateText = opt.text + suffix;
+            const verified = verifyFormattedSection(candidateText, sectionEntryDiv, sectionEvents, sectionCurrentTick);
+            if (verified) {
+                accepted = { text: candidateText, finalDiv: verified.finalDiv };
+            }
+        }
+
+        if (accepted) {
+            result += accepted.text;
+            activeDiv = accepted.finalDiv;
+            if (sectionSawExplicitDiv || accepted.finalDiv !== sectionEntryDiv) {
+                hasDeclaredDiv = true;
+            }
         } else {
-            // 安全回退：如果無法優化（例如非標準拍、無法整除切分等），100% 完整還原原始 Token，絕不遺失音符或逗號！
+            // 安全回退：如果無法優化或等價驗證未通過，100% 完整還原原始 Token，絕不遺失音符、分拍或逗號
             for (const t of sectionRawTokens) {
                 result += t.value;
             }
         }
-        sectionEvents = [];
-        sectionRawTokens = [];
-        sectionDivisions.clear();
-        sectionCurrentTick = 0;
-        sectionHasExplicitDiv = false;
+        resetSectionState();
     }
 
     for (let i = 0; i < tokens.length; i++) {
@@ -425,17 +548,22 @@ export function formatSimai(text, options = {}) {
                 result += tok.value;
             } else {
                 sectionRawTokens.push(tok);
+                trailingRawTokens.push(tok);
             }
             continue;
         }
 
         if (tok.type === 'div') {
-            if (tok.num !== activeDiv) {
-                activeDiv = tok.num;
-                sectionHasExplicitDiv = true;
+            sectionSawExplicitDiv = true;
+            hasDeclaredDiv = true;
+            activeDiv = tok.num;
+            if (isExactDivision(tok.num)) {
+                sectionDivisions.add(tok.num);
+            } else {
+                sectionHasNonExactDiv = true;
             }
-            if (tok.num) sectionDivisions.add(tok.num);
             sectionRawTokens.push(tok);
+            trailingRawTokens.push(tok);
             continue;
         }
 
@@ -451,12 +579,18 @@ export function formatSimai(text, options = {}) {
             }
             sectionEvents.push({ tick: sectionCurrentTick, text: tok.value });
             sectionRawTokens.push(tok);
+            trailingRawTokens.push(tok);
             continue;
         }
 
         if (tok.type === 'comma') {
-            sectionCurrentTick += Math.round(TICKS / activeDiv);
+            if (isExactDivision(activeDiv)) {
+                sectionCurrentTick += TICKS / activeDiv;
+            } else {
+                sectionHasNonExactDiv = true;
+            }
             sectionRawTokens.push(tok);
+            trailingRawTokens = [];
             continue;
         }
     }

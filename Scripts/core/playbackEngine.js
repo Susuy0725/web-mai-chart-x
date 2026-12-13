@@ -254,6 +254,38 @@ export class PlaybackEngine {
         });
     }
 
+    syncRenderedSfx({ startAtCtxTime = null } = {}) {
+        if (!this._isPlaying || this.timeControlSliding) return false;
+        const am = this.audioManager;
+        if (!am || am.isPlayMode || !am.useRenderedSfx) return false;
+        if (this.opts.getIsSimplayCheck?.()) return false;
+
+        const settings = this.opts.getSettings?.() || {};
+        const notes = this.opts.getNotes?.() || [];
+        const clockBpm = this.opts.getClockBpm?.() || 60;
+
+        if (!am.ensureRenderedSfx?.({ notes, settings, clockBpm })) {
+            return false;
+        }
+
+        am.clearSoundQueue?.();
+        am.stopAllScheduledSounds?.();
+        am.stopAllLongSounds?.();
+        am.playRenderedSfx?.(this.globalTime, { startAtCtxTime });
+        return true;
+    }
+
+    resyncPlaybackAudio() {
+        if (!this._isPlaying || this.timeControlSliding) return;
+        let bgmAnchor = null;
+        if (this.audioManager?.haveBGM?.()) {
+            this.audioManager.playBGM(this.realTime);
+            bgmAnchor = this.audioManager.bgmStartTime ?? null;
+        }
+        this.syncRenderedSfx({ startAtCtxTime: bgmAnchor });
+        this.syncPlayTimer();
+    }
+
     play() {
         if (this._isPlaying) return;
 
@@ -316,18 +348,23 @@ export class PlaybackEngine {
         this.playStartRealTime = this.realTime;
         this.playStartTimestamp = performance.now();
 
-        // 同步啟動 BGM (若 BGM 仍在解碼中則待其就緒時自動啟動)
+        // 同步啟動 BGM 與預渲染 SFX (若 BGM 仍在解碼中則待其就緒時自動啟動並重新對齊)
         if (this.audioManager) {
             if (this.audioManager.haveBGM()) {
                 this.audioManager.playBGM(this.realTime);
-            } else if (this.audioManager.bgmReady) {
-                this.audioManager.bgmReady.then(() => {
-                    if (this._isPlaying && this.audioManager?.haveBGM() && !this.audioManager.bgmSource) {
-                        this.audioManager.playBGM(this.realTime);
-                        this.playStartTimestamp = performance.now();
-                        this.playStartRealTime = this.realTime;
-                    }
-                });
+                this.syncRenderedSfx({ startAtCtxTime: this.audioManager.bgmStartTime ?? null });
+            } else {
+                this.syncRenderedSfx();
+                if (this.audioManager.bgmReady) {
+                    this.audioManager.bgmReady.then(() => {
+                        if (this._isPlaying && this.audioManager?.haveBGM() && !this.audioManager.bgmSource) {
+                            this.audioManager.playBGM(this.realTime);
+                            this.syncRenderedSfx({ startAtCtxTime: this.audioManager.bgmStartTime ?? null });
+                            this.playStartTimestamp = performance.now();
+                            this.playStartRealTime = this.realTime;
+                        }
+                    });
+                }
             }
         }
 
@@ -359,11 +396,15 @@ export class PlaybackEngine {
 
         // 停止音效與 BGM
         this.audioManager?.stopAllLongSounds();
+        this.audioManager?.stopRenderedSfx?.();
         this.audioManager?.stopBGM();
 
         const renderer = this.opts.getRenderer?.();
-        renderer?.clearJudgeEffects();
-        renderer?.clearHitEffects();
+        const isSimplayCheck = Boolean(this.opts.getIsSimplayCheck?.());
+        if (!isSimplayCheck) {
+            renderer?.clearJudgeEffects();
+            renderer?.clearHitEffects();
+        }
 
         const notes = this.opts.getNotes?.() || [];
         notes.forEach(n => { n._riserActive = false; });
@@ -415,13 +456,14 @@ export class PlaybackEngine {
         this.audioManager?.clearSoundQueue();
         this.audioManager?.stopAllScheduledSounds();
         this.audioManager?.stopAllLongSounds();
+        this.audioManager?.stopRenderedSfx?.();
         this.audioManager?.stopBGM();
 
         const renderer = this.opts.getRenderer?.();
         renderer?.clearJudgeEffects();
         renderer?.clearHitEffects();
 
-        this.resetNotesPlaybackState(this.globalTime);
+        this.resetNotesPlaybackState(this.globalTime, { forceReset: true });
 
         if (this.majdataWs?.isConnected()) {
             this.majdataWs.stop();
@@ -461,6 +503,7 @@ export class PlaybackEngine {
         this.audioManager?.clearSoundQueue();
         this.audioManager?.stopAllScheduledSounds();
         this.audioManager?.stopAllLongSounds();
+        this.audioManager?.stopRenderedSfx?.();
         this.audioManager?.stopBGM();
 
         const renderer = this.opts.getRenderer?.();
@@ -468,7 +511,7 @@ export class PlaybackEngine {
         renderer?.clearHitEffects();
 
         this.videoSeekDebounce(0);
-        this.resetNotesPlaybackState(this.globalTime);
+        this.resetNotesPlaybackState(this.globalTime, { forceReset: true });
 
         if (this.majdataWs?.isConnected()) {
             this.majdataWs.stop();
@@ -489,9 +532,10 @@ export class PlaybackEngine {
 
     /**
      * 重置所有音符的音效觸發旗標，防止 seek 後歷史音符集中引爆或未來音符無法發聲
-     * @param {number} globalTime 
+     * @param {number} globalTime
+     * @param {{ forceReset?: boolean }} [opts={}]
      */
-    resetNotesPlaybackState(globalTime) {
+    resetNotesPlaybackState(globalTime, opts = {}) {
         const notes = this.opts.getNotes?.() || [];
         for (let i = 0; i < notes.length; i++) {
             const n = notes[i];
@@ -509,7 +553,7 @@ export class PlaybackEngine {
                 }
             }
         }
-        this.opts.onNotesReset?.(globalTime);
+        this.opts.onNotesReset?.(globalTime, opts);
     }
 
     seekToTime(targetTime) {
@@ -532,11 +576,15 @@ export class PlaybackEngine {
         this.audioManager?.clearSoundQueue();
         this.audioManager?.stopAllScheduledSounds();
         this.audioManager?.stopAllLongSounds();
+        this.audioManager?.stopRenderedSfx?.();
 
-        // 2. 清理畫面特效
+        // 2. 清理畫面特效（模擬檢查模式由 SimPlayCheckController 依拖動方向決定保留或重演）
         const renderer = this.opts.getRenderer?.();
-        renderer?.clearJudgeEffects();
-        renderer?.clearHitEffects();
+        const isSimplayCheck = Boolean(this.opts.getIsSimplayCheck?.());
+        if (!isSimplayCheck) {
+            renderer?.clearJudgeEffects();
+            renderer?.clearHitEffects();
+        }
 
         // 3. 立即重置所有音符的播放標記，與新時間點對齊
         this.resetNotesPlaybackState(this.globalTime);
@@ -547,8 +595,7 @@ export class PlaybackEngine {
         // 5. 若處於播放狀態，重新定位 BGM 與時鐘
         // 關鍵守衛：若當前處於時間軸滑動/滾動中 (timeControlSliding)，不應在每一幀連續重啟 BGM 避免卡死
         if (this._isPlaying && !this.timeControlSliding) {
-            this.audioManager?.playBGM(this.realTime);
-            this.syncPlayTimer();
+            this.resyncPlaybackAudio();
             this.lastTimestamp = performance.now();
         } else {
             this.opts.draw?.();
@@ -578,8 +625,7 @@ export class PlaybackEngine {
         const editorBackgroundVideo = this.opts.editorBackgroundVideo;
 
         if (this._isPlaying) {
-            this.audioManager?.playBGM(this.realTime);
-            this.syncPlayTimer();
+            this.resyncPlaybackAudio();
             this.lastTimestamp = performance.now();
         }
 
@@ -728,6 +774,7 @@ export class PlaybackEngine {
                 this.globalTime = endTime;
                 reachedPlaybackEnd = true;
                 this.playStartTimestamp = null;
+                this.audioManager?.stopRenderedSfx?.();
                 if (!this.keepRenderingWhilePause) {
                     this.cancelNextFrame();
                 }

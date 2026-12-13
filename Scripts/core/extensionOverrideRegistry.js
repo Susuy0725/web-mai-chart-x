@@ -592,6 +592,8 @@ class ExtensionOverrideRegistry {
         stack.push({ token, extensionId, buffer });
 
         audioManager.bufferMap.set(key, buffer);
+        audioManager.invalidateRenderedSfx?.();
+        appContext.playbackEngine?.syncRenderedSfx?.();
 
         let disposed = false;
         return () => {
@@ -655,6 +657,8 @@ class ExtensionOverrideRegistry {
             this._soundStacks.delete(key);
             this._soundBase.delete(key);
         }
+        audioManager.invalidateRenderedSfx?.();
+        appContext.playbackEngine?.syncRenderedSfx?.();
     }
 
     /**
@@ -671,6 +675,7 @@ class ExtensionOverrideRegistry {
         }
         if (audioManager?.bufferMap) {
             audioManager.bufferMap.set(key, audioBuffer);
+            audioManager.invalidateRenderedSfx?.();
         }
     }
 

@@ -1,150 +1,62 @@
-import { SimaiRenderer as BaseSimaiRenderer } from '../Scripts/renderer.js';
+import { SimaiRenderer as BaseSimaiRenderer } from '../Scripts/render/simaiRenderer.js';
 import {
     scaleBase,
     innerCirleBase,
 } from '../Scripts/core/chartGeometry.js';
 import {
-    touchPaths,
+    getTouchPaths,
     easeOutQuad,
     easeInBack,
-} from '../Scripts/helper.js';
+} from '../Scripts/render/renderPrimitives.js';
 
-// --- _play 專屬載入畫面常數與文字描邊輔助 ---
+const HEATMAP_DEFAULT_BINS = 31;
+const HEATMAP_HALF_MS = 155;
+const HEATMAP_ROWS = 12;
 
-const LEVEL_COLORS = {
-    1: "#248ACA",
-    2: "#43C122",
-    3: "#FFBA01",
-    4: "#FE5963",
-    5: "#A356E9",
-    6: "#E3E6E5",
-    7: "#FF6EFC",
-};
+const GRADE_DISPLAY_DEFS = [
+    { key: 'cp', color: '#fde047' },
+    { key: 'perfect', color: '#fb923c' },
+    { key: 'great', color: '#f472b6' },
+    { key: 'good', color: '#4ade80' },
+    { key: 'miss', color: '#888' },
+];
 
-const LEVEL_NAMES = {
-    1: 'EAZY',
-    2: 'BASIC',
-    3: 'ADVANCED',
-    4: 'EXPERT',
-    5: 'MASTER',
-    6: 'Re:MASTER',
-    7: 'U•TA•GE'
-};
-
-let CARD_PATH = null;
-let LV_PATH = null;
-let CAPSULE_PATH = null;
-if (typeof Path2D !== 'undefined') {
-    CARD_PATH = new Path2D();
-    CARD_PATH.arc(16, 25, 2, 0, Math.PI * 0.5);
-    CARD_PATH.arc(-16, 25, 2, Math.PI * 0.5, Math.PI * 1);
-    CARD_PATH.arc(-16, -33.5, 2, Math.PI * 1, Math.PI * 1.5);
-    CARD_PATH.arc(-2, -33.5, 2, Math.PI * 1.5, Math.PI * 2);
-    CARD_PATH.arc(2, -32, 2, Math.PI * 1, Math.PI * 0.5, true);
-    CARD_PATH.arc(16, -28, 2, Math.PI * 1.5, Math.PI * 2);
-    CARD_PATH.closePath();
-
-    LV_PATH = new Path2D();
-    LV_PATH.arc(16, -0.5, 2, 0, Math.PI * 0.5);
-    LV_PATH.arc(7.5, 3.5, 2, Math.PI * 1.5, Math.PI * 1, true);
-    LV_PATH.arc(3.5, 5.5, 2, 0, Math.PI * 0.5);
-    LV_PATH.lineTo(18, 7.5);
-    LV_PATH.closePath();
-
-    CAPSULE_PATH = new Path2D();
-    CAPSULE_PATH.arc(-2.5, -33, 2, Math.PI * 1.5, Math.PI * 0.5);
-    CAPSULE_PATH.arc(-15.5, -33, 2, Math.PI * 0.5, Math.PI * 1.5);
-    CAPSULE_PATH.closePath();
-}
-
-const charWidthCache = {};
-
-function textMonospace(ctx, text, x, y, cellWidth, mode = 'stroke') {
-    ctx.textAlign = 'left';
-    const fontKey = ctx.font;
-    let cache = charWidthCache[fontKey];
-    if (!cache) {
-        cache = charWidthCache[fontKey] = {};
-    }
-
-    const isStroke = (mode === 'stroke');
-    for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        let charWidth = cache[char];
-        if (charWidth === undefined) {
-            charWidth = ctx.measureText(char).width;
-            cache[char] = charWidth;
+const HEATMAP_COLOR_LUT = (() => {
+    const stops = [
+        [0.00, 29, 78, 216, 0.52],   // 深藍
+        [0.25, 6, 182, 212, 0.72],   // 青色
+        [0.50, 34, 197, 94, 0.84],   // 翠綠
+        [0.70, 250, 204, 21, 0.92],  // 金黃
+        [0.85, 249, 115, 22, 0.96],  // 橘紅
+        [0.95, 239, 68, 68, 0.98],   // 熾紅
+        [1.00, 255, 243, 196, 1.00], // 高亮核心
+    ];
+    const lut = new Array(256);
+    for (let i = 0; i < 256; i++) {
+        const t = i / 255;
+        let s0 = stops[0];
+        let s1 = stops[stops.length - 1];
+        for (let k = 0; k < stops.length - 1; k++) {
+            if (t >= stops[k][0] && t <= stops[k + 1][0]) {
+                s0 = stops[k];
+                s1 = stops[k + 1];
+                break;
+            }
         }
-
-        const charX = x + (i * cellWidth) + ((cellWidth - charWidth) * 0.5);
-        if (isStroke) {
-            ctx.strokeText(char, charX, y);
-        } else {
-            ctx.fillText(char, charX, y);
-        }
+        const span = (s1[0] - s0[0]) || 1;
+        const u = Math.max(0, Math.min(1, (t - s0[0]) / span));
+        const r = Math.round(s0[1] + (s1[1] - s0[1]) * u);
+        const g = Math.round(s0[2] + (s1[2] - s0[2]) * u);
+        const b = Math.round(s0[3] + (s1[3] - s0[3]) * u);
+        const a = (s0[4] + (s1[4] - s0[4]) * u).toFixed(2);
+        lut[i] = `rgba(${r},${g},${b},${a})`;
     }
-}
+    return lut;
+})();
 
-function outlineText(ctx, text, x, y, fontSize, outlinePx = 2, {
-    fillStyle = "#FFFFFF",
-    strokeStyle = "#000000",
-    strokeWidth = outlinePx,
-    fontWeight = "bold",
-    fontFamily = "combo",
-    textAlign = "center",
-    textBaseline = "middle",
-    letterSpacing = "0px",
-    shadowHeight = 0.3,
-    cellWidth = fontSize * 0.8,
-} = {}) {
-    if (!text) return;
-    const addedSpacing = letterSpacing ? fontSize * parseFloat(letterSpacing) : 0;
-    const finalCellWidth = Math.max(cellWidth + addedSpacing, 0);
-
-    let calX = x;
-    if (textAlign === "center") {
-        calX = x - ((text.length * finalCellWidth) * 0.5);
-    } else if (textAlign === "right") {
-        calX = x - (text.length * finalCellWidth);
-    }
-
-    ctx.save();
-    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-    ctx.textBaseline = textBaseline;
-    ctx.fillStyle = fillStyle;
-    ctx.lineWidth = strokeWidth;
-
-    if (strokeWidth > 0) {
-        ctx.strokeStyle = "#000";
-        textMonospace(ctx, text, calX, y + shadowHeight, finalCellWidth, 'stroke');
-        ctx.strokeStyle = strokeStyle;
-        textMonospace(ctx, text, calX, y, finalCellWidth, 'stroke');
-    }
-    textMonospace(ctx, text, calX, y, finalCellWidth, 'fill');
-    ctx.restore();
-}
-
-function darkenHexColor(hex, percent) {
-    let cleanHex = hex.replace(/^#/, '');
-    if (cleanHex.length === 3) {
-        cleanHex = cleanHex.split('').map(char => char + char).join('');
-    }
-    const num = parseInt(cleanHex, 16);
-    const factor = 1 - (percent / 100);
-
-    const r = Math.max(0, Math.floor((num >> 16) * factor));
-    const g = Math.max(0, Math.floor(((num >> 8) & 0x00FF) * factor));
-    const b = Math.max(0, Math.floor((num & 0x0000FF) * factor));
-
-    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
-
-function getAnimationProgress(t = 0, duration = 1) {
-    return Math.min(Math.max(t / duration, 0), 1);
-}
-
-function aniCurve1(t) {
-    return Math.pow(1 - 2 * t, 4);
+function getHeatmapColor(norm) {
+    const idx = Math.max(0, Math.min(255, Math.round(norm * 255)));
+    return HEATMAP_COLOR_LUT[idx];
 }
 
 /**
@@ -153,9 +65,17 @@ function aniCurve1(t) {
  * 僅透過鉤子與方法覆寫保留 _play 的判定狀態、感應區高亮、101%- 計分與開場動畫。
  */
 export class SimaiRenderer extends BaseSimaiRenderer {
-    constructor(canvas, settings, options = {}) {
-        super(canvas, settings);
+    constructor(canvas, settings = {}, options = {}) {
+        super(canvas, settings, options);
         this._useEditorAuxiliaryHud = Boolean(options?.useEditorAuxiliaryHud);
+    }
+
+    destroy() {
+        this._judgeHeatmapCanvas = null;
+        this._judgeHeatmapCtx = null;
+        this._judgeHeatmapParams = null;
+        this._heatmapGridBuf = null;
+        super.destroy();
     }
 
     // --- 1. 開關策略（未明確設為 false 時預設啟用） ---
@@ -171,11 +91,13 @@ export class SimaiRenderer extends BaseSimaiRenderer {
     // --- 2. 真實遊玩判定與 Slide JUST / Break 分級 ---
 
     canSpawnJudgeEffect(note, judgeResult) {
-        return !!(this.isPlaying && this.settings && this.settings.showJudge !== false && note && judgeResult);
+        const active = this.isPlaying || this.preserveJudgeEffectsWhenPaused;
+        return !!(active && this.settings && this.settings.showJudge !== false && note && judgeResult);
     }
 
     shouldDrawJudgeEffects() {
-        return !!(this.isPlaying && this.settings && this.settings.showJudge !== false && this.judgeEffects && this.judgeEffects.length > 0);
+        const active = this.isPlaying || this.preserveJudgeEffectsWhenPaused;
+        return !!(active && this.settings && this.settings.showJudge !== false && this.judgeEffects && this.judgeEffects.length > 0);
     }
 
     resolveJudgeEffectInfo(note, judgeResult) {
@@ -414,8 +336,9 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         //ctx.strokeStyle = '#ffffff60';
         //ctx.lineWidth = 0.6;
 
-        for (let j = 0; j < touchPaths.length; j++) {
-            const shape = touchPaths[j];
+        const paths = getTouchPaths();
+        for (let j = 0; j < paths.length; j++) {
+            const shape = paths[j];
             const normId = (shape.id === 'C1' || shape.id === 'C2') ? 'C' : shape.id;
             if (activeSensors.has(normId)) {
                 ctx.fill(shape.path);
@@ -464,7 +387,6 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         const { width: w, height: h } = this.getCanvasWH();
         if (h >= w) return;
         const { ctx } = this;
-        const allRes = playScoreRes.tap + playScoreRes.hold + playScoreRes.slide + playScoreRes.touch + playScoreRes.break;
 
         const absTime = Math.abs(globalTime % 60).toFixed(2).padStart(5, '0');
         const minTime = globalTime < 0 ? '-' + Math.abs(Math.ceil(globalTime / 60)) : Math.floor(globalTime / 60);
@@ -483,31 +405,46 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         ctx.font = '2.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
         ctx.fillText('susuy0725/web-mai-chart-x', scaleBase / -2 - 3, h * 0.5 - 2);
 
-        const allPassed = noteQuantity.break + noteQuantity.touch + noteQuantity.slide + noteQuantity.hold + noteQuantity.tap;
+        const gq = this.judgeGradeQuantity;
+        const makeFallbackCounts = (val) => ({ cp: val || 0, perfect: 0, great: 0, good: 0, miss: 0 });
+        const tapCounts = gq?.tap || makeFallbackCounts(noteQuantity.tap);
+        const holdCounts = gq?.hold || makeFallbackCounts(noteQuantity.hold);
+        const slideCounts = gq?.slide || makeFallbackCounts(noteQuantity.slide);
+        const touchCounts = gq?.touch || makeFallbackCounts(noteQuantity.touch);
+        const breakCounts = gq?.break || makeFallbackCounts(noteQuantity.break);
+        const allCounts = {
+            cp: tapCounts.cp + holdCounts.cp + slideCounts.cp + touchCounts.cp + breakCounts.cp,
+            perfect: tapCounts.perfect + holdCounts.perfect + slideCounts.perfect + touchCounts.perfect + breakCounts.perfect,
+            great: tapCounts.great + holdCounts.great + slideCounts.great + touchCounts.great + breakCounts.great,
+            good: tapCounts.good + holdCounts.good + slideCounts.good + touchCounts.good + breakCounts.good,
+            miss: tapCounts.miss + holdCounts.miss + slideCounts.miss + touchCounts.miss + breakCounts.miss,
+        };
+
+        const rightX = scaleBase * 0.5 + 3;
+        const maxRightWidth = Math.max(8, w * 0.5 - rightX - 1.5);
+        const auxRows = [
+            { label: 'ALL:', counts: allCounts },
+            { label: 'BRK:', counts: breakCounts },
+            { label: 'TOH:', counts: touchCounts },
+            { label: 'SLD:', counts: slideCounts },
+            { label: 'HOD:', counts: holdCounts },
+            { label: 'TAP:', counts: tapCounts },
+        ];
 
         ctx.textAlign = "left";
-        const aux = this._auxTextList;
-        aux[0] = `${allPassed}/${allRes}`;
-        aux[1] = `ALL:`;
-        aux[2] = `${noteQuantity.break}/${playScoreRes.break}`;
-        aux[3] = `BRK:`;
-        aux[4] = `${noteQuantity.touch}/${playScoreRes.touch}`;
-        aux[5] = `TOH:`;
-        aux[6] = `${noteQuantity.slide}/${playScoreRes.slide}`;
-        aux[7] = `SLD:`;
-        aux[8] = `${noteQuantity.hold}/${playScoreRes.hold}`;
-        aux[9] = `HOD:`;
-        aux[10] = `${noteQuantity.tap}/${playScoreRes.tap}`;
-        aux[11] = `TAP:`;
-
         const sp = 6;
-        const lil = (aux.length * sp - Math.floor(aux.length / 2)) * 0.5 + sp;
-        for (let i = 0; i < aux.length; i++) {
-            const isLabel = (i % 2 !== 0);
-            ctx.font = `${isLabel ? "bold 5" : "4"}px mono`;
-            ctx.fillText(aux[i], scaleBase * 0.5 + 3, lil - i * sp - (isLabel ? 0 : 1));
+        const totalLines = auxRows.length * 2;
+        const lil = (totalLines * sp - Math.floor(totalLines / 2)) * 0.5 + sp;
+        for (let r = 0; r < auxRows.length; r++) {
+            const labelIdx = r * 2 + 1;
+            const valueIdx = r * 2;
+            ctx.fillStyle = "white";
+            ctx.font = "bold 5px mono";
+            ctx.fillText(auxRows[r].label, rightX, lil - labelIdx * sp);
+            this.drawJudgeGradeRatioLine(ctx, auxRows[r].counts, rightX, lil - valueIdx * sp - 1, maxRightWidth);
         }
 
+        ctx.fillStyle = "white";
         ctx.textBaseline = "top";
         ctx.textAlign = "right";
         ctx.font = "bold 5px mono";
@@ -517,216 +454,331 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         const displayScore = isMinus ? (this.playScoreMinus ?? 101) : (playScore ?? 0);
         ctx.fillText(displayScore.toFixed(4) + "%", scaleBase / -2 - 3, 8);
 
+        //this.drawJudgeOffsetHeatmap(ctx, w, h);
+
         ctx.restore();
     }
 
-    /**
-     * 繪製載入與譜面資訊卡動畫
-     */
-    drawLoadingIntro({
-        t = 0,
-        duration = 5,
-        backgroundImage = null,
-        chartInfo = {},
-    } = {}) {
-        const ctx = this.ctx;
-        ctx.save();
-        this.updateCanvasMetrics();
-        const dur = (duration - t);
+    drawJudgeGradeRatioLine(ctx, counts, x, y, maxWidth) {
+        const baseFontSize = 4;
+        ctx.font = `${baseFontSize}px mono`;
+        ctx.textAlign = "left";
+        const slashW = ctx.measureText('/').width;
+        let totalW = slashW * (GRADE_DISPLAY_DEFS.length - 1);
+        for (let i = 0; i < GRADE_DISPLAY_DEFS.length; i++) {
+            const text = String(counts?.[GRADE_DISPLAY_DEFS[i].key] ?? 0);
+            totalW += ctx.measureText(text).width;
+        }
+        if (maxWidth > 0 && totalW > maxWidth) {
+            const scaledSize = Math.max(2.0, baseFontSize * (maxWidth / totalW));
+            ctx.font = `${scaledSize.toFixed(2)}px mono`;
+        }
+        let curX = x;
+        for (let i = 0; i < GRADE_DISPLAY_DEFS.length; i++) {
+            if (i > 0) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.fillText('/', curX, y);
+                curX += ctx.measureText('/').width;
+            }
+            const def = GRADE_DISPLAY_DEFS[i];
+            const text = String(counts?.[def.key] ?? 0);
+            ctx.fillStyle = def.color;
+            ctx.fillText(text, curX, y);
+            curX += ctx.measureText(text).width;
+        }
+    }
 
-        let img = null;
-        if (backgroundImage) {
-            if (backgroundImage instanceof HTMLImageElement || backgroundImage instanceof HTMLCanvasElement || (window.ImageBitmap && backgroundImage instanceof ImageBitmap)) {
-                img = backgroundImage;
-            } else if (backgroundImage instanceof Blob || backgroundImage instanceof File) {
-                if (!this._introBlobImgCache || this._introBlobImgCache._blob !== backgroundImage) {
-                    if (this._introBlobImgCache && this._introBlobImgCache._url) {
-                        URL.revokeObjectURL(this._introBlobImgCache._url);
+    drawJudgeOffsetHeatmapTo(hctx, stats, panelW, panelH) {
+        const padX = 1.5;
+        const padY = 1.1;
+        const innerW = panelW - padX * 2;
+        const gridX = padX;
+
+        // 1. 圓角暗色底板
+        const radius = 1.4;
+        hctx.beginPath();
+        if (typeof hctx.roundRect === 'function') {
+            hctx.roundRect(0, 0, panelW, panelH, radius);
+        } else {
+            hctx.rect(0, 0, panelW, panelH);
+        }
+        hctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
+        hctx.fill();
+        hctx.lineWidth = 0.25;
+        hctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        hctx.stroke();
+
+        const bins = stats?.bins;
+        const cols = bins?.length || HEATMAP_DEFAULT_BINS;
+        const hitCount = stats?.hitCount || 0;
+        const fastCount = stats?.fastCount || 0;
+        const lateCount = stats?.lateCount || 0;
+        const missCount = stats?.missCount || 0;
+        const sumMs = stats?.sumMs || 0;
+        const sumSqMs = stats?.sumSqMs || 0;
+
+        const meanMs = hitCount > 0 ? (sumMs / hitCount) : 0;
+        const varianceMs = hitCount > 0 ? Math.max(0, (sumSqMs / hitCount) - meanMs * meanMs) : 0;
+        const stdDevMs = Math.sqrt(varianceMs);
+
+        // 2. 標題與均值 / 標準差
+        hctx.letterSpacing = '0px';
+        hctx.textBaseline = 'top';
+        hctx.font = 'bold 2.1px mono';
+        hctx.textAlign = 'left';
+        hctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        hctx.fillText(panelW >= 27 ? 'OFFSET HEATMAP' : 'OFFSET', padX, padY);
+
+        hctx.textAlign = 'right';
+        hctx.font = '2.05px mono';
+        if (hitCount > 0) {
+            const meanSign = meanMs > 0.05 ? '+' : '';
+            const meanStr = `${meanSign}${meanMs.toFixed(1)}ms`;
+            const meanColor = meanMs < -2 ? '#38bdf8' : (meanMs > 2 ? '#fb923c' : 'rgba(255, 255, 255, 0.92)');
+            if (panelW >= 26) {
+                const sdStr = ` ±${stdDevMs.toFixed(1)}`;
+                const sdWidth = hctx.measureText(sdStr).width;
+                hctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+                hctx.fillText(sdStr, panelW - padX, padY);
+                hctx.fillStyle = meanColor;
+                hctx.fillText(meanStr, panelW - padX - sdWidth, padY);
+            } else {
+                hctx.fillStyle = meanColor;
+                hctx.fillText(meanStr, panelW - padX, padY);
+            }
+        } else {
+            hctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+            hctx.fillText('--ms', panelW - padX, padY);
+        }
+
+        // 3. 版面幾何分割
+        const showSubStats = panelH >= 19.5;
+        const footerH = showSubStats ? 4.8 : 2.5;
+        const histH = Math.max(1.8, Math.min(2.8, panelH * 0.12));
+        const gridY = 3.85;
+        const histGap = 0.75;
+        const gridH = Math.max(4.0, panelH - gridY - histGap - histH - footerH - padY * 0.6);
+        const histY = gridY + gridH + histGap;
+        const axisY = histY + histH + 0.45;
+        const subStatsY = axisY + 2.25;
+
+        const cellW = innerW / cols;
+        const cellH = gridH / HEATMAP_ROWS;
+        const msToX = (ms) => gridX + ((ms + HEATMAP_HALF_MS) / (HEATMAP_HALF_MS * 2)) * innerW;
+
+        // 4. 2D 時間 × 偏移熱圖主區
+        hctx.fillStyle = 'rgba(4, 7, 13, 0.8)';
+        hctx.fillRect(gridX, gridY, innerW, gridH);
+
+        const eventsTime = stats?.eventsTime;
+        const eventsBin = stats?.eventsBin;
+        const evLen = eventsTime ? eventsTime.length : 0;
+
+        if (evLen > 0 && eventsBin) {
+            const neededSize = HEATMAP_ROWS * cols;
+            if (!this._heatmapGridBuf || this._heatmapGridBuf.length !== neededSize) {
+                this._heatmapGridBuf = new Int32Array(neededSize);
+            } else {
+                this._heatmapGridBuf.fill(0);
+            }
+            const gridBuf = this._heatmapGridBuf;
+
+            let tMin = eventsTime[0];
+            let tMax = eventsTime[0];
+            for (let i = 1; i < evLen; i++) {
+                const tVal = eventsTime[i];
+                if (tVal < tMin) tMin = tVal;
+                if (tVal > tMax) tMax = tVal;
+            }
+            const span = Math.max(12, tMax - tMin);
+
+            for (let i = 0; i < evLen; i++) {
+                const rawRow = Math.floor(((eventsTime[i] - tMin) / span) * HEATMAP_ROWS);
+                const r = rawRow < 0 ? 0 : (rawRow >= HEATMAP_ROWS ? HEATMAP_ROWS - 1 : rawRow);
+                const c = eventsBin[i];
+                if (c >= 0 && c < cols) {
+                    gridBuf[r * cols + c]++;
+                }
+            }
+
+            let maxCell = 0;
+            for (let i = 0; i < neededSize; i++) {
+                if (gridBuf[i] > maxCell) maxCell = gridBuf[i];
+            }
+
+            if (maxCell > 0) {
+                const denom = Math.max(2, maxCell);
+                for (let r = 0; r < HEATMAP_ROWS; r++) {
+                    const rowBase = r * cols;
+                    const cy = gridY + r * cellH;
+                    for (let c = 0; c < cols; c++) {
+                        const cnt = gridBuf[rowBase + c];
+                        if (cnt <= 0) continue;
+                        const norm = Math.pow(Math.min(1, cnt / denom), 0.65);
+                        hctx.fillStyle = getHeatmapColor(norm);
+                        hctx.fillRect(gridX + c * cellW, cy, cellW + 0.04, cellH + 0.04);
                     }
-                    const url = URL.createObjectURL(backgroundImage);
-                    const imgEl = new Image();
-                    imgEl._blob = backgroundImage;
-                    imgEl._url = url;
-                    imgEl.src = url;
-                    this._introBlobImgCache = imgEl;
-                }
-                if (this._introBlobImgCache.complete && this._introBlobImgCache.naturalWidth > 0) {
-                    img = this._introBlobImgCache;
-                }
-            } else if (typeof backgroundImage === 'string') {
-                if (!this._introStrImgCache || this._introStrImgCache.src !== backgroundImage) {
-                    const imgEl = new Image();
-                    imgEl.src = backgroundImage;
-                    this._introStrImgCache = imgEl;
-                }
-                if (this._introStrImgCache.complete && this._introStrImgCache.naturalWidth > 0) {
-                    img = this._introStrImgCache;
                 }
             }
         }
 
-        if (!img && this.images && this.images['no_image']) {
-            img = this.images['no_image'];
+        // 判定窗口參考線 (±100ms Great, ±50ms Perfect, ±16.67ms 1f CP, 0ms Center)
+        const drawGuideLine = (ms, color, width) => {
+            const x = msToX(ms);
+            hctx.fillStyle = color;
+            hctx.fillRect(x - width * 0.5, gridY, width, gridH);
+        };
+        drawGuideLine(-100, 'rgba(236, 72, 153, 0.28)', 0.16);
+        drawGuideLine(100, 'rgba(236, 72, 153, 0.28)', 0.16);
+        drawGuideLine(-50, 'rgba(250, 204, 21, 0.30)', 0.16);
+        drawGuideLine(50, 'rgba(250, 204, 21, 0.30)', 0.16);
+        drawGuideLine(-16.67, 'rgba(56, 189, 248, 0.22)', 0.14);
+        drawGuideLine(16.67, 'rgba(56, 189, 248, 0.22)', 0.14);
+        drawGuideLine(0, 'rgba(255, 255, 255, 0.45)', 0.22);
+
+        hctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        hctx.lineWidth = 0.2;
+        hctx.strokeRect(gridX, gridY, innerW, gridH);
+
+        // 5. 1D 累積偏移分佈直方 / 熱力條
+        hctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        hctx.fillRect(gridX, histY, innerW, histH);
+        hctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        hctx.fillRect(msToX(0) - 0.1, histY, 0.2, histH);
+
+        if (bins && hitCount > 0) {
+            let maxBin = 0;
+            for (let c = 0; c < cols; c++) {
+                if (bins[c] > maxBin) maxBin = bins[c];
+            }
+            if (maxBin > 0) {
+                const histDenom = Math.max(2, maxBin);
+                const barW = Math.max(0.2, cellW * 0.84);
+                const barOffset = (cellW - barW) * 0.5;
+                for (let c = 0; c < cols; c++) {
+                    const v = bins[c];
+                    if (v <= 0) continue;
+                    const barH = Math.max(0.32, Math.pow(v / maxBin, 0.7) * histH);
+                    const heatNorm = Math.pow(Math.min(1, v / histDenom), 0.65);
+                    hctx.fillStyle = getHeatmapColor(heatNorm);
+                    hctx.fillRect(gridX + c * cellW + barOffset, histY + histH - barH, barW, barH);
+                }
+            }
+
+            // 均值倒三角指示標記
+            const clampedMean = Math.max(-150, Math.min(150, meanMs));
+            const mx = msToX(clampedMean);
+            hctx.fillStyle = '#ffffff';
+            hctx.beginPath();
+            hctx.moveTo(mx, histY + 0.65);
+            hctx.lineTo(mx - 0.55, histY - 0.25);
+            hctx.lineTo(mx + 0.55, histY - 0.25);
+            hctx.closePath();
+            hctx.fill();
         }
 
-        ctx.beginPath();
-        ctx.arc(0, 0, scaleBase * 0.5, 0, Math.PI * 2);
-        ctx.clip('evenodd');
+        // 6. 刻度標籤與 FAST / LATE 統計
+        hctx.font = '1.85px mono';
+        hctx.textBaseline = 'top';
+        hctx.textAlign = 'left';
+        hctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+        hctx.fillText('-150', gridX, axisY);
+        hctx.textAlign = 'center';
+        hctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        hctx.fillText('0', gridX + innerW * 0.5, axisY);
+        hctx.textAlign = 'right';
+        hctx.fillStyle = 'rgba(251, 146, 60, 0.9)';
+        hctx.fillText('+150', gridX + innerW, axisY);
 
-        if (dur > 0.6) {
-            ctx.save();
-            ctx.filter = 'blur(10px) brightness(0.8)';
-            this.drawImgAtcenter(img, 110);
-            ctx.restore();
+        if (showSubStats) {
+            hctx.textAlign = 'left';
+            hctx.fillStyle = 'rgba(56, 189, 248, 0.88)';
+            hctx.fillText(`F:${fastCount}`, gridX, subStatsY);
 
-            ctx.save();
-            const introProgress = getAnimationProgress(t, 0.5);
-            const scaleP = 1 - easeOutQuad(introProgress);
-            ctx.globalAlpha = 1 - scaleP;
-            ctx.scale(scaleP * 0.3 + 1, scaleP * 0.3 + 1);
-
-            const levelColor = LEVEL_COLORS[chartInfo.difficulty ?? 5] || "#A356E9";
-            const levelColorDark = darkenHexColor(levelColor, 40);
-            const lvText = (chartInfo.lv || '').replaceAll('+', '');
-            const isPlus = (chartInfo.lv || '').includes('+');
-            const difficultyText = LEVEL_NAMES[chartInfo.difficulty] || '';
-
-            if (CARD_PATH) {
-                ctx.strokeStyle = levelColorDark;
-                ctx.lineWidth = 0.25;
-                ctx.stroke(CARD_PATH);
-                ctx.clip(CARD_PATH);
+            hctx.textAlign = 'center';
+            if (missCount > 0) {
+                hctx.fillStyle = 'rgba(248, 113, 113, 0.88)';
+                hctx.fillText(`M:${missCount}`, gridX + innerW * 0.5, subStatsY);
+            } else {
+                hctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                hctx.fillText(`N:${hitCount}`, gridX + innerW * 0.5, subStatsY);
             }
 
-            ctx.fillStyle = levelColor;
-            ctx.fillRect(-20, -50, 40, 100);
+            hctx.textAlign = 'right';
+            hctx.fillStyle = 'rgba(251, 146, 60, 0.88)';
+            hctx.fillText(`L:${lateCount}`, gridX + innerW, subStatsY);
+        }
+    }
 
-            ctx.strokeStyle = "rgba(255,255,255,0.3)";
-            ctx.beginPath();
-            ctx.lineWidth = 1.6;
-            ctx.arc(0, -12.5, 17, Math.PI * 0.25, Math.PI * 0.75, true);
-            ctx.stroke();
+    drawJudgeOffsetHeatmap(ctx, w, h) {
+        if (this.settings?.showOffsetHeatmap === false) return;
 
-            ctx.strokeStyle = "rgba(255,255,255,0.2)";
-            ctx.beginPath();
-            ctx.arc(0, -12.5, 16, Math.PI * 0.25, Math.PI * 0.75, true);
-            ctx.stroke();
+        const rightX = scaleBase / -2 - 3;
+        const leftBound = -w * 0.5 + 2.5;
+        const availW = rightX - leftBound;
+        const topY = 17.5;
+        const bottomBound = h * 0.5 - 10.2;
+        const availH = bottomBound - topY;
 
-            ctx.fillStyle = "black";
-            ctx.fillRect(-15, -27.5, 30, 30);
-            ctx.fillStyle = "#093F80";
-            ctx.fillRect(-20, 7.5, 40, 5);
-            ctx.fillStyle = "#052E5B";
-            ctx.fillRect(-20, 12.5, 40, 3.5);
-            ctx.fillStyle = "white";
-            ctx.fillRect(-20, 16, 40, 15);
-            if (CAPSULE_PATH) ctx.fill(CAPSULE_PATH);
+        if (availW < 18 || availH < 13) return;
 
-            ctx.font = "1.9px title";
-            ctx.textAlign = "center";
-            ctx.fillText(chartInfo.title || '', 0, 11);
-            ctx.font = '1.8px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            ctx.fillText(chartInfo.artist || '', 0, 14.8);
+        const panelW = Math.min(34, availW);
+        const panelH = Math.min(22.8, availH);
+        const panelX = rightX - panelW;
+        const panelY = topY;
 
-            ctx.fillStyle = "#093F80";
-            ctx.textAlign = "left";
-            ctx.font = "1.2px title";
-            ctx.fillText("NOTES DESIGNER", -17, 23.5);
-            ctx.font = '1.8px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            ctx.fillText(chartInfo.des || '', -17, 25.5);
+        const stats = this.judgeOffsetStats || null;
+        const rev = stats ? (stats.revision ?? 0) : -1;
+        const wPx = this.canvas ? this.canvas.width : 0;
+        const hPx = this.canvas ? this.canvas.height : 0;
+        const minDim = Math.min(wPx, hPx);
+        const p = (minDim > 0 && this.scale > 0) ? (minDim / scaleBase * this.scale) : 0;
+        const canUseCache = !this._isRenderingVideo && p > 0 && this.canCreateOffscreenCanvas();
 
-            ctx.font = "bold 2.5px title";
-            ctx.textAlign = "center";
-            ctx.fillText("CUSTOM", -9, -32);
+        if (canUseCache) {
+            const boxPxW = Math.max(1, Math.ceil(panelW * p));
+            const boxPxH = Math.max(1, Math.ceil(panelH * p));
+            const hp = this._judgeHeatmapParams;
+            const dirty = !this._judgeHeatmapCanvas || !hp ||
+                hp.boxPxW !== boxPxW || hp.boxPxH !== boxPxH ||
+                hp.panelW !== panelW || hp.panelH !== panelH ||
+                hp.statsRef !== stats || hp.rev !== rev;
 
-            if (img) {
-                this.drawImgAtcenter(img, 29.8 - scaleP * 10, 0, -12.5);
+            if (dirty) {
+                if (!this._judgeHeatmapCanvas) {
+                    this._judgeHeatmapCanvas = this.createOffscreenCanvas(boxPxW, boxPxH);
+                    this._judgeHeatmapCtx = this._judgeHeatmapCanvas ? this._judgeHeatmapCanvas.getContext('2d') : null;
+                }
+                const hctx = this._judgeHeatmapCtx;
+                if (this._judgeHeatmapCanvas && hctx) {
+                    if (this._judgeHeatmapCanvas.width !== boxPxW || this._judgeHeatmapCanvas.height !== boxPxH) {
+                        this._judgeHeatmapCanvas.width = boxPxW;
+                        this._judgeHeatmapCanvas.height = boxPxH;
+                    }
+                    hctx.setTransform(1, 0, 0, 1, 0, 0);
+                    hctx.clearRect(0, 0, boxPxW, boxPxH);
+                    hctx.save();
+                    hctx.setTransform(p, 0, 0, p, 0, 0);
+                    this.drawJudgeOffsetHeatmapTo(hctx, stats, panelW, panelH);
+                    hctx.restore();
+                } else {
+                    this._judgeHeatmapCanvas = null;
+                    this._judgeHeatmapCtx = null;
+                }
+                this._judgeHeatmapParams = {
+                    boxPxW, boxPxH, panelW, panelH,
+                    statsRef: stats, rev,
+                };
             }
-
-            if (LV_PATH) {
-                ctx.lineWidth = 0.3;
-                ctx.strokeStyle = levelColor;
-                ctx.stroke(LV_PATH);
-                ctx.fillStyle = "rgba(255,255,255,0.5)";
-                ctx.fill(LV_PATH);
+            if (this._judgeHeatmapCanvas && this._judgeHeatmapCanvas.width > 0 && this._judgeHeatmapCanvas.height > 0) {
+                ctx.drawImage(this._judgeHeatmapCanvas, panelX, panelY, panelW, panelH);
+                return;
             }
-
-            ctx.fillStyle = "white";
-            ctx.shadowColor = "#000000a0";
-            ctx.shadowBlur = 4;
-            ctx.textAlign = "center";
-            ctx.lineWidth = 0.75;
-            ctx.font = 'bold 3.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            outlineText(ctx, difficultyText, -6.4, 6);
-
-            ctx.shadowColor = "";
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = levelColorDark;
-            ctx.textAlign = "left";
-            ctx.lineWidth = 0.4;
-            ctx.font = 'bold 2.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            outlineText(ctx, "LV", 6.4, 6);
-
-            ctx.textAlign = "center";
-            ctx.font = 'bold 5.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            ctx.letterSpacing = "-0.5px";
-            ctx.lineWidth = 0.5;
-            outlineText(ctx, lvText, 12, 6.5);
-
-            ctx.font = 'bold 3.6px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-            ctx.textAlign = "left";
-            outlineText(ctx, isPlus ? "+" : "", 13.8 + (lvText.length - 1), 3.5);
-            ctx.restore();
         }
 
-        // 入場閃光動畫
         ctx.save();
-        if (t < 0.2) {
-            const s = getAnimationProgress(t, 0.2);
-            const offset = easeInBack(s);
-            ctx.rotate(Math.PI * 0.25);
-
-            ctx.fillStyle = "#FFF";
-            ctx.fillRect(offset * 50, -50, 50, 100);
-            ctx.fillStyle = "#84FEED";
-            ctx.fillRect(offset * 20 + 31, -50, 50, 100);
-            ctx.fillStyle = "#2DD4ED";
-            ctx.fillRect(offset * 10 + 41, -50, 50, 100);
-
-            ctx.rotate(Math.PI);
-            ctx.fillStyle = "#FFF";
-            ctx.fillRect(offset * 50, -50, 50, 100);
-            ctx.fillStyle = "#84FEED";
-            ctx.fillRect(offset * 20 + 31, -50, 50, 100);
-            ctx.fillStyle = "#2DD4ED";
-            ctx.fillRect(offset * 10 + 41, -50, 50, 100);
-        }
-        ctx.restore();
-
-        // 退場轉場動畫
-        if (dur < 0.8 && t < duration) {
-            ctx.save();
-            const s = getAnimationProgress(0.8 - dur, 0.4);
-            const offset = aniCurve1(s);
-            ctx.rotate(Math.PI * 0.25);
-
-            ctx.fillStyle = "#FFF";
-            ctx.fillRect(offset * 50, -50, 50, 100);
-            ctx.fillStyle = "#84FEED";
-            ctx.fillRect(offset * 20 + 31, -50, 50, 100);
-            ctx.fillStyle = "#2DD4ED";
-            ctx.fillRect(offset * 10 + 41, -50, 50, 100);
-
-            ctx.rotate(Math.PI);
-            ctx.fillStyle = "#FFF";
-            ctx.fillRect(offset * 50, -50, 50, 100);
-            ctx.fillStyle = "#84FEED";
-            ctx.fillRect(offset * 20 + 31, -50, 50, 100);
-            ctx.fillStyle = "#2DD4ED";
-            ctx.fillRect(offset * 10 + 41, -50, 50, 100);
-            ctx.restore();
-        }
-
+        ctx.translate(panelX, panelY);
+        this.drawJudgeOffsetHeatmapTo(ctx, stats, panelW, panelH);
         ctx.restore();
     }
 }

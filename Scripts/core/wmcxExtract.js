@@ -331,10 +331,30 @@ export async function extractSimaiEditorData(options = {}) {
         const maidataRaw = allData.get(`${keyPrefix}maidata`);
         const maidataText = serializeMaidata(maidataRaw);
 
-        // 讀取媒體資源
-        const rawBg = allData.get(`${keyPrefix}background_image`);
-        const rawTrack = allData.get(`${keyPrefix}resource_bgm`);
-        const rawPv = allData.get(`${keyPrefix}background_video`);
+        // 讀取媒體資源（相容 Safari ArrayBuffer 封裝格式）
+        const unwrapStoredBlob = (value) => {
+            if (value instanceof Blob) return value;
+            if (value && typeof value === 'object' && value.__wmcxBlob === true && (value.buffer instanceof ArrayBuffer || ArrayBuffer.isView(value.buffer))) {
+                const rawBuffer = value.buffer instanceof ArrayBuffer
+                    ? value.buffer
+                    : value.buffer.buffer.slice(value.buffer.byteOffset, value.buffer.byteOffset + value.buffer.byteLength);
+                const type = typeof value.type === 'string' ? value.type : '';
+                if (typeof value.name === 'string' && value.name.length > 0 && typeof File === 'function') {
+                    try {
+                        return new File([rawBuffer], value.name, {
+                            type,
+                            lastModified: typeof value.lastModified === 'number' ? value.lastModified : Date.now(),
+                        });
+                    } catch (_) { }
+                }
+                return new Blob([rawBuffer], { type });
+            }
+            return value;
+        };
+
+        const rawBg = unwrapStoredBlob(allData.get(`${keyPrefix}background_image`));
+        const rawTrack = unwrapStoredBlob(allData.get(`${keyPrefix}resource_bgm`));
+        const rawPv = unwrapStoredBlob(allData.get(`${keyPrefix}background_video`));
 
         // 處理背景圖
         let bg = null;

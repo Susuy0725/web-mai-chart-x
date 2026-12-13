@@ -503,7 +503,7 @@ export class MajdataWsClient {
         if (detectedProtocol === 'memorypack' && !this._memoryPackWarned) {
             this._memoryPackWarned = true;
             this.toast(
-                'MajdataViewX v6.2.0 使用本地共享記憶體傳輸譜面，瀏覽器無法直接傳送音符，建議使用 v6.1.1 或支援 MajProtocol 2.0 的版本',
+                t('toast.majdataMemoryPackUnsupported') || 'MajdataViewX v6.2.0 使用本地共享記憶體傳輸譜面，瀏覽器無法直接傳送音符，建議使用 v6.1.1 或支援 MajProtocol 2.0 的版本',
                 'warning',
                 6000
             );
@@ -575,9 +575,9 @@ export class MajdataWsClient {
             const rType = msg.responseType;
             if (rType === 'Error' || rType === 0) {
                 if (this._consumeProbeError()) return;
-                const errText = msg.responseData?.errMsg || (typeof msg.responseData === 'string' ? msg.responseData : '') || '播放失敗';
+                const errText = msg.responseData?.errMsg || (typeof msg.responseData === 'string' ? msg.responseData : '') || (t('toast.majdataPlayFailed') || '播放失敗');
                 console.error('MajdataViewX Error:', msg.responseData);
-                this.toast(`MajdataView 錯誤: ${errText}`, 'error', 4000);
+                this.toast(t('toast.majdataError', { message: errText }) || `MajdataView 錯誤: ${errText}`, 'error', 4000);
             } else if (rType === 'Event' || rType === 2) {
                 const evt = msg.responseData;
                 if (evt?.eventType === 'Heartbeat' || evt?.eventType === 5) {
@@ -600,9 +600,9 @@ export class MajdataWsClient {
                 this.lastHeartbeat = msg.summary ?? null;
             } else if (rType === 400 || rType === 'Error') {
                 if (this._consumeProbeError()) return;
-                const errText = msg.error || msg.summary?.errMsg || '播放失敗';
+                const errText = msg.error || msg.summary?.errMsg || (t('toast.majdataPlayFailed') || '播放失敗');
                 console.error('MajdataViewX Error:', errText);
-                this.toast(`MajdataView 錯誤: ${errText}`, 'error', 4000);
+                this.toast(t('toast.majdataError', { message: errText }) || `MajdataView 錯誤: ${errText}`, 'error', 4000);
             } else {
                 this._expectProbeError = false;
                 if (msg.summary) this.lastState = msg.summary;
@@ -616,8 +616,9 @@ export class MajdataWsClient {
             this.lastHeartbeat = msg.responseData;
         } else if (msg.responseType === 400 || msg.responseType === 'Error') {
             if (this._consumeProbeError()) return;
+            const errText = msg.responseData || (t('toast.majdataPlayFailed') || '播放失敗');
             console.error('MajdataViewX Error:', msg.responseData);
-            this.toast(`MajdataView 錯誤: ${msg.responseData || '播放失敗'}`, 'error', 4000);
+            this.toast(t('toast.majdataError', { message: errText }) || `MajdataView 錯誤: ${errText}`, 'error', 4000);
         } else {
             this._expectProbeError = false;
             console.log('MajdataWS response:', msg);
@@ -632,10 +633,12 @@ export class MajdataWsClient {
         if (!rsp.accepted) {
             if (rsp.opCode === OP_CODE.HANDSHAKE) {
                 console.error('MajdataViewX handshake rejected (protocol version mismatch)');
-                this.toast('MajdataView 錯誤: 協議版本不相符', 'error', 4000);
+                const mismatchText = t('toast.majdataProtocolMismatch') || '協議版本不相符';
+                this.toast(t('toast.majdataError', { message: mismatchText }) || `MajdataView 錯誤: ${mismatchText}`, 'error', 4000);
             } else if (rsp.opCode === OP_CODE.PLAY) {
                 console.error('MajdataViewX Play rejected');
-                this.toast('MajdataView 錯誤: 播放失敗', 'error', 4000);
+                const failedText = t('toast.majdataPlayFailed') || '播放失敗';
+                this.toast(t('toast.majdataError', { message: failedText }) || `MajdataView 錯誤: ${failedText}`, 'error', 4000);
             } else {
                 console.warn(`MajdataWS opCode [${rsp.opCode}] rejected (accepted=false)`);
             }
@@ -647,9 +650,9 @@ export class MajdataWsClient {
             this.lastHeartbeat = rsp.summary;
         } else if (rsp.responseType === 400) {
             if (this._consumeProbeError()) return;
-            const errText = rsp.error || rsp.summary?.errMsg || '播放失敗';
+            const errText = rsp.error || rsp.summary?.errMsg || (t('toast.majdataPlayFailed') || '播放失敗');
             console.error('MajdataViewX Error:', errText);
-            this.toast(`MajdataView 錯誤: ${errText}`, 'error', 4000);
+            this.toast(t('toast.majdataError', { message: errText }) || `MajdataView 錯誤: ${errText}`, 'error', 4000);
         } else {
             this._expectProbeError = false;
             if (rsp.summary) this.lastState = rsp.summary;

@@ -8,6 +8,7 @@
 import { t, getCurrentLang, getLangSetting, setLang, getAvailableLanguages, detectDefaultLanguage } from '../i18n.js';
 import { openImportSelectionModal } from './maintenanceModal.js';
 import { hasAnyAcceptRecord, appendAcceptLog } from '../core/legalVersionManager.js';
+import { appContext } from '../core/appContext.js';
 
 /**
  * 各支援語言的「你好」清單
@@ -486,7 +487,11 @@ export function showWelcomeModal(options = {}) {
     if (langSelect) {
         langSelect.addEventListener('change', async (e) => {
             const chosen = e.target.value;
-            await setLang(chosen);
+            const success = await setLang(chosen);
+            if (success) {
+                appContext.setSetting('lang', chosen);
+                appContext.saveSettings();
+            }
             refreshModalTexts();
 
             // 若切換至特定語言，立即擠上來該語言的問候語

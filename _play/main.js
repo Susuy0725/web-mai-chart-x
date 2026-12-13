@@ -9,6 +9,7 @@ import { appContext } from '../Scripts/core/appContext.js';
 import { openSettingsModal } from '../Scripts/modals/settingsModal.js';
 import { getPlayDefaultSettings, createPlaySettingsConfig, PLAY_SETTING_KEYS } from './settingsConfig.js';
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
+import { syncBootPrefsFromSettings } from '../Scripts/core/bootCache.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
 import { SimaiRenderer } from './renderer.js';
 import { simaiDecode } from '../Scripts/decode.js';
@@ -19,6 +20,11 @@ import { t, getLangSetting, onLanguageChange, setLang } from '../Scripts/i18n.js
 import { SimulatedPlayController } from './simplay.js';
 import { getSlideStepState, getSlideBranchPath } from './slidetables.js';
 import { toggleSlideDebug, isSlideDebugEnabled, renderSlideDebugOverlay, updateSlideDebugPanel, setSlideDebugToggleCallback } from './slideDebug.js';
+import {
+    shouldUseImmersiveFullscreenFallback,
+    isStandaloneDisplayMode,
+    isNativeFullscreenActive,
+} from './fullscreenHelper.js';
 import {
     FRAME_SEC,
     JUDGE_WINDOWS,
@@ -35,12 +41,21 @@ import {
     finishSlideNote,
     updateManualPlayState as engineUpdateManualPlayState,
     evaluatePlayFrameScoreAndBuckets,
+    createSimplayScrubState,
+    resetSimplayScrubState,
+    computeSimplaySettingsSignature,
+    syncSimplayScrubState,
 } from './judgeEngine.js';
 
 disableNavigationGestures();
 try { applyThemeFromBackup(); } catch (_) { }
 audioManager.setPlayMode(true);
 const simulatedPlayController = new SimulatedPlayController();
+const simplayScrubState = createSimplayScrubState();
+function resetPlaySimulationState() {
+    simulatedPlayController.reset();
+    resetSimplayScrubState(simplayScrubState);
+}
 
 const defaultSettings = getPlayDefaultSettings();
 
@@ -141,6 +156,7 @@ let buckets = {
     touch: [],
 };
 let dt = 0;
+let lastFrameTimestamp = null;
 let playCombo = 0;
 let playScore = 0;
 let noteQuantity = {
@@ -251,6 +267,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px combo'),
         document.fonts.load('10px mono'),
         document.fonts.load('10px title'),
+        document.fonts.load('10px ending'),
     ]).then(() => {
         if (renderer) {
             renderer._sensorCacheParams = { w: 0, h: 0, scale: 0 };
@@ -282,6 +299,7 @@ const autoPlayBtn = getControlButton("autoPlay");
 const hideBtn = getControlButton("hide");
 const hideShowBtn = document.getElementById("showPlayControlsBtn");
 const projectBtn = getControlButton("openProject");
+const reloadProjectBtn = getControlButton("reloadProject");
 const difficultySelect = document.getElementById("playDifficulty");
 const settingsBtn = getControlButton("settings");
 const fullscreenBtn = getControlButton("fullscreen");
@@ -414,7 +432,7 @@ if (autoPlayBtn) {
             nextMode = 'computer';
         }
         settings.autoPlay = nextMode;
-        simulatedPlayController.reset();
+        resetPlaySimulationState();
         activeKeyboardCodes.clear();
         activeKeyboardSensors.clear();
         activePointers.clear();
@@ -547,10 +565,13 @@ function spawnJudgeEffect(note, judgeResult) {
     renderer.spawnJudgeEffect(note, judgeResult, globalTime);
 }
 
-function resetNotesForSeek(targetGlobalTime) {
+function resetNotesForSeek(targetGlobalTime, opts = {}) {
+    resetSimplayScrubState(simplayScrubState);
     engineResetNotesForSeek(datas, targetGlobalTime, {
         usedSensorsThisFrame,
         audioManager,
+        simplayController: simulatedPlayController,
+        forceResetPast: Boolean(opts.forceResetPast),
     });
 }
 
@@ -585,6 +606,25 @@ function areSetsEqual(a, b) {
     return true;
 }
 
+function resolvePlayZoneRadii(settingsObj, pointerEvent = null, dpr = 1, p = 1) {
+    if (!settingsObj || settingsObj.fatFinger === false) return 0;
+    const src = settingsObj.fatFingerRadii;
+    const fallback = (typeof settingsObj.fatFingerRadius === 'number' && Number.isFinite(settingsObj.fatFingerRadius))
+        ? Math.max(0, settingsObj.fatFingerRadius)
+        : 4.2;
+    const touchR = (pointerEvent?.width && pointerEvent.width > 0 && p > 0)
+        ? Math.min(8.0, (pointerEvent.width * dpr * 0.5) / p)
+        : 0;
+    const radii = {};
+    for (const zone of ['A', 'B', 'C', 'D', 'E']) {
+        const val = (src && typeof src[zone] === 'number' && Number.isFinite(src[zone]))
+            ? Math.max(0, src[zone])
+            : fallback;
+        radii[zone] = (val > 0 && touchR > val) ? touchR : val;
+    }
+    return radii;
+}
+
 function getSensorsFromPointer(e) {
     if (!renderer) return new Set();
     const rect = canvas.getBoundingClientRect();
@@ -596,16 +636,7 @@ function getSensorsFromPointer(e) {
     const rx = (x * dpr - canvas.width * 0.5) / p;
     const ry = (y * dpr - canvas.height * 0.5) / p;
 
-    let radius = 0;
-    if (settings.fatFinger !== false) {
-        radius = settings.fatFingerRadius ?? 4.2;
-        if (e.width && e.width > 0 && p > 0) {
-            const touchR = (e.width * dpr * 0.5) / p;
-            if (touchR > radius) {
-                radius = Math.min(8.0, touchR);
-            }
-        }
-    }
+    const radiusSpec = resolvePlayZoneRadii(settings, e, dpr, p);
 
     const centerR = Math.hypot(rx, ry);
     const outerRingStart = (scaleBase * 0.889 / 2) * 1.05;
@@ -614,8 +645,8 @@ function getSensorsFromPointer(e) {
         return keyId ? new Set([keyId]) : new Set();
     }
     return renderer.getTouchSensorsAtPointWithRadius
-        ? renderer.getTouchSensorsAtPointWithRadius(rx, ry, radius)
-        : renderer.getSensorsAtPointWithRadius(rx, ry, radius);
+        ? renderer.getTouchSensorsAtPointWithRadius(rx, ry, radiusSpec)
+        : renderer.getSensorsAtPointWithRadius(rx, ry, radiusSpec);
 }
 
 if (canvas) {
@@ -765,6 +796,37 @@ if (projectBtn) {
     });
 }
 
+if (reloadProjectBtn) {
+    let isReloadingProject = false;
+    reloadProjectBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (isReloadingProject) return;
+        isReloadingProject = true;
+        reloadProjectBtn.disabled = true;
+        try {
+            const list = await projectList();
+            let targetProjectId = currentProjectId || localStorage.getItem('simai_lastProjectId');
+            if (!targetProjectId || !list.some(p => p.id === targetProjectId)) {
+                targetProjectId = list[0]?.id || null;
+            }
+            if (!targetProjectId) {
+                simpleToast({ content: t('toast.noProjectToReload'), type: 'warning', timeout: 1800 });
+                return;
+            }
+            const proj = await loadProject(targetProjectId);
+            if (proj) {
+                simpleToast({ content: t('toast.projectReloaded'), type: 'success', timeout: 1500 });
+            }
+        } catch (err) {
+            console.error('重新載入專案失敗:', err);
+            simpleToast({ content: t('toast.projectReloadFailed'), type: 'error', timeout: 2200 });
+        } finally {
+            isReloadingProject = false;
+            reloadProjectBtn.disabled = false;
+        }
+    });
+}
+
 if (settingsBtn) {
     settingsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -773,30 +835,13 @@ if (settingsBtn) {
 }
 
 if (fullscreenBtn) {
-    fullscreenBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
-            const docEl = document.documentElement;
-            if (docEl.requestFullscreen) {
-                docEl.requestFullscreen().catch(err => console.warn('進入全螢幕失敗:', err));
-            } else if (docEl.webkitRequestFullscreen) {
-                docEl.webkitRequestFullscreen();
-            } else if (docEl.msRequestFullscreen) {
-                docEl.msRequestFullscreen();
-            }
-        } else {
-            if (document.exitFullscreen) {
-                document.exitFullscreen().catch(err => console.warn('退出全螢幕失敗:', err));
-            } else if (document.webkitExitFullscreen) {
-                document.webkitExitFullscreen();
-            } else if (document.msExitFullscreen) {
-                document.msExitFullscreen();
-            }
-        }
-    });
+    let isImmersiveFullscreen = false;
+    let hasShownIosFullscreenTip = false;
+    let prevToolbarCollapsedBeforeImmersive = false;
+    let prevControlsHiddenBeforeImmersive = false;
 
     const updateFullscreenIcon = () => {
-        const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        const isFullscreen = isNativeFullscreenActive(document) || isImmersiveFullscreen;
         const iconSpan = fullscreenBtn.querySelector('.material-symbols-outlined');
         if (iconSpan) {
             iconSpan.textContent = isFullscreen ? 'fullscreen_exit' : 'fullscreen';
@@ -810,9 +855,61 @@ if (fullscreenBtn) {
         setTimeout(resize, 100);
     };
 
+    const exitNativeFullscreenIfActive = () => {
+        if (!isNativeFullscreenActive(document)) return;
+        if (document.exitFullscreen) {
+            document.exitFullscreen().catch(err => console.warn('退出全螢幕失敗:', err));
+        } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+        } else if (document.msExitFullscreen) {
+            document.msExitFullscreen();
+        }
+    };
+
+    fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (shouldUseImmersiveFullscreenFallback(window, navigator)) {
+            exitNativeFullscreenIfActive();
+            isImmersiveFullscreen = !isImmersiveFullscreen;
+            if (isImmersiveFullscreen) {
+                prevToolbarCollapsedBeforeImmersive = Boolean(playToolbar?.inert);
+                prevControlsHiddenBeforeImmersive = Boolean(hidden);
+                if (!playToolbar?.inert) setToolbarCollapsed(true);
+                if (!hidden) toggleHide();
+                if (!hasShownIosFullscreenTip && !isStandaloneDisplayMode(window, navigator)) {
+                    hasShownIosFullscreenTip = true;
+                    simpleToast({
+                        content: t('toast.iosFullscreenFallback'),
+                        type: 'info',
+                        timeout: 5000,
+                    });
+                }
+            } else {
+                if (!prevControlsHiddenBeforeImmersive && hidden) toggleHide();
+                if (!prevToolbarCollapsedBeforeImmersive && playToolbar?.inert) setToolbarCollapsed(false);
+            }
+            updateFullscreenIcon();
+            return;
+        }
+
+        if (!isNativeFullscreenActive(document)) {
+            const docEl = document.documentElement;
+            if (docEl.requestFullscreen) {
+                docEl.requestFullscreen().catch(err => console.warn('進入全螢幕失敗:', err));
+            } else if (docEl.webkitRequestFullscreen) {
+                docEl.webkitRequestFullscreen();
+            } else if (docEl.msRequestFullscreen) {
+                docEl.msRequestFullscreen();
+            }
+        } else {
+            exitNativeFullscreenIfActive();
+        }
+    });
+
     document.addEventListener('fullscreenchange', updateFullscreenIcon);
     document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
     document.addEventListener('msfullscreenchange', updateFullscreenIcon);
+    onLanguageChange(updateFullscreenIcon);
 }
 
 difficultySelect.addEventListener('change', () => {
@@ -873,7 +970,11 @@ function setDataEmpty() {
     playScoreRes = buildPlayScoreRes();
     playCombo = 0;
     playScore = 0;
-    if (renderer) renderer.clearJudgeEffects();
+    if (renderer) {
+        renderer.clearJudgeEffects();
+        renderer.judgeOffsetStats = null;
+        renderer.judgeGradeQuantity = null;
+    }
 
     if (audioManager) {
         audioManager.removeBackgroundMusic().catch(() => { });
@@ -905,6 +1006,7 @@ function calculatePlayScoreRes(datas) {
 }
 
 function getResult() {
+    resetPlaySimulationState();
     if (renderer) {
         renderer.clearJudgeEffects();
         renderer.clearHitEffects();
@@ -966,17 +1068,22 @@ const videoSeekDebounce = debounce((time) => {
     }
 }, 50);
 
-function seekPlayback(newTime) {
+let bgmPausedByScrub = false;
+
+function seekPlayback(newTime, { scrub = false } = {}) {
     pausedTime = newTime;
     realTime = newTime;
     globalTime = realTime - musicDelay - getAdjustOffsetSec();
     playStartTimestamp = null;
 
-    // 拖拽/跳轉時完整重置 Note 音效播放、劃軌進度與遊玩 Hit/判定狀態記錄
-    resetNotesForSeek(globalTime);
-    if (renderer) {
-        renderer.clearJudgeEffects();
-        renderer.clearHitEffects();
+    const isSimMode = getAutoPlayMode() === 'simulate';
+    if (!isSimMode) {
+        // 非模擬模式：拖拽/跳轉時直接重置 Note 音效播放、劃軌進度與遊玩 Hit/判定狀態記錄
+        resetNotesForSeek(globalTime);
+        if (renderer) {
+            renderer.clearJudgeEffects();
+            renderer.clearHitEffects();
+        }
     }
 
     videoSeekDebounce(realTime);
@@ -985,9 +1092,17 @@ function seekPlayback(newTime) {
         const speed = settings.playbackSpeed || 1;
         startTime = performance.now() - (pausedTime * 1000 / speed);
         audioManager.stopAllLongSounds();
-        audioManager.setPlaybackRate(speed);
-        audioManager.playBGM(realTime);
+        audioManager.clearSoundQueue();
+        if (scrub) {
+            audioManager.stopBGM();
+            bgmPausedByScrub = true;
+        } else {
+            bgmPausedByScrub = false;
+            audioManager.setPlaybackRate(speed);
+            audioManager.playBGM(realTime);
+        }
     } else {
+        bgmPausedByScrub = false;
         audioManager.stopAllLongSounds();
         audioManager.clearSoundQueue();
         audioManager.stopBGM();
@@ -999,8 +1114,20 @@ function seekPlayback(newTime) {
 if (timeControl) {
     const handleSeek = () => {
         const time = parseFloat(timeControl.value);
-        seekPlayback(time);
+        seekPlayback(time, { scrub: timeControlSliding });
         syncManager.sendSeek(time);
+    };
+
+    const finishPointerScrub = () => {
+        if (!timeControlSliding) return;
+        timeControlSliding = false;
+        if (playing && bgmPausedByScrub) {
+            bgmPausedByScrub = false;
+            const speed = settings.playbackSpeed || 1;
+            startTime = performance.now() - (pausedTime * 1000 / speed);
+            audioManager.setPlaybackRate(speed);
+            audioManager.playBGM(realTime);
+        }
     };
     timeControl.addEventListener("input", () => {
         timeControlSliding = true;
@@ -1014,11 +1141,15 @@ if (timeControl) {
 
     timeControl.addEventListener("pointerdown", () => {
         timeControlSliding = true;
+        if (playing) {
+            audioManager.stopBGM();
+            audioManager.stopAllLongSounds();
+            bgmPausedByScrub = true;
+        }
     });
 
-    timeControl.addEventListener("pointerup", () => {
-        timeControlSliding = false;
-    });
+    timeControl.addEventListener("pointerup", finishPointerScrub);
+    timeControl.addEventListener("pointercancel", finishPointerScrub);
 }
 
 function play() {
@@ -1082,7 +1213,7 @@ function restart() {
     activeKeyboardCodes.clear();
     activeKeyboardSensors.clear();
     manualInputSensors.clear();
-    simulatedPlayController.reset();
+    resetPlaySimulationState();
 
     playStartTimestamp = null;
     pausedTime = 0;
@@ -1118,6 +1249,7 @@ function restart() {
             n._mineTouched = false;
             n._settledCommitted = false;
             n._simplayAutoCompleted = false;
+            n._seekAutoCompleted = false;
             if (n.touchGroup) {
                 n.touchGroup.isResolved = false;
                 n.touchGroup.lastJudgeResult = null;
@@ -1176,7 +1308,9 @@ function pause() {
     audioManager.stopAllLongSounds();
     audioManager.clearSoundQueue();
     audioManager.stopBGM();
-    if (renderer) {
+
+    const isSimMode = getAutoPlayMode() === 'simulate';
+    if (!isSimMode && renderer) {
         renderer.clearJudgeEffects();
         renderer.clearHitEffects();
     }
@@ -1184,7 +1318,9 @@ function pause() {
     if (datas && datas.notes) {
         datas.notes.forEach(n => {
             n._riserActive = false;
-            n.isHolding = false;
+            if (!isSimMode) {
+                n.isHolding = false;
+            }
         });
     }
 
@@ -1222,7 +1358,7 @@ const settingsSync = createSettingsSync({
             if (key === 'globalVolume' || key === 'musicVolume' || key === 'SfxVolume' || key === 'sfxVolumes') needsAudio = true;
             if (key === 'playbackSpeed') setPlaybackSpeed(val || 1, { skipSave: true });
             if (key === 'autoPlay') {
-                simulatedPlayController.reset();
+                resetPlaySimulationState();
                 updateAutoPlayUI();
             }
             if (key === 'moviebrightness') needsBrightness = true;
@@ -1243,6 +1379,7 @@ const settingsSync = createSettingsSync({
                 themeMode: settings.themeMode ?? DEFAULT_THEME_MODE,
                 accentColor: settings.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
+            syncBootPrefsFromSettings(settings);
         }
         if (needsAudio) applyAudioSettings(settings);
         if (needsBrightness) tryUpdateBackgroundBrightness();
@@ -1267,7 +1404,10 @@ function persistPlaySettings() {
     });
     try {
         localStorage.setItem('simai_settings_backup', settingsStr);
-    } catch (_) { }
+    } catch (err) {
+        console.warn('寫入 Play 設定備份快取失敗:', err);
+    }
+    syncBootPrefsFromSettings(settings);
     settingsSync.broadcast(settings);
 }
 
@@ -1340,7 +1480,15 @@ function update() {
 
     const now = performance.now();
 
-    if (playing) {
+    if (playing && !timeControlSliding) {
+        if (lastFrameTimestamp === null) {
+            dt = 0;
+        } else {
+            const rawDt = (now - lastFrameTimestamp) / 1000;
+            // 避免切換分頁或長時間暫停恢復時的極端間隔污染 Avg FPS 與 1% Low 統計
+            dt = (rawDt > 0 && rawDt <= 0.5) ? rawDt : 0;
+        }
+        lastFrameTimestamp = now;
         const speed = settings.playbackSpeed || 1;
         let timeUpdatedByBgm = false;
 
@@ -1381,12 +1529,14 @@ function update() {
             }
         }
     } else {
+        dt = 0;
+        lastFrameTimestamp = null;
         realTime = pausedTime;
         globalTime = realTime - musicDelay - getAdjustOffsetSec();
         playStartTimestamp = null;
     }
 
-    if (realTime < lastObservedTime - 0.05) {
+    if (realTime < lastObservedTime - 0.05 && getAutoPlayMode() !== 'simulate') {
         resetNotesForSeek(globalTime);
     }
     lastObservedTime = realTime;
@@ -1490,9 +1640,9 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
                     note.triggeredTime = note.time;
                     note.isHolding = true;
                     note._holdPressed = true;
-                    note._startEffectPlayed = true;
                     note._headJudge = makeCriticalPerfectResult(note);
                     audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    note._startEffectPlayed = true;
                 }
 
                 // 長按期間
@@ -1506,11 +1656,6 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
                         note.holdFinish = true;
                         note.judgeResult = makeCriticalPerfectResult(note);
                         spawnJudgeEffect(note, note.judgeResult);
-
-                        if (settings.playHoldEnd !== false && noteType !== 'tap') {
-                            const soundKey = note.isBreak ? 'judge_break' : (note.isEx ? 'judge_ex' : 'judge');
-                            audioManager.queueSoundSingle(soundKey, audioNow);
-                        }
 
                         if (note.isHanabi && !note._hanabiSoundPlayed) {
                             note._hanabiSoundPlayed = true;
@@ -1611,13 +1756,7 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
                         finishSlideNote(note);
                         note._slideJudged = true;
                         note._judgeSettleTime = endTiming;
-                        note.judgeResult = {
-                            grade: 'CRITICAL_PERFECT',
-                            subGrade: '',
-                            scoreMultiplier: 1.0,
-                            breakMultiplier: 1.0,
-                            breakScoreValue: note.isBreak ? 2600 : 0
-                        };
+                        note.judgeResult = makeCriticalPerfectResult(note);
                         const isGroupPartEnd = note.lastSlide || !note.nextSlide;
                         if (isGroupPartEnd) {
                             spawnJudgeEffect(note, note.judgeResult);
@@ -1678,9 +1817,9 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
     return compSensors;
 }
 
-function updateManualPlayState({ globalTime, notes, renderer, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
+function updateManualPlayState({ globalTime: judgeTime, notes, renderer, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
     engineUpdateManualPlayState({
-        globalTime,
+        globalTime: judgeTime,
         visualGlobalTime: globalTime,
         audioTime: (audioTime !== null && audioTime !== undefined) ? audioTime : getAudioGlobalTime(globalTime),
         datas,
@@ -1693,7 +1832,8 @@ function updateManualPlayState({ globalTime, notes, renderer, playing, timeContr
         audioManager,
         settings,
         isAuto: getAutoPlayMode() !== 'off',
-        simplayPerfect: settings.simplayPerfect ?? true,
+        // 保持 Slide 以真實完成時機判定，避免撞尾提前觸發仍被強制洗為 CRITICAL_PERFECT，與拖動模擬及主編輯器一致
+        simplayPerfect: false,
         spawnJudgeEffect,
     });
 }
@@ -1708,41 +1848,97 @@ function draw() {
     let activeSensors = null;
 
     const autoMode = getAutoPlayMode();
+    const isSimMode = (autoMode === 'simulate');
+    const isLivePlayback = Boolean(playing && !timeControlSliding);
     const audioNow = getAudioGlobalTime(globalTime);
     const judgeNow = getJudgeGlobalTime(globalTime);
 
+    if (renderer) {
+        renderer.preserveJudgeEffectsWhenPaused = isSimMode;
+    }
+
     if (autoMode === 'computer') {
         // 電腦模式：就像譜面播放展示一樣，無論如何 All Perfect
-        simulatedPlayController.reset();
+        resetPlaySimulationState();
         const compSensors = updateComputerPlayState({ globalTime, notes, renderer, playing, timeControlSliding, dt });
         activeSensors = new Set(compSensors);
         for (const s of manualInputSensors) {
             activeSensors.add(s);
         }
-    } else if (autoMode === 'simulate') {
-        // 模擬模式：使用 SimulatedPlay 模擬玩家感應器觸發狀態，並透過 triggerManualHit 觸發打擊
-        simulatedPlayController.update({
-            globalTime: judgeNow,
-            notes,
-            renderer,
-            playing,
-            timeControlSliding,
-            onHit: triggerManualHit,
-            forcePerfect: settings.simplayPerfect ?? true,
-            randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
-            useButton: !(settings.simplayTouchFirst ?? false),
-            virtualFinger: settings.simplayVirtualFinger ?? true,
-            virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
-            unlockHoldLock: isHoldLockUnlocked('simulate'),
-        });
-        activeSensors = new Set(simulatedPlayController.activeSensors);
-        for (const s of manualInputSensors) {
-            activeSensors.add(s);
+    } else if (isSimMode) {
+        // 模擬模式：支援即時播放以及拖動進度條／暫停定格時的固定步進與局部回溯模擬
+        const unlockHoldLock = isHoldLockUnlocked('simulate');
+        const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
+
+        if (isLivePlayback) {
+            const needsSyncBeforeLive = !simplayScrubState.hasSimulated
+                || simplayScrubState.lastNotesRef !== notes
+                || simplayScrubState.lastSettingsSig !== settingsSig
+                || judgeNow < simplayScrubState.lastSimTime - 0.05
+                || (judgeNow - simplayScrubState.lastSimTime) > 0.35;
+
+            if (needsSyncBeforeLive) {
+                syncSimplayScrubState({
+                    datas,
+                    simplayController: simulatedPlayController,
+                    scrubState: simplayScrubState,
+                    targetJudgeTime: judgeNow,
+                    targetVisualTime: globalTime,
+                    renderer,
+                    settings,
+                    usedSensorsThisFrame,
+                    unlockHoldLock,
+                });
+            } else {
+                simulatedPlayController.update({
+                    globalTime: judgeNow,
+                    notes,
+                    renderer,
+                    playing: true,
+                    timeControlSliding: false,
+                    onHit: triggerManualHit,
+                    forcePerfect: settings.simplayPerfect ?? true,
+                    randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
+                    useButton: !(settings.simplayTouchFirst ?? false),
+                    virtualFinger: settings.simplayVirtualFinger ?? true,
+                    virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
+                    unlockHoldLock,
+                });
+                activeSensors = new Set(simulatedPlayController.activeSensors);
+                for (const s of manualInputSensors) {
+                    activeSensors.add(s);
+                }
+                updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing: true, timeControlSliding: false, dt, sensors: activeSensors });
+
+                simplayScrubState.lastSimTime = judgeNow;
+                simplayScrubState.lastVisualTime = globalTime;
+                simplayScrubState.lastSettingsSig = settingsSig;
+                simplayScrubState.lastNotesRef = notes;
+                simplayScrubState.hasSimulated = true;
+            }
+        } else {
+            syncSimplayScrubState({
+                datas,
+                simplayController: simulatedPlayController,
+                scrubState: simplayScrubState,
+                targetJudgeTime: judgeNow,
+                targetVisualTime: globalTime,
+                renderer,
+                settings,
+                usedSensorsThisFrame,
+                unlockHoldLock,
+            });
         }
-        updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing, timeControlSliding, dt, sensors: activeSensors });
+
+        if (!activeSensors) {
+            activeSensors = new Set(simulatedPlayController.activeSensors);
+            for (const s of manualInputSensors) {
+                activeSensors.add(s);
+            }
+        }
     } else {
         // 手動模式：使用玩家鍵盤/觸控實時按壓 Sensor
-        simulatedPlayController.reset();
+        resetPlaySimulationState();
         activeSensors = manualInputSensors;
         updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing, timeControlSliding, dt, sensors: activeSensors });
     }
@@ -1761,10 +1957,10 @@ function draw() {
         scoreNow: (autoMode === 'computer') ? globalTime : judgeNow,
         audioNow,
         getAudioGlobalTime,
-        playing,
-        timeControlSliding,
+        playing: isLivePlayback,
+        timeControlSliding: !isLivePlayback,
         renderer,
-        audioManager,
+        audioManager: isLivePlayback ? audioManager : null,
         settings,
         playScoreRes,
         buckets,
@@ -1783,14 +1979,17 @@ function draw() {
         showSensor: settings.showSensor,
         showSensorText: (settings.showSensorTextWhenPaused && !playing),
         activeSensors,
-        virtualFingers: (autoMode === 'simulate') ? simulatedPlayController.virtualFingers : null,
+        virtualFingers: isSimMode ? simulatedPlayController.virtualFingers : null,
         playCombo,
         playScore,
         playScoreMinus,
         noteQuantity,
         playScoreRes,
+        judgeGradeQuantity: frameStats.gradeQuantity,
+        judgeOffsetStats: frameStats.offsetStats,
         nowIndex,
         isPlaying: playing,
+        preserveJudgeEffectsWhenPaused: isSimMode,
     });
 
     if (isSlideDebugEnabled()) {
@@ -1935,7 +2134,7 @@ function openSettings(initialTab = 0) {
         resize,
         setPlaybackSpeed,
         getAutoPlayMode,
-        resetPlaySimulation: () => simulatedPlayController.reset(),
+        resetPlaySimulation: () => resetPlaySimulationState(),
         updateAutoPlayUI,
         updateOutlineUI,
         applyThemeSettings,
@@ -1993,6 +2192,18 @@ function openSettings(initialTab = 0) {
 },
     });
 }
+
+let lastPlayQuotaToastAt = 0;
+window.addEventListener('wmc:storage-quota-exceeded', () => {
+    const now = Date.now();
+    if (now - lastPlayQuotaToastAt < 10000) return;
+    lastPlayQuotaToastAt = now;
+    simpleToast({
+        content: t('toast.storageQuotaExceeded'),
+        type: 'warning',
+        timeout: 4500,
+    });
+});
 
 // ============================================================
 // 初始自動載入最後使用的專案

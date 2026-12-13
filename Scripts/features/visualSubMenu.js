@@ -248,18 +248,7 @@ export class VisualSubMenu {
         this.isOpen = true;
         if (this.paletteEl) {
             this.paletteEl.style.display = 'flex';
-            if (this.triggerEl) {
-                const toolbar = this.paletteEl.closest('.visual-toolbar') || this.paletteEl.parentElement;
-                if (toolbar) {
-                    const toolbarRect = toolbar.getBoundingClientRect();
-                    const triggerRect = this.triggerEl.getBoundingClientRect();
-                    const paletteHeight = this.paletteEl.offsetHeight || 0;
-                    let targetTop = (triggerRect.top - toolbarRect.top) + (triggerRect.height / 2) - (paletteHeight / 2);
-                    targetTop = Math.max(0, Math.min(toolbarRect.height - paletteHeight, targetTop));
-                    this.paletteEl.style.bottom = 'auto';
-                    this.paletteEl.style.top = `${Math.round(targetTop)}px`;
-                }
-            }
+            this._positionPalette();
         }
         if (this.triggerEl) {
             this.triggerEl.classList.add('menu-open');
@@ -267,6 +256,25 @@ export class VisualSubMenu {
         if (typeof this.onToggle === 'function') {
             this.onToggle(true);
         }
+    }
+
+    _positionPalette() {
+        if (!this.isOpen || !this.paletteEl || !this.triggerEl) return;
+        const toolbar = this.paletteEl.closest('.visual-toolbar') || this.paletteEl.parentElement;
+        if (!toolbar) return;
+        const toolbarRect = toolbar.getBoundingClientRect();
+        const triggerRect = this.triggerEl.getBoundingClientRect();
+        const paletteHeight = this.paletteEl.offsetHeight || 0;
+        let targetTop = (triggerRect.top - toolbarRect.top) + (triggerRect.height / 2) - (paletteHeight / 2);
+        targetTop = Math.max(0, Math.min(Math.max(0, toolbarRect.height - paletteHeight), targetTop));
+        this.paletteEl.style.bottom = 'auto';
+        this.paletteEl.style.top = `${Math.round(targetTop)}px`;
+    }
+
+    static repositionOpenPalettes() {
+        VisualSubMenu.instances.forEach(menu => {
+            if (menu.isOpen) menu._positionPalette();
+        });
     }
 
     /**

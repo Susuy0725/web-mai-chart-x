@@ -3,6 +3,7 @@ name: Auto Update SW Cache and Push
 on:
   push:
     branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,10 +29,19 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Update Material Symbols Font Subset
+        run: node .github/scripts/update-icons-font.mjs
+
+      - name: Run Repository Checks
+        run: node .github/scripts/check-repo.mjs
+
       - name: Update Service Worker Cache Name
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           sed -i "s/__CACHE_VERSION__/$SHORT_SHA/g" sw.js
+
+      - name: Inject Build Info
+        run: node .github/scripts/inject-build-info.mjs Scripts/modals/aboutModal.js "${{ github.sha }}"
 
       - name: Minify Static Files
         run: |
@@ -52,6 +62,9 @@ jobs:
 
       - name: Generate Service Worker Asset Hashes
         run: node .github/scripts/inject-sw-hashes.mjs
+
+      - name: Remove Dev Scripts Before Upload
+        run: rm -rf dev-scripts
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

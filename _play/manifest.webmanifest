@@ -1,0 +1,23 @@
+{
+  "name": "Web mai Chart X - Play",
+  "short_name": "mai Chart Play",
+  "description": "Web mai Chart X 譜面播放器，支援流暢預覽與模擬遊玩 maimai 譜面。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "../favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../favicon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

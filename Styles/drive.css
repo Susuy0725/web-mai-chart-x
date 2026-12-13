@@ -118,6 +118,11 @@
     flex-shrink: 0;
 }
 
+:root[data-theme="light"] .drive-account-avatar-placeholder {
+    background: rgba(15, 23, 42, 0.08);
+    color: var(--popup-text-sub, #555555);
+}
+
 .drive-account-name {
     flex: 1;
     font-size: 13px;
@@ -169,6 +174,22 @@
 .g-signin-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+:root[data-theme="light"] .g-signin-btn {
+    background-color: #ffffff;
+    border-color: #747775;
+    color: #1f1f1f;
+}
+
+:root[data-theme="light"] .g-signin-btn:hover:not(:disabled) {
+    background-color: #f8faff;
+    border-color: #747775;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+:root[data-theme="light"] .g-signin-btn:active:not(:disabled) {
+    background-color: #e8eaed;
 }
 
 .g-signin-icon {
@@ -343,6 +364,10 @@
     letter-spacing: 0.2px;
 }
 
+:root[data-theme="light"] .drive-badge {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
 .drive-badge--synced {
     background: #1b5e20;
     color: #a5d6a7;
@@ -401,7 +426,7 @@
 .drive-file-btn {
     background: transparent;
     border: none;
-    color: #888888;
+    color: var(--popup-text-sub, #888888);
     padding: 4px;
     border-radius: 4px;
     cursor: pointer;
@@ -440,7 +465,7 @@
 .drive-empty-msg {
     grid-column: 1 / -1;
     text-align: center;
-    color: #888888;
+    color: var(--popup-text-muted, #888888);
     padding: 48px 16px;
     font-size: 13px;
 }
@@ -478,6 +503,10 @@
     pointer-events: auto;
 }
 
+:root[data-theme="light"] .tp-wrapper {
+    background: rgba(248, 249, 250, 0.92);
+}
+
 @keyframes tp-overlay-fade-in {
     from {
         opacity: 0;
@@ -508,7 +537,7 @@
 .tp-text {
     font-size: 12px;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--popup-text-main, #ffffff);
     max-width: 92%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -542,6 +571,10 @@
     overflow: hidden;
     position: relative;
     margin-top: 3px;
+}
+
+:root[data-theme="light"] .tp-bar-bg {
+    background: rgba(15, 23, 42, 0.12);
 }
 
 .tp-bar-fill {
@@ -610,6 +643,12 @@
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.55);
     animation: tp-bottom-slide-up 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     z-index: 10;
+}
+
+:root[data-theme="light"] .tp-wrapper.tp-wrapper--card-bottom {
+    background: linear-gradient(to bottom, rgba(248, 248, 248, 0.92) 0%, rgba(240, 240, 240, 0.98) 100%);
+    border-top-color: var(--popup-border-light, rgba(15, 23, 42, 0.18));
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.12);
 }
 
 @keyframes tp-bottom-slide-up {

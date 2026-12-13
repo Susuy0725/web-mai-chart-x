@@ -23,7 +23,13 @@ export const defaultSettings = {
     showFastLate: true, // 顯示 fast / late
     autoPlay: 'computer', // Play 遊玩模式：'computer' | 'simulate' | 'off'
     fatFinger: true, // 擴大觸控判定範圍
-    fatFingerRadius: 4.2, // 觸控判定半徑
+    fatFingerRadii: { // 各感應區 (A/B/C/D/E) 擴張判定半徑
+        A: 4.2,
+        B: 4.2,
+        C: 4.2,
+        D: 4.2,
+        E: 4.2,
+    },
     slideDebug: false, // Slide 判定隊列 Debug 視圖
     adjustTiming: 0, // 音訊延遲 (A判，單位：幀 1/60s，-2.0 ~ +2.0)
     judgeTiming: 0, // 判定延遲 (B判，單位：幀 1/60s，-2.0 ~ +2.0)
@@ -31,11 +37,12 @@ export const defaultSettings = {
     judgePolicy: 'permissive', // 判定策略：'permissive' (寬鬆 CP) | 'strict' (嚴格 1 幀基準)
     simplayPerfect: true, // 模擬輸入採用完美判定
     simplayTouchFirst: false, // 模擬輸入內框優先 (A1~A8)
-    simplayVirtualFinger: true, // 顯示與模擬虛擬手指
+    simplayVirtualFinger: true, // 啟用虛擬手指模擬
+    simplayShowVirtualFinger: false, // 顯示虛擬手指
     simplayVirtualFingerRadius: 3.6, // 虛擬手指擴張判定半徑
     simplayUnlockHoldLock: false, // 遊玩模擬時解除其他難度的 Hold 按鍵鎖
     randomOffset: 0, // 模擬輸入最大時間偏移（秒）
-    sensorHighlight: true, // 感應區觸發高亮
+    sensorHighlight: false, // 感應區觸發高亮
     // Misc
     displayMode: 'simai', // simai 或 visual
     middleDistance: 0.25,
@@ -49,6 +56,7 @@ export const defaultSettings = {
     enableVideo: true, // 啟用影片背景（如果有的話）
     renderSurroundingAuxiliaryText: true,
     visualZoom: 200, // 視覺模式下的縮放倍率
+    visualTrackMaxScale: 0.5, // VisualEditor 軌道縮放倍率上限係數 (p_css 上限 = noteBaseSize * 倍率；0 表示不限制)
     gridDivision: 4, // SimaiVisualEditor 的網格切分 (4, 8, 12, 16, 24, 32...)
     visualToolMode: 'edit', // SimaiVisualEditor 工具模式: 'edit' (編輯) 或 'select' (選擇)
     visualLayerMode: 'note', // SimaiVisualEditor 圖層模式: 'note' (音符層) 或 'bpm' (BPM/時值層)
@@ -58,9 +66,15 @@ export const defaultSettings = {
     layoutDirection: 'horizontal', // 面板分割方向: 'horizontal' (左右) 或 'vertical' (上下)
     panelSwapped: false, // 面板是否互換位置
     canvasSnapped: false, // Canvas 是否被 snap 隱藏
+    lockSplitRatio: false, // 鎖定面板比例
+    lockMiniPreviewHeight: false, // 鎖定預覽軌道高度
     slideIllegalRed: false,
     slideArrowHideBySensor: true, // 滑星依感應器消失
     showOutline: true, // 顯示判定線
+    showTapHold: true, // 顯示 Tap / Hold
+    showTouch: true, // 顯示 Touch / TouchHold
+    showSlideTrack: true, // 顯示 Slide 軌道
+    showNoteArc: true, // 顯示音符引導線 (Arc)
     showCoverWhenPaused: false, // 暫停時顯示封面圖
     lowRes: false, // 低解析度模式
     majdataWsUrl: 'ws://127.0.0.1:8083/majdata',
@@ -78,6 +92,7 @@ export const defaultSettings = {
     previewTagOpacity: 1,
     previewBpmLineOpacity: 1,
     // Sound & Playback
+    useRenderedSfx: false, // 非遊玩模擬模式播放時改用預渲染音效
     playHoldEnd: true,
     readyBeat: false,
     playbackSpeed: 1, // 播放速度，1 是正常速度
@@ -112,6 +127,8 @@ export const defaultSettings = {
     editorAutoScroll: true, // 播放時編輯器自動捲動
     globalTimeline: true, // 全局時間軸
     showMiniPreview: true, // 顯示預覽時間軸
+    miniPreviewHeight: 60, // 預覽時間軸高度 (px)
+    miniPreviewPosition: 'bottom', // 預覽時間軸位置 ('bottom' | 'top')
     timeDisplayCapsule: true, // 懸浮時間膠囊
     timeDisplayCapsulePosition: 'center', // 懸浮時間膠囊位置: 'left' | 'center' | 'right'
     drawHanabiEffect: true,
@@ -120,6 +137,7 @@ export const defaultSettings = {
     canvasAspectRatio: 'auto',
     themeMode: DEFAULT_THEME_MODE,
     accentColor: DEFAULT_ACCENT_COLOR,
+    popupBackdropBlur: 6, // 彈出視窗背景模糊 (px)
     customKeybindings: {}
 };
 
@@ -179,6 +197,16 @@ export const settingsConfig = [
                 type: 'color',
                 label: 'settings.items.accentColor',
                 def: defaultSettings.accentColor || DEFAULT_ACCENT_COLOR
+            },
+            {
+                id: 'popupBackdropBlur',
+                type: 'range',
+                label: 'settings.items.popupBackdropBlur',
+                min: 0,
+                max: 24,
+                step: 1,
+                rangeOptions: { suffix: ' px' },
+                def: defaultSettings.popupBackdropBlur ?? 6
             },
             { type: 'header', label: 'settings.sections.appearanceAndNotes' },
             {
@@ -243,6 +271,30 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.showOutline',
                 def: defaultSettings.showOutline ?? true,
+            },
+            {
+                id: 'showTapHold',
+                type: 'checkbox',
+                label: 'settings.items.showTapHold',
+                def: defaultSettings.showTapHold ?? true,
+            },
+            {
+                id: 'showTouch',
+                type: 'checkbox',
+                label: 'settings.items.showTouch',
+                def: defaultSettings.showTouch ?? true,
+            },
+            {
+                id: 'showSlideTrack',
+                type: 'checkbox',
+                label: 'settings.items.showSlideTrack',
+                def: defaultSettings.showSlideTrack ?? true,
+            },
+            {
+                id: 'showNoteArc',
+                type: 'checkbox',
+                label: 'settings.items.showNoteArc',
+                def: defaultSettings.showNoteArc ?? true,
             },
             { type: 'header', label: 'settings.sections.effectsAndJudge' },
             {
@@ -354,6 +406,17 @@ export const settingsConfig = [
                 id: 'showMiniPreview', type: 'checkbox', label: 'settings.items.showMiniPreview', def: defaultSettings.showMiniPreview ?? true
             },
             {
+                id: 'miniPreviewHeight',
+                type: 'range',
+                label: 'settings.items.miniPreviewHeight',
+                min: 36,
+                max: 300,
+                step: 2,
+                rangeOptions: { suffix: ' px' },
+                visibleWhen: (s) => s.showMiniPreview !== false,
+                def: defaultSettings.miniPreviewHeight ?? 60
+            },
+            {
                 id: 'timeDisplayCapsule', type: 'checkbox', label: 'settings.items.timeDisplayCapsule', def: defaultSettings.timeDisplayCapsule
             },
             {
@@ -409,6 +472,17 @@ export const settingsConfig = [
                     { value: '9:16', label: 'settings.aspectRatioOpts.r9_16' },
                 ],
                 def: defaultSettings.canvasAspectRatio || 'auto'
+            },
+            {
+                id: 'visualTrackMaxScale',
+                type: 'range',
+                label: 'settings.items.visualTrackMaxScale',
+                tooltip: 'settings.itemTooltips.visualTrackMaxScale',
+                min: 0,
+                max: 2,
+                step: 0.05,
+                rangeOptions: { suffix: 'x' },
+                def: defaultSettings.visualTrackMaxScale ?? 0.5
             },
             { type: 'header', label: 'settings.sections.previewTrack' },
             {
@@ -541,6 +615,13 @@ export const settingsConfig = [
                 def: defaultSettings.simplayVirtualFinger ?? true,
             },
             {
+                id: 'simplayShowVirtualFinger',
+                type: 'checkbox',
+                label: 'settings.items.simplayShowVirtualFinger',
+                visibleWhen: (s) => Boolean(s.simplayVirtualFinger),
+                def: defaultSettings.simplayShowVirtualFinger ?? true,
+            },
+            {
                 id: 'simplayVirtualFingerRadius',
                 type: 'range',
                 min: 0,
@@ -590,6 +671,12 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.readyBeat',
                 def: defaultSettings.readyBeat ?? false
+            },
+            {
+                id: 'useRenderedSfx',
+                type: 'checkbox',
+                label: 'settings.items.useRenderedSfx',
+                def: defaultSettings.useRenderedSfx ?? false
             }
         ]
     },
@@ -628,6 +715,18 @@ export const settingsConfig = [
                 max: 60,
                 step: 0.5,
                 def: defaultSettings.seekStepSeconds ?? 5
+            },
+            {
+                id: 'lockSplitRatio',
+                type: 'checkbox',
+                label: 'settings.items.lockSplitRatio',
+                def: defaultSettings.lockSplitRatio ?? false
+            },
+            {
+                id: 'lockMiniPreviewHeight',
+                type: 'checkbox',
+                label: 'settings.items.lockMiniPreviewHeight',
+                def: defaultSettings.lockMiniPreviewHeight ?? false
             },
             { type: 'header', label: 'settings.sections.wheelControl' },
             {
@@ -765,19 +864,29 @@ export const settingsConfig = [
         secret: true,
         items: [
             {
+                id: ' ',
+                type: 'button',
+                label: 'Warning!',
+                btnText: ' ',
+                tooltip: 'Changing these settings may lead to unexpected results.\nYou have been warned.',
+            },
+            {
                 id: 'noteBaseSize',
                 type: 'number',
-                label: 'settings.items.noteBaseSize',
+                label: 'Note Base Size',
                 min: 1, max: 100, step: 1, def: defaultSettings.noteBaseSize || 11
             },
             {
                 id: 'middleDistance',
                 type: 'number',
-                label: 'settings.items.middleDistance',
-                min: -1, max: 1, step: 0.01, def: defaultSettings.middleDistance || 0.25
+                label: 'Note Middle Distance',
+                step: 0.01, def: defaultSettings.middleDistance || 0.25
             },
-            { id: 'effectDecayTime', type: 'number', label: 'settings.items.effectDecayTime', step: 0.1, def: defaultSettings.effectDecayTime },
-            { id: 'hanabiEffectDecayTime', type: 'number', label: 'settings.items.hanabiEffectDecayTime', step: 0.1, def: defaultSettings.hanabiEffectDecayTime },
+            { id: 'effectDecayTime', type: 'number', label: 'Effect Decay Time', step: 0.1, def: defaultSettings.effectDecayTime },
+            { id: 'hanabiEffectDecayTime', type: 'number', label: 'Hanabi Effect Decay Time', step: 0.1, def: defaultSettings.hanabiEffectDecayTime },
+            { id: 'speed', type: 'number', label: 'settings.items.speed', step: 0.25, def: defaultSettings.speed },
+            { id: 'slideSpeed', type: 'number', label: 'settings.items.slideSpeed', step: 0.1, def: defaultSettings.slideSpeed },
+            { id: 'touchSpeed', type: 'number', label: 'settings.items.touchSpeed', step: 0.25, def: defaultSettings.touchSpeed },
         ]
     }
 ];
@@ -837,6 +946,34 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
     }
 
     let hasNewKeys = false;
+    if (base.fatFingerRadii) {
+        const legacyR = (typeof parsedSettings?.fatFingerRadius === 'number' && Number.isFinite(parsedSettings.fatFingerRadius))
+            ? Math.max(0, parsedSettings.fatFingerRadius)
+            : null;
+        const zoneDefaults = { ...base.fatFingerRadii };
+        const incomingZones = (parsedSettings?.fatFingerRadii && typeof parsedSettings.fatFingerRadii === 'object')
+            ? parsedSettings.fatFingerRadii
+            : null;
+        const nextRadii = {};
+        for (const z of Object.keys(zoneDefaults)) {
+            if (incomingZones && typeof incomingZones[z] === 'number' && Number.isFinite(incomingZones[z])) {
+                nextRadii[z] = Math.max(0, incomingZones[z]);
+            } else if (!incomingZones && legacyR !== null) {
+                nextRadii[z] = legacyR;
+                hasNewKeys = true;
+            } else {
+                nextRadii[z] = zoneDefaults[z];
+            }
+        }
+        merged.fatFingerRadii = nextRadii;
+    }
+    if ('fatFingerRadius' in merged) {
+        delete merged.fatFingerRadius;
+        if (parsedSettings && 'fatFingerRadius' in parsedSettings) {
+            hasNewKeys = true;
+        }
+    }
+
     if (parsedSettings && typeof parsedSettings === 'object') {
         if (merged.autoPlay === true) {
             merged.autoPlay = 'computer';

@@ -1,5 +1,6 @@
 import { simpleToast, popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
+import { resolveOrCreateCommaAtTime, cleanupSimaiDivisions } from './autoDivision.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -8,6 +9,355 @@ import { t } from '../i18n.js';
  */
 export function stripLeadingTags(str) {
     return str.replace(/^(?:(?:\([^\)]*\))|(?:\{[^\}]*\})|(?:<[^>]*>))+/, '');
+}
+
+/**
+ * 拆解同時押段落並將無斜線雙押簡寫展開為獨立音符片段
+ * @param {string} segment
+ * @returns {string[]}
+ */
+export function splitAndExpandSegmentParts(segment) {
+    const trimmed = segment ? segment.trim() : "";
+    if (!trimmed) return [];
+    const rawParts = trimmed.split('/');
+    if (rawParts.length === 1) {
+        const part = rawParts[0];
+        const clean = stripLeadingTags(part);
+        if (/^[1-8]{2}$/.test(clean) && clean[0] !== clean[1]) {
+            const leadingTags = part.substring(0, part.length - clean.length);
+            return [leadingTags + clean[0], clean[1]];
+        }
+    }
+    return rawParts;
+}
+
+/**
+ * 在已拆分的同時押陣列中定位目標音符的片段索引
+ * @param {string[]} parts
+ * @param {Object} note
+ * @returns {number}
+ */
+const SLIDE_SYMBOL_REGEX = /((?:pp)|(?:qq)|[-<>^vpqszVw])/;
+
+function extractBranchSlideSegments(branchStr, fallbackHead = NaN) {
+    const withoutBracket = String(branchStr || '').replace(/\[[^\]]*\]/g, '');
+    const match = withoutBracket.match(SLIDE_SYMBOL_REGEX);
+    if (!match) return [];
+
+    const tokens = withoutBracket.split(SLIDE_SYMBOL_REGEX).filter((_, idx) => idx % 2 === 0);
+    const symbols = withoutBracket.match(new RegExp(SLIDE_SYMBOL_REGEX.source, 'g')) || [];
+    const headRaw = tokens[0].replace(/[bxm$@?!h]/g, '').trim();
+    const firstHead = headRaw ? parseInt(headRaw.slice(-1), 10) : fallbackHead;
+
+    const segments = [];
+    for (let j = 0; j < symbols.length; j++) {
+        const type = symbols[j];
+        const prevClean = tokens[j] ? tokens[j].replace(/[bxm$@?!h]/g, '').trim() : '';
+        const head = j === 0 ? firstHead : (prevClean ? parseInt(prevClean.slice(-1), 10) : NaN);
+        const nextClean = tokens[j + 1] ? tokens[j + 1].replace(/[bxm$@?!h]/g, '').trim() : '';
+        if (!nextClean) continue;
+        const end = parseInt(nextClean.slice(-1), 10);
+        const mid = nextClean.length > 1 ? parseInt(nextClean.slice(-2, -1), 10) : undefined;
+        segments.push({ head, type, mid, end });
+    }
+    return segments;
+}
+
+function doesBranchMatchSlideNote(branchStr, fallbackHead, note) {
+    const segs = extractBranchSlideSegments(branchStr, fallbackHead);
+    if (segs.length === 0) return false;
+    return segs.some(seg => (
+        seg.head === note.pos &&
+        (note.slideType === undefined || seg.type === note.slideType) &&
+        (note.slideEnd === undefined || seg.end === note.slideEnd) &&
+        (note.slideMid === undefined || seg.mid === note.slideMid)
+    ));
+}
+
+export function findSlideStarBranchIndex(cleanToken, note) {
+    if (!cleanToken || !cleanToken.includes('*')) return 0;
+    const branches = cleanToken.split('*');
+    const headMatch = stripLeadingTags(branches[0]).match(/^(\d+)/);
+    const fallbackHead = headMatch ? parseInt(headMatch[1], 10) : note?.pos;
+
+    if (note) {
+        const idxExact = branches.findIndex(b => doesBranchMatchSlideNote(b, fallbackHead, note));
+        if (idxExact !== -1) return idxExact;
+
+        if (note.slideEnd !== undefined) {
+            const idxEnd = branches.findIndex(b =>
+                extractBranchSlideSegments(b, fallbackHead).some(seg => seg.end === note.slideEnd)
+            );
+            if (idxEnd !== -1) return idxEnd;
+        }
+    }
+    return 0;
+}
+
+export function findNotePartIndex(parts, note) {
+    if (!Array.isArray(parts) || !note) return -1;
+    const lane = note.pos;
+    const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+
+    const isSlide = (note.type === 'slide' || Boolean(note.isSlide));
+    if (isSlide && !isTouch && (note.slideEnd !== undefined || note.slideType !== undefined)) {
+        const exactSlideIdx = parts.findIndex(p => {
+            const clean = stripLeadingTags(p);
+            const headMatch = clean.match(/^(\d+)/);
+            const fallbackHead = headMatch ? parseInt(headMatch[1], 10) : lane;
+            return clean.split('*').some(b => doesBranchMatchSlideNote(b, fallbackHead, note));
+        });
+        if (exactSlideIdx !== -1) return exactSlideIdx;
+    }
+
+    let partIndex = parts.findIndex(p => {
+        const clean = stripLeadingTags(p);
+        if (isTouch) {
+            if (note.touchPos === 'C') return clean.startsWith('C');
+            if (note.touchPos && note.pos) return clean.startsWith(note.touchPos + note.pos);
+            return /^[A-E]\d|C/i.test(clean);
+        }
+        if (!clean.startsWith(String(lane))) return false;
+        const isHold = (note.type === 'hold' || Boolean(note.isHold));
+        const hasSlideChar = /[-<>^vpqszVw]|(?:pp)|(?:qq)/.test(clean);
+        const hasHoldChar = clean.includes('h');
+        if (isSlide) return hasSlideChar;
+        if (note.isStar) return hasSlideChar;
+        if (isHold) return hasHoldChar && !hasSlideChar;
+        return !hasSlideChar && !hasHoldChar;
+    });
+
+    if (partIndex === -1 && !isTouch) {
+        partIndex = parts.findIndex(p => stripLeadingTags(p).startsWith(String(lane)));
+    }
+    return partIndex;
+}
+
+/**
+ * 從片段陣列移除指定索引之音符，完整保留前導標籤 (`(bpm)`, `{div}`, `<...>`)
+ */
+function removePartPreservingTags(parts, partIndex) {
+    const targetPart = parts[partIndex];
+    const clean = stripLeadingTags(targetPart);
+    const leadingTags = targetPart.substring(0, targetPart.length - clean.length);
+
+    if (leadingTags) {
+        if (parts.length === 1) {
+            parts[0] = leadingTags;
+        } else if (partIndex + 1 < parts.length) {
+            parts[partIndex + 1] = leadingTags + parts[partIndex + 1];
+            parts.splice(partIndex, 1);
+        } else if (partIndex > 0) {
+            parts[partIndex - 1] = leadingTags + parts[partIndex - 1];
+            parts.splice(partIndex, 1);
+        }
+    } else {
+        parts.splice(partIndex, 1);
+    }
+}
+
+/**
+ * 將單個乾淨音符字串（不含前導標籤）平移至目標軌道；Touch 保留原感應區，Slide 等比旋轉所有鍵位數字
+ * @param {string} cleanToken
+ * @param {number|string} oldLane
+ * @param {number|string} targetLane
+ * @returns {string}
+ */
+export function shiftNoteTokenLane(cleanToken, oldLane, targetLane) {
+    if (!cleanToken) return cleanToken;
+    const peeled = peelNoteStructure(cleanToken);
+    if (peeled.isTouch || targetLane === 'T') {
+        return cleanToken;
+    }
+
+    const fromPos = parseInt(oldLane, 10);
+    const toPos = parseInt(targetLane, 10);
+    if (isNaN(toPos) || toPos < 1 || toPos > 8) return cleanToken;
+    if (peeled.type !== 'slide') {
+        peeled.pos = String(toPos);
+        return rebuildPeeledNote(peeled);
+    }
+
+    const validFrom = (!isNaN(fromPos) && fromPos >= 1 && fromPos <= 8) ? fromPos : (parseInt(peeled.headLane, 10) || toPos);
+    const delta = ((toPos - validFrom) % 8 + 8) % 8;
+    if (delta === 0) return cleanToken;
+
+    // 僅替換中括號 [...] 外的鍵位數字 1..8，避免改動滑星時長如 [4:1]
+    let out = '';
+    let inBracket = false;
+    for (let i = 0; i < cleanToken.length; i++) {
+        const ch = cleanToken[i];
+        if (ch === '[') inBracket = true;
+        else if (ch === ']') inBracket = false;
+
+        if (!inBracket && ch >= '1' && ch <= '8') {
+            out += String(((Number(ch) - 1 + delta) % 8) + 1);
+        } else {
+            out += ch;
+        }
+    }
+    return out;
+}
+
+/**
+ * 在 rawData / dataIndexToTime 上批次移動多個音符至新的時間與軌道並自動重算 `{}` 切分
+ */
+export function moveNotesInSimai({
+    rawData,
+    dataIndexToTime,
+    moves,
+    quantizeTime = null,
+    gridDivision = 4,
+    defaultBpm = 60
+}) {
+    let raw = Array.isArray(rawData) ? [...rawData] : [];
+    let times = Array.isArray(dataIndexToTime) ? [...dataIndexToTime] : [];
+    if (!Array.isArray(moves) || moves.length === 0) {
+        return { rawData: raw, dataIndexToTime: times, movedTargets: [] };
+    }
+
+    const extracted = [];
+    const seenKeys = new Set();
+
+    for (const m of moves) {
+        const note = m?.note;
+        if (!note) continue;
+        const commaIndex = note.index;
+        if (commaIndex === undefined || commaIndex === null || commaIndex < 0 || commaIndex >= raw.length) continue;
+
+        const rawSeg = raw[commaIndex] || '';
+        const segment = rawSeg.trim();
+        if (!segment || segment.startsWith('||')) continue;
+
+        const parts = splitAndExpandSegmentParts(segment);
+        const partIndex = findNotePartIndex(parts, note);
+        if (partIndex === -1) continue;
+
+        const dedupeKey = `${commaIndex}:${partIndex}`;
+        if (seenKeys.has(dedupeKey)) continue;
+        seenKeys.add(dedupeKey);
+
+        const cleanToken = stripLeadingTags(parts[partIndex]);
+        if (!cleanToken) continue;
+
+        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const origLane = isTouch ? 'T' : note.pos;
+        const targetLane = isTouch ? 'T' : (Math.max(1, Math.min(8, parseInt(m.targetLane, 10) || origLane)));
+        const shiftedClean = shiftNoteTokenLane(cleanToken, origLane, targetLane);
+
+        const rawTargetTime = Math.max(0, Number(m.targetTime) || 0);
+        const snappedTime = (typeof quantizeTime === 'function')
+            ? (quantizeTime(rawTargetTime) ?? rawTargetTime)
+            : rawTargetTime;
+
+        extracted.push({
+            commaIndex,
+            partIndex,
+            isTouch,
+            note,
+            shiftedClean,
+            targetLane,
+            targetTime: snappedTime
+        });
+    }
+
+    if (extracted.length === 0) {
+        return { rawData: raw, dataIndexToTime: times, movedTargets: [] };
+    }
+
+    // 1. 依逗號區塊由後往前移除原始音符，保留各段落原本的前導空白與標籤
+    const byComma = new Map();
+    for (const item of extracted) {
+        if (!byComma.has(item.commaIndex)) byComma.set(item.commaIndex, []);
+        byComma.get(item.commaIndex).push(item.partIndex);
+    }
+
+    for (const [commaIndex, partIndices] of byComma.entries()) {
+        const rawSeg = raw[commaIndex] || '';
+        const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
+        const parts = splitAndExpandSegmentParts(rawSeg.trim());
+        partIndices.sort((a, b) => b - a);
+        for (const idx of partIndices) {
+            if (idx >= 0 && idx < parts.length) {
+                removePartPreservingTags(parts, idx);
+            }
+        }
+        raw[commaIndex] = leadingWs + parts.join('/');
+    }
+
+    // 2. 先合併清除移動後留下的空餘細分
+    const postDelete = cleanupSimaiDivisions(raw, times, defaultBpm);
+    raw = postDelete.rawData;
+    times = postDelete.dataIndexToTime || times;
+
+    // 3. 依序插入至目標時間與軌道
+    const movedTargets = [];
+    for (const item of extracted) {
+        const loc = resolveOrCreateCommaAtTime({
+            rawData: raw,
+            dataIndexToTime: times,
+            targetTime: item.targetTime,
+            gridDivision,
+            defaultBpm
+        });
+        raw = loc.rawData;
+        times = loc.dataIndexToTime;
+        const destIdx = loc.index;
+        if (destIdx === null || destIdx === undefined) continue;
+
+        const rawSeg = raw[destIdx] || '';
+        const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
+        const segment = rawSeg.trim();
+        if (segment.startsWith('||')) continue;
+
+        const destParts = splitAndExpandSegmentParts(segment);
+        const dupIdx = destParts.findIndex(p => {
+            const clean = stripLeadingTags(p);
+            if (item.isTouch) {
+                if (item.note.touchPos === 'C') return clean.startsWith('C');
+                if (item.note.touchPos && item.note.pos) return clean.startsWith(item.note.touchPos + item.note.pos);
+                return false;
+            }
+            return clean.startsWith(String(item.targetLane));
+        });
+
+        if (dupIdx !== -1) {
+            const clean = stripLeadingTags(destParts[dupIdx]);
+            const leadingTags = destParts[dupIdx].substring(0, destParts[dupIdx].length - clean.length);
+            destParts[dupIdx] = leadingTags + item.shiftedClean;
+            raw[destIdx] = leadingWs + destParts.join('/');
+        } else {
+            const cleanNotePart = stripLeadingTags(segment);
+            raw[destIdx] = leadingWs + (cleanNotePart === '' ? `${segment}${item.shiftedClean}` : `${segment}/${item.shiftedClean}`);
+        }
+
+        movedTargets.push({
+            time: item.targetTime,
+            pos: item.isTouch ? item.note.pos : item.targetLane,
+            touchPos: item.note.touchPos || null,
+            type: item.note.type
+        });
+    }
+
+    // 4. 最終自動簡化 `{}` 切分標籤
+    const finalRes = cleanupSimaiDivisions(raw, times, defaultBpm);
+    return {
+        rawData: finalRes.rawData,
+        dataIndexToTime: finalRes.dataIndexToTime || times,
+        movedTargets
+    };
+}
+
+/**
+ * 依標準順序排列 Touch 音符旗標字串
+ * @param {Iterable<string>} flags
+ * @returns {string}
+ */
+function formatTouchFlags(flags) {
+    const order = { b: 1, x: 2, f: 3, m: 4 };
+    return Array.from(flags || [])
+        .sort((a, b) => (order[a] || 9) - (order[b] || 9))
+        .join('');
 }
 
 /**
@@ -78,7 +428,7 @@ export function peelNoteStructure(clean) {
         const trackPart = withoutBracket.slice(slideIndex);
 
         const headLaneMatch = headPart.match(/^\d+/);
-        const headLane = headLaneMatch ? headLaneMatch[0] : '1';
+        const headLane = headLaneMatch ? headLaneMatch[0] : '';
         const headFlagsRaw = headPart.slice(headLane.length);
         const headFlags = new Set(headFlagsRaw.match(/[bxm$@?!]/g) || []);
 
@@ -150,7 +500,7 @@ export function rebuildPeeledNote(peeled) {
     }
 
     if (peeled.isTouch) {
-        const flagsStr = Array.from(peeled.flags).join('');
+        const flagsStr = formatTouchFlags(peeled.flags);
         const holdStr = peeled.isHold ? 'h' : '';
         const durStr = peeled.isHold ? (peeled.duration ? (peeled.duration.startsWith('[') ? peeled.duration : `[${peeled.duration}]`) : '[4:1]') : '';
         return `${peeled.pos}${holdStr}${durStr}${flagsStr}`;
@@ -174,18 +524,18 @@ export function rebuildPeeledNote(peeled) {
  */
 export function openBpmInputModal({ currentBpm = 120, onApply }) {
     const container = document.createElement('div');
-    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: #e2e8f0; font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
+    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: var(--popup-text-main); font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
 
     container.innerHTML = `
-        <div style="font-size: 13px; color: #94a3b8;">${t('visualEditor.setBpmPrompt')}</div>
+        <div style="font-size: 13px; color: var(--popup-text-sub);">${t('visualEditor.setBpmPrompt')}</div>
         <div style="display: flex; align-items: center; gap: 8px;">
             <input type="number" id="wmc-bpm-input" step="0.1" min="1" max="999" value="${currentBpm}" 
-                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #ffffff; outline: none; transition: border-color 0.15s ease;">
+                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: var(--popup-surface); border: 1px solid var(--popup-border-light); border-radius: 8px; color: var(--popup-text-main); outline: none; transition: border-color 0.15s ease;">
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${[-10, -5, -1, 1, 5, 10].map(delta => `
                 <button type="button" class="wmc-bpm-delta-btn" data-delta="${delta}"
-                    style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
+                    style="background: var(--popup-button-bg); border: 1px solid var(--popup-button-border); color: var(--popup-text-main); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
                     ${delta > 0 ? `+${delta}` : delta}
                 </button>
             `).join('')}
@@ -252,20 +602,20 @@ export function openBpmInputModal({ currentBpm = 120, onApply }) {
  */
 export function openDivisionInputModal({ currentDiv = 4, onApply }) {
     const container = document.createElement('div');
-    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: #e2e8f0; font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
+    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: var(--popup-text-main); font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
 
     const presets = [4, 8, 12, 16, 24, 32, 48, 64];
 
     container.innerHTML = `
-        <div style="font-size: 13px; color: #94a3b8;">${t('visualEditor.setDivisionPrompt') || '設定此拍點的時值標籤 (如 4, 8, 16 或 #0.5)：'}</div>
+        <div style="font-size: 13px; color: var(--popup-text-sub);">${t('visualEditor.setDivisionPrompt') || '設定此拍點的時值標籤 (如 4, 8, 16 或 #0.5)：'}</div>
         <div style="display: flex; align-items: center; gap: 8px;">
             <input type="text" id="wmc-div-input" value="${currentDiv}" 
-                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #ffffff; outline: none; transition: border-color 0.15s ease;">
+                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: var(--popup-surface); border: 1px solid var(--popup-border-light); border-radius: 8px; color: var(--popup-text-main); outline: none; transition: border-color 0.15s ease;">
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             ${presets.map(p => `
                 <button type="button" class="wmc-div-preset-btn" data-preset="${p}"
-                    style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
+                    style="background: var(--popup-button-bg); border: 1px solid var(--popup-button-border); color: var(--popup-text-main); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
                     1/${p}
                 </button>
             `).join('')}
@@ -337,60 +687,27 @@ export function createVisualNoteCallbacks(ctx) {
     } = ctx;
 
     const getOrCreateCommaIndex = (targetTime) => {
-        let rawData = getRawData();
-        let dataIndexToTime = getDataIndexToTime();
-
-        if (!dataIndexToTime || dataIndexToTime.length === 0) {
-            rawData = [""];
-            dataIndexToTime = [0];
-            setRawData(rawData);
-            setDataIndexToTime(dataIndexToTime);
-            return 0;
+        const res = resolveOrCreateCommaAtTime({
+            rawData: getRawData(),
+            dataIndexToTime: getDataIndexToTime(),
+            targetTime,
+            gridDivision: getSettings()?.gridDivision || 4,
+            defaultBpm: getClockBpm() || 60
+        });
+        if (res.changed) {
+            setRawData(res.rawData);
+            setDataIndexToTime(res.dataIndexToTime);
         }
+        return res.index;
+    };
 
-        const lastIndex = dataIndexToTime.length - 1;
-        const lastTime = dataIndexToTime[lastIndex];
-
-        // 1. 如果點擊的時間落在現有譜面範圍內，直接吸附對齊距離最近的真實既有逗號拍點（絕不改寫切分、不插入任何 {} 標籤）
-        if (targetTime <= lastTime + 0.02) {
-            let bestIdx = 0;
-            let minDiff = Infinity;
-            for (let idx = 0; idx < dataIndexToTime.length; idx++) {
-                const diff = Math.abs(dataIndexToTime[idx] - targetTime);
-                if (diff < minDiff) {
-                    minDiff = diff;
-                    bestIdx = idx;
-                }
-            }
-            return bestIdx;
+    const commitRawDataWithDivisionCleanup = (rawData) => {
+        const cleaned = cleanupSimaiDivisions(rawData, getDataIndexToTime(), getClockBpm() || 60);
+        setRawData(cleaned.rawData);
+        if (cleaned.dataIndexToTime) {
+            setDataIndexToTime(cleaned.dataIndexToTime);
         }
-
-        // 2. 如果點擊的時間在現有音符之後，依據當前末端生效的切分步長，在尾端純粹追加空逗號（絕不寫入 {} 標籤）
-        let currentBpm = getClockBpm() || 60;
-        let lastActiveDiv = getSettings()?.gridDivision || 4;
-        const decodedTags = getDecodedTags();
-        if (decodedTags) {
-            const bpmTag = decodedTags.filter(t => t.type === 'bpm' && t.time <= targetTime + 0.001).sort((a, b) => b.time - a.time)[0];
-            if (bpmTag) currentBpm = bpmTag.value;
-            const splitTag = decodedTags.filter(t => t.type === 'split' && t.time <= targetTime + 0.001).sort((a, b) => b.time - a.time)[0];
-            if (splitTag) lastActiveDiv = splitTag.value;
-        }
-
-        const timeStep = (240 / currentBpm) / lastActiveDiv;
-        const numCommas = Math.max(1, Math.round((targetTime - lastTime) / timeStep));
-        if (numCommas > 0) {
-            for (let k = 0; k < numCommas; k++) {
-                rawData.push("");
-            }
-            for (let k = 1; k <= numCommas; k++) {
-                dataIndexToTime[lastIndex + k] = lastTime + k * timeStep;
-            }
-            const newContent = rawData.join(',');
-            updateEditorAndSave(newContent);
-            return lastIndex + numCommas;
-        }
-
-        return null;
+        updateEditorAndSave(cleaned.rawData.join(','));
     };
 
     const visualPlaceNote = (lane, clickTime) => {
@@ -422,7 +739,10 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const rawData = getRawData();
-        const segment = rawData[closestIndex] ? rawData[closestIndex].trim() : "";
+        const rawSegment = rawData[closestIndex] || "";
+        const leadingWsMatch = rawSegment.match(/^(\s*)/);
+        const leadingWs = leadingWsMatch ? leadingWsMatch[1] : "";
+        const segment = rawSegment.trim();
         if (segment.startsWith("||")) {
             simpleToast({ content: t('visualEditor.cannotPlaceInComment'), type: 'warning', timeout: 1500 });
             return;
@@ -456,7 +776,7 @@ export function createVisualNoteCallbacks(ctx) {
             return;
         }
 
-        const parts = segment === "" ? [] : segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         const existingIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouchLane) {
@@ -469,9 +789,9 @@ export function createVisualNoteCallbacks(ctx) {
         const effectiveType = selectedType === 'break' ? 'tap' : selectedType;
 
         const modChar = (selectedModifier === 'ex') ? 'x' :
-                        (selectedModifier === 'break') ? 'b' :
-                        (selectedModifier === 'mine') ? 'm' :
-                        (selectedModifier === 'firework') ? 'f' : '';
+            (selectedModifier === 'break') ? 'b' :
+                (selectedModifier === 'mine') ? 'm' :
+                    (selectedModifier === 'firework') ? 'f' : '';
 
         // 已存在音符時：同種類不更動，不同種類就地替換
         if (existingIndex !== -1) {
@@ -528,11 +848,11 @@ export function createVisualNoteCallbacks(ctx) {
             }
 
             parts[existingIndex] = leadingTags + newNoteStr;
-            rawData[closestIndex] = parts.join('/');
-            updateEditorAndSave(rawData.join(','));
+            rawData[closestIndex] = leadingWs + parts.join('/');
+            commitRawDataWithDivisionCleanup(rawData);
 
             const laneLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
-            simpleToast({ content: t('visualEditor.noteReplaced', { lane: laneLabel, note: newLabel }), type: 'info', timeout: 1000 });
+            //simpleToast({ content: t('visualEditor.noteReplaced', { lane: laneLabel, note: newLabel }), type: 'info', timeout: 1000 });
             return;
         }
 
@@ -570,19 +890,18 @@ export function createVisualNoteCallbacks(ctx) {
         if (cleanNotePart === "") {
             newSegment = segment + noteString;
         } else {
-            newSegment = segment + "/" + noteString;
+            newSegment = [...parts, noteString].join('/');
         }
 
-        rawData[closestIndex] = newSegment;
-        const newContent = rawData.join(',');
-        updateEditorAndSave(newContent);
+        rawData[closestIndex] = leadingWs + newSegment;
+        commitRawDataWithDivisionCleanup(rawData);
 
         const modName = (selectedModifier === 'ex') ? 'EX ' :
-                        (selectedModifier === 'break') ? 'Break ' :
-                        (selectedModifier === 'mine') ? `${t('visualToolbar.modMine')} ` :
-                        (selectedModifier === 'firework') ? `${t('visualToolbar.modFirework')} ` : '';
+            (selectedModifier === 'break') ? 'Break ' :
+                (selectedModifier === 'mine') ? `${t('visualToolbar.modMine')} ` :
+                    (selectedModifier === 'firework') ? `${t('visualToolbar.modFirework')} ` : '';
         const targetLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
-        simpleToast({ content: t('visualEditor.notePlaced', { lane: targetLabel, note: `${modName}${noteLabel}` }), type: 'success', timeout: 1000 });
+        //simpleToast({ content: t('visualEditor.notePlaced', { lane: targetLabel, note: `${modName}${noteLabel}` }), type: 'success', timeout: 1000 });
     };
 
     const visualPlaceHoldNote = (lane, clickTime, durationTime, originalNote = null) => {
@@ -623,10 +942,13 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const rawData = getRawData();
-        const segment = rawData[closestIndex] ? rawData[closestIndex].trim() : "";
+        const rawSegment = rawData[closestIndex] || "";
+        const leadingWsMatch = rawSegment.match(/^(\s*)/);
+        const leadingWs = leadingWsMatch ? leadingWsMatch[1] : "";
+        const segment = rawSegment.trim();
         if (segment.startsWith("||")) return;
 
-        let parts = segment === "" ? [] : segment.split('/');
+        let parts = splitAndExpandSegmentParts(segment);
         const existingIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             return clean.startsWith(String(lane));
@@ -646,9 +968,8 @@ export function createVisualNoteCallbacks(ctx) {
             }
         }
 
-        rawData[closestIndex] = parts.join('/');
-        const newContent = rawData.join(',');
-        updateEditorAndSave(newContent);
+        rawData[closestIndex] = leadingWs + parts.join('/');
+        commitRawDataWithDivisionCleanup(rawData);
 
         simpleToast({ content: t('visualEditor.holdSetSuccess', { lane, division: gridDiv, ticks: numTicks }), type: 'success', timeout: 1000 });
     };
@@ -671,58 +992,19 @@ export function createVisualNoteCallbacks(ctx) {
             const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
             if (segment === "" || segment.startsWith("||")) continue;
 
-            const parts = segment.split('/');
-            let partIndex = parts.findIndex(p => {
-                const clean = stripLeadingTags(p);
-                if (isTouch) {
-                    if (note.touchPos === 'C') return clean.startsWith('C');
-                    if (note.touchPos && note.pos) return clean.startsWith(note.touchPos + note.pos);
-                    return /^[A-E]\d|C/i.test(clean);
-                }
-                if (!clean.startsWith(String(lane))) return false;
-                const isSlide = (note.type === 'slide' || Boolean(note.isSlide));
-                const isHold = (note.type === 'hold' || Boolean(note.isHold));
-                const hasSlideChar = /[-<>^vpqszVw]/.test(clean);
-                const hasHoldChar = clean.includes('h');
-                if (isSlide) return hasSlideChar;
-                if (isHold) return hasHoldChar && !hasSlideChar;
-                return !hasSlideChar && !hasHoldChar;
-            });
-
-            if (partIndex === -1 && !isTouch) {
-                partIndex = parts.findIndex(p => {
-                    const clean = stripLeadingTags(p);
-                    return clean.startsWith(String(lane));
-                });
-            }
+            const parts = splitAndExpandSegmentParts(segment);
+            const partIndex = findNotePartIndex(parts, note);
 
             if (partIndex === -1) continue;
 
-            const targetPart = parts[partIndex];
-            const clean = stripLeadingTags(targetPart);
-            const leadingTags = targetPart.substring(0, targetPart.length - clean.length);
-
-            if (leadingTags) {
-                if (parts.length === 1) {
-                    parts[0] = leadingTags;
-                } else if (partIndex + 1 < parts.length) {
-                    parts[partIndex + 1] = leadingTags + parts[partIndex + 1];
-                    parts.splice(partIndex, 1);
-                } else if (partIndex > 0) {
-                    parts[partIndex - 1] = leadingTags + parts[partIndex - 1];
-                    parts.splice(partIndex, 1);
-                }
-            } else {
-                parts.splice(partIndex, 1);
-            }
+            removePartPreservingTags(parts, partIndex);
 
             rawData[commaIndex] = parts.join('/');
             deletedCount++;
         }
 
         if (deletedCount > 0) {
-            const newContent = rawData.join(',');
-            updateEditorAndSave(newContent);
+            commitRawDataWithDivisionCleanup(rawData);
             if (deletedCount === 1) {
                 const firstNote = list[0];
                 const isTouch = (firstNote?.type === 'touch' || Boolean(firstNote?.touchPos));
@@ -745,16 +1027,75 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return;
 
-        const parts = segment.split('/');
-        const partIndex = parts.findIndex(p => {
-            const clean = stripLeadingTags(p);
-            if (isTouch) {
-                if (note.touchPos === 'C') return clean.startsWith('C');
-                if (note.touchPos && note.pos) return clean.startsWith(note.touchPos + note.pos);
-                return /^[A-E]\d|C/i.test(clean);
+        const parts = splitAndExpandSegmentParts(segment);
+        const settings = getSettings();
+        const toolMode = settings?.visualToolMode;
+
+        if (toolMode === 'modifier' && isTouch) {
+            const touchItems = [];
+            parts.forEach((p, idx) => {
+                const clean = stripLeadingTags(p);
+                const peeled = peelNoteStructure(clean);
+                if (peeled.isTouch) {
+                    touchItems.push({
+                        index: idx,
+                        prefix: p.substring(0, p.length - clean.length),
+                        peeled
+                    });
+                }
+            });
+
+            if (touchItems.length === 0) return;
+
+            const selectedModifier = settings?.visualSelectedModifier || 'none';
+            if (selectedModifier === 'none') {
+                for (const item of touchItems) {
+                    item.peeled.flags.clear();
+                    parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
+                }
+                simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
+            } else {
+                const targetFlag = selectedModifier === 'ex' ? 'x' :
+                                   selectedModifier === 'break' ? 'b' :
+                                   selectedModifier === 'mine' ? 'm' :
+                                   selectedModifier === 'firework' ? 'f' : '';
+                if (!targetFlag) return;
+                const modLabel = selectedModifier === 'ex' ? 'EX' :
+                                 selectedModifier === 'break' ? 'Break' :
+                                 selectedModifier === 'mine' ? t('visualToolbar.modMine') :
+                                 selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
+
+                // 同時間所有 Touch 皆已具備該旗標時才全面移除，否則統一套用
+                const allHaveFlag = touchItems.every(item => item.peeled.flags.has(targetFlag));
+                for (const item of touchItems) {
+                    if (allHaveFlag) {
+                        item.peeled.flags.delete(targetFlag);
+                    } else {
+                        if (targetFlag === 'm') {
+                            item.peeled.flags.delete('b');
+                            item.peeled.flags.delete('x');
+                        } else if (targetFlag === 'b' || targetFlag === 'x') {
+                            item.peeled.flags.delete('m');
+                        }
+                        item.peeled.flags.add(targetFlag);
+                    }
+                    parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
+                }
+
+                if (allHaveFlag) {
+                    simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
+                } else {
+                    simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
+                }
             }
-            return clean.startsWith(String(lane));
-        });
+
+            rawData[commaIndex] = parts.join('/');
+            const newContent = rawData.join(',');
+            updateEditorAndSave(newContent);
+            return;
+        }
+
+        const partIndex = findNotePartIndex(parts, note);
 
         if (partIndex === -1) return;
 
@@ -762,18 +1103,22 @@ export function createVisualNoteCallbacks(ctx) {
         const clean = stripLeadingTags(originalPart);
         const prefix = originalPart.substring(0, originalPart.length - clean.length);
 
-        const settings = getSettings();
-        const toolMode = settings?.visualToolMode;
         let nextClean = clean;
 
         if (toolMode === 'modifier') {
             const selectedModifier = settings?.visualSelectedModifier || 'none';
-            const peeled = peelNoteStructure(clean);
+            const hasStarBranches = ((note.type === 'slide' || Boolean(note.isStar)) && clean.includes('*'));
+            const branches = hasStarBranches ? clean.split('*') : [clean];
+            const targetBranchIdx = (hasStarBranches && note.type === 'slide')
+                ? findSlideStarBranchIndex(clean, note)
+                : 0;
+            const peeled = peelNoteStructure(branches[targetBranchIdx]);
 
             // 1. 若選擇「無效果 (none)」：徹底剝除所有 flags
             if (selectedModifier === 'none') {
                 if (peeled.type === 'slide') {
-                    const isTrackClick = (note.hitPart === 'track') || (note.type === 'slide' && note.hitPart !== 'head');
+                    const isTrackClick = (note.hitPart === 'track' || note.hitPart === 'tail' || note.hitPart === 'delay')
+                        || (note.type === 'slide' && note.hitPart !== 'head');
                     if (isTrackClick) {
                         peeled.trackFlags.clear();
                         simpleToast({ content: t('visualEditor.clearSlideModifier'), type: 'info', timeout: 1000 });
@@ -785,17 +1130,16 @@ export function createVisualNoteCallbacks(ctx) {
                     peeled.flags.clear();
                     simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
                 }
-                nextClean = rebuildPeeledNote(peeled);
             } else {
                 // 2. 具體旗標操作
                 const targetFlag = selectedModifier === 'ex' ? 'x' :
-                                   selectedModifier === 'break' ? 'b' :
-                                   selectedModifier === 'mine' ? 'm' :
-                                   selectedModifier === 'firework' ? 'f' : '';
+                    selectedModifier === 'break' ? 'b' :
+                        selectedModifier === 'mine' ? 'm' :
+                            selectedModifier === 'firework' ? 'f' : '';
                 const modLabel = selectedModifier === 'ex' ? 'EX' :
-                                 selectedModifier === 'break' ? 'Break' :
-                                 selectedModifier === 'mine' ? t('visualToolbar.modMine') :
-                                 selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
+                    selectedModifier === 'break' ? 'Break' :
+                        selectedModifier === 'mine' ? t('visualToolbar.modMine') :
+                            selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
 
                 // 相容性防呆校驗 (參考 decode.js)
                 if (targetFlag === 'f' && !peeled.isTouch) {
@@ -804,7 +1148,8 @@ export function createVisualNoteCallbacks(ctx) {
                 }
 
                 if (peeled.type === 'slide') {
-                    const isTrackClick = (note.hitPart === 'track') || (note.type === 'slide' && note.hitPart !== 'head');
+                    const isTrackClick = (note.hitPart === 'track' || note.hitPart === 'tail' || note.hitPart === 'delay')
+                        || (note.type === 'slide' && note.hitPart !== 'head');
                     if (isTrackClick) {
                         // 點擊軌跡：支援 b 與 m
                         if (targetFlag === 'x') {
@@ -868,9 +1213,10 @@ export function createVisualNoteCallbacks(ctx) {
                         simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
                     }
                 }
-
-                nextClean = rebuildPeeledNote(peeled);
             }
+
+            branches[targetBranchIdx] = rebuildPeeledNote(peeled);
+            nextClean = hasStarBranches ? branches.join('*') : branches[0];
         } else {
             nextClean = getNextNoteClean(clean, lane);
             simpleToast({ content: t('visualEditor.noteTypeChanged', { note: nextClean }), type: 'success', timeout: 1000 });
@@ -896,34 +1242,29 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return null;
 
-        const parts = segment.split('/');
-        const partIndex = parts.findIndex(p => {
-            const clean = stripLeadingTags(p);
-            if (isTouch) {
-                if (note.touchPos === 'C') return clean.startsWith('C');
-                if (note.touchPos && note.pos) return clean.startsWith(note.touchPos + note.pos);
-                return /^[A-E]\d|C/i.test(clean);
-            }
-            return clean.startsWith(String(lane));
-        });
+        const parts = splitAndExpandSegmentParts(segment);
+        const partIndex = findNotePartIndex(parts, note);
 
         if (partIndex === -1) return null;
 
         const originalPart = parts[partIndex];
         const clean = stripLeadingTags(originalPart);
+        const targetBranch = (note.type === 'slide' && clean.includes('*'))
+            ? clean.split('*')[findSlideStarBranchIndex(clean, note)]
+            : clean;
 
-        const bracketMatch = clean.match(/\[([^\]]*)\]/);
+        const bracketMatch = targetBranch.match(/\[([^\]]*)\]/);
         const duration = bracketMatch ? bracketMatch[1] : null;
 
-        const slideMatch = clean.match(/((?:pp)|(?:qq)|[-<>^vpqszVw])/);
+        const slideMatch = targetBranch.match(/((?:pp)|(?:qq)|[-<>^vpqszVw])/);
         const slidePattern = slideMatch ? slideMatch[1] : null;
 
         const isSlide = !!slideMatch || note.type === 'slide' || !!note.slideType;
-        const isHold = clean.includes('h') || !!note.isHold || !!note.isTouchHold;
+        const isHold = targetBranch.includes('h') || !!note.isHold || !!note.isTouchHold;
         const isTouchNote = note.type === 'touch' || Boolean(note.touchPos) || /^[A-E]\d|C/i.test(clean);
 
         return {
-            part: clean,
+            part: targetBranch,
             duration,
             slidePattern,
             isSlide,
@@ -933,7 +1274,7 @@ export function createVisualNoteCallbacks(ctx) {
         };
     };
 
-    const visualUpdateNoteProperty = (note, { duration, slidePattern, fullSlideString }) => {
+    const visualUpdateNoteProperty = (note, { duration, slidePattern, fullSlideString, slideDelaySec, omitDefaultDelay }) => {
         const commaIndex = note?.index;
         if (commaIndex === undefined || commaIndex === null) return;
         const lane = note.pos;
@@ -944,16 +1285,8 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return;
 
-        const parts = segment.split('/');
-        const partIndex = parts.findIndex(p => {
-            const clean = stripLeadingTags(p);
-            if (isTouch) {
-                if (note.touchPos === 'C') return clean.startsWith('C');
-                if (note.touchPos && note.pos) return clean.startsWith(note.touchPos + note.pos);
-                return /^[A-E]\d|C/i.test(clean);
-            }
-            return clean.startsWith(String(lane));
-        });
+        const parts = splitAndExpandSegmentParts(segment);
+        const partIndex = findNotePartIndex(parts, note);
 
         if (partIndex === -1) return;
 
@@ -962,25 +1295,51 @@ export function createVisualNoteCallbacks(ctx) {
         const prefix = originalPart.substring(0, originalPart.length - clean.length);
 
         let nextClean = clean;
+        const hasStarBranches = (note.type === 'slide' && clean.includes('*'));
+        const branches = hasStarBranches ? clean.split('*') : [clean];
+        const targetBranchIdx = hasStarBranches ? findSlideStarBranchIndex(clean, note) : 0;
+        let branchToken = branches[targetBranchIdx];
 
         if (fullSlideString !== undefined && fullSlideString !== null) {
-            nextClean = fullSlideString;
+            branchToken = fullSlideString;
         } else {
             if (duration !== undefined && duration !== null) {
-                const durFormatted = `[${duration.replace(/[\[\]]/g, '')}]`;
-                if (nextClean.includes('[')) {
-                    nextClean = nextClean.replace(/\[[^\]]*\]/, durFormatted);
+                const rawDur = duration.replace(/[\[\]]/g, '');
+                if (branchToken.includes('[')) {
+                    branchToken = branchToken.replace(/\[([^\]]*##)?[^\]]*\]/, (_, delayPrefix) => `[${delayPrefix || ''}${rawDur}]`);
                 } else {
-                    nextClean = nextClean + durFormatted;
+                    branchToken = branchToken + `[${rawDur}]`;
+                }
+            }
+
+            if (slideDelaySec !== undefined && slideDelaySec !== null) {
+                const formattedDelay = String(Math.max(0, Math.round(Number(slideDelaySec) * 10000) / 10000));
+                if (branchToken.includes('[')) {
+                    branchToken = branchToken.replace(/\[([^\]]*)\]/, (_, inner) => {
+                        const movePart = inner.includes('##') ? inner.split('##')[1].trim() : inner.trim();
+                        if (omitDefaultDelay && !movePart.includes('#')) {
+                            return `[${movePart}]`;
+                        }
+                        return `[${formattedDelay}##${movePart}]`;
+                    });
+                } else {
+                    branchToken = branchToken + `[${formattedDelay}##4:1]`;
                 }
             }
 
             if (slidePattern !== undefined && slidePattern !== null) {
                 const REGEX_SLIDE_SYM = /((?:pp)|(?:qq)|[-<>^vpqszVw])/;
-                if (REGEX_SLIDE_SYM.test(nextClean)) {
-                    nextClean = nextClean.replace(REGEX_SLIDE_SYM, slidePattern);
+                if (REGEX_SLIDE_SYM.test(branchToken)) {
+                    branchToken = branchToken.replace(REGEX_SLIDE_SYM, slidePattern);
                 }
             }
+        }
+
+        if (hasStarBranches) {
+            branches[targetBranchIdx] = branchToken;
+            nextClean = branches.join('*');
+        } else {
+            nextClean = branchToken;
         }
 
         const newPart = prefix + nextClean;
@@ -999,7 +1358,7 @@ export function createVisualNoteCallbacks(ctx) {
         const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
         if (segment === "" || segment.startsWith("||")) return null;
 
-        const parts = segment.split('/');
+        const parts = splitAndExpandSegmentParts(segment);
         let leadingTags = "";
         const touchNotes = [];
         const nonTouchParts = [];
@@ -1044,7 +1403,7 @@ export function createVisualNoteCallbacks(ctx) {
         if (commaIndex === undefined || commaIndex === null || commaIndex >= rawData.length) return;
 
         const touchPartStrings = touchNotes.map(tn => {
-            const flagsStr = Array.from(tn.flags || []).join('');
+            const flagsStr = formatTouchFlags(tn.flags);
             const holdStr = tn.isHold ? 'h' : '';
             const durStr = tn.isHold ? (tn.duration ? `[${tn.duration.replace(/[\[\]]/g, '')}]` : '[4:1]') : '';
             return `${tn.pos}${holdStr}${durStr}${flagsStr}`;
@@ -1188,15 +1547,19 @@ export function createVisualNoteCallbacks(ctx) {
         visualPlaceTimingTag(tag.type, tag.time, tag);
     };
 
-    const visualUpdateHoldDuration = (note, durationSec) => {
-        if (!note || durationSec <= 0) return;
+    const getBpmAtTime = (time) => {
         let currentBpm = getClockBpm() || 120;
         const decodedTags = getDecodedTags();
         if (decodedTags) {
-            const bpmTag = decodedTags.filter(t => t.type === 'bpm' && t.time <= note.time + 0.001).sort((a, b) => b.time - a.time)[0];
+            const bpmTag = decodedTags.filter(t => t.type === 'bpm' && t.time <= time + 0.001).sort((a, b) => b.time - a.time)[0];
             if (bpmTag) currentBpm = bpmTag.value;
         }
+        return currentBpm;
+    };
 
+    const visualUpdateHoldDuration = (note, durationSec) => {
+        if (!note || durationSec <= 0) return;
+        const currentBpm = getBpmAtTime(note.time);
         const settings = getSettings();
         const gridDiv = settings?.gridDivision || 4;
         const tickPeriod = (240 / currentBpm) / gridDiv;
@@ -1204,6 +1567,38 @@ export function createVisualNoteCallbacks(ctx) {
 
         const durationStr = `${gridDiv}:${numTicks}`;
         visualUpdateNoteProperty(note, { duration: durationStr });
+    };
+
+    const visualUpdateSlideDelay = (note, delaySec) => {
+        if (!note || delaySec === undefined || delaySec === null || delaySec < 0) return;
+        const currentBpm = getBpmAtTime(note.time);
+        const safeDelay = Math.max(0, Math.round(Number(delaySec) * 10000) / 10000);
+        const defaultDelay = 60 / currentBpm;
+        visualUpdateNoteProperty(note, {
+            slideDelaySec: safeDelay,
+            omitDefaultDelay: Math.abs(safeDelay - defaultDelay) < 1e-3
+        });
+    };
+
+    const visualMoveNotes = (moves) => {
+        if (!Array.isArray(moves) || moves.length === 0) return [];
+        const settings = getSettings();
+        const res = moveNotesInSimai({
+            rawData: getRawData(),
+            dataIndexToTime: getDataIndexToTime(),
+            moves,
+            quantizeTime,
+            gridDivision: settings?.gridDivision || 4,
+            defaultBpm: getClockBpm() || 60
+        });
+        if (res.movedTargets.length > 0) {
+            setRawData(res.rawData);
+            if (res.dataIndexToTime) {
+                setDataIndexToTime(res.dataIndexToTime);
+            }
+            updateEditorAndSave(res.rawData.join(','));
+        }
+        return res.movedTargets;
     };
 
     return {
@@ -1220,7 +1615,9 @@ export function createVisualNoteCallbacks(ctx) {
         visualPlaceTimingTag,
         visualDeleteTag,
         visualEditTag,
-        visualUpdateHoldDuration
+        visualUpdateHoldDuration,
+        visualUpdateSlideDelay,
+        visualMoveNotes
     };
 }
 
@@ -1372,9 +1769,13 @@ export function initVisualScroller(ctx) {
             }
 
             const deltaPx = vel * clampedDt * directionMult;
-            const deltaSec = visualScroller.pxToSec(deltaPx);
-
-            updateVisualTime(getRealTime() + deltaSec);
+            const visualEditorRenderer = getVisualEditorRenderer();
+            if (visualScroller.axis === 'vertical' && typeof visualEditorRenderer?.shiftTimeByVisualPixels === 'function') {
+                updateVisualTime(visualEditorRenderer.shiftTimeByVisualPixels(getRealTime(), deltaPx));
+            } else {
+                const deltaSec = visualScroller.pxToSec(deltaPx);
+                updateVisualTime(getRealTime() + deltaSec);
+            }
             vel *= Math.exp(-visualScroller.frictionCoeff * clampedDt);
             visualScroller.momentumFrame = requestAnimationFrame(step);
         };
@@ -1427,8 +1828,14 @@ export function initVisualScroller(ctx) {
                     const instantVel = (currentY - visualScroller.lastY) / dt;
                     visualScroller.velocity = visualScroller.velocity * 0.3 + instantVel * 0.7;
                 }
-                const deltaSec = visualScroller.pxToSec(visualScroller.startY - currentY);
-                updateVisualTime(visualScroller.startTime - deltaSec);
+                const deltaPx = -(visualScroller.startY - currentY);
+                const visualEditorRenderer = getVisualEditorRenderer();
+                if (typeof visualEditorRenderer?.shiftTimeByVisualPixels === 'function') {
+                    updateVisualTime(visualEditorRenderer.shiftTimeByVisualPixels(visualScroller.startTime, deltaPx));
+                } else {
+                    const deltaSec = visualScroller.pxToSec(visualScroller.startY - currentY);
+                    updateVisualTime(visualScroller.startTime - deltaSec);
+                }
                 visualScroller.lastY = currentY;
             } else {
                 const currentX = e.clientX;
@@ -1514,6 +1921,12 @@ export function initVisualScroller(ctx) {
 
                 // 平滑滾輪控制 (預設啟用)
                 const isSmoothEnabled = settings.smoothScroll !== false;
+                const computeNextTime = (baseTime) => {
+                    if (axis === 'vertical' && typeof renderer.shiftTimeByVisualPixels === 'function') {
+                        return renderer.shiftTimeByVisualPixels(baseTime, directionMultiplier * deltaPixels * sensitivity);
+                    }
+                    return baseTime + directionMultiplier * scrollDelta;
+                };
 
                 if (isSmoothEnabled) {
                     cancelAnimationFrame(visualScroller.momentumFrame);
@@ -1523,7 +1936,7 @@ export function initVisualScroller(ctx) {
                     if (smoothWheelTargetTime === null || Math.abs(smoothWheelTargetTime - currentTime) > 5) {
                         smoothWheelTargetTime = currentTime;
                     }
-                    smoothWheelTargetTime += deltaSec;
+                    smoothWheelTargetTime = computeNextTime(smoothWheelTargetTime);
 
                     if (smoothWheelFrame === null) {
                         lastSmoothWheelTime = performance.now();
@@ -1534,11 +1947,25 @@ export function initVisualScroller(ctx) {
                 } else {
                     stopSmoothWheel();
                     setSlidingState(true);
-                    updateVisualTime(getRealTime() + deltaSec);
+                    updateVisualTime(computeNextTime(getRealTime()));
                     slideInputDebounce();
                 }
             }
         }, { passive: false });
+    };
+
+    const cancelTrackScroll = (pointerId) => {
+        cancelAnimationFrame(visualScroller.momentumFrame);
+        visualScroller.momentumFrame = null;
+        stopSmoothWheel();
+        visualScroller.isActive = false;
+        setSlidingState(false);
+        if (visualEditor) {
+            visualEditor.style.cursor = 'grab';
+            if (pointerId !== undefined && visualEditor.releasePointerCapture) {
+                try { visualEditor.releasePointerCapture(pointerId); } catch (_) { }
+            }
+        }
     };
 
     if (visualEditor) bindScrollerEvents(visualEditor, 'vertical');
@@ -1548,6 +1975,7 @@ export function initVisualScroller(ctx) {
         visualScroller,
         startMomentum,
         stopSmoothWheel,
-        bindScrollerEvents
+        bindScrollerEvents,
+        cancelTrackScroll
     };
 }

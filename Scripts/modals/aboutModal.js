@@ -3,10 +3,45 @@ import { t } from '../i18n.js';
 import { appContext } from '../core/appContext.js';
 import { setEasterEggUnlocked } from '../core/settingsConfig.js';
 
+// 正式建置部署時會透過 .github/scripts/inject-build-info.mjs 注入版本雜湊與 UTC 建置時間
+const BUILD_HASH = null; // __BUILD_HASH__
+const BUILD_TIMESTAMP = null; // __BUILD_TIMESTAMP__
+
+/**
+ * 將 UTC 時間戳記依瀏覽器本地時區格式化為 YY/MM/DD
+ * @param {string|null} utcTimestamp
+ * @returns {string|null}
+ */
+function formatBuildDate(utcTimestamp) {
+  if (!utcTimestamp || typeof utcTimestamp !== 'string') return null;
+  const date = new Date(utcTimestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  const yy = String(date.getFullYear()).slice(-2);
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yy}/${mm}/${dd}`;
+}
+
+/**
+ * 取得關於彈窗顯示用的建置版本字串，缺乏或無效時回傳 null
+ * @returns {string|null}
+ */
+function getBuildVersionText() {
+  if (!BUILD_HASH || typeof BUILD_HASH !== 'string') return null;
+  const dateText = formatBuildDate(BUILD_TIMESTAMP);
+  if (!dateText) return null;
+  return `${BUILD_HASH} ‧ ${dateText}`;
+}
+
 /**
  * 開啟關於 Web mai Chart X 說明彈窗
  */
 export function openAboutModal() {
+  const buildVersionText = getBuildVersionText();
+  const buildVersionHtml = buildVersionText
+    ? `\n          <div class="about-app-version">${buildVersionText}</div>`
+    : '';
+
   const customContent = `
     <div class="about-modal-container">
       <div class="about-header">
@@ -15,18 +50,8 @@ export function openAboutModal() {
         </div>
         <div class="about-header-text">
           <div class="about-app-title">Web mai Chart X</div>
-          <div class="about-app-desc">${t('popup.about.desc')}</div>
+          <div class="about-app-desc">${t('popup.about.desc')}</div>${buildVersionHtml}
         </div>
-      </div>
-      <div class="about-links">
-        <a href="https://github.com/Susuy0725/web-mai-chart-x" target="_blank" rel="noopener noreferrer" class="about-link-btn" title="GitHub">
-          <img src="assets/GitHub_Invertocat_White.svg" alt="GitHub" class="about-link-icon" draggable="false" />
-          <span>GitHub</span>
-        </a>
-        <a href="https://discord.gg/vX7XcG7bMy" target="_blank" rel="noopener noreferrer" class="about-link-btn" title="Discord">
-          <img src="assets/Discord-Symbol-White.svg" alt="Discord" class="about-link-icon" draggable="false" />
-          <span>Discord</span>
-        </a>
       </div>
       <div class="about-section">
         <div class="about-section-title">${t('popup.about.licenseTitle')}</div>
@@ -44,6 +69,19 @@ export function openAboutModal() {
           </a>
           <a href="./terms.html" target="_blank" rel="noopener noreferrer" class="about-legal-link">
             <span>${t('popup.about.termsOfService')}</span>
+          </a>
+        </div>
+      </div>
+      <div class="about-section">
+        <div class="about-section-title">${t('popup.about.communityTitle')}</div>
+        <div class="about-links">
+          <a href="https://github.com/Susuy0725/web-mai-chart-x" target="_blank" rel="noopener noreferrer" class="about-link-btn" title="GitHub">
+            <span class="about-link-icon about-link-icon-github" aria-hidden="true"></span>
+            <span>GitHub</span>
+          </a>
+          <a href="https://discord.gg/vX7XcG7bMy" target="_blank" rel="noopener noreferrer" class="about-link-btn" title="Discord">
+            <span class="about-link-icon about-link-icon-discord" aria-hidden="true"></span>
+            <span>Discord</span>
           </a>
         </div>
       </div>

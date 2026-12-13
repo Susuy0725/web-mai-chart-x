@@ -6,11 +6,15 @@ import {
     createSettingNumberInput,
     createSettingRangeInput,
     createSettingCheckbox,
+    openSettingsModal,
 } from './settingsModal.js';
 import { videoRender } from '../features/videoRender.js';
+import { SimplayVideoSession } from '../features/simplayRenderEngine.js';
 import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
+import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
+import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
 import { t } from '../i18n.js';
 
 /**
@@ -79,23 +83,53 @@ export async function openRecordVideoModal({
 
     const previewCtx = previewCanvas.getContext('2d');
     const previewRenderer = new SimaiRenderer(previewCanvas, settings);
-    previewRenderer._isRenderingVideo = true;
-    if (mainRenderer) {
-        if (mainRenderer.images) previewRenderer.setImages(mainRenderer.images);
-        if (mainRenderer._tintCache) previewRenderer._tintCache = mainRenderer._tintCache;
-        if (mainRenderer.scale) previewRenderer.scale = mainRenderer.scale;
+    const previewSimRenderer = new PlaySimaiRenderer(previewCanvas, settings, {
+        useEditorAuxiliaryHud: true,
+        overlayRegistry: renderOverlayRegistry,
+        outlineElementId: 'canvasOutline',
+    });
+    for (const r of [previewRenderer, previewSimRenderer]) {
+        r._isRenderingVideo = true;
+        if (mainRenderer) {
+            if (mainRenderer.images) r.setImages(mainRenderer.images);
+            if (mainRenderer._tintCache) r._tintCache = mainRenderer._tintCache;
+            if (mainRenderer.scale) r.scale = mainRenderer.scale;
+        }
     }
     const previewLogicControler = new SimaiLogicControler();
+    const previewSimSession = new SimplayVideoSession(notes, {
+        playScoreRes,
+        difficulty: typeof getNowDifficulty === 'function' ? getNowDifficulty() : 5,
+        renderer: previewSimRenderer,
+    });
 
-    // 開啟全域設定 (點擊 topUtility 中的 settings 按鈕)
+    const renderModeSelect = createSettingDropdown(settings.simplayCheckMode ? 'simulate' : 'standard', [
+        { value: 'standard', label: t('popup.recordVideo.modeStandard') || '標準預覽 (自動判定)' },
+        { value: 'simulate', label: t('popup.recordVideo.modeSimulate') || '遊玩模擬' },
+    ], 'record-video-dropdown');
+    const renderModeRow = createSettingRow(t('popup.recordVideo.renderMode') || '渲染模式', renderModeSelect);
+    const renderModeField = { wrapper: renderModeRow, input: renderModeSelect };
+
+    // 開啟全域設定（若為遊玩模擬渲染模式，直接開啟「遊玩模擬」分頁並於變更後刷新預覽）
     const openSettings = () => {
-        const btn = getButton('settings', 'utility');
-        if (btn) {
-            btn.click();
-        } else {
-            console.warn('未找到設定按鈕 (utilityButton settings)');
+        try {
+            openSettingsModal({
+                initialTab: renderModeSelect.value === 'simulate' ? 'simplay' : 0,
+                draw: () => {
+                    if (typeof draw === 'function') draw();
+                    requestPreviewUpdate();
+                },
+            });
+        } catch (err) {
+            const btn = getButton('settings', 'utility');
+            if (btn) btn.click();
         }
     };
+
+    renderModeSelect.addEventListener('change', () => {
+        previewSimSession.reset(-Infinity, { renderer: previewSimRenderer });
+        requestPreviewUpdate();
+    });
 
     // 預覽卡片介面
     const previewCard = document.createElement('div');
@@ -203,6 +237,21 @@ export async function openRecordVideoModal({
     timeWrapper.append(timeLabel, sliderContainer);
 
     let isTimelineReady = false;
+    const INTRO_DURATION = 6;
+    let getIntroDuration = () => 0;
+    const getPreviewTotalDuration = () => {
+        const startVal = Number(startInput.value) || 0;
+        const endVal = Math.max(startVal, Number(endInput.value) || maxDuration);
+        return getIntroDuration() + (endVal - startVal);
+    };
+    const getBgVideoTargetTime = (previewTime = currentPreviewTime) => {
+        const startBound = Number(startInput.value) || 0;
+        const introDur = getIntroDuration();
+        const target = previewTime < introDur
+            ? startBound
+            : startBound + (previewTime - introDur);
+        return Math.max(0, target);
+    };
 
     // 更新雙向滑桿的視覺外觀與文字
     const updateDualSlider = () => {
@@ -219,15 +268,18 @@ export async function openRecordVideoModal({
         highlightTrack.style.width = `${widthPercent}%`;
         timeLabel.textContent = `${t('popup.recordVideo.recordRange', { start: startVal, end: endVal, dur: (endVal - startVal).toFixed(2) })}`;
 
-        timelineSlider.min = String(startVal);
-        timelineSlider.max = String(endVal);
+        const totalDur = getPreviewTotalDuration();
+        timelineSlider.min = '0';
+        timelineSlider.max = String(totalDur);
         if (isTimelineReady) {
-            if (currentPreviewTime < startVal || currentPreviewTime > endVal) {
+            if (currentPreviewTime < 0 || currentPreviewTime > totalDur) {
                 setPreviewCurrentTime(currentPreviewTime, true);
             } else {
                 timelineSlider.value = String(currentPreviewTime);
                 updateTimelineSliderFill();
-                previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(endVal)}`;
+                previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(totalDur)}`;
+                updateVideoTime(getBgVideoTargetTime(currentPreviewTime), false);
+                requestPreviewUpdate();
             }
         }
     };
@@ -377,6 +429,7 @@ export async function openRecordVideoModal({
     // 6. 區塊標題與畫面設定滑桿 (整體影片 / 音符)
     // ==========================================
     const videoSectionTitle = createSettingSectionTitle(t('popup.recordVideo.videoSection') || '影片輸出');
+    const introSectionTitle = createSettingSectionTitle(t('popup.recordVideo.introSection') || '開頭卡片設定');
     const brightSectionTitle = createSettingSectionTitle(t('popup.recordVideo.brightnessSection') || '畫面設定');
     const audioSectionTitle = createSettingSectionTitle(t('popup.recordVideo.audioSection') || '音訊設定');
 
@@ -420,38 +473,177 @@ export async function openRecordVideoModal({
 
     const introSwitch = createSettingSwitch(t('popup.recordVideo.includeIntro'), true);
 
+    const introCardStyleSelect = createSettingDropdown('auto', [
+        { value: 'auto', label: t('popup.recordVideo.introCardStyleAuto') },
+        { value: 'custom', label: 'Custom' },
+        { value: 'standard', label: 'Standard' },
+        { value: 'dx', label: 'DX' },
+        { value: 'custom_text', label: t('popup.recordVideo.introCardStyleCustomText') },
+        { value: 'none', label: t('popup.recordVideo.introCardStyleNone') },
+    ]);
+    const introCardStyleRow = createSettingRow(t('popup.recordVideo.introCardStyle'), introCardStyleSelect);
+
+    const introCustomTextInput = document.createElement('input');
+    introCustomTextInput.type = 'text';
+    introCustomTextInput.className = 'popup-setting-input popup-setting-input-text';
+    introCustomTextInput.value = '';
+    const introCustomTextRow = createSettingRow(t('popup.recordVideo.introCustomText'), introCustomTextInput);
+
+    const introSubTagSwitch = createSettingSwitch(t('popup.recordVideo.introSubTagEnable'), false);
+
+    const introSubTagTextInput = document.createElement('input');
+    introSubTagTextInput.type = 'text';
+    introSubTagTextInput.className = 'popup-setting-input popup-setting-input-text';
+    introSubTagTextInput.value = '';
+    const introSubTagTextRow = createSettingRow(t('popup.recordVideo.introSubTagText'), introSubTagTextInput);
+
+    const hideDesignerSwitch = createSettingSwitch(t('popup.recordVideo.hideDesigner'), false);
+
+    getIntroDuration = () => (introSwitch.checked ? INTRO_DURATION : 0);
+
+    const buildIntroChartInfo = () => {
+        const curMaidata = typeof getMaidata === 'function' ? (getMaidata() || {}) : (maidata || {});
+        const nowDifficulty = typeof getNowDifficulty === 'function' ? getNowDifficulty() : 5;
+        const isUtage = String(nowDifficulty) === '7';
+        const selectedCardStyle = introCardStyleSelect.value;
+        let resolvedChartType = selectedCardStyle;
+        if (selectedCardStyle === 'auto') {
+            if (isUtage) {
+                resolvedChartType = 'custom_text';
+            } else {
+                const metaType = String(curMaidata[`wmcx_type_${nowDifficulty}`] || '').trim().toLowerCase();
+                if (metaType === 'dx') {
+                    resolvedChartType = 'dx';
+                } else if (metaType === 'std' || metaType === 'standard') {
+                    resolvedChartType = 'standard';
+                } else {
+                    resolvedChartType = 'custom';
+                }
+            }
+        }
+        const utageProp = isUtage ? String(curMaidata['wmcx_chart_prop_7'] || '').trim() : '';
+        const manualCustomText = introCustomTextInput.value.trim();
+        const isCustomTextStyle = selectedCardStyle === 'custom_text';
+        const subTagEnabled = isCustomTextStyle && introSubTagSwitch.checked;
+        const manualSubTagText = introSubTagTextInput.value.trim();
+        return {
+            title: curMaidata.title ?? '',
+            artist: curMaidata.artist ?? '',
+            designer: curMaidata[`des_${nowDifficulty}`] || curMaidata.des || '',
+            des: curMaidata[`des_${nowDifficulty}`] || curMaidata.des || '',
+            difficulty: nowDifficulty,
+            diff: nowDifficulty,
+            lv: String(curMaidata[`lv_${nowDifficulty}`] || ''),
+            chartType: resolvedChartType,
+            customText: isCustomTextStyle
+                ? (manualCustomText || utageProp || '宴')
+                : (isUtage ? (utageProp || '宴') : manualCustomText),
+            customSubTagEnabled: subTagEnabled,
+            customSubTagText: subTagEnabled ? (manualSubTagText || 'バディ') : '',
+            utageProp,
+            hideDesigner: hideDesignerSwitch.checked,
+        };
+    };
+
+    const syncIntroControlsVisibility = () => {
+        const showIntroOpts = introSwitch.checked;
+        const showCustomTextOpts = showIntroOpts && introCardStyleSelect.value === 'custom_text';
+        introCardStyleRow.style.display = showIntroOpts ? '' : 'none';
+        introCustomTextRow.style.display = showCustomTextOpts ? '' : 'none';
+        introSubTagSwitch.wrapper.style.display = showCustomTextOpts ? '' : 'none';
+        introSubTagTextRow.style.display = (showCustomTextOpts && introSubTagSwitch.checked) ? '' : 'none';
+        hideDesignerSwitch.wrapper.style.display = showIntroOpts ? '' : 'none';
+    };
+
+    const previewIntroCardChange = () => {
+        if (!isTimelineReady || !introSwitch.checked) return;
+        if (currentPreviewTime >= INTRO_DURATION) {
+            setPreviewCurrentTime(2, true);
+        } else {
+            requestPreviewUpdate();
+        }
+    };
+
+    introSwitch.checkbox.addEventListener('change', () => {
+        syncIntroControlsVisibility();
+        if (!isTimelineReady) return;
+        updateDualSlider();
+        const nextTime = introSwitch.checked
+            ? Math.min(2, getPreviewTotalDuration())
+            : Math.max(0, currentPreviewTime - INTRO_DURATION);
+        setPreviewCurrentTime(nextTime, true);
+    });
+    introCardStyleSelect.addEventListener('change', () => {
+        syncIntroControlsVisibility();
+        previewIntroCardChange();
+    });
+    introCustomTextInput.addEventListener('input', previewIntroCardChange);
+    introSubTagSwitch.checkbox.addEventListener('change', () => {
+        syncIntroControlsVisibility();
+        previewIntroCardChange();
+    });
+    introSubTagTextInput.addEventListener('input', previewIntroCardChange);
+    hideDesignerSwitch.checkbox.addEventListener('change', previewIntroCardChange);
+    syncIntroControlsVisibility();
+
     // ==========================================
     // 7. 預覽渲染排程與控制器邏輯
     // ==========================================
     let currentPreviewTime = 0;
     const setPreviewCurrentTime = (time, syncSlider = true) => {
-        const startBound = Number(startInput.value) || 0;
-        const endBound = Math.max(startBound, Number(endInput.value) || maxDuration);
-        currentPreviewTime = Math.max(startBound, Math.min(endBound, Number(time) || 0));
-        timelineSlider.min = String(startBound);
-        timelineSlider.max = String(endBound);
+        const totalDur = getPreviewTotalDuration();
+        currentPreviewTime = Math.max(0, Math.min(totalDur, Number(time) || 0));
+        timelineSlider.min = '0';
+        timelineSlider.max = String(totalDur);
         if (syncSlider) {
             timelineSlider.value = String(currentPreviewTime);
         }
         updateTimelineSliderFill();
-        previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(endBound)}`;
-        updateVideoTime(currentPreviewTime);
+        previewTimeBadge.textContent = `${formatTime(currentPreviewTime)} / ${formatTime(totalDur)}`;
+        const bgTime = getBgVideoTargetTime(currentPreviewTime);
+        updateVideoTime(bgTime, isPreviewPlaying);
         requestPreviewUpdate();
     };
     isTimelineReady = true;
 
     let videoSeekTimer = null;
-    const updateVideoTime = (time) => {
+    const updateVideoTime = (time, playing = false) => {
         const curSettings = typeof getSettings === 'function' ? getSettings() : settings;
-        if (curSettings.enableVideo === false) {
+        if (curSettings.enableVideo === false || !editorBackgroundVideo || !editorBackgroundVideo.src || editorBackgroundVideo.readyState < 1) {
             clearTimeout(videoSeekTimer);
+            if (editorBackgroundVideo && !editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.pause(); } catch (_) { }
+            }
             return;
         }
-        if (editorBackgroundVideo && editorBackgroundVideo.src && editorBackgroundVideo.readyState >= 1) {
+        const maxVidT = Math.max(0, (editorBackgroundVideo.duration || 0) - 0.001);
+        const clampedTime = Math.max(0, Math.min(maxVidT, time));
+        const inIntro = getIntroDuration() > 0 && currentPreviewTime < getIntroDuration();
+
+        if (playing && !inIntro) {
+            clearTimeout(videoSeekTimer);
+            if (editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.currentTime = clampedTime; } catch (_) { }
+                editorBackgroundVideo.play?.().catch(() => { });
+            } else if (Math.abs(editorBackgroundVideo.currentTime - clampedTime) > 0.25) {
+                try { editorBackgroundVideo.currentTime = clampedTime; } catch (_) { }
+            }
+        } else if (playing && inIntro) {
+            clearTimeout(videoSeekTimer);
+            if (!editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.pause(); } catch (_) { }
+            }
+            if (Math.abs(editorBackgroundVideo.currentTime - clampedTime) > 0.05) {
+                try { editorBackgroundVideo.currentTime = clampedTime; } catch (_) { }
+            }
+        } else {
+            if (!editorBackgroundVideo.paused) {
+                try { editorBackgroundVideo.pause(); } catch (_) { }
+            }
             clearTimeout(videoSeekTimer);
             videoSeekTimer = setTimeout(() => {
                 try {
-                    editorBackgroundVideo.currentTime = Math.max(0, Math.min((editorBackgroundVideo.duration || 0) - 0.001, time));
+                    editorBackgroundVideo.currentTime = clampedTime;
                 } catch (e) { }
             }, 25);
         }
@@ -475,10 +667,9 @@ export async function openRecordVideoModal({
             lastPlayTimestamp = now;
 
             let nextTime = currentPreviewTime + delta;
-            const recordEnd = Number(endInput.value) || maxDuration;
-            if (nextTime >= recordEnd || nextTime >= maxDuration) {
-                const recordStart = Number(startInput.value) || 0;
-                nextTime = recordStart;
+            const totalDur = getPreviewTotalDuration();
+            if (nextTime >= totalDur) {
+                nextTime = 0;
             }
             setPreviewCurrentTime(nextTime, true);
             previewPlayRafId = requestAnimationFrame(playLoop);
@@ -488,6 +679,10 @@ export async function openRecordVideoModal({
 
     const stopPreviewPlay = () => {
         isPreviewPlaying = false;
+        clearTimeout(videoSeekTimer);
+        if (editorBackgroundVideo && !editorBackgroundVideo.paused) {
+            try { editorBackgroundVideo.pause(); } catch (_) { }
+        }
         playPauseBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">play_arrow</span>';
         playPauseBtn.title = t('popup.recordVideo.playPreview');
         if (previewPlayRafId) {
@@ -527,12 +722,12 @@ export async function openRecordVideoModal({
             previewCanvas.width = pWidth;
             previewCanvas.height = pHeight;
         }
-        previewRenderer.resize(pWidth, pHeight, 1, true);
+        const isSimulatePreview = (renderModeSelect.value === 'simulate');
+        const activePreviewRenderer = isSimulatePreview ? previewSimRenderer : previewRenderer;
+        activePreviewRenderer.resize(pWidth, pHeight, 1, true);
 
         const curSettings = typeof getSettings === 'function' ? getSettings() : settings;
-        if (previewRenderer) {
-            previewRenderer.settings = curSettings;
-        }
+        activePreviewRenderer.settings = curSettings;
 
         previewCtx.save();
         previewCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -545,7 +740,7 @@ export async function openRecordVideoModal({
         const finalBgBrightness = Math.max(0, baseMovieBrightness * overallBrightness);
         const finalNoteBrightness = Math.max(0, noteBrightness * overallBrightness);
 
-        const rs = previewRenderer.scale || 0.98;
+        const rs = activePreviewRenderer.scale || 0.98;
         const boxSize = Math.min(pWidth, pHeight);
         const boxX = Math.round((pWidth - boxSize) / 2);
         const boxY = Math.round((pHeight - boxSize) / 2);
@@ -605,30 +800,58 @@ export async function openRecordVideoModal({
 
         previewCtx.restore();
 
-        const globalT = currentPreviewTime - (musicDelay || 0);
-        const {
-            buckets,
-            playCombo,
-            playScore,
-            noteQuantity,
-            nowIndex
-        } = previewLogicControler.get({
-            renderer: previewRenderer,
-            globalTime: globalT,
-            realTime: currentPreviewTime,
-            musicDelay,
-            playing: false,
-            timeControlSliding: true,
-            readyBeat: false,
-            playedClock: [],
-            settings: curSettings,
-            visualHeight: 0,
-            notes,
-            decodedTags: [],
-            playScoreRes,
-            nowIndex: 0,
-            skipAudioQueue: true,
-        });
+        const startBound = Number(startInput.value) || 0;
+        const introDur = getIntroDuration();
+        const isIntroFrame = introDur > 0 && currentPreviewTime < introDur;
+        const gameTime = startBound + (currentPreviewTime - introDur);
+        const globalT = gameTime - (musicDelay || 0);
+        let buckets;
+        let playCombo;
+        let playScore;
+        let playScoreMinus;
+        let noteQuantity;
+        let nowIndex;
+        let activeSensors = null;
+        let virtualFingers = null;
+
+        if (isSimulatePreview) {
+            previewSimSession.difficulty = typeof getNowDifficulty === 'function' ? getNowDifficulty() : 5;
+            const simRes = previewSimSession.seekAndStepForPreview(globalT, 1 / 60, {
+                renderer: previewSimRenderer,
+                settings: curSettings,
+            });
+            buckets = simRes.buckets;
+            playCombo = simRes.playCombo;
+            playScore = simRes.playScore;
+            playScoreMinus = simRes.playScoreMinus;
+            noteQuantity = simRes.noteQuantity;
+            nowIndex = simRes.nowIndex;
+            activeSensors = simRes.activeSensors;
+            virtualFingers = simRes.virtualFingers;
+        } else {
+            const logicRes = previewLogicControler.get({
+                renderer: previewRenderer,
+                globalTime: globalT,
+                realTime: gameTime,
+                musicDelay,
+                playing: false,
+                timeControlSliding: true,
+                readyBeat: false,
+                playedClock: [],
+                settings: curSettings,
+                visualHeight: 0,
+                notes,
+                decodedTags: [],
+                playScoreRes,
+                nowIndex: 0,
+                skipAudioQueue: true,
+            });
+            buckets = logicRes.buckets;
+            playCombo = logicRes.playCombo;
+            playScore = logicRes.playScore;
+            noteQuantity = logicRes.noteQuantity;
+            nowIndex = logicRes.nowIndex;
+        }
 
         try {
             if (finalNoteBrightness !== 1.0) {
@@ -638,24 +861,51 @@ export async function openRecordVideoModal({
             previewCtx.filter = 'none';
         }
 
-        previewRenderer.drawFrame({
+        activePreviewRenderer.drawFrame({
             globalTime: globalT,
             buckets,
             dt: 1 / 60,
             showSensor: curSettings.showSensor,
             showSensorText: false,
+            activeSensors,
+            virtualFingers,
             playCombo,
             playScore,
+            playScoreMinus,
             nowIndex,
             skipClear: true,
             noteQuantity,
             playScoreRes,
+            isPlaying: isSimulatePreview,
         });
         previewCtx.filter = 'none';
+
+        if (isIntroFrame) {
+            try {
+                if (overallBrightness !== 1.0) {
+                    previewCtx.filter = `brightness(${overallBrightness})`;
+                }
+            } catch (e) { }
+            activePreviewRenderer.drawLoadingIntro({
+                t: currentPreviewTime,
+                duration: introDur,
+                backgroundImage: editorBackgroundImage,
+                chartInfo: buildIntroChartInfo(),
+            });
+            previewCtx.filter = 'none';
+        }
     };
 
-    // 初始化預覽時間為開始時間並觸發繪製
-    setPreviewCurrentTime(Number(startInput.value) || 0);
+    // 初始化預覽時間（啟用載入動畫時預設停在第 2 秒方便檢視卡片）
+    let isModalClosed = false;
+    setPreviewCurrentTime(introSwitch.checked ? 2 : 0);
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+            if (!isModalClosed) {
+                requestPreviewUpdate();
+            }
+        }).catch(() => { });
+    }
 
     // ==========================================
     // 8. 組裝彈窗容器
@@ -664,6 +914,7 @@ export async function openRecordVideoModal({
         previewCard,
         timeWrapper,
         videoSectionTitle,
+        renderModeField.wrapper,
         resField.wrapper,
         customResContainer,
         fpsField.wrapper,
@@ -671,8 +922,14 @@ export async function openRecordVideoModal({
         qualityField.wrapper,
         customBitrateContainer,
         speedField.wrapper,
-        brightSectionTitle,
+        introSectionTitle,
         introSwitch.wrapper,
+        introCardStyleRow,
+        introCustomTextRow,
+        introSubTagSwitch.wrapper,
+        introSubTagTextRow,
+        hideDesignerSwitch.wrapper,
+        brightSectionTitle,
         overallBrightSlider.wrapper,
         noteBrightSlider.wrapper,
         audioSectionTitle,
@@ -690,6 +947,7 @@ export async function openRecordVideoModal({
         customContent: container,
         width: '440px',
         onClose: () => {
+            isModalClosed = true;
             stopPreviewPlay();
             if (previewUpdateRaf) cancelAnimationFrame(previewUpdateRaf);
             container.removeEventListener('pointerenter', onContainerEnter);
@@ -700,9 +958,11 @@ export async function openRecordVideoModal({
                 previewCanvas.width = 0;
                 previewCanvas.height = 0;
             }
-            if (previewRenderer) {
-                previewRenderer.ctx = null;
-                previewRenderer.canvas = null;
+            for (const r of [previewRenderer, previewSimRenderer]) {
+                if (r) {
+                    r.ctx = null;
+                    r.canvas = null;
+                }
             }
         },
         buttons: [
@@ -769,6 +1029,7 @@ export async function openRecordVideoModal({
                         sfxVolume: sfxVolValNum,
                         overallBrightness: overallBrightSlider.value / 100,
                         noteBrightness: noteBrightSlider.value / 100,
+                        renderMode: renderModeSelect.value || 'standard',
                         includeAudio: shouldIncludeBgm || shouldIncludeSfx,
                         includeBgm: shouldIncludeBgm,
                         includeSfx: shouldIncludeSfx,
@@ -779,15 +1040,7 @@ export async function openRecordVideoModal({
                         editorBackgroundVideo,
                         notes,
                         playScoreRes,
-                        chartInfo: {
-                            title: maidata.title ?? '',
-                            artist: maidata.artist ?? '',
-                            designer: maidata[`des_${nowDifficulty}`] || maidata.des || '',
-                            des: maidata[`des_${nowDifficulty}`] || maidata.des || '',
-                            difficulty: nowDifficulty,
-                            diff: nowDifficulty,
-                            lv: String(maidata[`lv_${nowDifficulty}`] || ''),
-                        },
+                        chartInfo: buildIntroChartInfo(),
                         settings: curSettings,
                         draw,
                     });

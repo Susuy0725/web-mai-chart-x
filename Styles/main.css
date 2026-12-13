@@ -4,11 +4,14 @@
     --utility-rows: 1;
     --utility-height: calc(var(--utility-row-height) * var(--utility-rows));
     --utility-hidden-height: 24px;
-    --const-max-playControls-height: 150px;
+    --const-mini-preview-height: 60px;
+    --mini-preview-height: 60px;
+    --top-preview-height: 0px;
     --const-collapsed-playControls-height: 90px;
-    --playControls-height: 150px;
-    --workspace-top: var(--utility-height, 40px);
-    --workspace-height: calc(100% - var(--playControls-height) - var(--utility-height, 40px));
+    --const-max-playControls-height: calc(var(--const-collapsed-playControls-height) + var(--mini-preview-height, 60px));
+    --playControls-height: var(--const-max-playControls-height);
+    --workspace-top: calc(var(--utility-height, 40px) + var(--top-preview-height, 0px));
+    --workspace-height: calc(100% - var(--playControls-height) - var(--workspace-top));
     --editor-background: #1F1F1F;
     --editor-caret: #ffffff;
     --player-background: #111;
@@ -28,7 +31,9 @@
     --ui-active-text: #ffffff;
     --ui-border: rgba(255, 255, 255, 0.08);
     --ui-border-strong: rgba(255, 255, 255, 0.18);
-    --ui-shadow-floating: 0 4px 16px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.25);
+    --ui-shadow-floating:
+        0 5px 6px rgba(0, 0, 0, 0.4),
+        0 2px 3px rgba(0, 0, 0, 0.4);
     --ui-shadow-menu: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.6);
     --ui-ripple-bg: rgba(255, 255, 255, 0.4);
     --splitter-line: #3a3a3a;
@@ -117,6 +122,21 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: 'ending';
+    src: url('../Fonts/Audiowide-Regular.ttf') format('truetype');
+    font-display: swap;
+}
+
+/* 離線本機化圖示字體（含主編輯器與 _play 共 80 個 Material Symbols Outlined 圖示子集） */
+@font-face {
+    font-family: 'Material Symbols Outlined';
+    font-style: normal;
+    font-weight: 100 700;
+    font-display: swap;
+    src: url('../Fonts/MaterialSymbolsOutlined.woff2') format('woff2');
+}
+
 *,
 *::before,
 *::after {
@@ -140,9 +160,13 @@ input[type="button"],
 input[type="submit"],
 input[type="reset"],
 a,
-select {
+select,
+.splitter-toolbar-btn,
+.material-symbols-outlined {
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 body {
@@ -160,11 +184,25 @@ body {
 }
 
 .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-feature-settings: 'liga';
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
     font-variation-settings:
         'FILL' 1,
         'wght' 400,
         'GRAD' 0,
-        'opsz' 32
+        'opsz' 32;
 }
 
 #canvasContainer {
@@ -204,8 +242,8 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 }
 
 #canvasContainer.expanded {
-    --workspace-top: 0px;
-    --workspace-height: calc(100% - var(--playControls-height));
+    --workspace-top: var(--top-preview-height, 0px);
+    --workspace-height: calc(100% - var(--playControls-height) - var(--top-preview-height, 0px));
 }
 
 #canvasContainer.aspect-ratio-constrained {
@@ -276,10 +314,10 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     -webkit-user-select: none;
 }
 
-#playControls #miniPreviewContainer {
+#miniPreviewDock #miniPreviewContainer {
     position: relative;
     width: 100%;
-    height: 60px;
+    height: 100%;
 }
 
 #miniPreviewContainer #miniPreview {
@@ -443,6 +481,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     height: 28px;
     padding: 0 12px 0 10px;
     border-radius: 9999px;
+    overflow: hidden;
     background: var(--accent-color);
     color: var(--accent-contrast-text, #ffffff);
     box-shadow: var(--ui-shadow-floating);
@@ -453,7 +492,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     cursor: pointer;
     pointer-events: auto;
     z-index: 20;
-    transition: filter 150ms ease, transform 120ms ease;
+    transition: background-color 180ms ease, color 180ms ease, filter 150ms ease, transform 120ms ease;
 }
 
 #utilityContainer .sw-update-capsule[hidden] {
@@ -476,6 +515,38 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 #utilityContainer .sw-update-capsule:focus-visible {
     outline: 2px solid #ffffff;
     outline-offset: 2px;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading {
+    background: #33353b;
+    color: #ffffff;
+    cursor: default;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #6c727f;
+    transform-origin: left center;
+    transform: scaleX(var(--sw-progress, 0));
+    transition: transform 180ms ease-out;
+    pointer-events: none;
+    z-index: 0;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading:hover {
+    filter: none;
+}
+
+#utilityContainer .sw-update-capsule.is-downloading:active {
+    transform: none;
+}
+
+#utilityContainer .sw-update-capsule-icon,
+#utilityContainer .sw-update-capsule-text {
+    position: relative;
+    z-index: 1;
 }
 
 #utilityContainer .sw-update-capsule-icon {
@@ -949,8 +1020,8 @@ body.layout-vertical #panelSplitter.dragging::after {
 }
 
 #panelSplitter.expanded {
-    --workspace-top: 0px;
-    --workspace-height: calc(100% - var(--playControls-height));
+    --workspace-top: var(--top-preview-height, 0px);
+    --workspace-height: calc(100% - var(--playControls-height) - var(--top-preview-height, 0px));
 }
 
 /* snap 狀態：canvas 被隱藏，splitter 固定在左緣並變粗 */
@@ -1017,7 +1088,6 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     width: auto;
 }
 
-#panelSplitter:hover,
 #panelSplitter.toolbar-active,
 #panelSplitter.dragging {
     z-index: 100;
@@ -1062,12 +1132,59 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     transform: translate(-50%, -50%) scale(0.92);
 }
 
-#panelSplitter:hover .splitter-toolbar,
-#panelSplitter.toolbar-active .splitter-toolbar,
-#panelSplitter.dragging .splitter-toolbar {
+#panelSplitter.toolbar-active .splitter-toolbar {
     opacity: 1;
     pointer-events: auto;
     transform: translate(-50%, -50%) scale(1);
+}
+
+#panelSplitter.dragging .splitter-toolbar {
+    opacity: 1;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    #panelSplitter:hover {
+        z-index: 100;
+    }
+
+    #panelSplitter:hover .splitter-toolbar {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+#panelSplitter.is-locked,
+body.layout-vertical #panelSplitter.is-locked,
+#panelSplitter.snapped.is-locked,
+#panelSplitter.is-locked .splitter-toolbar-handle,
+body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
+    cursor: default;
+}
+
+#panelSplitter.is-locked:hover::after {
+    left: 2px;
+    width: 2px;
+    background: var(--splitter-line, #3a3a3a);
+}
+
+body.layout-vertical #panelSplitter.is-locked:hover::after {
+    left: 0;
+    width: auto;
+    top: 2px;
+    height: 2px;
+    background: var(--splitter-line, #3a3a3a);
+}
+
+#panelSplitter.snapped.is-locked:hover::after,
+body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
+    background: var(--splitter-line, #3a3a3a);
+}
+
+#panelSplitter.is-locked .splitter-handle-bars {
+    opacity: 0.35;
 }
 
 /* 貼邊時移除緊貼螢幕邊緣那一側的圓角，拖離邊緣時會依上方 transition 平滑恢復圓角 */
@@ -1153,14 +1270,15 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 
 #visualEditor {
     position: absolute;
+    top: 0;
     left: 0;
     width: 100%;
     height: 100%;
 }
 
 #editorContainer.expanded {
-    --workspace-top: 0px;
-    --workspace-height: calc(100% - var(--playControls-height));
+    --workspace-top: var(--top-preview-height, 0px);
+    --workspace-height: calc(100% - var(--playControls-height) - var(--top-preview-height, 0px));
 }
 
 .editor-layer {
@@ -1171,7 +1289,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     height: 100%;
     margin: 0;
     padding: 5px;
-    padding-bottom: calc((100vh - var(--playControls-height) - var(--utility-height, 40px)) * 0.5);
+    padding-bottom: calc((100vh - var(--playControls-height) - var(--workspace-top)) * 0.5);
     box-sizing: border-box;
     font-family: 'Consolas', monospace;
     /* 必須設置寬度 */
@@ -1693,108 +1811,295 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     display: none;
 }
 
-/* 尋找與取代浮動視窗樣式 */
+/* 尋找與取代浮動視窗樣式（對齊 splitter-toolbar / speed-popover 懸浮卡片語言） */
 .find-replace-bar {
     position: absolute;
-    top: 10px;
-    right: 25px;
-    z-index: 100;
+    top: calc(var(--utility-height, 40px) + 10px);
+    right: 16px;
+    z-index: 102;
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
     background: var(--main-color);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--ui-border-strong, rgba(255, 255, 255, 0.15));
-    border-radius: 8px;
-    padding: 8px 12px;
+    border: 1px solid var(--ui-border, rgba(255, 255, 255, 0.08));
+    border-radius: 9px;
+    padding: 6px 8px 6px 4px;
     box-shadow: var(--ui-shadow-floating);
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 4px;
+    font-size: 12.5px;
     color: var(--ui-text, #eee);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top center;
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+    -webkit-user-select: none;
 }
 
-.findbar-row {
+#utilityContainer.expanded ~ #findReplaceBar {
+    top: 10px;
+}
+
+.find-replace-bar.is-open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+
+.find-replace-bar.dragging {
+    transition: none;
+}
+
+.findbar-grip {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    width: 18px;
+    flex-shrink: 0;
+    cursor: grab;
+    border-radius: 5px;
+    transition: background-color 0.15s ease;
+}
+
+.findbar-grip:hover {
+    background: var(--ui-hover-bg, rgba(255, 255, 255, 0.08));
 }
 
 .findbar-drag-handle {
     cursor: grab;
     color: var(--ui-text-muted, #666);
-    font-size: 18px;
-    user-select: none;
-    -webkit-user-select: none;
+    font-size: 16px;
+    line-height: 1;
     transition: color 0.15s ease;
-    margin-right: -2px;
 }
 
-.findbar-drag-handle:hover,
+.findbar-grip:hover .findbar-drag-handle,
 .find-replace-bar.dragging .findbar-drag-handle {
     color: var(--accent-color, #4a90e2);
     cursor: grabbing;
 }
 
-.findbar-input {
-    background: var(--findbar-input-bg, #121216);
-    border: 1px solid var(--findbar-input-border, #333);
-    border-radius: 4px;
-    color: var(--ui-text, #fff);
-    padding: 4px 8px;
-    font-size: 13px;
-    outline: none;
-    width: 170px;
-    transition: border-color 0.15s ease;
+.find-replace-bar.dragging .findbar-grip {
+    cursor: grabbing;
 }
 
-.findbar-input:focus {
+.findbar-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.findbar-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.findbar-replace-spacer {
+    width: 26px;
+    flex-shrink: 0;
+}
+
+.findbar-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+}
+
+.findbar-icon-btn .material-symbols-outlined {
+    font-size: 18px;
+    line-height: 1;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+.findbar-toggle-replace {
+    width: 26px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+.findbar-toggle-replace .material-symbols-outlined {
+    transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.find-replace-bar.has-replace .findbar-toggle-replace .material-symbols-outlined {
+    transform: rotate(90deg);
+}
+
+.findbar-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 1 1 180px;
+    min-width: 110px;
+    height: 28px;
+    padding: 0 4px 0 8px;
+    box-sizing: border-box;
+    background: var(--ui-hover-bg, rgba(255, 255, 255, 0.06));
+    border: 1px solid var(--ui-border-strong, rgba(255, 255, 255, 0.14));
+    border-radius: 6px;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.findbar-input-wrap:hover {
+    background: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.09));
+}
+
+.findbar-input-wrap:focus-within {
+    background: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.11));
     border-color: var(--accent-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color, #4499ee) 22%, transparent);
 }
 
-.findbar-count {
-    font-size: 12px;
-    color: var(--ui-text-muted, #888);
-    min-width: 45px;
-    text-align: center;
+.findbar-input-wrap.is-invalid {
+    border-color: var(--diag-error-text, #ff5c5c);
+    box-shadow: 0 0 0 2px color-mix(in srgb, #ef4444 22%, transparent);
 }
 
-.findbar-btn {
-    background: var(--findbar-btn-bg, #2a2a35);
-    border: 1px solid var(--ui-border-strong, #444);
+.findbar-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    color: var(--ui-text, #fff);
+    padding: 0;
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+}
+
+.findbar-input::placeholder {
+    color: var(--ui-text-muted, rgba(255, 255, 255, 0.45));
+}
+
+.findbar-input-toggles {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.findbar-chip-btn {
+    height: 20px;
+    min-width: 22px;
+    padding: 0 4px;
+    border: 1px solid transparent;
     border-radius: 4px;
-    color: var(--ui-text, #ddd);
-    padding: 3px 8px;
+    background: transparent;
+    color: var(--ui-text-muted, rgba(255, 255, 255, 0.55));
+    font-family: 'mono', Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
     cursor: pointer;
-    font-size: 12px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.findbar-btn:hover {
-    background: var(--findbar-btn-hover, #3b3b4a);
+.findbar-chip-btn:hover {
+    background: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.12));
     color: var(--ui-text, #fff);
 }
 
-.findbar-btn.close-btn {
-    background: transparent;
-    border: none;
-    color: var(--ui-text-secondary, #aaa);
-    font-size: 14px;
-    padding: 2px 6px;
+.findbar-chip-btn.is-active {
+    background: color-mix(in srgb, var(--accent-color, #4499ee) 22%, transparent);
+    border-color: color-mix(in srgb, var(--accent-color, #4499ee) 55%, transparent);
+    color: var(--accent-color, #4499ee);
 }
 
-.findbar-btn.close-btn:hover {
-    color: #ff5555;
+.findbar-count {
+    font-family: 'mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--ui-text-secondary, rgba(255, 255, 255, 0.68));
+    min-width: 44px;
+    padding: 0 4px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.findbar-count.is-empty {
+    color: var(--diag-error-text, #ffb3b3);
+}
+
+.findbar-actions,
+.findbar-replace-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+.findbar-close-btn:hover {
+    color: var(--diag-error-text, #ff6b6b);
+}
+
+.findbar-btn {
+    height: 28px;
+    background: var(--ui-hover-bg, rgba(255, 255, 255, 0.08));
+    border: 1px solid var(--ui-border-strong, rgba(255, 255, 255, 0.14));
+    border-radius: 6px;
+    color: var(--ui-text, #ddd);
+    padding: 0 10px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.findbar-btn:hover:not(:disabled) {
+    background: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
+    color: var(--ui-text, #fff);
+}
+
+.findbar-btn:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.findbar-btn:disabled,
+.findbar-icon-btn:disabled {
+    opacity: 0.38;
+    cursor: default;
+    pointer-events: none;
 }
 
 .findbar-btn.action-btn {
-    background: color-mix(in srgb, var(--accent-color, #49e) 24%, var(--findbar-btn-bg, #2a2a35));
-    border-color: color-mix(in srgb, var(--accent-color, #49e) 45%, var(--ui-border-strong, #444));
+    background: color-mix(in srgb, var(--accent-color, #4499ee) 18%, var(--ui-hover-bg, rgba(255, 255, 255, 0.06)));
+    border-color: color-mix(in srgb, var(--accent-color, #4499ee) 40%, var(--ui-border-strong, rgba(255, 255, 255, 0.14)));
 }
 
-.findbar-btn.action-btn:hover {
-    background: color-mix(in srgb, var(--accent-color, #49e) 36%, var(--findbar-btn-bg, #2a2a35));
+.findbar-btn.action-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent-color, #4499ee) 30%, var(--ui-hover-bg, rgba(255, 255, 255, 0.1)));
+    border-color: var(--accent-color, #4499ee);
+}
+
+@media (max-width: 520px) {
+    .find-replace-bar {
+        right: 10px;
+        max-width: calc(100% - 20px);
+    }
+
+    .findbar-row {
+        flex-wrap: wrap;
+    }
+
+    .findbar-replace-spacer {
+        display: none;
+    }
 }
 
 /* SwitchBox (輸入區右下角左右長條圓角矩形符號切換盒 - 懸浮感無描邊) */
@@ -1859,15 +2164,68 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 /* 視覺編輯專屬工具欄容器 (同 switchBox 貼地陰影質感) */
 .visual-toolbar {
     position: absolute;
+    top: 16px;
     right: 16px;
     bottom: 16px;
+    width: 40px;
     z-index: 10;
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.visual-toolbar>* {
+    pointer-events: auto;
+}
+
+/* 可垂直捲動之工具群組區（避免過高溢出畫布，同時讓左側彈出子選單維持不被裁切） */
+.visual-toolbar-scroll {
+    display: flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    user-select: none;
-    -webkit-user-select: none;
+    flex: 0 1 auto;
+    min-height: 0;
+    align-self: stretch;
+    padding: 4px 8px;
+    margin: 0 -8px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+}
+
+.visual-toolbar-scroll.is-dragging,
+.visual-toolbar-scroll.is-dragging * {
+    cursor: grabbing !important;
+}
+
+.visual-toolbar-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.visual-toolbar-scroll .visual-tool-group {
+    flex-shrink: 0;
+}
+
+.visual-toolbar.collapsed .visual-toolbar-scroll {
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.visual-toolbar:not(.collapsed) .visual-toolbar-scroll.can-scroll-down {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
 }
 
 /* 主垂直工具組 (風格同 switchBox) */
@@ -1905,6 +2263,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     justify-content: center;
     width: 32px;
     height: 32px;
+    flex-shrink: 0;
     border-radius: 4px;
     cursor: pointer;
     color: var(--ui-text-secondary, rgba(255, 255, 255, 0.6));
@@ -2064,12 +2423,12 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     width: 10px;
     height: 10px;
     line-height: 10px !important;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--ui-text-secondary, rgba(255, 255, 255, 0.72));
     pointer-events: none;
     transform: none !important;
     animation: none !important;
     transition: none !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    text-shadow: none;
 }
 
 .tool-layer-item:hover .layer-sync-badge {
@@ -2114,9 +2473,10 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     left: 2px;
     width: 6px;
     height: 6px;
+    fill: currentColor;
     pointer-events: none;
     display: block;
-    transition: fill 0.15s ease;
+    transition: fill 0.15s ease, color 0.15s ease;
 }
 
 /* 觸發按鈕內部圖示/文字插槽 (通用模組) */
@@ -2154,7 +2514,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     box-shadow: var(--ui-shadow-floating);
     z-index: 12;
     height: auto !important;
-    max-height: calc(100vh - 120px) !important;
+    max-height: min(calc(100vh - 120px), 100%) !important;
     overflow-y: auto !important;
     touch-action: manipulation;
     animation: paletteSlideIn 0.15s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2376,6 +2736,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 
 /* 最底端展開/收納按鈕 */
 .visual-collapse-btn {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2396,12 +2757,12 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 
 .visual-collapse-btn:hover {
     color: var(--ui-text, #ffffff);
-    background: var(--ui-hover-bg, #111111);
+    background: linear-gradient(var(--ui-hover-bg, rgba(255, 255, 255, 0.1)), var(--ui-hover-bg, rgba(255, 255, 255, 0.1))), var(--main-color, #000000);
 }
 
 .visual-collapse-btn:active {
     color: var(--ui-text, rgba(255, 255, 255, 0.95));
-    background: var(--ui-hover-strong-bg, #222222);
+    background: linear-gradient(var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14)), var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14))), var(--main-color, #000000);
     transform: scale(0.95);
 }
 
@@ -2450,9 +2811,16 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 @media (max-width: 600px),
 (max-aspect-ratio: 1/1) {
     .visual-toolbar {
+        top: 8px;
         right: 8px;
         bottom: 8px;
-        gap: 4px;
+        gap: 6px;
+    }
+
+    .visual-toolbar-scroll {
+        gap: 6px;
+        padding: 4px 8px;
+        margin: 0 -8px;
     }
 
     .visual-sub-palette,
@@ -2462,9 +2830,9 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
         right: calc(100% + 4px);
         border: none !important;
         height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+        max-height: 100% !important;
+        overflow-y: auto !important;
+        box-shadow: var(--ui-shadow-floating);
     }
 }
 
@@ -3091,4 +3459,17 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 .editor-autocomplete-settings-btn .material-symbols-outlined {
     font-size: 16px;
     font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+/* --- 視覺化編輯器音符與框選浮動選單 (復用 utilityDropdown-content) --- */
+.utilityDropdown-content.wmc-floating-note-menu,
+.utilityDropdown-content.wmc-box-floating-menu {
+    min-width: 135px;
+    width: max-content;
+    z-index: 1150;
+}
+
+.utilityDropdown-content .utilityButton.wmc-fnm-danger,
+.utilityDropdown-content .utilityButton.wmc-fnm-danger:hover {
+    color: var(--popup-danger, #ef4444);
 }

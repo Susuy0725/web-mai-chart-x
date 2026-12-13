@@ -2,6 +2,7 @@ import { popupWindow, clamp, simpleToast, defaultSyntaxColors, applySyntaxColors
 import { settingsConfig, isEasterEggUnlocked } from '../core/settingsConfig.js';
 import { t, setLang } from '../i18n.js';
 import { appContext } from '../core/appContext.js';
+import { eventBus, EVENTS } from '../core/eventBus.js';
 import { onThemeChange } from '../core/themeManager.js';
 import {
     KEYBINDING_CATEGORIES,
@@ -649,19 +650,23 @@ export function openSettingsModal(options = {}) {
                     } catch (err) { }
                 });
             }
-            // --- E. 處理 Object (如 sfxVolumes) ---
+            // --- E. 處理 Object (如 sfxVolumes, fatFingerRadii) ---
             else if (item.type === 'object') {
                 el = document.createElement('div');
                 el.dataset.type = 'object-container';
                 el.value = { ...currentVal };
 
                 el._subRefs = {};
+                const rangeMin = item.min ?? 0;
+                const rangeMax = item.max ?? 1;
+                const rangeStep = item.step ?? 0.05;
+                const labelPrefix = item.labelPrefix || 'settings.sfxVolumeOpts';
 
                 Object.keys(item.def).forEach((subKey) => {
                     const subDefault = item.def[subKey];
                     const subCurrent = currentVal[subKey] ?? subDefault;
 
-                    const subSlider = createRangeInput(subCurrent, 0, 1, 0.05, (subVal) => {
+                    const subSlider = createRangeInput(subCurrent, rangeMin, rangeMax, rangeStep, (subVal) => {
                         try {
                             el.value[subKey] = subVal;
                             if (!targetRef[targetKey] || typeof targetRef[targetKey] !== 'object') {
@@ -672,11 +677,11 @@ export function openSettingsModal(options = {}) {
                             if (item.apply) item.apply(targetRef[targetKey]);
                             if (saveSettingsDebounce) saveSettingsDebounce();
                         } catch (e) { }
-                    });
+                    }, item.rangeOptions);
 
                     el._subRefs[subKey] = subSlider;
 
-                    const subLabelKey = `settings.sfxVolumeOpts.${subKey}`;
+                    const subLabelKey = item.subLabels?.[subKey] || `${labelPrefix}.${subKey}`;
                     const subLabel = t(subLabelKey);
                     const subRow = createRow(subLabel !== subLabelKey ? subLabel : subKey, subSlider);
                     el.appendChild(subRow);
@@ -882,6 +887,15 @@ export function openSettingsModal(options = {}) {
 
     syncConditionalRows();
 
+    const unsubscribeLayoutReset = eventBus.on(EVENTS.LAYOUT_RESET, () => {
+        const heightRef = inputRefs.miniPreviewHeight;
+        if (heightRef && heightRef.el) {
+            const nextVal = settings.miniPreviewHeight ?? heightRef.def;
+            heightRef.el.value = nextVal;
+            if (heightRef.el._updateDisplay) heightRef.el._updateDisplay();
+        }
+    });
+
     if (typeof initialTab === 'string') {
         const matchedIdx = categoryTabIds.indexOf(initialTab);
         currentTabIndex = matchedIdx !== -1 ? matchedIdx : 0;
@@ -896,6 +910,7 @@ export function openSettingsModal(options = {}) {
         width: "85%",
         maxWidth: "560px",
         onClose: () => {
+            unsubscribeLayoutReset();
             stopKeybindingRecording();
             stopPreviewThemeSync();
             flushSettingsSave();

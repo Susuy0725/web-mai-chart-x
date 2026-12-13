@@ -12,17 +12,22 @@ export const PLAY_SETTING_KEYS = [
     'simplayTouchFirst',
     'simplayUnlockHoldLock',
     'simplayVirtualFinger',
+    'simplayShowVirtualFinger',
     'simplayVirtualFingerRadius',
     'randomOffset',
     'adjustTiming',
     'judgeTiming',
     'fatFinger',
-    'fatFingerRadius',
+    'fatFingerRadii',
     'themeMode',
     'accentColor',
     'rotateStars',
     'slideArrowHideBySensor',
     'showOutline',
+    'showTapHold',
+    'showTouch',
+    'showSlideTrack',
+    'showNoteArc',
     'slideIllegalRed',
     'canvasAspectRatio',
     'richHitEffect',
@@ -62,6 +67,7 @@ export function getPlayDefaultSettings() {
     return {
         ...defaultSettings,
         ...PLAY_DEFAULT_OVERRIDES,
+        fatFingerRadii: { ...defaultSettings.fatFingerRadii },
         sfxVolumes: { ...defaultSettings.sfxVolumes },
         syntaxColors: { ...defaultSettings.syntaxColors },
         customKeybindings: { ...defaultSettings.customKeybindings },
@@ -191,16 +197,17 @@ export function createPlaySettingsConfig({
                     },
                 },
                 {
-                    id: 'fatFingerRadius',
-                    type: 'range',
-                    label: 'settings.items.fatFingerRadius',
-                    min: 1,
+                    id: 'fatFingerRadii',
+                    type: 'object',
+                    label: 'settings.items.fatFingerRadii',
+                    labelPrefix: 'settings.fatFingerZoneOpts',
+                    min: 0,
                     max: 10,
                     step: 0.2,
-                    def: playDefaults.fatFingerRadius ?? 4.2,
+                    def: { ...playDefaults.fatFingerRadii },
                     visibleWhen: (s) => Boolean(s.fatFinger),
                     apply: (val) => {
-                        if (settings) settings.fatFingerRadius = parseFloat(val);
+                        if (settings) settings.fatFingerRadii = { ...val };
                     },
                 },
                 { type: 'header', label: 'settings.sections.language' },
@@ -240,6 +247,18 @@ export function createPlaySettingsConfig({
                         if (settings) settings.showOutline = val;
                         updateOutlineUI?.();
                     },
+                }),
+                shared('showTapHold', {
+                    apply: (val) => setRendererSetting('showTapHold', val),
+                }),
+                shared('showTouch', {
+                    apply: (val) => setRendererSetting('showTouch', val),
+                }),
+                shared('showSlideTrack', {
+                    apply: (val) => setRendererSetting('showSlideTrack', val),
+                }),
+                shared('showNoteArc', {
+                    apply: (val) => setRendererSetting('showNoteArc', val),
                 }),
                 shared('slideIllegalRed', {
                     apply: (val) => setRendererSetting('slideIllegalRed', val),
@@ -359,6 +378,12 @@ export function createPlaySettingsConfig({
                 shared('simplayVirtualFinger', {
                     apply: (val) => {
                         if (settings) settings.simplayVirtualFinger = val;
+                        draw?.();
+                    },
+                }),
+                shared('simplayShowVirtualFinger', {
+                    apply: (val) => {
+                        if (settings) settings.simplayShowVirtualFinger = val;
                         draw?.();
                     },
                 }),

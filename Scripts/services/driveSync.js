@@ -4,6 +4,7 @@
 
 import { idbGetProject, idbSetProject, projectList } from '../indexDB.js';
 import { getFileMeta } from './driveApi.js';
+import { t } from '../i18n.js';
 
 const DRIVE_META_KEY = 'drive_meta';
 
@@ -28,12 +29,12 @@ export async function getDriveMeta(projectId) {
  */
 export async function setDriveMeta(projectId, { driveFileId, driveName, canEdit = true }) {
     if (!projectId || !driveFileId) {
-        throw new Error('儲存關聯失敗: 專案 ID 與雲端檔案 ID 均為必填項目');
+        throw new Error(t('popup.drive.syncMetaMissingIds'));
     }
 
     const meta = {
         driveFileId,
-        driveName: driveName || '專案.wmcx.zip',
+        driveName: driveName || `${t('popup.projectManager.untitled')}.wmcx.zip`,
         canEdit: canEdit !== false,
         syncedAt: Date.now(),
     };

@@ -9,140 +9,11 @@ let menuEl = null;
 let currentNote = null;
 let currentCallbacks = null;
 
-/**
- * 確保選單專屬樣式注入（保證 100% 生效，不受快取干擾）
- */
-function ensureFloatingMenuStyles() {
-    const styleId = 'wmc-floating-menu-styles';
-    if (document.getElementById(styleId)) return;
-
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = `
-        .wmc-floating-note-menu {
-            position: fixed !important;
-            z-index: 99999 !important;
-            min-width: 130px !important;
-            width: max-content !important;
-            background: rgba(26, 26, 30, 0.95) !important;
-            backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
-            border: none !important;
-            border-radius: 8px !important;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 1px rgba(255, 255, 255, 0.15) !important;
-            padding: 6px !important;
-            box-sizing: border-box !important;
-            display: none;
-            flex-direction: column !important;
-            gap: 2px !important;
-            user-select: none !important;
-            -webkit-user-select: none !important;
-            pointer-events: auto !important;
-            font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif !important;
-        }
-
-        .wmc-floating-note-menu.active {
-            display: flex !important;
-            animation: wmcFloatingMenuFadeIn 0.12s cubic-bezier(0, 0, 0.2, 1) !important;
-        }
-
-        @keyframes wmcFloatingMenuFadeIn {
-            from {
-                opacity: 0;
-                transform: scale(0.92);
-            }
-            to {
-                opacity: 1;
-                transform: scale(1);
-            }
-        }
-
-        .wmc-fnm-item {
-            border: none !important;
-            background: transparent !important;
-            color: #e2e8f0 !important;
-            padding: 8px 12px !important;
-            border-radius: 6px !important;
-            font-size: 13px !important;
-            cursor: pointer !important;
-            display: flex !important;
-            align-items: center !important;
-            gap: 8px !important;
-            white-space: nowrap !important;
-            text-align: left !important;
-            transition: background 0.12s ease, color 0.12s ease !important;
-            outline: none !important;
-            box-sizing: border-box !important;
-            width: 100% !important;
-        }
-
-        .wmc-fnm-item:hover {
-            background: rgba(255, 255, 255, 0.1) !important;
-            color: #ffffff !important;
-        }
-
-        .wmc-fnm-item:active {
-            background: rgba(255, 255, 255, 0.16) !important;
-        }
-
-
-        .wmc-box-floating-menu {
-            position: fixed !important;
-            z-index: 99998 !important;
-            display: none;
-            align-items: center;
-            gap: 6px;
-            background: rgba(26, 26, 32, 0.92) !important;
-            backdrop-filter: blur(8px) !important;
-            -webkit-backdrop-filter: blur(8px) !important;
-            border: 1px solid rgba(0, 229, 255, 0.4) !important;
-            border-radius: 8px !important;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 10px rgba(0, 229, 255, 0.2) !important;
-            padding: 4px 8px !important;
-            user-select: none !important;
-            -webkit-user-select: none !important;
-            font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif !important;
-        }
-
-        .wmc-box-floating-menu.active {
-            display: flex !important;
-            animation: wmcFloatingMenuFadeIn 0.12s cubic-bezier(0, 0, 0.2, 1) !important;
-        }
-
-        .wmc-box-fnm-btn {
-            background: #ef4444 !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 6px !important;
-            padding: 6px 12px !important;
-            font-size: 12px !important;
-            font-weight: 600 !important;
-            cursor: pointer !important;
-            box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3) !important;
-            display: flex !important;
-            align-items: center !important;
-            gap: 4px !important;
-            transition: background 0.15s ease, transform 0.1s ease !important;
-        }
-
-        .wmc-box-fnm-btn:hover {
-            background: #dc2626 !important;
-        }
-
-        .wmc-box-fnm-btn:active {
-            transform: scale(0.96) !important;
-        }
-    `;
-    document.head.appendChild(style);
-}
-
 function ensureMenuElement() {
-    ensureFloatingMenuStyles();
-
     if (menuEl) return menuEl;
 
     menuEl = document.createElement('div');
-    menuEl.className = 'wmc-floating-note-menu';
+    menuEl.className = 'utilityDropdown-content wmc-floating-note-menu';
     document.body.appendChild(menuEl);
 
     // 點擊彈窗內部時阻止事件冒泡，避免觸發全域關閉
@@ -155,7 +26,7 @@ function ensureMenuElement() {
 
     // 監聽全域點擊以關閉選單
     document.addEventListener('pointerdown', (e) => {
-        if (!menuEl || !menuEl.classList.contains('active')) return;
+        if (!menuEl || !menuEl.classList.contains('open')) return;
         if (!menuEl.contains(e.target)) {
             hideFloatingMenu(true);
         }
@@ -185,7 +56,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     if (props.isHold && !props.isSlide) {
         html += `
-            <button type="button" class="wmc-fnm-item" data-action="change-duration">
+            <button type="button" class="utilityButton" data-action="change-duration">
                 <span>${t('visualMenu.editDuration') || '時長設定'}</span>
             </button>
         `;
@@ -193,7 +64,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     if (props.isSlide) {
         html += `
-            <button type="button" class="wmc-fnm-item" data-action="change-pattern">
+            <button type="button" class="utilityButton" data-action="change-pattern">
                 <span>${t('visualMenu.editSlideTrack') || 'Slide設定'}</span>
             </button>
         `;
@@ -201,7 +72,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     if (props.isTouch) {
         html += `
-            <button type="button" class="wmc-fnm-item" data-action="edit-touch-group">
+            <button type="button" class="utilityButton" data-action="edit-touch-group">
                 <span>${t('visualMenu.editTouchGroup') || '編輯 Touch 群組'}</span>
             </button>
         `;
@@ -209,7 +80,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     // 所有單選音符皆提供「刪除音符」選項
     html += `
-        <button type="button" class="wmc-fnm-item" data-action="delete-note" style="color: #ef4444 !important;">
+        <button type="button" class="utilityButton wmc-fnm-danger" data-action="delete-note">
             <span>${t('visualMenu.deleteNote') || '刪除音符'}</span>
         </button>
     `;
@@ -267,9 +138,9 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
     menu.style.visibility = 'hidden';
     menu.style.left = '0px';
     menu.style.top = '0px';
-    menu.classList.add('active');
+    menu.classList.add('open');
 
-    const menuWidth = menu.offsetWidth || 130;
+    const menuWidth = menu.offsetWidth || 135;
     const menuHeight = menu.offsetHeight || 80;
 
     // 空間判斷：優先置於音符右側（偏移 16px），右側放不下則放左側
@@ -287,7 +158,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
-    menu.style.visibility = 'visible';
+    menu.style.visibility = '';
 }
 
 /**
@@ -311,10 +182,10 @@ export function showTagFloatingMenu(tag, screenPos, callbacks) {
     const delLabel = isBpm ? (t('visualMenu.deleteBpm') || '刪除 BPM') : (t('visualMenu.deleteDivision') || '刪除時值');
 
     menu.innerHTML = `
-        <button type="button" class="wmc-fnm-item" data-action="edit-tag">
+        <button type="button" class="utilityButton" data-action="edit-tag">
             <span>${label}</span>
         </button>
-        <button type="button" class="wmc-fnm-item" data-action="delete-tag" style="color: #ef4444 !important;">
+        <button type="button" class="utilityButton wmc-fnm-danger" data-action="delete-tag">
             <span>${delLabel}</span>
         </button>
     `;
@@ -346,7 +217,7 @@ export function showTagFloatingMenu(tag, screenPos, callbacks) {
     menu.style.visibility = 'hidden';
     menu.style.left = '0px';
     menu.style.top = '0px';
-    menu.classList.add('active');
+    menu.classList.add('open');
 
     const menuWidth = menu.offsetWidth || 140;
     const menuHeight = menu.offsetHeight || 80;
@@ -364,7 +235,7 @@ export function showTagFloatingMenu(tag, screenPos, callbacks) {
 
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
-    menu.style.visibility = 'visible';
+    menu.style.visibility = '';
 }
 
 /**
@@ -372,9 +243,9 @@ export function showTagFloatingMenu(tag, screenPos, callbacks) {
  * @param {boolean} isCanceled 是否因點擊空白處或取消而關閉
  */
 export function hideFloatingMenu(isCanceled = false) {
-    if (menuEl && menuEl.classList.contains('active')) {
-        menuEl.classList.remove('active');
-        menuEl.style.visibility = 'hidden';
+    if (menuEl && menuEl.classList.contains('open')) {
+        menuEl.classList.remove('open');
+        menuEl.style.visibility = '';
         const cb = currentCallbacks;
         currentNote = null;
         currentCallbacks = null;
@@ -391,11 +262,10 @@ export function hideFloatingMenu(isCanceled = false) {
 let boxMenuEl = null;
 
 function ensureBoxMenuElement() {
-    ensureFloatingMenuStyles();
     if (boxMenuEl) return boxMenuEl;
 
     boxMenuEl = document.createElement('div');
-    boxMenuEl.className = 'wmc-box-floating-menu';
+    boxMenuEl.className = 'utilityDropdown-content wmc-box-floating-menu';
     document.body.appendChild(boxMenuEl);
 
     boxMenuEl.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -418,7 +288,7 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
 
     const menu = ensureBoxMenuElement();
     menu.innerHTML = `
-        <button type="button" class="wmc-box-fnm-btn" data-action="delete">
+        <button type="button" class="utilityButton wmc-fnm-danger" data-action="delete">
             <span>${t('visualMenu.deleteSelected') || '刪除選取'} (${count})</span>
         </button>
     `;
@@ -437,10 +307,10 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
     menu.style.visibility = 'hidden';
     menu.style.left = '0px';
     menu.style.top = '0px';
-    menu.classList.add('active');
+    menu.classList.add('open');
 
-    const menuW = menu.offsetWidth || 110;
-    const menuH = menu.offsetHeight || 38;
+    const menuW = menu.offsetWidth || 135;
+    const menuH = menu.offsetHeight || 40;
 
     const pad = 10;
     let posX = boxRect.right - menuW - pad;
@@ -453,15 +323,15 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
 
     menu.style.left = `${Math.round(posX)}px`;
     menu.style.top = `${Math.round(posY)}px`;
-    menu.style.visibility = 'visible';
+    menu.style.visibility = '';
 }
 
 /**
  * 隱藏選取大框操作列
  */
 export function hideBoxFloatingMenu() {
-    if (boxMenuEl && boxMenuEl.classList.contains('active')) {
-        boxMenuEl.classList.remove('active');
-        boxMenuEl.style.visibility = 'hidden';
+    if (boxMenuEl && boxMenuEl.classList.contains('open')) {
+        boxMenuEl.classList.remove('open');
+        boxMenuEl.style.visibility = '';
     }
 }

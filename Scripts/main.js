@@ -8,6 +8,7 @@ import { VisualSubMenu } from './features/visualSubMenu.js';
 import { settingsConfig, defaultSettings } from './core/settingsConfig.js';
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
+import { readBootPrefs, writeBootPrefs, syncBootPrefsFromSettings } from './core/bootCache.js';
 import { resolveKeybindingMatch } from './core/keybindings.js';
 export { defaultSettings };
 import {
@@ -20,6 +21,7 @@ import {
     computeCanvasAnimationRect,
     parseCanvasAspectRatio,
 } from './core/panelLayout.js';
+import { buildBpmTimeline, beatWindowToTimeRange, quantizeTimeToGrid } from './core/chartGeometry.js';
 import { eventBus, EVENTS } from './core/eventBus.js';
 import { appContext } from './core/appContext.js';
 import { commandRegistry } from './core/commandRegistry.js';
@@ -68,14 +70,12 @@ import { openMainoteFetcher } from './modals/mainoteFetcher.js';
 import { openProjectManager } from './modals/projectManager.js';
 import { checkAndHandleDriveOpenWith } from './services/driveOpenWith.js';
 import { openRecordVideoModal } from './modals/recordVideoModal.js';
-import { initFindReplace, openFindBar, closeFindBar } from './features/findReplace.js';
+import { initFindReplace, openFindBar, closeFindBar, clampFindBarPosition } from './features/findReplace.js';
 import { initEditorAutocomplete } from './features/editorAutocomplete.js';
 import { toggleNoteFlag, handleToggleBkEx, applySelectedRotation, applyVerticalFlip, applyHorizontalFlip } from './features/noteModifier.js';
 import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
 import { openSubdivisionModal } from './modals/subdivisionModal.js';
-import { generateSmoothBpmByDuration, initSmoothBpmLauncher } from './features/smoothBpm.js';
-import { openSmoothBpmModal } from './modals/smoothBpmModal.js';
 import { handleFormatDocument, formatDocument, formatSimai } from './features/formatter.js';
 export { toggleNoteFlag };
 
@@ -127,11 +127,17 @@ window.popupWindow = popupWindow;
 window.simpleToast = simpleToast;
 
 try { applyThemeFromBackup(); } catch (_) { }
-try { applySyntaxColors(defaultSyntaxColors); } catch (_) { }
+try { applySyntaxColors(readBootPrefs().syntaxColors || defaultSyntaxColors); } catch (_) { }
 
 const simaiLogicControler = new SimaiLogicControler(audioManager);
 audioManager.onSoundLoaded = (key, audioBuffer) => {
     extensionOverrideRegistry.applyDefaultSoundBuffer(key, audioBuffer);
+};
+audioManager.onSfxBuffersReady = () => {
+    const pe = appContext.playbackEngine;
+    if (pe?.isPlaying && !simPlayCheckController.enabled) {
+        pe.syncRenderedSfx();
+    }
 };
 
 const isVisualMode = () => settings.displayMode === 'visual';
@@ -153,6 +159,10 @@ const settingsSync = createSettingsSync({
                 setPlaybackSpeed(val, { skipSave: true });
             } else if (key === 'lang' && typeof getLangSetting === 'function' && val !== getLangSetting()) {
                 setLang(val);
+            } else if (key === 'displayMode') {
+                setDisplayModeUI(val);
+                setEditorCss(editorContainer.dataset.hidden !== 'true');
+                writeBootPrefs({ displayMode: val });
             }
             eventBus.emit(EVENTS.SETTINGS_CHANGED, { key, value: val, source: 'externalSync' });
         }
@@ -176,6 +186,7 @@ const saveSettingsDebounce = debounce(() => {
     try {
         localStorage.setItem(BACKUP_SETTINGS_KEY, settingsStr);
     } catch (_) { }
+    syncBootPrefsFromSettings(cleanSettings, { lang: cleanSettings.lang || getLangSetting() });
     settingsSync.broadcast(cleanSettings);
 }, 300);
 
@@ -186,6 +197,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px combo'),
         document.fonts.load('10px mono'),
         document.fonts.load('10px title'),
+        document.fonts.load('10px ending'),
     ]).then(() => {
         simPlayCheckController.invalidateCaches();
         if (renderer) {
@@ -214,7 +226,6 @@ const playButton = getButton("play/pause", "control");
 const hideButton = getButton("hide", "control");
 const stopButton = getButton("stop", "control");
 const resetButton = getButton("reset", "control");
-const quickGenerateButton = getButton("quickGenerate", "utility");
 const hideEditorButton = getButton("hideEditor", "utility");
 const hideUtilityButton = getButton("hideUtility", "utility");
 const showUtilityButton = document.getElementById("showUtilityBtn");
@@ -229,6 +240,7 @@ const settingsButton = getButton("settings", "utility");
 const popup = getButton("popup", "utility");
 const getNowNoteIndex = getButton("getNowNoteIndex", "utility");
 const visualToolBarEl = document.getElementById('visualToolBar');
+const visualToolBarScrollEl = document.getElementById('visualToolBarScroll');
 const visualToolGroupEl = document.getElementById('visualToolGroup');
 const visualNotePaletteEl = document.getElementById('visualNotePalette');
 const visualToolCollapseBtn = document.getElementById('visualToolCollapseBtn');
@@ -250,6 +262,9 @@ const visualDivisionGroupEl = document.getElementById('visualDivisionGroup');
 const visualDivisionBtn = document.getElementById('visualDivisionBtn');
 const visualDivisionPaletteEl = document.getElementById('visualDivisionPalette');
 const currentDivisionText = document.getElementById('currentDivisionText');
+const visualGridDivBtn = document.getElementById('visualGridDivBtn');
+const visualGridDivPaletteEl = document.getElementById('visualGridDivPalette');
+const currentGridDivText = document.getElementById('currentGridDivText');
 const currentNoteIconContainer = document.getElementById('currentNoteIconContainer');
 const visualLayerGroupEl = document.getElementById('visualLayerGroup');
 const visualLayerBtn = document.getElementById('visualLayerBtn');
@@ -283,6 +298,9 @@ const applySimplayCheckMode = (enabled) => {
         buttonEl: simplayCheckBtn,
         resize,
     });
+    if (!next && playbackEngine?.isPlaying) {
+        playbackEngine.syncRenderedSfx();
+    }
     if (typeof draw === 'function') {
         draw();
     }
@@ -295,7 +313,6 @@ const getCursorNoteIndex = getButton("getCursorNoteIndex", "utility");
 const visualEditor = document.getElementById('visualEditor');
 const downloadButton = getButton("download", "utility");
 const warnEl = document.querySelector("#utilityContainer .warnbtn");
-const editMusicButton = getButton("editMusic", "utility");
 const rCwiseButton = getButton("rotateClockwise", "utility");
 const rCCwiseButton = getButton("rotateCounterClockwise", "utility");
 const r180Button = getButton("rotate180", "utility");
@@ -343,10 +360,16 @@ const toggleExButton = getButton("toggleEx", "utility");
 const connectMajdataViewButton = getButton("connectMajdataView", "utility");
 const recordVideoButton = getButton("recordVideo", "utility");
 const fetchFromMainoteButton = getButton("fetchFromMainote", "utility");
-const smoothBpmMenuButton = getButton("smoothBpm", "utility");
-const smoothBpmBtn = document.getElementById("mpSmoothBpmBtn");
+const miniPreviewDock = document.getElementById('miniPreviewDock');
 const previewContainer = document.getElementById('miniPreviewContainer');
+const previewHeightResizer = document.getElementById('previewHeightResizer');
+const previewHeightResizerToolbar = document.getElementById('previewHeightResizerToolbar');
+const previewHeightPositionBtn = document.getElementById('previewHeightPositionBtn');
+const previewHeightLockBtn = document.getElementById('previewHeightLockBtn');
 const previewCanvas = document.getElementById('miniPreview');
+const DEFAULT_MINI_PREVIEW_HEIGHT = 60;
+const MIN_MINI_PREVIEW_HEIGHT = 36;
+const MAX_MINI_PREVIEW_HEIGHT = 300;
 const previewZoomInButton = document.getElementById('mpzoomIn');
 const previewZoomOutButton = document.getElementById('mpzoomOut');
 const editorContainer = document.getElementById('editorContainer');
@@ -355,12 +378,16 @@ const panelSplitterToolbar = document.getElementById('panelSplitterToolbar');
 const splitterDirectionBtn = document.getElementById('splitterDirectionBtn');
 const splitterDragHandle = document.getElementById('splitterDragHandle');
 const splitterSwapBtn = document.getElementById('splitterSwapBtn');
+const splitterLockBtn = document.getElementById('splitterLockBtn');
 const editorInput = document.getElementById('editor-input');
 const highlightLayer = document.getElementById('highlight-layer');
 const editorHighlightCanvas = document.getElementById('editor-highlight-canvas');
 const findReplaceBar = document.getElementById('findReplaceBar');
 const findInput = document.getElementById('findInput');
 const replaceInput = document.getElementById('replaceInput');
+const findToggleReplaceBtn = document.getElementById('findToggleReplaceBtn');
+const findCaseToggleBtn = document.getElementById('findCaseToggleBtn');
+const findRegexToggleBtn = document.getElementById('findRegexToggleBtn');
 const findMatchCount = document.getElementById('findMatchCount');
 const findPrevBtn = document.getElementById('findPrevBtn');
 const findNextBtn = document.getElementById('findNextBtn');
@@ -414,6 +441,10 @@ function getWorkspaceRect() {
             top = Number.isFinite(cssUtilityH) && cssUtilityH > 0 ? cssUtilityH : 40;
         }
     }
+    const topPreviewH = (miniPreviewDock && miniPreviewDock.classList.contains('is-top') && miniPreviewDock.style.display !== 'none')
+        ? miniPreviewDock.getBoundingClientRect().height
+        : 0;
+    top += topPreviewH;
     const isPlayHidden = hideButton?.dataset.hidden === 'true';
     const playH = isPlayHidden ? 0 : (playEl ? playEl.getBoundingClientRect().height : 150);
     const height = Math.max(1, appRect.height - top - playH);
@@ -443,6 +474,35 @@ function applyPanelSwapState() {
         const swapIcon = splitterSwapBtn.querySelector('.splitter-swap-icon');
         if (swapIcon) {
             swapIcon.textContent = isVertical ? 'swap_vert' : 'swap_horiz';
+        }
+    }
+    syncPanelLockUI();
+}
+
+function syncPanelLockUI() {
+    const lockSplit = Boolean(settings?.lockSplitRatio);
+    if (panelSplitter) {
+        panelSplitter.classList.toggle('is-locked', lockSplit);
+    }
+    if (splitterLockBtn) {
+        splitterLockBtn.classList.toggle('is-active', lockSplit);
+        splitterLockBtn.setAttribute('aria-pressed', String(lockSplit));
+        const iconEl = splitterLockBtn.querySelector('.splitter-lock-icon');
+        if (iconEl) {
+            iconEl.textContent = lockSplit ? 'lock' : 'lock_open';
+        }
+    }
+    const lockPreview = Boolean(settings?.lockMiniPreviewHeight);
+    if (previewHeightResizer) {
+        previewHeightResizer.classList.toggle('is-locked', lockPreview);
+        previewHeightResizer.setAttribute('aria-disabled', String(lockPreview));
+    }
+    if (previewHeightLockBtn) {
+        previewHeightLockBtn.classList.toggle('is-active', lockPreview);
+        previewHeightLockBtn.setAttribute('aria-pressed', String(lockPreview));
+        const iconEl = previewHeightLockBtn.querySelector('.splitter-lock-icon');
+        if (iconEl) {
+            iconEl.textContent = lockPreview ? 'lock' : 'lock_open';
         }
     }
 }
@@ -638,6 +698,9 @@ initFindReplace({
     findReplaceBar,
     findInput,
     replaceInput,
+    findToggleReplaceBtn,
+    findCaseToggleBtn,
+    findRegexToggleBtn,
     findMatchCount,
     findPrevBtn,
     findNextBtn,
@@ -648,7 +711,77 @@ initFindReplace({
     findReplaceButton,
     editorInput,
     editorContainer,
+    boundsContainer: document.getElementById('app'),
+    topToolbar: document.getElementById('utilityContainer'),
+    topPreviewBar: miniPreviewDock,
+    bottomToolbar: document.getElementById('playControls'),
+    scrollToRange: (start, end, { focus = false } = {}) => {
+        if (!editorInput) return;
+        if (focus) {
+            editorInput.focus({ preventScroll: true });
+        }
+        editorInput.setSelectionRange(start, end);
+
+        const viewH = editorInput.clientHeight;
+        if (viewH > 0) {
+            const text = editorInput.value;
+            let noteTop = null;
+            let rects = editorHighlightOverlay.measureContentRects(start, Math.max(start + 1, end), 2, false);
+            if ((!rects || rects.length === 0) && text.length > 0) {
+                const anchor = Math.min(Math.max(0, start), Math.max(0, text.length - 1));
+                rects = editorHighlightOverlay.measureContentRects(anchor, anchor + 1, 2, false);
+            }
+            if (rects && rects.length > 0) {
+                noteTop = rects[0].y;
+            } else {
+                const style = getComputedStyle(editorInput);
+                const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) * 1.4) || 20;
+                const lineIdx = text.slice(0, start).split('\n').length - 1;
+                noteTop = lineIdx * lineHeight;
+            }
+            const maxScroll = Math.max(0, editorInput.scrollHeight - viewH);
+            const targetTop = Math.max(0, Math.min(maxScroll, noteTop - viewH * 0.35));
+            cancelEditorAutoScroll();
+            editorInput.scrollTop = targetTop;
+            syncHighlightLayerScroll();
+        }
+        updateUnfocusedSelectionHighlight(true);
+    },
+    onHighlightSync: () => {
+        updateUnfocusedSelectionHighlight(true);
+        syncHighlightLayerScroll();
+    },
 });
+
+let lastValidFloatingToolbarButtonDown = null;
+function bindFloatingToolbarButton(btn, containerEl, toolbarEl, onAction) {
+    if (!btn || !containerEl || !toolbarEl) return;
+    btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const cs = window.getComputedStyle(toolbarEl);
+        if (cs.pointerEvents === 'none') {
+            lastValidFloatingToolbarButtonDown = null;
+            return;
+        }
+        const opacity = parseFloat(cs.opacity);
+        // 非滑鼠指標（觸控 / 觸控筆）必須先顯式開啟 toolbar-active 且按鈕已顯現，避免同一次點擊剛喚出工具列就誤觸按鈕
+        const ready = (e.pointerType && e.pointerType !== 'mouse')
+            ? (containerEl.classList.contains('toolbar-active') && Number.isFinite(opacity) && opacity >= 0.5)
+            : (!Number.isFinite(opacity) || opacity > 0.01);
+        lastValidFloatingToolbarButtonDown = ready ? btn : null;
+    });
+    btn.addEventListener('pointercancel', () => {
+        if (lastValidFloatingToolbarButtonDown === btn) lastValidFloatingToolbarButtonDown = null;
+    });
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isKeyboardActivate = (e.detail === 0);
+        const isValid = isKeyboardActivate || (lastValidFloatingToolbarButtonDown === btn);
+        lastValidFloatingToolbarButtonDown = null;
+        if (!isValid) return;
+        onAction(e);
+    });
+}
 
 if (panelSplitter) {
     let isDraggingSplitter = false;
@@ -660,40 +793,36 @@ if (panelSplitter) {
     let pendingRatio = null;
     let resizeRafId = null;
 
-    if (splitterDirectionBtn) {
-        splitterDirectionBtn.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-        });
-        splitterDirectionBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
-            settings.layoutDirection = isVertical ? LAYOUT_DIRECTIONS.HORIZONTAL : LAYOUT_DIRECTIONS.VERTICAL;
-            applyPanelSwapState();
-            if (canvasSnapped) {
-                applySnappedEditorLayout();
-            }
-            updateSplitterToolbarDock();
-            saveSettingsDebounce();
-            resize(true);
-        });
-    }
+    bindFloatingToolbarButton(splitterDirectionBtn, panelSplitter, panelSplitterToolbar, () => {
+        const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
+        settings.layoutDirection = isVertical ? LAYOUT_DIRECTIONS.HORIZONTAL : LAYOUT_DIRECTIONS.VERTICAL;
+        applyPanelSwapState();
+        if (canvasSnapped) {
+            applySnappedEditorLayout();
+        }
+        updateSplitterToolbarDock();
+        saveSettingsDebounce();
+        resize(true);
+    });
 
-    if (splitterSwapBtn) {
-        splitterSwapBtn.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-        });
-        splitterSwapBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            settings.panelSwapped = !settings.panelSwapped;
-            applyPanelSwapState();
-            if (canvasSnapped) {
-                applySnappedEditorLayout();
-            }
-            updateSplitterToolbarDock();
-            saveSettingsDebounce();
-            resize(true);
-        });
-    }
+    bindFloatingToolbarButton(splitterSwapBtn, panelSplitter, panelSplitterToolbar, () => {
+        settings.panelSwapped = !settings.panelSwapped;
+        applyPanelSwapState();
+        if (canvasSnapped) {
+            applySnappedEditorLayout();
+        }
+        updateSplitterToolbarDock();
+        saveSettingsDebounce();
+        resize(true);
+    });
+
+    bindFloatingToolbarButton(splitterLockBtn, panelSplitter, panelSplitterToolbar, () => {
+        const nextLocked = !settings.lockSplitRatio;
+        settings.lockSplitRatio = nextLocked;
+        syncPanelLockUI();
+        saveSettingsDebounce();
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'lockSplitRatio', value: nextLocked, source: 'splitter' });
+    });
 
     panelSplitter.addEventListener('pointerenter', (e) => {
         if (document.body.classList.contains('editor-pointer-active') || (e.buttons !== 0 && !isDraggingSplitter)) {
@@ -708,6 +837,13 @@ if (panelSplitter) {
 
     panelSplitter.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
+        if (settings.lockSplitRatio) {
+            panelSplitter.classList.remove('suppress-toolbar');
+            updateSplitterToolbarDock();
+            panelSplitter.classList.toggle('toolbar-active');
+            e.preventDefault();
+            return;
+        }
         panelSplitter.classList.remove('suppress-toolbar');
         const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
         isDraggingSplitter = true;
@@ -786,10 +922,11 @@ if (panelSplitter) {
             resize(true);
         }
 
-        // 未拖曳僅點擊分割線時：手把雙擊置中，單擊切換浮動工具列顯示狀態
+        // 未拖曳僅點擊分割線時：藍線與雙線手把皆支援雙擊置中，單擊切換浮動工具列顯示狀態
         if (!hasDraggedDistance && e.type === 'pointerup') {
-            const clickedHandle = Boolean(dragStartTarget?.closest?.('#splitterDragHandle'));
-            if (clickedHandle) {
+            const clickedResetTarget = dragStartTarget === panelSplitter
+                || Boolean(dragStartTarget?.closest?.('#splitterDragHandle'));
+            if (clickedResetTarget) {
                 const now = performance.now();
                 if (now - lastHandleTapTime < 350) {
                     lastHandleTapTime = 0;
@@ -798,6 +935,7 @@ if (panelSplitter) {
                     }
                     settings.splitRatio = 0.5;
                     applySplitRatio(0.5);
+                    updateSplitterToolbarDock();
                     saveSettingsDebounce();
                     resize(true);
                     dragStartTarget = null;
@@ -809,6 +947,8 @@ if (panelSplitter) {
             }
             updateSplitterToolbarDock();
             panelSplitter.classList.toggle('toolbar-active');
+        } else {
+            lastHandleTapTime = 0;
         }
         dragStartTarget = null;
     };
@@ -851,19 +991,38 @@ if (panelSplitter) {
     });
 }
 
+function syncGridDivMenuSelection(val) {
+    const numVal = parseInt(val, 10);
+    if (isNaN(numVal) || numVal <= 0 || numVal > 384) return;
+    const valStr = String(numVal);
+    if (typeof gridDivSubMenu !== 'undefined' && gridDivSubMenu) {
+        if (!gridDivSubMenu.hasDefinition(valStr)) {
+            gridDivSubMenu.ensureItem({
+                value: valStr,
+                label: `1/${valStr}`,
+                title: `1/${valStr}`,
+                render: () => `<span class="division-text-btn" translate="no">1/${valStr}</span>`
+            }, 'custom');
+        }
+        gridDivSubMenu.setValue(valStr, true);
+    }
+}
+
 function updateTimebase() {
     const v1 = parseInt(timebaseButton.querySelector('input[name="tb1"]').value, 10) || 4;
     const v2 = parseInt(timebaseButton.querySelector('input[name="tb2"]').value, 10) || 4;
     projSet('tb1', v1).catch(console.error);
     projSet('tb2', v2).catch(console.error);
-    visualEditorRenderer.setTimebase(v1, v2);
-    previewRender.setTimebase(v1, v2);
+    visualEditorRenderer?.setTimebase(v1, v2);
+    previewRender?.setTimebase(v1, v2);
 }
 function restoreTimebase(t1 = 4, t2 = 4) {
     const v1 = parseInt(t1, 10) || 4;
     const v2 = parseInt(t2, 10) || 4;
     timebaseButton.querySelector('input[name="tb1"]').value = v1;
     timebaseButton.querySelector('input[name="tb2"]').value = v2;
+    visualEditorRenderer?.setTimebase(v1, v2);
+    previewRender?.setTimebase(v1, v2);
 }
 timebaseButton.addEventListener('input', function () {
     updateTimebase();
@@ -876,7 +1035,7 @@ function updateGridDivisionVisibility() {
         visualToolModeBtn.style.display = isVis ? '' : 'none';
     }
     if (visualToolBarEl) {
-        visualToolBarEl.style.display = isVis ? 'inline-flex' : 'none';
+        visualToolBarEl.style.display = isVis ? 'flex' : 'none';
         if (!isVis) {
             VisualSubMenu.hideAllPalettes();
         }
@@ -884,15 +1043,22 @@ function updateGridDivisionVisibility() {
 }
 
 function ensureDivisionOption(val) {
-    // 保持 BPM 子面板僅有 BPM 與 {...}，不向面板動態插入多餘按鈕
+    syncGridDivMenuSelection(val);
 }
 
-function setGridDivisionUI(val) {
+function setGridDivisionUI(val, { save = false } = {}) {
     const numVal = parseInt(val, 10);
-    if (!isNaN(numVal) && numVal > 0) {
+    if (!isNaN(numVal) && numVal > 0 && numVal <= 384) {
         settings.gridDivision = numVal;
+        syncGridDivMenuSelection(numVal);
         if (settings.visualSelectedTiming !== 'bpm') {
             divisionSubMenu?.setValue('custom', true);
+        }
+        if (save) {
+            saveSettingsDebounce?.();
+        }
+        if (typeof visualEditorRenderer !== 'undefined' && visualEditorRenderer) {
+            draw();
         }
     }
 }
@@ -900,6 +1066,7 @@ function setGridDivisionUI(val) {
 if (displayModeSelect) {
     displayModeSelect.addEventListener('change', (e) => {
         settings.displayMode = e.target.value;
+        writeBootPrefs({ displayMode: settings.displayMode });
         updateGridDivisionVisibility();
         visualEditorRenderer?.setZoom(settings.visualZoom);
         previewRender?.setZoom(settings.visualZoom);
@@ -950,6 +1117,80 @@ visualToolRadios.forEach(radio => {
 });
 
 // --- 可復用子選單組件 (音符種類、效果附加、BPM與網格切分) ---
+const touchCompositeIconUrls = {
+    touch: '',
+    touchhold: ''
+};
+
+function isTouchAssetReady(img) {
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
+function buildCompositeTouchIcon(type, imgMap) {
+    if (!imgMap) return '';
+    const touchPoint = imgMap.touch_point;
+    if (!isTouchAssetReady(touchPoint)) return '';
+
+    const canvasEl = document.createElement('canvas');
+    const canvasSize = 64;
+    canvasEl.width = canvasSize;
+    canvasEl.height = canvasSize;
+    const ctx = canvasEl.getContext('2d');
+    if (!ctx) return '';
+
+    ctx.save();
+    ctx.translate(canvasSize / 2, canvasSize / 2);
+
+    if (type === 'touchhold') {
+        const petals = [imgMap.touchhold_0, imgMap.touchhold_1, imgMap.touchhold_2, imgMap.touchhold_3];
+        if (petals.some((p) => !isTouchAssetReady(p))) {
+            ctx.restore();
+            return '';
+        }
+        const size = 24;
+        ctx.rotate(Math.PI * -0.75);
+        for (let i = 0; i < 4; i++) {
+            ctx.drawImage(petals[i], -size * 1.365 * 0.5, 0, size * 1.365, size);
+            ctx.rotate(Math.PI / 2);
+        }
+        ctx.drawImage(touchPoint, -size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
+    } else {
+        const touchImg = imgMap.touch;
+        if (!isTouchAssetReady(touchImg)) {
+            ctx.restore();
+            return '';
+        }
+        const size = 28;
+        for (let i = 0; i < 4; i++) {
+            ctx.drawImage(touchImg, -size * 1.365 * 0.5, 0, size * 1.365, size);
+            ctx.rotate(Math.PI / 2);
+        }
+        ctx.drawImage(touchPoint, -size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
+    }
+
+    ctx.restore();
+    return canvasEl.toDataURL('image/png');
+}
+
+function refreshTouchToolbarIcons(imgMap = images) {
+    const defaultTouchUrl = './Skin/Shared/TouchSkins/touch.png';
+    const defaultTouchHoldUrl = './Skin/Shared/TouchHoldSkins/touchhold_1.png';
+    const touchUrl = buildCompositeTouchIcon('touch', imgMap);
+    const touchHoldUrl = buildCompositeTouchIcon('touchhold', imgMap);
+
+    touchCompositeIconUrls.touch = touchUrl || '';
+    const touchPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touch"] img');
+    if (touchPaletteImg) touchPaletteImg.src = touchUrl || defaultTouchUrl;
+
+    touchCompositeIconUrls.touchhold = touchHoldUrl || '';
+    const touchHoldPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touchhold"] img');
+    if (touchHoldPaletteImg) touchHoldPaletteImg.src = touchHoldUrl || defaultTouchHoldUrl;
+
+    if (settings.visualLayerMode !== 'bpm' && (settings.visualSelectedNoteType === 'touch' || settings.visualSelectedNoteType === 'touchhold')) {
+        noteTypeSubMenu?.setValue(settings.visualSelectedNoteType, true);
+    }
+}
+
 const noteTypeSubMenu = new VisualSubMenu({
     id: 'noteType',
     triggerEl: toolPlaceLabel,
@@ -961,11 +1202,14 @@ const noteTypeSubMenu = new VisualSubMenu({
         tap: { render: () => `<img id="currentNoteIcon" src="./Skin/Default/TapSkins/tap.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
         hold: { render: () => `<img id="currentNoteIcon" src="./Skin/Default/HoldSkins/hold.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
         slide: { render: () => `<img id="currentNoteIcon" src="./Skin/Default/StarSkins/star.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
-        touch: { render: () => `<img id="currentNoteIcon" src="./Skin/Shared/TouchSkins/touch.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
-        touchhold: { render: () => `<img id="currentNoteIcon" src="./Skin/Shared/TouchHoldSkins/touchhold_1.png" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` }
+        touch: { render: () => `<img id="currentNoteIcon" src="${touchCompositeIconUrls.touch || './Skin/Shared/TouchSkins/touch.png'}" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` },
+        touchhold: { render: () => `<img id="currentNoteIcon" src="${touchCompositeIconUrls.touchhold || './Skin/Shared/TouchHoldSkins/touchhold_1.png'}" alt="${t('visualToolbar.currentNote')}" class="current-note-img" style="width: 20px; height: 20px; object-fit: contain;">` }
     },
     onSelect: (noteType) => {
         settings.visualSelectedNoteType = noteType;
+        if (noteType !== 'hold' && typeof visualEditorRenderer?.cancelHoldPlacement === 'function') {
+            visualEditorRenderer.cancelHoldPlacement();
+        }
         const placeRadio = document.getElementById('tool-mode-place');
         if (placeRadio && !placeRadio.checked) {
             placeRadio.checked = true;
@@ -1006,10 +1250,10 @@ const divisionSubMenu = new VisualSubMenu({
     isEnabled: () => (settings.visualLayerMode === 'bpm'),
     itemDefinitions: {
         bpm: {
-            render: () => '<span class="modifier-text-btn" translate="no" style="font-size: 11px; font-weight: 800; color: #ffffff;">BPM</span>'
+            render: () => '<span class="modifier-text-btn" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>'
         },
         custom: {
-            render: () => '<span class="division-text-btn" translate="no" style="font-size: 11px; font-weight: 800; color: #ffffff;">{...}</span>'
+            render: () => '<span class="division-text-btn" translate="no" style="font-size: 11px; font-weight: 800;">{...}</span>'
         }
     },
     onSelect: (divVal) => {
@@ -1024,6 +1268,48 @@ const divisionSubMenu = new VisualSubMenu({
             placeRadio.dispatchEvent(new Event('change'));
         }
         saveSettingsDebounce();
+    }
+});
+
+const GRID_DIV_PRESETS = [4, 8, 12, 16, 24, 32, 48, 64];
+const gridDivDefinitions = {};
+for (const d of GRID_DIV_PRESETS) {
+    gridDivDefinitions[String(d)] = {
+        label: `1/${d}`,
+        render: () => `<span class="division-text-btn" translate="no">1/${d}</span>`
+    };
+}
+gridDivDefinitions.custom = {
+    isAction: true,
+    action: () => {
+        openDivisionInputModal({
+            currentDiv: settings.gridDivision || 4,
+            onApply: (rawVal) => {
+                const parsed = parseInt(String(rawVal || '').replace(/^1\//i, '').trim(), 10);
+                if (!isNaN(parsed) && parsed > 0 && parsed <= 384) {
+                    setGridDivisionUI(parsed, { save: true });
+                } else {
+                    simpleToast({ content: t('visualEditor.gridDivisionInvalid') || '請輸入有效的正整數切分 (1-384)', type: 'warning', timeout: 1500 });
+                }
+            }
+        });
+    }
+};
+
+const gridDivSubMenu = new VisualSubMenu({
+    id: 'gridDivision',
+    triggerEl: visualGridDivBtn,
+    paletteEl: visualGridDivPaletteEl,
+    iconContainerEl: currentGridDivText || visualGridDivBtn,
+    defaultValue: String(settings.gridDivision || 4),
+    itemValueAttr: 'divisionVal',
+    highlightNonDefault: false,
+    itemDefinitions: gridDivDefinitions,
+    onSelect: (divVal) => {
+        const numVal = parseInt(divVal, 10);
+        if (!isNaN(numVal) && numVal > 0 && numVal <= 384) {
+            setGridDivisionUI(numVal, { save: true });
+        }
     }
 });
 
@@ -1047,8 +1333,8 @@ const setVisualLayerUI = (mode, showNotice = false) => {
             // 目前為 BPM 圖層，顯示目標（音符）圖示 Tap (20px，與放置按鈕完全一致)
             layerIconEl.innerHTML = '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">';
         } else {
-            // 目前為音符圖層，顯示目標（BPM）文字圖示 (白色粗體)
-            layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="color: #ffffff; font-size: 11px; font-weight: 800;">BPM</span>';
+            // 目前為音符圖層，顯示目標（BPM）文字圖示
+            layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>';
         }
     }
     if (toolPlaceLabel) {
@@ -1088,6 +1374,7 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     }
     saveSettingsDebounce();
     draw();
+    updateVisualToolbarScrollState();
     if (showNotice) {
         simpleToast({
             content: isBpm ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)') : (t('visualEditor.switchedToNoteLayer') || '已切換至音符圖層'),
@@ -1118,6 +1405,7 @@ const syncVisualSubMenus = () => {
     }
     const activeTiming = (settings.visualSelectedTiming === 'bpm') ? 'bpm' : 'custom';
     divisionSubMenu.setValue(activeTiming, true);
+    syncGridDivMenuSelection(settings.gridDivision || 4);
     setVisualLayerUI(settings.visualLayerMode || 'note', false);
 };
 syncVisualSubMenus();
@@ -1194,18 +1482,10 @@ function setVisualToolPinned(pinned) {
     if (visualToolCollapseBtn) {
         visualToolCollapseBtn.classList.toggle('pinned', pinned);
         const icon = visualToolCollapseBtn.querySelector('.material-symbols-outlined');
-        if (pinned) {
-            visualToolCollapseBtn.style.setProperty('background', '#ffffff', 'important');
-            visualToolCollapseBtn.style.setProperty('color', '#000000', 'important');
-            if (icon) {
-                icon.style.setProperty('color', '#000000', 'important');
-            }
-        } else {
-            visualToolCollapseBtn.style.removeProperty('background');
-            visualToolCollapseBtn.style.removeProperty('color');
-            if (icon) {
-                icon.style.removeProperty('color');
-            }
+        visualToolCollapseBtn.style.removeProperty('background');
+        visualToolCollapseBtn.style.removeProperty('color');
+        if (icon) {
+            icon.style.removeProperty('color');
         }
         updateVisualCollapseBtnTooltip();
     }
@@ -1217,6 +1497,7 @@ function setVisualToolCollapsed(isCollapsed) {
         setVisualToolPinned(false);
     }
     visualToolCollapseBtn.classList.toggle('collapsed', isCollapsed);
+    visualToolBarEl?.classList.toggle('collapsed', isCollapsed);
     document.querySelectorAll('.visual-tool-group').forEach(group => {
         group.classList.toggle('collapsed', isCollapsed);
     });
@@ -1224,6 +1505,80 @@ function setVisualToolCollapsed(isCollapsed) {
         VisualSubMenu.closeAll();
     }
     updateVisualCollapseBtnTooltip();
+    updateVisualToolbarScrollState();
+}
+
+function updateVisualToolbarScrollState() {
+    if (!visualToolBarScrollEl) return;
+    const hasOverflow = visualToolBarScrollEl.scrollHeight > visualToolBarScrollEl.clientHeight + 1;
+    const canScrollDown = hasOverflow && (visualToolBarScrollEl.scrollTop + visualToolBarScrollEl.clientHeight < visualToolBarScrollEl.scrollHeight - 1);
+    visualToolBarScrollEl.classList.toggle('can-scroll-down', canScrollDown);
+}
+
+if (visualToolBarScrollEl) {
+    visualToolBarScrollEl.addEventListener('scroll', () => {
+        VisualSubMenu.repositionOpenPalettes();
+        updateVisualToolbarScrollState();
+    }, { passive: true });
+    visualToolBarScrollEl.addEventListener('transitionend', () => {
+        updateVisualToolbarScrollState();
+    });
+    if (typeof ResizeObserver === 'function') {
+        const toolbarScrollResizeObserver = new ResizeObserver(() => {
+            updateVisualToolbarScrollState();
+        });
+        toolbarScrollResizeObserver.observe(visualToolBarScrollEl);
+    }
+    window.addEventListener('resize', updateVisualToolbarScrollState);
+    requestAnimationFrame(updateVisualToolbarScrollState);
+    visualToolBarScrollEl.addEventListener('wheel', (e) => {
+        e.stopPropagation();
+    }, { passive: true });
+
+    // 支援滑鼠拖曳垂直捲動（超過 4px 位移時阻斷放開後的誤點）
+    let isToolbarMouseDown = false;
+    let hasToolbarDragged = false;
+    let toolbarStartY = 0;
+    let toolbarStartScrollTop = 0;
+
+    visualToolBarScrollEl.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (visualToolBarScrollEl.scrollHeight <= visualToolBarScrollEl.clientHeight + 1) return;
+        isToolbarMouseDown = true;
+        hasToolbarDragged = false;
+        toolbarStartY = e.clientY;
+        toolbarStartScrollTop = visualToolBarScrollEl.scrollTop;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isToolbarMouseDown) return;
+        const dy = e.clientY - toolbarStartY;
+        if (!hasToolbarDragged && Math.abs(dy) > 4) {
+            hasToolbarDragged = true;
+            visualToolBarScrollEl.classList.add('is-dragging');
+        }
+        if (hasToolbarDragged) {
+            e.preventDefault();
+            visualToolBarScrollEl.scrollTop = toolbarStartScrollTop - dy;
+        }
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!isToolbarMouseDown) return;
+        isToolbarMouseDown = false;
+        visualToolBarScrollEl.classList.remove('is-dragging');
+        if (hasToolbarDragged) {
+            const suppressClick = (ev) => {
+                ev.stopPropagation();
+                ev.preventDefault();
+            };
+            visualToolBarScrollEl.addEventListener('click', suppressClick, { capture: true, once: true });
+            setTimeout(() => {
+                visualToolBarScrollEl.removeEventListener('click', suppressClick, { capture: true });
+                hasToolbarDragged = false;
+            }, 60);
+        }
+    });
 }
 
 function clearCollapseHoldTimer() {
@@ -1422,6 +1777,13 @@ function applyAudioSettings(s) {
     if (s.musicVolume !== undefined) audioManager.setBGMVolume(s.musicVolume);
     if (s.SfxVolume !== undefined) audioManager.setSFXVolume(s.SfxVolume);
     if (s.sfxVolumes) audioManager.setSFXVolumes(s.sfxVolumes);
+    if (s.useRenderedSfx !== undefined) audioManager.setUseRenderedSfx(Boolean(s.useRenderedSfx));
+}
+
+function applyPopupBackdropBlur(val = settings?.popupBackdropBlur) {
+    const num = Number(val);
+    const px = Number.isFinite(num) ? Math.round(clamp(num, 0, 24)) : 6;
+    document.documentElement.style.setProperty('--popup-backdrop-blur', `${px}px`);
 }
 
 
@@ -1454,7 +1816,11 @@ const VIDEO_SEEK_THRESHOLD = 0.3; // 當差距超過此值才執行 seek（秒�
 let clockBpm = 60;
 
 const playControlsElement = document.getElementById('playControls');
-const previewVisible = () => (previewContainer.style.display !== 'none' && playControlsElement?.style.display !== 'none');
+const previewVisible = () => (
+    previewContainer.style.display !== 'none'
+    && miniPreviewDock?.style.display !== 'none'
+    && hideButton?.dataset.hidden !== 'true'
+);
 
 let cachedTimelineMin = 0;
 let cachedTimelineMax = 100;
@@ -1487,9 +1853,8 @@ let lastTimeCapsuleText = '';
  * @param {number} time
  */
 let lastTimeCapsuleUpdateTime = 0;
-const updateTimeCapsule = (time, force = false) => {
+const updateTimeCapsule = (time, force = false, now = performance.now()) => {
     if (!timeDisplayCapsule || settings.timeDisplayCapsule === false) return;
-    const now = performance.now();
     const minInterval = (playbackEngine?.isPlaying && !isTimelineDragging) ? 100 : 33;
     if (!force && now - lastTimeCapsuleUpdateTime < minInterval) return;
     lastTimeCapsuleUpdateTime = now;
@@ -1536,13 +1901,14 @@ const syncTimelineProgress = (time, force = false) => {
 };
 
 const updateSlider = (time, force = false) => {
-    updateTimeCapsule(time, force);
+    const now = performance.now();
+    updateTimeCapsule(time, force, now);
     if (!timeline || timeline.style.display === 'none') {
         return;
     }
-    const now = performance.now();
     if (!force && !isTimelineDragging) {
-        if (now - lastSliderUpdateTime < 66) {
+        const minInterval = playbackEngine?.isPlaying ? 100 : 33;
+        if (now - lastSliderUpdateTime < minInterval) {
             return;
         }
         if (Math.abs(time - lastSliderValue) < 0.02) {
@@ -1572,22 +1938,7 @@ if (manageResourcesButton) {
     });
 }
 
-editMusicButton.addEventListener('click', () => {
-    openBgmEditor({
-        audioManager,
-        getMusicDelay: () => musicDelay,
-        setMusicDelay: (val) => { musicDelay = val; },
-        getClockBpm: () => clockBpm,
-        offsetInput,
-        editorInput,
-        applyHighlight,
-        inputDebounce,
-        offsetInputDebounce,
-        projSet,
-    });
-});
-
-tapBpmButton.addEventListener('click', () => {
+function openTapBpmModal(extraOptions = {}) {
     openTapBpm({
         audioManager,
         settings,
@@ -1609,8 +1960,16 @@ tapBpmButton.addEventListener('click', () => {
         inputDebounce,
         setEditorCss,
         draw,
+        projSet,
+        onAudioChanged: () => {
+            setEndtime(endTime);
+            draw();
+        },
+        ...extraOptions
     });
-});
+}
+
+tapBpmButton.addEventListener('click', () => openTapBpmModal());
 
 function setDataEmpty(skipPersist = false) {
     if (playbackEngine) {
@@ -1774,7 +2133,7 @@ const splitSimaiPreservingAll = (text) => {
 function applyDecodeResult(result, simaiDataValue) {
     if (!result || result._isStale) return;
     if (result.failed) {
-        simpleToast({ content: '解析譜面失敗，請檢查格式是否正確', type: 'error', timeout: 2000 });
+        simpleToast({ content: t('toast.parseError') || '解析譜面失敗，請檢查格式是否正確', type: 'error', timeout: 2000 });
         return;
     }
 
@@ -1797,6 +2156,10 @@ function applyDecodeResult(result, simaiDataValue) {
     // 預先計算二分搜尋結構與前綴和，確保播放無冷啟動延遲
     simaiLogicControler.prepare(notes, playScoreRes);
     simPlayCheckController.invalidateNotes(notes, globalTime, audioManager);
+    audioManager?.invalidateRenderedSfx?.();
+    if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+        playbackEngine.syncRenderedSfx();
+    }
 
     const syntaxCheckEnabled = settings.enableSyntaxCheck !== false;
     errors = syntaxCheckEnabled ? (result.errors || []) : [];
@@ -1808,10 +2171,9 @@ function applyDecodeResult(result, simaiDataValue) {
     warningItems = syntaxCheckEnabled ? (result.warningItems || []) : [];
 
     updateDiagnosticBadge(errors.length, warnings.length);
-    /*if (syntaxCheckEnabled) {
-        if (errors.length > 0) console.error('Decode dangerous:', errors);
-        if (warnings.length > 0) console.warn('Decode warnings:', warnings);
-    }*/
+    if (visualEditorRenderer && typeof visualEditorRenderer.remapSelection === 'function') {
+        visualEditorRenderer.remapSelection(notes);
+    }
     draw();
     // 立即以 Worker/同步解析出的最新 errorPositions / warningPositions 重新繪製編輯器紅/橘底線
     applyHighlight(editorInput.value, true);
@@ -1986,8 +2348,7 @@ const offsetInputDebounce = debounce(() => {
     globalTime = realTime - musicDelay;
 
     if (playButton.dataset.playing === 'true') {
-        audioManager.playBGM(realTime); // 調整音樂播放位置，讓它與節拍更貼合
-        syncPlayTimer();
+        playbackEngine?.resyncPlaybackAudio?.(); // 調整音樂與預渲染音效偏移位置，讓它與節拍更貼合
     }
     maidata.first = musicDelay;
     saveMaidata();
@@ -2309,8 +2670,7 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
 
     audioManager.setPlaybackRate(speed);
     if (playing) {
-        audioManager.playBGM(realTime);
-        syncPlayTimer();
+        playbackEngine?.resyncPlaybackAudio?.();
     }
     if (editorBackgroundVideo.src) {
         editorBackgroundVideo.playbackRate = speed;
@@ -2345,9 +2705,84 @@ function syncHighlightLayerScroll() {
     });
 }
 
+const getClampedMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
+    const parsed = Number(rawHeight);
+    const base = Number.isFinite(parsed) ? parsed : DEFAULT_MINI_PREVIEW_HEIGHT;
+    const winH = (typeof window !== 'undefined' && window.innerHeight > 0) ? window.innerHeight : 900;
+    const viewportCap = Math.max(MIN_MINI_PREVIEW_HEIGHT, Math.floor(winH * 0.45));
+    const maxAllowed = Math.min(MAX_MINI_PREVIEW_HEIGHT, viewportCap);
+    return Math.round(clamp(base, MIN_MINI_PREVIEW_HEIGHT, maxAllowed));
+};
+
+const applyMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
+    const h = getClampedMiniPreviewHeight(rawHeight);
+    const rootStyle = document.documentElement.style;
+    const collapsedPx = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--const-collapsed-playControls-height')) || 90;
+    rootStyle.setProperty('--mini-preview-height', `${h}px`);
+    rootStyle.setProperty('--const-max-playControls-height', `${collapsedPx + h}px`);
+    if (previewHeightResizer) {
+        const winH = (typeof window !== 'undefined' && window.innerHeight > 0) ? window.innerHeight : 900;
+        const maxAllowed = Math.min(MAX_MINI_PREVIEW_HEIGHT, Math.max(MIN_MINI_PREVIEW_HEIGHT, Math.floor(winH * 0.45)));
+        previewHeightResizer.setAttribute('aria-valuemin', String(MIN_MINI_PREVIEW_HEIGHT));
+        previewHeightResizer.setAttribute('aria-valuemax', String(maxAllowed));
+        previewHeightResizer.setAttribute('aria-valuenow', String(h));
+    }
+    return h;
+};
+
+const normalizeMiniPreviewPosition = (pos) => (pos === 'top' ? 'top' : 'bottom');
+
+function syncMiniPreviewLayout({ isVisual = isVisualMode(), isPlayHidden = (hideButton?.dataset.hidden === 'true') } = {}) {
+    const isTop = normalizeMiniPreviewPosition(settings?.miniPreviewPosition) === 'top';
+    const clampedH = applyMiniPreviewHeight(settings?.miniPreviewHeight);
+    const shouldHidePreview = isPlayHidden || isVisual || settings?.showMiniPreview === false;
+
+    if (miniPreviewDock) {
+        miniPreviewDock.classList.toggle('is-top', isTop);
+        miniPreviewDock.style.display = shouldHidePreview ? 'none' : '';
+    }
+    if (previewContainer) {
+        previewContainer.style.display = shouldHidePreview ? 'none' : 'block';
+    }
+    if (previewHeightResizer) {
+        previewHeightResizer.style.display = shouldHidePreview ? 'none' : '';
+    }
+    if (previewHeightPositionBtn) {
+        previewHeightPositionBtn.setAttribute('aria-pressed', String(isTop));
+        const iconEl = previewHeightPositionBtn.querySelector('.preview-position-icon');
+        if (iconEl) {
+            iconEl.textContent = isTop ? 'vertical_align_bottom' : 'vertical_align_top';
+        }
+    }
+
+    const rootComputed = window.getComputedStyle(document.documentElement);
+    const rootStyle = document.documentElement.style;
+    const collapsedH = rootComputed.getPropertyValue('--const-collapsed-playControls-height');
+    const maxH = rootComputed.getPropertyValue('--const-max-playControls-height');
+
+    if (isPlayHidden) {
+        rootStyle.setProperty('--top-preview-height', '0px');
+        rootStyle.setProperty('--playControls-height', '0px');
+    } else if (shouldHidePreview) {
+        rootStyle.setProperty('--top-preview-height', '0px');
+        rootStyle.setProperty('--playControls-height', collapsedH);
+    } else if (isTop) {
+        rootStyle.setProperty('--top-preview-height', `${clampedH}px`);
+        rootStyle.setProperty('--playControls-height', collapsedH);
+    } else {
+        rootStyle.setProperty('--top-preview-height', '0px');
+        rootStyle.setProperty('--playControls-height', maxH);
+    }
+    return { isTop, clampedH, shouldHidePreview };
+}
+
 const setEditorCss = (visible = null) => {
     // 同步捲動永遠執行（透過 rAF 批次處理，避免頻繁 layout thrash）
     syncHighlightLayerScroll();
+
+    const prevMiniHeight = document.documentElement.style.getPropertyValue('--mini-preview-height');
+    const appliedMiniHeight = applyMiniPreviewHeight(settings.miniPreviewHeight);
+    syncPanelLockUI();
 
     timeline.style.display = settings.globalTimeline ? 'block' : 'none';
     if (playCapsulesContainer) {
@@ -2362,16 +2797,10 @@ const setEditorCss = (visible = null) => {
     }
     if (visible === null) {
         if (hideButton.dataset.hidden !== 'true') {
-            const shouldHidePreview = isVisualMode() || settings.showMiniPreview === false;
             const prevDisplay = previewContainer.style.display;
-            const targetDisplay = shouldHidePreview ? 'none' : 'block';
-            const rootComputed = window.getComputedStyle(document.documentElement);
-            const targetHeight = shouldHidePreview
-                ? rootComputed.getPropertyValue('--const-collapsed-playControls-height')
-                : rootComputed.getPropertyValue('--const-max-playControls-height');
-            previewContainer.style.display = targetDisplay;
-            document.documentElement.style.setProperty('--playControls-height', targetHeight);
-            if (prevDisplay !== targetDisplay) {
+            const prevIsTop = Boolean(miniPreviewDock?.classList.contains('is-top'));
+            const { isTop, clampedH, shouldHidePreview } = syncMiniPreviewLayout({ isVisual: isVisualMode(), isPlayHidden: false });
+            if (prevDisplay !== previewContainer.style.display || prevIsTop !== isTop || (!shouldHidePreview && prevMiniHeight !== `${clampedH}px`)) {
                 resize();
             }
         }
@@ -2392,12 +2821,15 @@ const setEditorCss = (visible = null) => {
         setElementDisplay(highlightLayer, editorVisible);
         setElementDisplay(editorHighlightCanvas, editorVisible);
         setElementDisplay(visualEditor, visualVisible);
+        if (visualVisible) {
+            resizeVisualEditor();
+        }
         if (editorVisible) {
             editorHighlightOverlay.invalidateLayout();
             editorHighlightOverlay.render();
         }
         if (visualToolBarEl) {
-            visualToolBarEl.style.display = visualVisible ? 'inline-flex' : 'none';
+            visualToolBarEl.style.display = visualVisible ? 'flex' : 'none';
             if (!visualVisible && visualNotePaletteEl) {
                 visualNotePaletteEl.style.display = 'none';
             }
@@ -2626,8 +3058,8 @@ if (aboutButton) {
 
 function getGridSlots(maxTime) {
     const slots = [];
-    let toolbarGridDiv = parseInt(settings.gridDivision, 10);
-    if (isNaN(toolbarGridDiv) || toolbarGridDiv <= 0) toolbarGridDiv = 4;
+    let globalGridDiv = parseInt(settings.gridDivision, 10) || 4;
+    if (isNaN(globalGridDiv) || globalGridDiv <= 0) globalGridDiv = 4;
 
     if (maxTime === null || maxTime === undefined || isNaN(maxTime) || !isFinite(maxTime) || maxTime < 0) {
         maxTime = (endTime && isFinite(endTime) && endTime > 0) ? endTime + 2.0 : 100.0;
@@ -2637,9 +3069,11 @@ function getGridSlots(maxTime) {
     const lastCommaTime = (dataIndexToTime && dataIndexToTime.length > 0) ? (dataIndexToTime[dataIndexToTime.length - 1] || 0) : 0;
     const fallbackEndTime = Math.max(endTime || 0, limitMaxTime, lastCommaTime + 10.0);
 
-    if (!decodedTags || decodedTags.length === 0) {
+    const bpmTags = (decodedTags || []).filter(t => t.type === 'bpm' && t.value > 0).sort((a, b) => a.time - b.time);
+
+    if (bpmTags.length === 0) {
         const bpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-        const beatPeriod = (240 / bpm) / toolbarGridDiv;
+        const beatPeriod = (240 / bpm) / globalGridDiv;
         if (!isFinite(beatPeriod) || beatPeriod <= 0.0001) return [0];
 
         let count = 0;
@@ -2650,64 +3084,33 @@ function getGridSlots(maxTime) {
         return slots;
     }
 
-    const bpmTags = decodedTags.filter(t => t.type === 'bpm' && t.value > 0).sort((a, b) => a.time - b.time);
-    const splitTags = decodedTags.filter(t => t.type === 'split' && t.value > 0).sort((a, b) => a.time - b.time);
-
-    const boundarySet = new Set([0]);
-    boundarySet.add(fallbackEndTime);
-    for (const tag of bpmTags) {
-        if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
-    }
-    for (const tag of splitTags) {
-        if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
-    }
-
-    const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
-
-    let currentBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-    let currentSplit = 4;
-
-    for (let k = 0; k < boundaries.length - 1; k++) {
-        const tStart = boundaries[k];
-        const tEnd = boundaries[k + 1];
-        if (tEnd <= tStart) continue;
-
-        const effectiveBpmTag = bpmTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
-        if (effectiveBpmTag) currentBpm = effectiveBpmTag.value;
-
-        const effectiveSplitTag = splitTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
-        if (effectiveSplitTag) currentSplit = effectiveSplitTag.value;
-
-        const splitPeriod = (240 / currentBpm) / currentSplit;
-        if (isFinite(splitPeriod) && splitPeriod > 0.0001) {
-            let t = tStart;
-            let count = 0;
-            while (t < tEnd - 0.0001 && count < 20000) {
-                slots.push(t);
-                t += splitPeriod;
-                count++;
-            }
+    if (bpmTags.length > 0) {
+        const boundarySet = new Set([0, fallbackEndTime]);
+        for (const tag of bpmTags) {
+            if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
         }
+        const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
 
-        if (toolbarGridDiv && toolbarGridDiv !== currentSplit) {
-            const gridPeriod = (240 / currentBpm) / toolbarGridDiv;
+        let currentBpm = bpmTags[0].value || ((clockBpm && clockBpm > 0) ? clockBpm : 60);
+
+        for (let k = 0; k < boundaries.length - 1; k++) {
+            const tStart = boundaries[k];
+            const tEnd = boundaries[k + 1];
+            if (tEnd <= tStart) continue;
+
+            const effectiveBpmTag = bpmTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
+            if (effectiveBpmTag) currentBpm = effectiveBpmTag.value;
+
+            // 全域套用目前的切分 globalGridDiv，不再受局部 {split} tag 限制
+            const gridPeriod = (240 / currentBpm) / globalGridDiv;
             if (isFinite(gridPeriod) && gridPeriod > 0.0001) {
-                let t = tStart;
                 let count = 0;
-                while (t < tEnd - 0.0001 && count < 20000) {
+                for (let step = 0; count < 20000; step++) {
+                    const t = tStart + step * gridPeriod;
+                    if (t >= tEnd - 0.0001) break;
                     slots.push(t);
-                    t += gridPeriod;
                     count++;
                 }
-            }
-        }
-    }
-
-    if (dataIndexToTime && dataIndexToTime.length > 0) {
-        for (let i = 0; i < dataIndexToTime.length; i++) {
-            const t = dataIndexToTime[i];
-            if (t !== undefined && t !== null && isFinite(t) && t <= fallbackEndTime) {
-                slots.push(t);
             }
         }
     }
@@ -2726,25 +3129,10 @@ function getGridSlots(maxTime) {
 
 const quantizeTime = (time) => {
     if (time === null || time === undefined || isNaN(time) || !isFinite(time)) return null;
-    const slots = getGridSlots(time + 2.0);
-    if (!slots || slots.length === 0) return null;
-
-    let low = 0;
-    let high = slots.length - 1;
-    while (low <= high) {
-        const mid = (low + high) >> 1;
-        if (slots[mid] === time) return slots[mid];
-        if (slots[mid] < time) low = mid + 1;
-        else high = mid - 1;
-    }
-
-    const idx1 = Math.max(0, high);
-    const idx2 = Math.min(slots.length - 1, low);
-    const diff1 = Math.abs(slots[idx1] - time);
-    const diff2 = Math.abs(slots[idx2] - time);
-    const closest = (diff1 <= diff2) ? slots[idx1] : slots[idx2];
-    if (Math.abs(closest - time) > 2.0) return null;
-    return closest;
+    const globalGridDiv = Math.max(1, parseInt(settings.gridDivision, 10) || 4);
+    const fallbackBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
+    const timeline = buildBpmTimeline(decodedTags, fallbackBpm);
+    return quantizeTimeToGrid(timeline, time, globalGridDiv);
 };
 
 function updateEditorAndSave(newContent) {
@@ -2772,7 +3160,9 @@ const {
     visualPlaceTimingTag,
     visualDeleteTag,
     visualEditTag,
-    visualUpdateHoldDuration
+    visualUpdateHoldDuration,
+    visualUpdateSlideDelay,
+    visualMoveNotes
 } = createVisualNoteCallbacks({
     quantizeTime,
     getRawData: () => rawData,
@@ -2822,9 +3212,20 @@ const onVisualSelectionChange = (selectedNotes) => {
     }
     hideBoxFloatingMenu();
 
-    // 2. 單一音符選取 (支援 Tap、Hold、Slide、Touch 等所有單選音符選單與刪除)
-    if (selectedNotes && selectedNotes.size === 1) {
-        const note = Array.from(selectedNotes)[0];
+    // 2. 單一音符選取 (支援 Tap、Hold、Slide、連鎖 Chain Slide、Touch 等單選音符選單與刪除)
+    const resolveSingleLogicalNote = (notesSet) => {
+        if (!notesSet || notesSet.size === 0) return null;
+        const arr = Array.from(notesSet);
+        if (arr.length === 1) return arr[0];
+        const firstChain = arr[0]?.chainGroup;
+        if (Array.isArray(firstChain) && firstChain.length > 1 && arr.every(n => n?.chainGroup === firstChain)) {
+            return firstChain[0];
+        }
+        return null;
+    };
+    const singleNote = resolveSingleLogicalNote(selectedNotes);
+    if (singleNote) {
+        const note = singleNote;
         const props = getNoteCurrentProperties(note) || {};
         const screenPos = visualEditorRenderer?.getNoteScreenPos(note);
         if (screenPos) {
@@ -2923,15 +3324,15 @@ document.addEventListener('selectionchange', () => {
         })();
         const visualBuckets = { slide: [], tapnhold: [], touch: [], tags: [] };
         const V = (visualHeight || 0) / (settings.visualZoom || 1);
+        const visRange = isVisualModeFlag
+            ? beatWindowToTimeRange(buildBpmTimeline(decodedTags, clockBpm || 120), globalTime, V)
+            : { minTime: globalTime - V, maxTime: globalTime + V };
 
         for (let i = notes.length - 1; i >= 0; i--) {
             const note = notes[i];
-            const noteT = note.time - globalTime;
             const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
 
-            const isVisualVisible = noteT >= 0
-                ? Math.abs(noteT) <= V
-                : -noteT <= V + skipT;
+            const isVisualVisible = (note.time <= visRange.maxTime) && ((note.time + skipT) >= visRange.minTime);
 
             if (isVisualVisible) {
                 const noteType = note.type;
@@ -3073,7 +3474,8 @@ initFileHandlers({
     editorBackgroundVideo,
     getSettings: () => settings,
     applyMovieBrightness,
-    projSet
+    projSet,
+    openTapBpm: openTapBpmModal
 });
 
 hideEditorButton.addEventListener('click', () => {
@@ -3495,6 +3897,7 @@ function toggleTopUtilityBar(forceExpand = null) {
         canvasContainer.classList.remove('expanded');
         editorContainer.classList.remove('expanded');
         panelSplitter?.classList.remove('expanded');
+        miniPreviewDock?.classList.remove('expanded');
         utilityContainer.classList.remove('expanded');
     } else {
         const currentHeight = updateUtilityHeight();
@@ -3516,6 +3919,7 @@ function toggleTopUtilityBar(forceExpand = null) {
         canvasContainer.classList.add('expanded');
         editorContainer.classList.add('expanded');
         panelSplitter?.classList.add('expanded');
+        miniPreviewDock?.classList.add('expanded');
         utilityContainer.classList.add('expanded');
     }
 
@@ -3916,34 +4320,6 @@ document.addEventListener('click', () => {
     closeAllDropdowns();
 });
 
-
-quickGenerateButton.addEventListener('click', () => {
-    popupWindow({
-        title: t('popup.quickGenerate.title'),
-        content: `
-${t('popup.quickGenerate.bpmLabel')} <input type="number" id="quickBpm" value="60" style="width: 80px;"><br>
-${t('popup.quickGenerate.beatLabel')} <input type="number" id="quickBeat" value="4" style="width: 80px;"><br>`,
-        buttons: [
-            {
-                text: t('popup.quickGenerate.generateBtn'),
-                onClick: (ctx) => {
-                    const bpm = ctx.elements.content.querySelector('#quickBpm').value;
-                    const beat = ctx.elements.content.querySelector('#quickBeat').value;
-                    if (isNaN(parseFloat(bpm)) || isNaN(parseFloat(beat))) {
-                        popupWindow({ title: t('popup.quickGenerate.invalidInput') });
-                        return;
-                    }
-                    const generated = `(${parseFloat(bpm)}){${parseFloat(beat)}}`;
-                    editorInput.value += generated;
-                    applyHighlight(editorInput.value);
-                    inputDebounce();
-                    ctx.close();
-                }
-            }
-        ]
-    });
-});
-
 editorInput.addEventListener('scroll', () => {
     syncHighlightLayerScroll();
 });
@@ -3980,22 +4356,7 @@ const updateVisualTime = (newTime) => {
     }
 };
 
-const smoothBpmLauncher = initSmoothBpmLauncher({
-    smoothBpmBtn,
-    getRealTime: () => playbackEngine.realTime,
-    getDecodedTags: () => decodedTags,
-    getClockBpm: () => clockBpm,
-    getDataIndexToTime: () => dataIndexToTime,
-    getAudioBuffer: () => audioManager.bgmBuffer,
-    getMusicDelay: () => musicDelay,
-    editorInput,
-    findCommaCharIndex,
-    updateEditorAndSave,
-    simpleToast,
-    t
-});
-
-const { visualScroller, startMomentum, stopSmoothWheel, bindScrollerEvents } = initVisualScroller({
+const { visualScroller, startMomentum, stopSmoothWheel, bindScrollerEvents, cancelTrackScroll } = initVisualScroller({
     visualEditor,
     previewCanvas,
     getVisualEditorRenderer: () => visualEditorRenderer,
@@ -4366,6 +4727,8 @@ const playbackEngine = new PlaybackEngine({
     getNotes: () => notes,
     getEndTime: () => endTime,
     getMusicDelay: () => musicDelay,
+    getClockBpm: () => clockBpm,
+    getIsSimplayCheck: () => simPlayCheckController.enabled,
     getNowIndex: () => nowIndex,
     getRawData: () => rawData,
     getDataIndexToTime: () => dataIndexToTime,
@@ -4391,8 +4754,8 @@ const playbackEngine = new PlaybackEngine({
         globalTime = gt;
         if (lst !== undefined) lastStartTime = lst;
     },
-    onNotesReset: (targetGlobalTime) => {
-        simPlayCheckController.onSeekOrReset(targetGlobalTime, audioManager);
+    onNotesReset: (targetGlobalTime, opts) => {
+        simPlayCheckController.onSeekOrReset(targetGlobalTime, audioManager, opts);
     },
 });
 
@@ -4662,21 +5025,14 @@ if (speedControlButton && speedPopover) {
 }
 
 function updatePlaycontrol(visualVisible = false, isHidden = false) {
-    const c = window.getComputedStyle(document.documentElement);
     const pc = document.querySelector('#playControlContainer');
-    const mc = document.querySelector('#miniPreviewContainer');
-    const d = document.documentElement.style;
-
-    const maxPlayControlsHeight = c.getPropertyValue('--const-max-playControls-height');
-    const collapsedPlayControlsHeight = c.getPropertyValue('--const-collapsed-playControls-height');
     if (!isHidden) {
         setSpeedPopoverOpen(false);
         timeline.style.display = 'none';
-        mc.style.display = 'none';
         pc.style.display = 'none';
         if (playCapsulesContainer) playCapsulesContainer.style.display = 'none';
         hideButton.dataset.hidden = 'true';
-        d.setProperty('--playControls-height', '0px');
+        syncMiniPreviewLayout({ isVisual: visualVisible, isPlayHidden: true });
         showPlayControlsBtn.style.display = 'flex';
     } else {
         showPlayControlsBtn.style.display = 'none';
@@ -4690,16 +5046,146 @@ function updatePlaycontrol(visualVisible = false, isHidden = false) {
         }
         hideButton.dataset.hidden = 'false';
         timeline.style.display = settings.globalTimeline ? 'block' : 'none';
-        mc.style.display = 'block';
         pc.style.display = 'flex';
-        if (visualVisible || settings.showMiniPreview === false) {
-            previewContainer.style.display = 'none';
-            d.setProperty('--playControls-height', collapsedPlayControlsHeight);
-        } else {
-            previewContainer.style.display = 'block';
-            d.setProperty('--playControls-height', maxPlayControlsHeight);
-        }
+        syncMiniPreviewLayout({ isVisual: visualVisible, isPlayHidden: false });
     }
+}
+
+if (previewHeightResizer) {
+    let isDraggingPreviewResizer = false;
+    let dragStartY = 0;
+    let dragStartHeight = DEFAULT_MINI_PREVIEW_HEIGHT;
+    let pendingPreviewHeight = null;
+    let previewResizeRafId = null;
+    let hasDraggedPreview = false;
+    let previewDragStartTarget = null;
+    let lastPreviewTapTime = 0;
+
+    bindFloatingToolbarButton(previewHeightPositionBtn, previewHeightResizer, previewHeightResizerToolbar, () => {
+        const nextPos = normalizeMiniPreviewPosition(settings.miniPreviewPosition) === 'top' ? 'bottom' : 'top';
+        settings.miniPreviewPosition = nextPos;
+        syncMiniPreviewLayout();
+        saveSettingsDebounce();
+        resize(true);
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'miniPreviewPosition', value: nextPos, source: 'resizerToolbar' });
+    });
+
+    bindFloatingToolbarButton(previewHeightLockBtn, previewHeightResizer, previewHeightResizerToolbar, () => {
+        const nextLocked = !settings.lockMiniPreviewHeight;
+        settings.lockMiniPreviewHeight = nextLocked;
+        syncPanelLockUI();
+        saveSettingsDebounce();
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'lockMiniPreviewHeight', value: nextLocked, source: 'resizerToolbar' });
+    });
+
+    const commitPreviewHeight = (heightPx, { forceResize = true, save = true, source = 'resizer' } = {}) => {
+        settings.miniPreviewHeight = getClampedMiniPreviewHeight(heightPx);
+        const { clampedH } = syncMiniPreviewLayout();
+        settings.miniPreviewHeight = clampedH;
+        resize(forceResize);
+        if (save) {
+            saveSettingsDebounce();
+            eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'miniPreviewHeight', value: clampedH, source });
+        }
+        return clampedH;
+    };
+
+    previewHeightResizer.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
+        if (settings.lockMiniPreviewHeight) {
+            previewHeightResizer.classList.toggle('toolbar-active');
+            e.preventDefault();
+            return;
+        }
+        isDraggingPreviewResizer = true;
+        hasDraggedPreview = false;
+        previewDragStartTarget = e.target;
+        dragStartY = e.clientY;
+        dragStartHeight = getClampedMiniPreviewHeight(settings.miniPreviewHeight);
+        pendingPreviewHeight = null;
+        document.body.classList.add('resizing-panels');
+        previewHeightResizer.classList.add('dragging');
+        previewHeightResizer.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    });
+
+    previewHeightResizer.addEventListener('pointermove', (e) => {
+        if (!isDraggingPreviewResizer) return;
+        const isTop = normalizeMiniPreviewPosition(settings.miniPreviewPosition) === 'top';
+        const deltaY = isTop ? (e.clientY - dragStartY) : (dragStartY - e.clientY);
+        if (Math.abs(deltaY) >= 3) {
+            hasDraggedPreview = true;
+        }
+        pendingPreviewHeight = getClampedMiniPreviewHeight(dragStartHeight + deltaY);
+        if (!previewResizeRafId) {
+            previewResizeRafId = requestAnimationFrame(() => {
+                previewResizeRafId = null;
+                if (pendingPreviewHeight !== null) {
+                    commitPreviewHeight(pendingPreviewHeight, { forceResize: false, save: false });
+                }
+            });
+        }
+    });
+
+    const stopDraggingPreviewResizer = (e) => {
+        if (!isDraggingPreviewResizer) return;
+        isDraggingPreviewResizer = false;
+        document.body.classList.remove('resizing-panels');
+        previewHeightResizer.classList.remove('dragging');
+        if (previewResizeRafId) {
+            cancelAnimationFrame(previewResizeRafId);
+            previewResizeRafId = null;
+        }
+        if (e.pointerId !== undefined && previewHeightResizer.hasPointerCapture(e.pointerId)) {
+            try { previewHeightResizer.releasePointerCapture(e.pointerId); } catch (_) { }
+        }
+        if (pendingPreviewHeight !== null) {
+            commitPreviewHeight(pendingPreviewHeight, { forceResize: true, save: true });
+            pendingPreviewHeight = null;
+        } else if (hasDraggedPreview) {
+            commitPreviewHeight(settings.miniPreviewHeight, { forceResize: true, save: true });
+        }
+        if (!hasDraggedPreview && e.type === 'pointerup') {
+            const clickedResetTarget = previewDragStartTarget === previewHeightResizer
+                || Boolean(previewDragStartTarget?.closest?.('#previewHeightDragHandle'));
+            if (clickedResetTarget) {
+                const now = performance.now();
+                if (now - lastPreviewTapTime < 350) {
+                    lastPreviewTapTime = 0;
+                    commitPreviewHeight(DEFAULT_MINI_PREVIEW_HEIGHT, { forceResize: true, save: true });
+                    previewDragStartTarget = null;
+                    return;
+                }
+                lastPreviewTapTime = now;
+            } else {
+                lastPreviewTapTime = 0;
+            }
+            previewHeightResizer.classList.toggle('toolbar-active');
+        } else {
+            lastPreviewTapTime = 0;
+        }
+        previewDragStartTarget = null;
+    };
+
+    previewHeightResizer.addEventListener('pointerup', stopDraggingPreviewResizer);
+    previewHeightResizer.addEventListener('pointercancel', stopDraggingPreviewResizer);
+    document.addEventListener('pointerdown', (e) => {
+        if (!previewHeightResizer.contains(e.target)) {
+            previewHeightResizer.classList.remove('toolbar-active');
+        }
+    });
+    previewHeightResizer.addEventListener('keydown', (e) => {
+        if (settings.lockMiniPreviewHeight || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
+        const step = e.shiftKey ? 16 : 4;
+        const isTop = normalizeMiniPreviewPosition(settings.miniPreviewPosition) === 'top';
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            commitPreviewHeight(getClampedMiniPreviewHeight(settings.miniPreviewHeight) + (isTop ? -step : step));
+        } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            commitPreviewHeight(getClampedMiniPreviewHeight(settings.miniPreviewHeight) + (isTop ? step : -step));
+        }
+    });
 }
 
 showPlayControlsBtn.addEventListener('click', () => {
@@ -4921,11 +5407,6 @@ if (subdivisionButton) {
         });
     });
 }
-if (smoothBpmMenuButton) {
-    smoothBpmMenuButton.addEventListener('click', () => {
-        smoothBpmLauncher?.openModal();
-    });
-}
 if (formatDocumentButton) {
     formatDocumentButton.addEventListener('click', () => {
         handleFormatDocument(editorInput, { simpleToast, t });
@@ -4941,6 +5422,11 @@ function update(timestamp) {
 }
 
 function resize(force = false) {
+    const prevMiniH = document.documentElement.style.getPropertyValue('--mini-preview-height');
+    const clampedMiniH = applyMiniPreviewHeight(settings.miniPreviewHeight);
+    if (prevMiniH !== `${clampedMiniH}px` && previewVisible()) {
+        syncMiniPreviewLayout();
+    }
     applyCanvasContainerAspectRatio();
     if (editorInput && editorInput.clientHeight > 0) {
         _cachedEditorClientHeight = editorInput.clientHeight;
@@ -4983,6 +5469,7 @@ function resize(force = false) {
     editorHighlightOverlay.refreshAccentColor();
     updateCurrentNoteHighlight(true);
     updateUnfocusedSelectionHighlight(true);
+    clampFindBarPosition();
     emitViewModeChanged();
 }
 
@@ -5102,7 +5589,6 @@ const KEYBINDING_HANDLERS = {
     'edit.flipVertical': () => flipVertical(),
     'edit.flipHorizontal': () => flipHorizontal(),
     'edit.subdivision': () => openSubdivisionModal({ editorInput, applyHighlight, recordEditorHistory, inputDebounce }),
-    'edit.smoothBpm': () => smoothBpmLauncher?.openModal(),
     'visual.toolPlace': () => switchVisualTool('edit'),
     'visual.toolSelect': () => switchVisualTool('select', false),
     'visual.toolBoxSelect': () => switchVisualTool('boxSelect'),
@@ -5216,6 +5702,7 @@ function draw(dt = 0) {
 
     frameProfiler.start('1. logicGet');
     const isSimplayCheck = simPlayCheckController.enabled;
+    const useRenderedSfx = !isSimplayCheck && Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.());
     const logicResult = simaiLogicControler.get({
         renderer,
         globalTime,
@@ -5232,7 +5719,7 @@ function draw(dt = 0) {
         decodedTags,
         playScoreRes,
         nowIndex,
-        skipAudioQueue: isSimplayCheck,
+        skipAudioQueue: isSimplayCheck || useRenderedSfx,
         audioManager,
     });
     const simResult = isSimplayCheck
@@ -5281,9 +5768,13 @@ function draw(dt = 0) {
             playScore,
             playScoreMinus,
             noteQuantity,
+            auxPlayCombo: logicResult.playCombo,
+            auxPlayScore: logicResult.playScore,
+            auxNoteQuantity: logicResult.noteQuantity,
             playScoreRes,
             nowIndex,
             isPlaying: playing,
+            preserveJudgeEffectsWhenPaused: isSimplayCheck,
         });
         drawMainCanvasOpenedInExternalWindow();
     } else if (!noRender) {
@@ -5301,9 +5792,13 @@ function draw(dt = 0) {
                 playScore,
                 playScoreMinus,
                 noteQuantity,
+                auxPlayCombo: logicResult.playCombo,
+                auxPlayScore: logicResult.playScore,
+                auxNoteQuantity: logicResult.noteQuantity,
                 playScoreRes,
                 nowIndex,
                 isPlaying: playing,
+                preserveJudgeEffectsWhenPaused: isSimplayCheck,
             });
         }
     }
@@ -5323,7 +5818,9 @@ function draw(dt = 0) {
         frameProfiler.end('3. previewDraw');
     }
 
-    audioManager.update(globalTime);
+    if (!useRenderedSfx) {
+        audioManager.update(globalTime);
+    }
     if (!isVisualModeFlag || editorContainer.style.display === 'none') {
         frameProfiler.endFrame();
         return;
@@ -5332,8 +5829,10 @@ function draw(dt = 0) {
     visualEditorRenderer?.render(isVisualModeFlag, ensureVisualEditorContext, {
         globalTime,
         visualBuckets,
+        allNotes: notes,
         audioBuffer: audioManager.bgmBuffer,
         offset: musicDelay,
+        clockBpm,
     });
     frameProfiler.end('4. visualRender');
     frameProfiler.endFrame();
@@ -5583,8 +6082,10 @@ async function _init() {
                 themeMode: val?.themeMode ?? DEFAULT_THEME_MODE,
                 accentColor: val?.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
+            applyPopupBackdropBlur(val?.popupBackdropBlur);
             if (val && val.skin) currentSkin = val.skin;
             if (val && val.syntaxColors) applySyntaxColors(val.syntaxColors);
+            syncBootPrefsFromSettings(val, { lang: val?.lang || getLangSetting() });
             if (speedPopoverInput && document.activeElement !== speedPopoverInput) {
                 speedPopoverInput.value = formatSpeedPopoverValue(val?.playbackSpeed);
             }
@@ -5614,6 +6115,8 @@ async function _init() {
         visualChangeNote,
         visualPlaceHoldNote,
         visualUpdateHoldDuration,
+        visualUpdateSlideDelay,
+        visualMoveNotes,
         visualPlaceTimingTag,
         visualDeleteTag,
         visualEditTag,
@@ -5627,12 +6130,17 @@ async function _init() {
         draw,
         updateSlider,
         updateVisualTime,
+        cancelTrackScroll,
         getRealTime: () => playbackEngine.realTime,
         projGet,
         setEditorCss,
         resize,
         setIsInitComplete: (val) => { isInitComplete = val; appContext.isInitComplete = val; },
-        setIsImagesLoaded: (val) => { isImagesLoaded = val; appContext.isImagesLoaded = val; },
+        setIsImagesLoaded: (val) => {
+            isImagesLoaded = val;
+            appContext.isImagesLoaded = val;
+            if (val) refreshTouchToolbarIcons(images);
+        },
         getIsImagesLoaded: () => isImagesLoaded,
         setIsDatabaseEmpty: (val) => { isDatabaseEmpty = val; },
         getImages: () => images,
@@ -5711,9 +6219,6 @@ window.findCommaCharIndex = findCommaCharIndex;
 window.indexFromCursor = indexFromCursor;
 window.getNoteRangeAtIndex = getNoteRangeAtIndex;
 window.getCharOffsetAtIndex = getCharOffsetAtIndex;
-window.generateSmoothBpmByDuration = generateSmoothBpmByDuration;
-window.openSmoothBpmModal = openSmoothBpmModal;
-window.smoothBpmLauncher = smoothBpmLauncher;
 
 let currentSkin = settings?.skin || 'Default';
 let isSwitchingSkin = false;
@@ -5734,6 +6239,7 @@ export async function switchSkin(newSkin) {
         if (previewRender && typeof previewRender.setImages === 'function') {
             previewRender.setImages(newImages);
         }
+        refreshTouchToolbarIcons(newImages);
         draw();
         simpleToast({
             content: t('skinChange.restart') || 'Skin changed successfully',
@@ -5770,8 +6276,6 @@ appContext.register('getVisualEditorRenderer', () => visualEditorRenderer);
 appContext.register('getPreviewRender', () => previewRender);
 appContext.register('draw', draw);
 appContext.register('resize', resize);
-appContext.register('generateSmoothBpmByDuration', generateSmoothBpmByDuration);
-appContext.register('smoothBpmLauncher', smoothBpmLauncher);
 appContext.register('saveSettingsDebounce', saveSettingsDebounce);
 appContext.register('setEditorCss', setEditorCss);
 appContext.register('applyMovieBrightness', applyMovieBrightness);
@@ -5962,7 +6466,29 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'globalVolume') audioManager?.setGlobalVolume(value);
     if (key === 'musicVolume') audioManager?.setBGMVolume(value);
     if (key === 'SfxVolume') audioManager?.setSFXVolume(value);
-    if (key === 'sfxVolumes') audioManager?.setSFXVolumes(value);
+    if (key === 'sfxVolumes') {
+        audioManager?.setSFXVolumes(value);
+        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+            playbackEngine.syncRenderedSfx();
+        }
+    }
+    if (key === 'playHoldEnd' || key === 'readyBeat') {
+        audioManager?.invalidateRenderedSfx?.();
+        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+            playbackEngine.syncRenderedSfx();
+        }
+    }
+    if (key === 'useRenderedSfx') {
+        const enabled = Boolean(value);
+        audioManager?.setUseRenderedSfx?.(enabled);
+        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+            if (enabled) {
+                playbackEngine.syncRenderedSfx();
+            } else {
+                playbackEngine.resetNotesPlaybackState(globalTime);
+            }
+        }
+    }
 
     // 語法高亮自訂顏色與主題 / 主色同步
     if (key === 'syntaxColors') applySyntaxColors(value);
@@ -5974,6 +6500,12 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     }
     if (key === 'pairServerUrl') {
         settings.pairServerUrl = editorSync.setPairServerUrl(value);
+    }
+    if (key === 'popupBackdropBlur') {
+        applyPopupBackdropBlur(value);
+    }
+    if (key === 'lang' || key === 'themeMode' || key === 'accentColor' || key === 'syntaxColors' || key === 'displayMode') {
+        writeBootPrefs({ [key]: value });
     }
 
     // 3. 背景與影片設定即時生效
@@ -5995,15 +6527,30 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'lowRes' || key === 'canvasAspectRatio') {
         resize(true);
     }
+    if (key === 'visualTrackMaxScale' || key === 'noteBaseSize') {
+        resizeVisualEditor(true);
+    }
 
     // 6. 需觸發畫布重繪與膠囊/編輯器版面同步的項目
     if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'globalTimeline', 'showMiniPreview'].includes(key)) {
         setEditorCss();
     }
+    if (key === 'miniPreviewHeight' && source !== 'resizer') {
+        applyMiniPreviewHeight(value);
+        setEditorCss();
+        resize(true);
+    }
+    if (key === 'miniPreviewPosition' && source !== 'resizerToolbar') {
+        syncMiniPreviewLayout();
+        resize(true);
+    }
+    if (key === 'lockSplitRatio' || key === 'lockMiniPreviewHeight') {
+        syncPanelLockUI();
+    }
     const redrawKeys = [
-        'showOutline', 'showBorder', 'showUI', 'showUIPosition',
+        'showOutline', 'showTapHold', 'showTouch', 'showSlideTrack', 'showNoteArc', 'showBorder', 'showUI', 'showUIPosition',
         'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
-        'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
+        'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayShowVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
         'sensorHighlight',
         'richHitEffect', 'drawHanabiEffect', 'richHanabi',
         'previewAudioVisualMode', 'previewWaveformColor',
@@ -6062,6 +6609,8 @@ eventBus.on(EVENTS.LAYOUT_RESET, () => {
     settings.layoutDirection = LAYOUT_DIRECTIONS.HORIZONTAL;
     settings.panelSwapped = false;
     settings.canvasSnapped = false;
+    settings.miniPreviewHeight = DEFAULT_MINI_PREVIEW_HEIGHT;
+    settings.miniPreviewPosition = 'bottom';
     if (canvasSnapped) {
         if (editorContainer?.dataset.hidden === 'true') {
             canvasSnapped = false;
@@ -6108,6 +6657,18 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
         flushPendingSaves();
     }
+});
+
+let lastQuotaToastAt = 0;
+window.addEventListener('wmc:storage-quota-exceeded', () => {
+    const now = Date.now();
+    if (now - lastQuotaToastAt < 10000) return;
+    lastQuotaToastAt = now;
+    simpleToast({
+        content: t('toast.storageQuotaExceeded'),
+        type: 'warning',
+        timeout: 4500,
+    });
 });
 
 onThemeChange(() => {

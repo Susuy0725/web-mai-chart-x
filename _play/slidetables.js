@@ -548,7 +548,9 @@ export function getSlideJudgeQueue(note, renderer = null) {
                         if (diff !== 0) s = rotateSensor(s, diff);
                         return s;
                     });
-                    const isSkippable = isChainChild ? true : ((i === 0) ? false : item.isSkippable);
+                    const isSkippable = (i === 0)
+                        ? ((isChainChild && template.length > 2) ? true : false)
+                        : item.isSkippable;
                     queue.push(new SlideArea(mappedAreas, item.isLast, isSkippable));
                 }
                 return queue;
@@ -575,6 +577,7 @@ export function getSlideJudgeQueue(note, renderer = null) {
     if (baseKey && PREDEFINED_SLIDE_TABLES[baseKey]) {
         const template = PREDEFINED_SLIDE_TABLES[baseKey];
         const queue = [];
+        const isChainChild = note && (note.firstSlide === false || !!note.prevSlide);
         for (let i = 0; i < template.length; i++) {
             const item = template[i];
             const mappedAreas = item.areas.map(sensor => {
@@ -583,10 +586,12 @@ export function getSlideJudgeQueue(note, renderer = null) {
                 if (diff !== 0) s = rotateSensor(s, diff);
                 return s;
             });
-            // 只有第一條 slide (獨立 slide 或連鎖 slide 的第一段) 的起點不可被跳過；
-            // 連鎖 slide 的後續段起點一律允許被跳過 (即使模板如 circle2 起點標記為 false)，避免快劃時起點卡死必須重按
-            const isChainChild = note && (note.firstSlide === false || !!note.prevSlide);
-            const isSkippable = isChainChild ? true : ((i === 0) ? false : item.isSkippable);
+            // 僅 3 區以上的連鎖後續段允許跳過與前段終點重疊的起點 (i === 0)；
+            // 2 區短滑條 (如 circle2: 3^4^3^4) 起點與所有中繼區 (i > 0) 皆須遵守模板的 isSkippable，
+            // 防止同時按壓起終點感應區時直接跳過起點並連鎖吃光整條 Slide
+            const isSkippable = (i === 0)
+                ? ((isChainChild && template.length > 2) ? true : false)
+                : item.isSkippable;
             queue.push(new SlideArea(mappedAreas, item.isLast, isSkippable));
         }
         const tableConst = PREDEFINED_SLIDE_CONSTANTS[baseKey] ?? 0.18;
@@ -614,14 +619,13 @@ function normalizeSlideSensorId(sensorId) {
 
 function fallbackGeometricQueue(note, renderer) {
     const isChainChild = note && (note.firstSlide === false || !!note.prevSlide);
-    const startSkippable = isChainChild ? true : false;
     const hasTouchSensorLookup = renderer && (
         typeof renderer.getTouchSensorIdAtPoint === 'function' ||
         typeof renderer.getSensorIdAtPoint === 'function'
     );
     if (!hasTouchSensorLookup) {
         return [
-            new SlideArea(`A${note.pos}`, false, startSkippable),
+            new SlideArea(`A${note.pos}`, false, false),
             new SlideArea(`A${note.slideEnd}`, true, true)
         ];
     }
@@ -629,7 +633,7 @@ function fallbackGeometricQueue(note, renderer) {
     const path = note.path;
     if (!path || path.totalLength < 1e-4) {
         return [
-            new SlideArea(`A${note.pos}`, false, startSkippable),
+            new SlideArea(`A${note.pos}`, false, false),
             new SlideArea(`A${note.slideEnd}`, true, true)
         ];
     }
@@ -669,10 +673,12 @@ function fallbackGeometricQueue(note, renderer) {
         sensorList.push(`A${note.pos}`, `A${note.slideEnd}`);
     }
 
+    const startSkippable = Boolean(isChainChild && sensorList.length > 2);
     const queue = [];
     for (let i = 0; i < sensorList.length; i++) {
         const isLast = (i === sensorList.length - 1);
-        queue.push(new SlideArea(sensorList[i], isLast, true));
+        const isSkippable = (i === 0) ? startSkippable : true;
+        queue.push(new SlideArea(sensorList[i], isLast, isSkippable));
     }
     return queue;
 }

@@ -126,6 +126,7 @@ export const defaultSettings = {
     globalTimeline: true, // 全局時間軸
     showMiniPreview: true, // 顯示預覽時間軸
     miniPreviewHeight: 60, // 預覽時間軸高度 (px)
+    miniPreviewPosition: 'bottom', // 預覽時間軸位置 ('bottom' | 'top')
     timeDisplayCapsule: true, // 懸浮時間膠囊
     timeDisplayCapsulePosition: 'center', // 懸浮時間膠囊位置: 'left' | 'center' | 'right'
     drawHanabiEffect: true,

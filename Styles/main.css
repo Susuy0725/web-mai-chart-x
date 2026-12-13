@@ -6,11 +6,12 @@
     --utility-hidden-height: 24px;
     --const-mini-preview-height: 60px;
     --mini-preview-height: 60px;
+    --top-preview-height: 0px;
     --const-collapsed-playControls-height: 90px;
     --const-max-playControls-height: calc(var(--const-collapsed-playControls-height) + var(--mini-preview-height, 60px));
     --playControls-height: var(--const-max-playControls-height);
-    --workspace-top: var(--utility-height, 40px);
-    --workspace-height: calc(100% - var(--playControls-height) - var(--utility-height, 40px));
+    --workspace-top: calc(var(--utility-height, 40px) + var(--top-preview-height, 0px));
+    --workspace-height: calc(100% - var(--playControls-height) - var(--workspace-top));
     --editor-background: #1F1F1F;
     --editor-caret: #ffffff;
     --player-background: #111;
@@ -241,8 +242,8 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 }
 
 #canvasContainer.expanded {
-    --workspace-top: 0px;
-    --workspace-height: calc(100% - var(--playControls-height));
+    --workspace-top: var(--top-preview-height, 0px);
+    --workspace-height: calc(100% - var(--playControls-height) - var(--top-preview-height, 0px));
 }
 
 #canvasContainer.aspect-ratio-constrained {
@@ -313,11 +314,10 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     -webkit-user-select: none;
 }
 
-#playControls #miniPreviewContainer {
+#miniPreviewDock #miniPreviewContainer {
     position: relative;
     width: 100%;
-    height: var(--mini-preview-height, 60px);
-    flex: 0 0 auto;
+    height: 100%;
 }
 
 #miniPreviewContainer #miniPreview {
@@ -1020,8 +1020,8 @@ body.layout-vertical #panelSplitter.dragging::after {
 }
 
 #panelSplitter.expanded {
-    --workspace-top: 0px;
-    --workspace-height: calc(100% - var(--playControls-height));
+    --workspace-top: var(--top-preview-height, 0px);
+    --workspace-height: calc(100% - var(--playControls-height) - var(--top-preview-height, 0px));
 }
 
 /* snap 狀態：canvas 被隱藏，splitter 固定在左緣並變粗 */
@@ -1164,8 +1164,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     cursor: default;
 }
 
-#panelSplitter.is-locked:hover::after,
-body.layout-vertical #panelSplitter.is-locked:hover::after {
+#panelSplitter.is-locked:hover::after {
     left: 2px;
     width: 2px;
     background: var(--splitter-line, #3a3a3a);
@@ -1176,6 +1175,7 @@ body.layout-vertical #panelSplitter.is-locked:hover::after {
     width: auto;
     top: 2px;
     height: 2px;
+    background: var(--splitter-line, #3a3a3a);
 }
 
 #panelSplitter.snapped.is-locked:hover::after,
@@ -1277,8 +1277,8 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
 }
 
 #editorContainer.expanded {
-    --workspace-top: 0px;
-    --workspace-height: calc(100% - var(--playControls-height));
+    --workspace-top: var(--top-preview-height, 0px);
+    --workspace-height: calc(100% - var(--playControls-height) - var(--top-preview-height, 0px));
 }
 
 .editor-layer {
@@ -1289,7 +1289,7 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     height: 100%;
     margin: 0;
     padding: 5px;
-    padding-bottom: calc((100vh - var(--playControls-height) - var(--utility-height, 40px)) * 0.5);
+    padding-bottom: calc((100vh - var(--playControls-height) - var(--workspace-top)) * 0.5);
     box-sizing: border-box;
     font-family: 'Consolas', monospace;
     /* 必須設置寬度 */

@@ -89,7 +89,7 @@ export function setReplaceVisible(show) {
  * 計算尋找與取代面板可移動的安全邊界（全畫面範圍，且不重疊上/下工具列）。
  */
 export function getFindBarBounds() {
-    const { findReplaceBar, boundsContainer, editorContainer, topToolbar, bottomToolbar } = domElements;
+    const { findReplaceBar, boundsContainer, editorContainer, topToolbar, bottomToolbar, topPreviewBar } = domElements;
     const container = boundsContainer || findReplaceBar?.parentElement || editorContainer;
     if (!findReplaceBar || !container) return null;
 
@@ -112,6 +112,16 @@ export function getFindBarBounds() {
             minTop = Math.max(0, topRect.bottom - containerRect.top);
         } else if (!topRect && topToolbar.offsetHeight > 0) {
             minTop = topToolbar.offsetHeight;
+        }
+    }
+    if (topPreviewBar && topPreviewBar.classList?.contains('is-top') && topPreviewBar.style?.display !== 'none') {
+        const previewRect = typeof topPreviewBar.getBoundingClientRect === 'function'
+            ? topPreviewBar.getBoundingClientRect()
+            : null;
+        if (previewRect && previewRect.height > 0) {
+            minTop = Math.max(minTop, Math.max(0, previewRect.bottom - containerRect.top));
+        } else if (!previewRect && topPreviewBar.offsetHeight > 0) {
+            minTop = Math.max(minTop, topPreviewBar.offsetHeight);
         }
     }
 

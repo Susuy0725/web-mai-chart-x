@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { verifyIconsFontState } from './update-icons-font.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPTS_DIR = path.join(ROOT_DIR, 'Scripts');
@@ -143,6 +144,19 @@ function checkSwGuards() {
     return errors;
 }
 
+function checkMaterialIcons() {
+    const errors = [];
+    const state = verifyIconsFontState(ROOT_DIR);
+    if (!state.fontExists || !state.fontValid) {
+        errors.push('Fonts/MaterialSymbolsOutlined.woff2 遺失或格式無效，請執行 node .github/scripts/update-icons-font.mjs');
+    } else if (state.missingInRendered.length > 0) {
+        errors.push(
+            `本機圖示字體缺少圖示（${state.missingInRendered.join(', ')}），請執行 node .github/scripts/update-icons-font.mjs`
+        );
+    }
+    return errors;
+}
+
 const scriptFiles = walkJsFiles(SCRIPTS_DIR);
 const syntaxFiles = [...scriptFiles, path.join(ROOT_DIR, 'sw.js')];
 
@@ -151,6 +165,7 @@ const failures = [
     ...checkEsmExtensions(scriptFiles),
     ...checkLocales(),
     ...checkSwGuards(),
+    ...checkMaterialIcons(),
 ];
 
 if (failures.length > 0) {

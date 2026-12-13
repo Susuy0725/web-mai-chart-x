@@ -29,6 +29,9 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Update Material Symbols Font Subset
+        run: node .github/scripts/update-icons-font.mjs
+
       - name: Run Repository Checks
         run: node .github/scripts/check-repo.mjs
 

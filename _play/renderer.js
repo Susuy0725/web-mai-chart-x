@@ -91,11 +91,13 @@ export class SimaiRenderer extends BaseSimaiRenderer {
     // --- 2. 真實遊玩判定與 Slide JUST / Break 分級 ---
 
     canSpawnJudgeEffect(note, judgeResult) {
-        return !!(this.isPlaying && this.settings && this.settings.showJudge !== false && note && judgeResult);
+        const active = this.isPlaying || this.preserveJudgeEffectsWhenPaused;
+        return !!(active && this.settings && this.settings.showJudge !== false && note && judgeResult);
     }
 
     shouldDrawJudgeEffects() {
-        return !!(this.isPlaying && this.settings && this.settings.showJudge !== false && this.judgeEffects && this.judgeEffects.length > 0);
+        const active = this.isPlaying || this.preserveJudgeEffectsWhenPaused;
+        return !!(active && this.settings && this.settings.showJudge !== false && this.judgeEffects && this.judgeEffects.length > 0);
     }
 
     resolveJudgeEffectInfo(note, judgeResult) {

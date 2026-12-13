@@ -4749,8 +4749,8 @@ const playbackEngine = new PlaybackEngine({
         globalTime = gt;
         if (lst !== undefined) lastStartTime = lst;
     },
-    onNotesReset: (targetGlobalTime) => {
-        simPlayCheckController.onSeekOrReset(targetGlobalTime, audioManager);
+    onNotesReset: (targetGlobalTime, opts) => {
+        simPlayCheckController.onSeekOrReset(targetGlobalTime, audioManager, opts);
     },
 });
 
@@ -5678,6 +5678,7 @@ function draw(dt = 0) {
             playScoreRes,
             nowIndex,
             isPlaying: playing,
+            preserveJudgeEffectsWhenPaused: isSimplayCheck,
         });
         drawMainCanvasOpenedInExternalWindow();
     } else if (!noRender) {
@@ -5701,6 +5702,7 @@ function draw(dt = 0) {
                 playScoreRes,
                 nowIndex,
                 isPlaying: playing,
+                preserveJudgeEffectsWhenPaused: isSimplayCheck,
             });
         }
     }

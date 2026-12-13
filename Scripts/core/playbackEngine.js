@@ -399,8 +399,11 @@ export class PlaybackEngine {
         this.audioManager?.stopBGM();
 
         const renderer = this.opts.getRenderer?.();
-        renderer?.clearJudgeEffects();
-        renderer?.clearHitEffects();
+        const isSimplayCheck = Boolean(this.opts.getIsSimplayCheck?.());
+        if (!isSimplayCheck) {
+            renderer?.clearJudgeEffects();
+            renderer?.clearHitEffects();
+        }
 
         const notes = this.opts.getNotes?.() || [];
         notes.forEach(n => { n._riserActive = false; });
@@ -459,7 +462,7 @@ export class PlaybackEngine {
         renderer?.clearJudgeEffects();
         renderer?.clearHitEffects();
 
-        this.resetNotesPlaybackState(this.globalTime);
+        this.resetNotesPlaybackState(this.globalTime, { forceReset: true });
 
         if (this.majdataWs?.isConnected()) {
             this.majdataWs.stop();
@@ -507,7 +510,7 @@ export class PlaybackEngine {
         renderer?.clearHitEffects();
 
         this.videoSeekDebounce(0);
-        this.resetNotesPlaybackState(this.globalTime);
+        this.resetNotesPlaybackState(this.globalTime, { forceReset: true });
 
         if (this.majdataWs?.isConnected()) {
             this.majdataWs.stop();
@@ -528,9 +531,10 @@ export class PlaybackEngine {
 
     /**
      * 重置所有音符的音效觸發旗標，防止 seek 後歷史音符集中引爆或未來音符無法發聲
-     * @param {number} globalTime 
+     * @param {number} globalTime
+     * @param {{ forceReset?: boolean }} [opts={}]
      */
-    resetNotesPlaybackState(globalTime) {
+    resetNotesPlaybackState(globalTime, opts = {}) {
         const notes = this.opts.getNotes?.() || [];
         for (let i = 0; i < notes.length; i++) {
             const n = notes[i];
@@ -548,7 +552,7 @@ export class PlaybackEngine {
                 }
             }
         }
-        this.opts.onNotesReset?.(globalTime);
+        this.opts.onNotesReset?.(globalTime, opts);
     }
 
     seekToTime(targetTime) {
@@ -573,10 +577,13 @@ export class PlaybackEngine {
         this.audioManager?.stopAllLongSounds();
         this.audioManager?.stopRenderedSfx?.();
 
-        // 2. 清理畫面特效
+        // 2. 清理畫面特效（模擬檢查模式由 SimPlayCheckController 依拖動方向決定保留或重演）
         const renderer = this.opts.getRenderer?.();
-        renderer?.clearJudgeEffects();
-        renderer?.clearHitEffects();
+        const isSimplayCheck = Boolean(this.opts.getIsSimplayCheck?.());
+        if (!isSimplayCheck) {
+            renderer?.clearJudgeEffects();
+            renderer?.clearHitEffects();
+        }
 
         // 3. 立即重置所有音符的播放標記，與新時間點對齊
         this.resetNotesPlaybackState(this.globalTime);

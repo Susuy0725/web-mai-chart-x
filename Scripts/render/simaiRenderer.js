@@ -2520,6 +2520,7 @@ export class SimaiRenderer {
             nowIndex,
             isPlaying,
             playing,
+            preserveJudgeEffectsWhenPaused,
             auxPlayCombo,
             auxPlayScore,
             auxNoteQuantity,
@@ -2534,9 +2535,12 @@ export class SimaiRenderer {
         this.judgeGradeQuantity = state.judgeGradeQuantity || null;
         this.judgeOffsetStats = state.judgeOffsetStats || null;
         this.isPlaying = (isPlaying !== undefined) ? !!isPlaying : (playing !== undefined ? !!playing : false);
+        if (preserveJudgeEffectsWhenPaused !== undefined) {
+            this.preserveJudgeEffectsWhenPaused = !!preserveJudgeEffectsWhenPaused;
+        }
 
-        // 若非播放中 (如暫停、更新譜面或拖曳時間軸)，立即清空判定文字特效，避免靜態殘留
-        if (!this.isPlaying) {
+        // 若非播放中 (如暫停、更新譜面或拖曳時間軸)，除非處於模擬定格／拖動判定模式，否則立即清空判定文字特效
+        if (!this.isPlaying && !this.preserveJudgeEffectsWhenPaused) {
             this.clearJudgeEffects();
         }
 

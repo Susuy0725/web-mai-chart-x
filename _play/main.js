@@ -38,12 +38,21 @@ import {
     finishSlideNote,
     updateManualPlayState as engineUpdateManualPlayState,
     evaluatePlayFrameScoreAndBuckets,
+    createSimplayScrubState,
+    resetSimplayScrubState,
+    computeSimplaySettingsSignature,
+    syncSimplayScrubState,
 } from './judgeEngine.js';
 
 disableNavigationGestures();
 try { applyThemeFromBackup(); } catch (_) { }
 audioManager.setPlayMode(true);
 const simulatedPlayController = new SimulatedPlayController();
+const simplayScrubState = createSimplayScrubState();
+function resetPlaySimulationState() {
+    simulatedPlayController.reset();
+    resetSimplayScrubState(simplayScrubState);
+}
 
 const defaultSettings = getPlayDefaultSettings();
 
@@ -372,7 +381,7 @@ if (autoPlayBtn) {
             nextMode = 'computer';
         }
         settings.autoPlay = nextMode;
-        simulatedPlayController.reset();
+        resetPlaySimulationState();
         activeKeyboardCodes.clear();
         activeKeyboardSensors.clear();
         activePointers.clear();
@@ -505,10 +514,13 @@ function spawnJudgeEffect(note, judgeResult) {
     renderer.spawnJudgeEffect(note, judgeResult, globalTime);
 }
 
-function resetNotesForSeek(targetGlobalTime) {
+function resetNotesForSeek(targetGlobalTime, opts = {}) {
+    resetSimplayScrubState(simplayScrubState);
     engineResetNotesForSeek(datas, targetGlobalTime, {
         usedSensorsThisFrame,
         audioManager,
+        simplayController: simulatedPlayController,
+        forceResetPast: Boolean(opts.forceResetPast),
     });
 }
 
@@ -932,6 +944,7 @@ function calculatePlayScoreRes(datas) {
 }
 
 function getResult() {
+    resetPlaySimulationState();
     if (renderer) {
         renderer.clearJudgeEffects();
         renderer.clearHitEffects();
@@ -994,6 +1007,8 @@ const videoSeekDebounce = debounce((time) => {
 }, 50);
 
 if (timeControl) {
+    let bgmPausedByScrub = false;
+
     const handleSeek = () => {
         const newTime = parseFloat(timeControl.value);
         pausedTime = newTime;
@@ -1001,11 +1016,14 @@ if (timeControl) {
         globalTime = realTime - musicDelay - getAdjustOffsetSec();
         playStartTimestamp = null;
 
-        // 拖拽/跳轉時完整重置 Note 音效播放、劃軌進度與遊玩 Hit/判定狀態記錄
-        resetNotesForSeek(globalTime);
-        if (renderer) {
-            renderer.clearJudgeEffects();
-            renderer.clearHitEffects();
+        const isSimMode = getAutoPlayMode() === 'simulate';
+        if (!isSimMode) {
+            // 非模擬模式：拖拽/跳轉時直接重置 Note 音效播放、劃軌進度與遊玩 Hit/判定狀態記錄
+            resetNotesForSeek(globalTime);
+            if (renderer) {
+                renderer.clearJudgeEffects();
+                renderer.clearHitEffects();
+            }
         }
 
         videoSeekDebounce(realTime);
@@ -1014,15 +1032,35 @@ if (timeControl) {
             const speed = settings.playbackSpeed || 1;
             startTime = performance.now() - (pausedTime * 1000 / speed);
             audioManager.stopAllLongSounds();
-            audioManager.setPlaybackRate(speed);
-            audioManager.playBGM(realTime);
+            audioManager.clearSoundQueue();
+            if (timeControlSliding) {
+                audioManager.stopBGM();
+                bgmPausedByScrub = true;
+            } else {
+                bgmPausedByScrub = false;
+                audioManager.setPlaybackRate(speed);
+                audioManager.playBGM(realTime);
+            }
         } else {
+            bgmPausedByScrub = false;
             audioManager.stopAllLongSounds();
             audioManager.clearSoundQueue();
             audioManager.stopBGM();
         }
         updateTimeControlUI(true);
         draw();
+    };
+
+    const finishPointerScrub = () => {
+        if (!timeControlSliding) return;
+        timeControlSliding = false;
+        if (playing && bgmPausedByScrub) {
+            bgmPausedByScrub = false;
+            const speed = settings.playbackSpeed || 1;
+            startTime = performance.now() - (pausedTime * 1000 / speed);
+            audioManager.setPlaybackRate(speed);
+            audioManager.playBGM(realTime);
+        }
     };
 
     timeControl.addEventListener("input", () => {
@@ -1037,11 +1075,15 @@ if (timeControl) {
 
     timeControl.addEventListener("pointerdown", () => {
         timeControlSliding = true;
+        if (playing) {
+            audioManager.stopBGM();
+            audioManager.stopAllLongSounds();
+            bgmPausedByScrub = true;
+        }
     });
 
-    timeControl.addEventListener("pointerup", () => {
-        timeControlSliding = false;
-    });
+    timeControl.addEventListener("pointerup", finishPointerScrub);
+    timeControl.addEventListener("pointercancel", finishPointerScrub);
 }
 
 function play() {
@@ -1102,7 +1144,7 @@ function restart() {
     activeKeyboardCodes.clear();
     activeKeyboardSensors.clear();
     manualInputSensors.clear();
-    simulatedPlayController.reset();
+    resetPlaySimulationState();
 
     playStartTimestamp = null;
     pausedTime = 0;
@@ -1196,7 +1238,9 @@ function pause() {
     audioManager.stopAllLongSounds();
     audioManager.clearSoundQueue();
     audioManager.stopBGM();
-    if (renderer) {
+
+    const isSimMode = getAutoPlayMode() === 'simulate';
+    if (!isSimMode && renderer) {
         renderer.clearJudgeEffects();
         renderer.clearHitEffects();
     }
@@ -1204,7 +1248,9 @@ function pause() {
     if (datas && datas.notes) {
         datas.notes.forEach(n => {
             n._riserActive = false;
-            n.isHolding = false;
+            if (!isSimMode) {
+                n.isHolding = false;
+            }
         });
     }
 
@@ -1242,7 +1288,7 @@ const settingsSync = createSettingsSync({
             if (key === 'globalVolume' || key === 'musicVolume' || key === 'SfxVolume' || key === 'sfxVolumes') needsAudio = true;
             if (key === 'playbackSpeed') setPlaybackSpeed(val || 1, { skipSave: true });
             if (key === 'autoPlay') {
-                simulatedPlayController.reset();
+                resetPlaySimulationState();
                 updateAutoPlayUI();
             }
             if (key === 'moviebrightness') needsBrightness = true;
@@ -1363,7 +1409,7 @@ function update() {
 
     const now = performance.now();
 
-    if (playing) {
+    if (playing && !timeControlSliding) {
         if (lastFrameTimestamp === null) {
             dt = 0;
         } else {
@@ -1419,7 +1465,7 @@ function update() {
         playStartTimestamp = null;
     }
 
-    if (realTime < lastObservedTime - 0.05) {
+    if (realTime < lastObservedTime - 0.05 && getAutoPlayMode() !== 'simulate') {
         resetNotesForSeek(globalTime);
     }
     lastObservedTime = realTime;
@@ -1700,9 +1746,9 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
     return compSensors;
 }
 
-function updateManualPlayState({ globalTime, notes, renderer, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
+function updateManualPlayState({ globalTime: judgeTime, notes, renderer, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
     engineUpdateManualPlayState({
-        globalTime,
+        globalTime: judgeTime,
         visualGlobalTime: globalTime,
         audioTime: (audioTime !== null && audioTime !== undefined) ? audioTime : getAudioGlobalTime(globalTime),
         datas,
@@ -1715,7 +1761,8 @@ function updateManualPlayState({ globalTime, notes, renderer, playing, timeContr
         audioManager,
         settings,
         isAuto: getAutoPlayMode() !== 'off',
-        simplayPerfect: settings.simplayPerfect ?? true,
+        // 保持 Slide 以真實完成時機判定，避免撞尾提前觸發仍被強制洗為 CRITICAL_PERFECT，與拖動模擬及主編輯器一致
+        simplayPerfect: false,
         spawnJudgeEffect,
     });
 }
@@ -1730,41 +1777,97 @@ function draw() {
     let activeSensors = null;
 
     const autoMode = getAutoPlayMode();
+    const isSimMode = (autoMode === 'simulate');
+    const isLivePlayback = Boolean(playing && !timeControlSliding);
     const audioNow = getAudioGlobalTime(globalTime);
     const judgeNow = getJudgeGlobalTime(globalTime);
 
+    if (renderer) {
+        renderer.preserveJudgeEffectsWhenPaused = isSimMode;
+    }
+
     if (autoMode === 'computer') {
         // 電腦模式：就像譜面播放展示一樣，無論如何 All Perfect
-        simulatedPlayController.reset();
+        resetPlaySimulationState();
         const compSensors = updateComputerPlayState({ globalTime, notes, renderer, playing, timeControlSliding, dt });
         activeSensors = new Set(compSensors);
         for (const s of manualInputSensors) {
             activeSensors.add(s);
         }
-    } else if (autoMode === 'simulate') {
-        // 模擬模式：使用 SimulatedPlay 模擬玩家感應器觸發狀態，並透過 triggerManualHit 觸發打擊
-        simulatedPlayController.update({
-            globalTime: judgeNow,
-            notes,
-            renderer,
-            playing,
-            timeControlSliding,
-            onHit: triggerManualHit,
-            forcePerfect: settings.simplayPerfect ?? true,
-            randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
-            useButton: !(settings.simplayTouchFirst ?? false),
-            virtualFinger: settings.simplayVirtualFinger ?? true,
-            virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
-            unlockHoldLock: isHoldLockUnlocked('simulate'),
-        });
-        activeSensors = new Set(simulatedPlayController.activeSensors);
-        for (const s of manualInputSensors) {
-            activeSensors.add(s);
+    } else if (isSimMode) {
+        // 模擬模式：支援即時播放以及拖動進度條／暫停定格時的固定步進與局部回溯模擬
+        const unlockHoldLock = isHoldLockUnlocked('simulate');
+        const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
+
+        if (isLivePlayback) {
+            const needsSyncBeforeLive = !simplayScrubState.hasSimulated
+                || simplayScrubState.lastNotesRef !== notes
+                || simplayScrubState.lastSettingsSig !== settingsSig
+                || judgeNow < simplayScrubState.lastSimTime - 0.05
+                || (judgeNow - simplayScrubState.lastSimTime) > 0.35;
+
+            if (needsSyncBeforeLive) {
+                syncSimplayScrubState({
+                    datas,
+                    simplayController: simulatedPlayController,
+                    scrubState: simplayScrubState,
+                    targetJudgeTime: judgeNow,
+                    targetVisualTime: globalTime,
+                    renderer,
+                    settings,
+                    usedSensorsThisFrame,
+                    unlockHoldLock,
+                });
+            } else {
+                simulatedPlayController.update({
+                    globalTime: judgeNow,
+                    notes,
+                    renderer,
+                    playing: true,
+                    timeControlSliding: false,
+                    onHit: triggerManualHit,
+                    forcePerfect: settings.simplayPerfect ?? true,
+                    randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
+                    useButton: !(settings.simplayTouchFirst ?? false),
+                    virtualFinger: settings.simplayVirtualFinger ?? true,
+                    virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
+                    unlockHoldLock,
+                });
+                activeSensors = new Set(simulatedPlayController.activeSensors);
+                for (const s of manualInputSensors) {
+                    activeSensors.add(s);
+                }
+                updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing: true, timeControlSliding: false, dt, sensors: activeSensors });
+
+                simplayScrubState.lastSimTime = judgeNow;
+                simplayScrubState.lastVisualTime = globalTime;
+                simplayScrubState.lastSettingsSig = settingsSig;
+                simplayScrubState.lastNotesRef = notes;
+                simplayScrubState.hasSimulated = true;
+            }
+        } else {
+            syncSimplayScrubState({
+                datas,
+                simplayController: simulatedPlayController,
+                scrubState: simplayScrubState,
+                targetJudgeTime: judgeNow,
+                targetVisualTime: globalTime,
+                renderer,
+                settings,
+                usedSensorsThisFrame,
+                unlockHoldLock,
+            });
         }
-        updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing, timeControlSliding, dt, sensors: activeSensors });
+
+        if (!activeSensors) {
+            activeSensors = new Set(simulatedPlayController.activeSensors);
+            for (const s of manualInputSensors) {
+                activeSensors.add(s);
+            }
+        }
     } else {
         // 手動模式：使用玩家鍵盤/觸控實時按壓 Sensor
-        simulatedPlayController.reset();
+        resetPlaySimulationState();
         activeSensors = manualInputSensors;
         updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing, timeControlSliding, dt, sensors: activeSensors });
     }
@@ -1783,10 +1886,10 @@ function draw() {
         scoreNow: (autoMode === 'computer') ? globalTime : judgeNow,
         audioNow,
         getAudioGlobalTime,
-        playing,
-        timeControlSliding,
+        playing: isLivePlayback,
+        timeControlSliding: !isLivePlayback,
         renderer,
-        audioManager,
+        audioManager: isLivePlayback ? audioManager : null,
         settings,
         playScoreRes,
         buckets,
@@ -1805,7 +1908,7 @@ function draw() {
         showSensor: settings.showSensor,
         showSensorText: (settings.showSensorTextWhenPaused && !playing),
         activeSensors,
-        virtualFingers: (autoMode === 'simulate') ? simulatedPlayController.virtualFingers : null,
+        virtualFingers: isSimMode ? simulatedPlayController.virtualFingers : null,
         playCombo,
         playScore,
         playScoreMinus,
@@ -1815,6 +1918,7 @@ function draw() {
         judgeOffsetStats: frameStats.offsetStats,
         nowIndex,
         isPlaying: playing,
+        preserveJudgeEffectsWhenPaused: isSimMode,
     });
 
     if (isSlideDebugEnabled()) {
@@ -1952,7 +2056,7 @@ function openSettings(initialTab = 0) {
         resize,
         setPlaybackSpeed,
         getAutoPlayMode,
-        resetPlaySimulation: () => simulatedPlayController.reset(),
+        resetPlaySimulation: () => resetPlaySimulationState(),
         updateAutoPlayUI,
         updateOutlineUI,
         applyThemeSettings,

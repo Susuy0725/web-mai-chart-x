@@ -65,6 +65,8 @@ export const defaultSettings = {
     layoutDirection: 'horizontal', // 面板分割方向: 'horizontal' (左右) 或 'vertical' (上下)
     panelSwapped: false, // 面板是否互換位置
     canvasSnapped: false, // Canvas 是否被 snap 隱藏
+    lockSplitRatio: false, // 鎖定面板比例
+    lockMiniPreviewHeight: false, // 鎖定預覽軌道高度
     slideIllegalRed: false,
     slideArrowHideBySensor: true, // 滑星依感應器消失
     showOutline: true, // 顯示判定線
@@ -123,6 +125,7 @@ export const defaultSettings = {
     editorAutoScroll: true, // 播放時編輯器自動捲動
     globalTimeline: true, // 全局時間軸
     showMiniPreview: true, // 顯示預覽時間軸
+    miniPreviewHeight: 60, // 預覽時間軸高度 (px)
     timeDisplayCapsule: true, // 懸浮時間膠囊
     timeDisplayCapsulePosition: 'center', // 懸浮時間膠囊位置: 'left' | 'center' | 'right'
     drawHanabiEffect: true,
@@ -131,6 +134,7 @@ export const defaultSettings = {
     canvasAspectRatio: 'auto',
     themeMode: DEFAULT_THEME_MODE,
     accentColor: DEFAULT_ACCENT_COLOR,
+    popupBackdropBlur: 6, // 彈出視窗背景模糊 (px)
     customKeybindings: {}
 };
 
@@ -190,6 +194,16 @@ export const settingsConfig = [
                 type: 'color',
                 label: 'settings.items.accentColor',
                 def: defaultSettings.accentColor || DEFAULT_ACCENT_COLOR
+            },
+            {
+                id: 'popupBackdropBlur',
+                type: 'range',
+                label: 'settings.items.popupBackdropBlur',
+                min: 0,
+                max: 24,
+                step: 1,
+                rangeOptions: { suffix: ' px' },
+                def: defaultSettings.popupBackdropBlur ?? 6
             },
             { type: 'header', label: 'settings.sections.appearanceAndNotes' },
             {
@@ -387,6 +401,17 @@ export const settingsConfig = [
             },
             {
                 id: 'showMiniPreview', type: 'checkbox', label: 'settings.items.showMiniPreview', def: defaultSettings.showMiniPreview ?? true
+            },
+            {
+                id: 'miniPreviewHeight',
+                type: 'range',
+                label: 'settings.items.miniPreviewHeight',
+                min: 36,
+                max: 300,
+                step: 2,
+                rangeOptions: { suffix: ' px' },
+                visibleWhen: (s) => s.showMiniPreview !== false,
+                def: defaultSettings.miniPreviewHeight ?? 60
             },
             {
                 id: 'timeDisplayCapsule', type: 'checkbox', label: 'settings.items.timeDisplayCapsule', def: defaultSettings.timeDisplayCapsule
@@ -687,6 +712,18 @@ export const settingsConfig = [
                 max: 60,
                 step: 0.5,
                 def: defaultSettings.seekStepSeconds ?? 5
+            },
+            {
+                id: 'lockSplitRatio',
+                type: 'checkbox',
+                label: 'settings.items.lockSplitRatio',
+                def: defaultSettings.lockSplitRatio ?? false
+            },
+            {
+                id: 'lockMiniPreviewHeight',
+                type: 'checkbox',
+                label: 'settings.items.lockMiniPreviewHeight',
+                def: defaultSettings.lockMiniPreviewHeight ?? false
             },
             { type: 'header', label: 'settings.sections.wheelControl' },
             {

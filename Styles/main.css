@@ -4,9 +4,11 @@
     --utility-rows: 1;
     --utility-height: calc(var(--utility-row-height) * var(--utility-rows));
     --utility-hidden-height: 24px;
-    --const-max-playControls-height: 150px;
+    --const-mini-preview-height: 60px;
+    --mini-preview-height: 60px;
     --const-collapsed-playControls-height: 90px;
-    --playControls-height: 150px;
+    --const-max-playControls-height: calc(var(--const-collapsed-playControls-height) + var(--mini-preview-height, 60px));
+    --playControls-height: var(--const-max-playControls-height);
     --workspace-top: var(--utility-height, 40px);
     --workspace-height: calc(100% - var(--playControls-height) - var(--utility-height, 40px));
     --editor-background: #1F1F1F;
@@ -291,7 +293,8 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 #playControls #miniPreviewContainer {
     position: relative;
     width: 100%;
-    height: 60px;
+    height: var(--mini-preview-height, 60px);
+    flex: 0 0 auto;
 }
 
 #miniPreviewContainer #miniPreview {
@@ -1062,7 +1065,6 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     width: auto;
 }
 
-#panelSplitter:hover,
 #panelSplitter.toolbar-active,
 #panelSplitter.dragging {
     z-index: 100;
@@ -1107,12 +1109,59 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     transform: translate(-50%, -50%) scale(0.92);
 }
 
-#panelSplitter:hover .splitter-toolbar,
-#panelSplitter.toolbar-active .splitter-toolbar,
-#panelSplitter.dragging .splitter-toolbar {
+#panelSplitter.toolbar-active .splitter-toolbar {
     opacity: 1;
     pointer-events: auto;
     transform: translate(-50%, -50%) scale(1);
+}
+
+#panelSplitter.dragging .splitter-toolbar {
+    opacity: 1;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    #panelSplitter:hover {
+        z-index: 100;
+    }
+
+    #panelSplitter:hover .splitter-toolbar {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+#panelSplitter.is-locked,
+body.layout-vertical #panelSplitter.is-locked,
+#panelSplitter.snapped.is-locked,
+#panelSplitter.is-locked .splitter-toolbar-handle,
+body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
+    cursor: default;
+}
+
+#panelSplitter.is-locked:hover::after,
+body.layout-vertical #panelSplitter.is-locked:hover::after {
+    left: 2px;
+    width: 2px;
+    background: var(--splitter-line, #3a3a3a);
+}
+
+body.layout-vertical #panelSplitter.is-locked:hover::after {
+    left: 0;
+    width: auto;
+    top: 2px;
+    height: 2px;
+}
+
+#panelSplitter.snapped.is-locked:hover::after,
+body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
+    background: var(--splitter-line, #3a3a3a);
+}
+
+#panelSplitter.is-locked .splitter-handle-bars {
+    opacity: 0.35;
 }
 
 /* 貼邊時移除緊貼螢幕邊緣那一側的圓角，拖離邊緣時會依上方 transition 平滑恢復圓角 */

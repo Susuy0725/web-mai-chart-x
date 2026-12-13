@@ -22,6 +22,7 @@
     "focusEditor": "エディタにフォーカス",
     "splitterAria": "パネル比率を調整",
     "splitterTitle": "ドラッグしてパネル比率を調整",
+    "previewHeightResizer": "ドラッグしてプレビュー高さを調整（ダブルクリックでリセット）",
     "splitterToolbar": "分割線操作",
     "dragToMove": "ドラッグして移動",
     "findInputAria": "検索文字列",
@@ -473,6 +474,7 @@
       "autoPauseOnScroll": "スクロール時に自動一時停止",
       "globalTimeline": "再生プログレスバーを表示する",
       "showMiniPreview": "プレビュータイムラインを表示",
+      "miniPreviewHeight": "プレビュー軌道の高さ",
       "timeDisplayCapsule": "フローティング時間カプセルを表示",
       "enableQuickPanel": "クイックパネルを有効にする",
       "simplayPerfect": "模擬入力を判定時刻に合わせる",
@@ -516,6 +518,7 @@
       "visualTrackMaxScale": "ビジュアルエディタ軌道倍率上限",
       "themeMode": "カラーテーマ",
       "accentColor": "アクセントカラー",
+      "popupBackdropBlur": "ポップアップ背景ぼかし",
       "renderSurroundingAuxiliaryText": "キャンバス両側の補助情報を表示",
       "richHanabi": "豪華な花火エフェクト",
       "enablePreviewWaveform": "プレビュー波形を有効化",
@@ -527,6 +530,8 @@
       "timeDisplayCapsulePosition": "フローティング時間カプセルの位置",
       "showUIPosition": "FPS インターフェース位置",
       "seekStepSeconds": "シーク移動秒数 (Ctrl+←/→)",
+      "lockSplitRatio": "パネル分割比率をロック",
+      "lockMiniPreviewHeight": "プレビュー軌道の高さをロック",
       "cursorFollow": "再生時にテキストカーソルを追従",
       "highlightCurrentNote": "進捗に合わせて現在のノーツを強調表示",
       "editorAutoScroll": "再生時にエディターを自動スクロール",
@@ -1259,7 +1264,8 @@
   "splitter": {
     "direction": "左右・上下レイアウトを切り替え",
     "drag": "ドラッグで比率調整・ダブルクリックで中央に戻す",
-    "swap": "パネル位置を入れ替え"
+    "swap": "パネル位置を入れ替え",
+    "lock": "パネル分割比率をロック"
   },
   "skinChange": {
     "restart": "スキンが適用されました！次回起動時に有効になります"

@@ -359,7 +359,11 @@ const connectMajdataViewButton = getButton("connectMajdataView", "utility");
 const recordVideoButton = getButton("recordVideo", "utility");
 const fetchFromMainoteButton = getButton("fetchFromMainote", "utility");
 const previewContainer = document.getElementById('miniPreviewContainer');
+const previewHeightResizer = document.getElementById('previewHeightResizer');
 const previewCanvas = document.getElementById('miniPreview');
+const DEFAULT_MINI_PREVIEW_HEIGHT = 60;
+const MIN_MINI_PREVIEW_HEIGHT = 36;
+const MAX_MINI_PREVIEW_HEIGHT = 300;
 const previewZoomInButton = document.getElementById('mpzoomIn');
 const previewZoomOutButton = document.getElementById('mpzoomOut');
 const editorContainer = document.getElementById('editorContainer');
@@ -368,6 +372,7 @@ const panelSplitterToolbar = document.getElementById('panelSplitterToolbar');
 const splitterDirectionBtn = document.getElementById('splitterDirectionBtn');
 const splitterDragHandle = document.getElementById('splitterDragHandle');
 const splitterSwapBtn = document.getElementById('splitterSwapBtn');
+const splitterLockBtn = document.getElementById('splitterLockBtn');
 const editorInput = document.getElementById('editor-input');
 const highlightLayer = document.getElementById('highlight-layer');
 const editorHighlightCanvas = document.getElementById('editor-highlight-canvas');
@@ -457,6 +462,27 @@ function applyPanelSwapState() {
         if (swapIcon) {
             swapIcon.textContent = isVertical ? 'swap_vert' : 'swap_horiz';
         }
+    }
+    syncPanelLockUI();
+}
+
+function syncPanelLockUI() {
+    const lockSplit = Boolean(settings?.lockSplitRatio);
+    if (panelSplitter) {
+        panelSplitter.classList.toggle('is-locked', lockSplit);
+    }
+    if (splitterLockBtn) {
+        splitterLockBtn.classList.toggle('is-active', lockSplit);
+        splitterLockBtn.setAttribute('aria-pressed', String(lockSplit));
+        const iconEl = splitterLockBtn.querySelector('.splitter-lock-icon');
+        if (iconEl) {
+            iconEl.textContent = lockSplit ? 'lock' : 'lock_open';
+        }
+    }
+    const lockPreview = Boolean(settings?.lockMiniPreviewHeight);
+    if (previewHeightResizer) {
+        previewHeightResizer.classList.toggle('is-locked', lockPreview);
+        previewHeightResizer.setAttribute('aria-disabled', String(lockPreview));
     }
 }
 
@@ -672,41 +698,69 @@ if (panelSplitter) {
     let lastHandleTapTime = 0;
     let pendingRatio = null;
     let resizeRafId = null;
+    let lastValidButtonPointerDown = null;
 
-    if (splitterDirectionBtn) {
-        splitterDirectionBtn.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-        });
-        splitterDirectionBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
-            settings.layoutDirection = isVertical ? LAYOUT_DIRECTIONS.HORIZONTAL : LAYOUT_DIRECTIONS.VERTICAL;
-            applyPanelSwapState();
-            if (canvasSnapped) {
-                applySnappedEditorLayout();
-            }
-            updateSplitterToolbarDock();
-            saveSettingsDebounce();
-            resize(true);
-        });
-    }
+    const isSplitterToolbarInteractiveForPointer = (e) => {
+        if (!panelSplitterToolbar) return false;
+        const cs = window.getComputedStyle(panelSplitterToolbar);
+        if (cs.pointerEvents === 'none') return false;
+        const opacity = parseFloat(cs.opacity);
+        // 非滑鼠指標（觸控 / 觸控筆）必須先顯式開啟 toolbar-active 且按鈕已顯現，避免同一次點擊剛喚出工具列就誤觸按鈕
+        if (e && e.pointerType && e.pointerType !== 'mouse') {
+            return panelSplitter.classList.contains('toolbar-active') && Number.isFinite(opacity) && opacity >= 0.5;
+        }
+        return !Number.isFinite(opacity) || opacity > 0.01;
+    };
 
-    if (splitterSwapBtn) {
-        splitterSwapBtn.addEventListener('pointerdown', (e) => {
+    const bindSplitterToolbarButton = (btn, onAction) => {
+        if (!btn) return;
+        btn.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
+            lastValidButtonPointerDown = isSplitterToolbarInteractiveForPointer(e) ? btn : null;
         });
-        splitterSwapBtn.addEventListener('click', (e) => {
+        btn.addEventListener('pointercancel', () => {
+            if (lastValidButtonPointerDown === btn) lastValidButtonPointerDown = null;
+        });
+        btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            settings.panelSwapped = !settings.panelSwapped;
-            applyPanelSwapState();
-            if (canvasSnapped) {
-                applySnappedEditorLayout();
-            }
-            updateSplitterToolbarDock();
-            saveSettingsDebounce();
-            resize(true);
+            const isKeyboardActivate = (e.detail === 0);
+            const isValid = isKeyboardActivate || (lastValidButtonPointerDown === btn);
+            lastValidButtonPointerDown = null;
+            if (!isValid) return;
+            onAction(e);
         });
-    }
+    };
+
+    bindSplitterToolbarButton(splitterDirectionBtn, () => {
+        const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
+        settings.layoutDirection = isVertical ? LAYOUT_DIRECTIONS.HORIZONTAL : LAYOUT_DIRECTIONS.VERTICAL;
+        applyPanelSwapState();
+        if (canvasSnapped) {
+            applySnappedEditorLayout();
+        }
+        updateSplitterToolbarDock();
+        saveSettingsDebounce();
+        resize(true);
+    });
+
+    bindSplitterToolbarButton(splitterSwapBtn, () => {
+        settings.panelSwapped = !settings.panelSwapped;
+        applyPanelSwapState();
+        if (canvasSnapped) {
+            applySnappedEditorLayout();
+        }
+        updateSplitterToolbarDock();
+        saveSettingsDebounce();
+        resize(true);
+    });
+
+    bindSplitterToolbarButton(splitterLockBtn, () => {
+        const nextLocked = !settings.lockSplitRatio;
+        settings.lockSplitRatio = nextLocked;
+        syncPanelLockUI();
+        saveSettingsDebounce();
+        eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'lockSplitRatio', value: nextLocked, source: 'splitter' });
+    });
 
     panelSplitter.addEventListener('pointerenter', (e) => {
         if (document.body.classList.contains('editor-pointer-active') || (e.buttons !== 0 && !isDraggingSplitter)) {
@@ -721,6 +775,13 @@ if (panelSplitter) {
 
     panelSplitter.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
+        if (settings.lockSplitRatio) {
+            panelSplitter.classList.remove('suppress-toolbar');
+            updateSplitterToolbarDock();
+            panelSplitter.classList.toggle('toolbar-active');
+            e.preventDefault();
+            return;
+        }
         panelSplitter.classList.remove('suppress-toolbar');
         const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
         isDraggingSplitter = true;
@@ -1653,6 +1714,12 @@ function applyAudioSettings(s) {
     if (s.useRenderedSfx !== undefined) audioManager.setUseRenderedSfx(Boolean(s.useRenderedSfx));
 }
 
+function applyPopupBackdropBlur(val = settings?.popupBackdropBlur) {
+    const num = Number(val);
+    const px = Number.isFinite(num) ? Math.round(clamp(num, 0, 24)) : 6;
+    document.documentElement.style.setProperty('--popup-backdrop-blur', `${px}px`);
+}
+
 
 function applyMovieBrightness(val) {
     const raw = (val !== undefined && val !== null) ? val : settings.moviebrightness;
@@ -2567,9 +2634,38 @@ function syncHighlightLayerScroll() {
     });
 }
 
+const getClampedMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
+    const parsed = Number(rawHeight);
+    const base = Number.isFinite(parsed) ? parsed : DEFAULT_MINI_PREVIEW_HEIGHT;
+    const winH = (typeof window !== 'undefined' && window.innerHeight > 0) ? window.innerHeight : 900;
+    const viewportCap = Math.max(MIN_MINI_PREVIEW_HEIGHT, Math.floor(winH * 0.45));
+    const maxAllowed = Math.min(MAX_MINI_PREVIEW_HEIGHT, viewportCap);
+    return Math.round(clamp(base, MIN_MINI_PREVIEW_HEIGHT, maxAllowed));
+};
+
+const applyMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
+    const h = getClampedMiniPreviewHeight(rawHeight);
+    const rootStyle = document.documentElement.style;
+    const collapsedPx = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--const-collapsed-playControls-height')) || 90;
+    rootStyle.setProperty('--mini-preview-height', `${h}px`);
+    rootStyle.setProperty('--const-max-playControls-height', `${collapsedPx + h}px`);
+    if (previewHeightResizer) {
+        const winH = (typeof window !== 'undefined' && window.innerHeight > 0) ? window.innerHeight : 900;
+        const maxAllowed = Math.min(MAX_MINI_PREVIEW_HEIGHT, Math.max(MIN_MINI_PREVIEW_HEIGHT, Math.floor(winH * 0.45)));
+        previewHeightResizer.setAttribute('aria-valuemin', String(MIN_MINI_PREVIEW_HEIGHT));
+        previewHeightResizer.setAttribute('aria-valuemax', String(maxAllowed));
+        previewHeightResizer.setAttribute('aria-valuenow', String(h));
+    }
+    return h;
+};
+
 const setEditorCss = (visible = null) => {
     // 同步捲動永遠執行（透過 rAF 批次處理，避免頻繁 layout thrash）
     syncHighlightLayerScroll();
+
+    const prevMiniHeight = document.documentElement.style.getPropertyValue('--mini-preview-height');
+    const appliedMiniHeight = applyMiniPreviewHeight(settings.miniPreviewHeight);
+    syncPanelLockUI();
 
     timeline.style.display = settings.globalTimeline ? 'block' : 'none';
     if (playCapsulesContainer) {
@@ -2592,8 +2688,11 @@ const setEditorCss = (visible = null) => {
                 ? rootComputed.getPropertyValue('--const-collapsed-playControls-height')
                 : rootComputed.getPropertyValue('--const-max-playControls-height');
             previewContainer.style.display = targetDisplay;
+            if (previewHeightResizer) {
+                previewHeightResizer.style.display = shouldHidePreview ? 'none' : '';
+            }
             document.documentElement.style.setProperty('--playControls-height', targetHeight);
-            if (prevDisplay !== targetDisplay) {
+            if (prevDisplay !== targetDisplay || (!shouldHidePreview && prevMiniHeight !== `${appliedMiniHeight}px`)) {
                 resize();
             }
         }
@@ -4723,6 +4822,7 @@ if (speedControlButton && speedPopover) {
 }
 
 function updatePlaycontrol(visualVisible = false, isHidden = false) {
+    applyMiniPreviewHeight(settings.miniPreviewHeight);
     const c = window.getComputedStyle(document.documentElement);
     const pc = document.querySelector('#playControlContainer');
     const mc = document.querySelector('#miniPreviewContainer');
@@ -4735,6 +4835,7 @@ function updatePlaycontrol(visualVisible = false, isHidden = false) {
         timeline.style.display = 'none';
         mc.style.display = 'none';
         pc.style.display = 'none';
+        if (previewHeightResizer) previewHeightResizer.style.display = 'none';
         if (playCapsulesContainer) playCapsulesContainer.style.display = 'none';
         hideButton.dataset.hidden = 'true';
         d.setProperty('--playControls-height', '0px');
@@ -4755,12 +4856,107 @@ function updatePlaycontrol(visualVisible = false, isHidden = false) {
         pc.style.display = 'flex';
         if (visualVisible || settings.showMiniPreview === false) {
             previewContainer.style.display = 'none';
+            if (previewHeightResizer) previewHeightResizer.style.display = 'none';
             d.setProperty('--playControls-height', collapsedPlayControlsHeight);
         } else {
             previewContainer.style.display = 'block';
+            if (previewHeightResizer) previewHeightResizer.style.display = '';
             d.setProperty('--playControls-height', maxPlayControlsHeight);
         }
     }
+}
+
+if (previewHeightResizer) {
+    let isDraggingPreviewResizer = false;
+    let dragStartY = 0;
+    let dragStartHeight = DEFAULT_MINI_PREVIEW_HEIGHT;
+    let pendingPreviewHeight = null;
+    let previewResizeRafId = null;
+    let hasDraggedPreview = false;
+
+    const commitPreviewHeight = (heightPx, { forceResize = true, save = true, source = 'resizer' } = {}) => {
+        const clamped = applyMiniPreviewHeight(heightPx);
+        settings.miniPreviewHeight = clamped;
+        if (previewContainer && previewContainer.style.display !== 'none' && hideButton.dataset.hidden !== 'true') {
+            const maxH = window.getComputedStyle(document.documentElement).getPropertyValue('--const-max-playControls-height');
+            document.documentElement.style.setProperty('--playControls-height', maxH);
+        }
+        resize(forceResize);
+        if (save) {
+            saveSettingsDebounce();
+            eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'miniPreviewHeight', value: clamped, source });
+        }
+        return clamped;
+    };
+
+    previewHeightResizer.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || settings.lockMiniPreviewHeight || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
+        isDraggingPreviewResizer = true;
+        hasDraggedPreview = false;
+        dragStartY = e.clientY;
+        dragStartHeight = getClampedMiniPreviewHeight(settings.miniPreviewHeight);
+        pendingPreviewHeight = null;
+        document.body.classList.add('resizing-panels');
+        previewHeightResizer.classList.add('dragging');
+        previewHeightResizer.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    });
+
+    previewHeightResizer.addEventListener('pointermove', (e) => {
+        if (!isDraggingPreviewResizer) return;
+        const deltaY = dragStartY - e.clientY;
+        if (Math.abs(deltaY) >= 3) {
+            hasDraggedPreview = true;
+        }
+        pendingPreviewHeight = getClampedMiniPreviewHeight(dragStartHeight + deltaY);
+        if (!previewResizeRafId) {
+            previewResizeRafId = requestAnimationFrame(() => {
+                previewResizeRafId = null;
+                if (pendingPreviewHeight !== null) {
+                    commitPreviewHeight(pendingPreviewHeight, { forceResize: false, save: false });
+                }
+            });
+        }
+    });
+
+    const stopDraggingPreviewResizer = (e) => {
+        if (!isDraggingPreviewResizer) return;
+        isDraggingPreviewResizer = false;
+        document.body.classList.remove('resizing-panels');
+        previewHeightResizer.classList.remove('dragging');
+        if (previewResizeRafId) {
+            cancelAnimationFrame(previewResizeRafId);
+            previewResizeRafId = null;
+        }
+        if (e.pointerId !== undefined && previewHeightResizer.hasPointerCapture(e.pointerId)) {
+            try { previewHeightResizer.releasePointerCapture(e.pointerId); } catch (_) { }
+        }
+        if (pendingPreviewHeight !== null) {
+            commitPreviewHeight(pendingPreviewHeight, { forceResize: true, save: true });
+            pendingPreviewHeight = null;
+        } else if (hasDraggedPreview) {
+            commitPreviewHeight(settings.miniPreviewHeight, { forceResize: true, save: true });
+        }
+    };
+
+    previewHeightResizer.addEventListener('pointerup', stopDraggingPreviewResizer);
+    previewHeightResizer.addEventListener('pointercancel', stopDraggingPreviewResizer);
+    previewHeightResizer.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        if (settings.lockMiniPreviewHeight) return;
+        commitPreviewHeight(DEFAULT_MINI_PREVIEW_HEIGHT, { forceResize: true, save: true });
+    });
+    previewHeightResizer.addEventListener('keydown', (e) => {
+        if (settings.lockMiniPreviewHeight || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
+        const step = e.shiftKey ? 16 : 4;
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            commitPreviewHeight(getClampedMiniPreviewHeight(settings.miniPreviewHeight) + step);
+        } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            commitPreviewHeight(getClampedMiniPreviewHeight(settings.miniPreviewHeight) - step);
+        }
+    });
 }
 
 showPlayControlsBtn.addEventListener('click', () => {
@@ -4997,6 +5193,12 @@ function update(timestamp) {
 }
 
 function resize(force = false) {
+    const prevMiniH = document.documentElement.style.getPropertyValue('--mini-preview-height');
+    const clampedMiniH = applyMiniPreviewHeight(settings.miniPreviewHeight);
+    if (prevMiniH !== `${clampedMiniH}px` && previewVisible()) {
+        const maxH = window.getComputedStyle(document.documentElement).getPropertyValue('--const-max-playControls-height');
+        document.documentElement.style.setProperty('--playControls-height', maxH);
+    }
     applyCanvasContainerAspectRatio();
     if (editorInput && editorInput.clientHeight > 0) {
         _cachedEditorClientHeight = editorInput.clientHeight;
@@ -5649,6 +5851,7 @@ async function _init() {
                 themeMode: val?.themeMode ?? DEFAULT_THEME_MODE,
                 accentColor: val?.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
+            applyPopupBackdropBlur(val?.popupBackdropBlur);
             if (val && val.skin) currentSkin = val.skin;
             if (val && val.syntaxColors) applySyntaxColors(val.syntaxColors);
             syncBootPrefsFromSettings(val, { lang: val?.lang || getLangSetting() });
@@ -6043,6 +6246,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'accentColor') {
         applyThemeSettings({ themeMode: settings?.themeMode, accentColor: value });
     }
+    if (key === 'popupBackdropBlur') {
+        applyPopupBackdropBlur(value);
+    }
     if (key === 'lang' || key === 'themeMode' || key === 'accentColor' || key === 'syntaxColors' || key === 'displayMode') {
         writeBootPrefs({ [key]: value });
     }
@@ -6073,6 +6279,14 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     // 6. 需觸發畫布重繪與膠囊/編輯器版面同步的項目
     if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'globalTimeline', 'showMiniPreview'].includes(key)) {
         setEditorCss();
+    }
+    if (key === 'miniPreviewHeight' && source !== 'resizer') {
+        applyMiniPreviewHeight(value);
+        setEditorCss();
+        resize(true);
+    }
+    if (key === 'lockSplitRatio' || key === 'lockMiniPreviewHeight') {
+        syncPanelLockUI();
     }
     const redrawKeys = [
         'showOutline', 'showTapHold', 'showTouch', 'showSlideTrack', 'showNoteArc', 'showBorder', 'showUI', 'showUIPosition',

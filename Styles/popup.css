@@ -12,6 +12,7 @@
    -------------------------------------------------------------------------- */
 :root {
     --window-padding: 16px;
+    --popup-backdrop-blur: 6px;
     --sw-complete-color: rgb(93, 207, 109);
     --popup-padding-border: #222;
     --popup-background: #1a1a1a;
@@ -89,8 +90,8 @@
     width: 100%;
     height: 100%;
     background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(var(--popup-backdrop-blur, 6px));
+    -webkit-backdrop-filter: blur(var(--popup-backdrop-blur, 6px));
     z-index: 2000;
     display: flex;
     align-items: center;
@@ -2687,8 +2688,8 @@
         align-items: center !important;
         justify-content: center !important;
         background: rgba(0, 0, 0, 0.65) !important;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: blur(4px) !important;
+        backdrop-filter: blur(var(--popup-backdrop-blur, 6px));
+        -webkit-backdrop-filter: blur(var(--popup-backdrop-blur, 6px));
         perspective: none !important;
     }
 

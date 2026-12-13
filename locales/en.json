@@ -22,6 +22,7 @@
     "focusEditor": "Focus Editor",
     "splitterAria": "Resize Panels",
     "splitterTitle": "Drag to resize panels",
+    "previewHeightResizer": "Drag to resize preview height (double-click to reset)",
     "splitterToolbar": "Splitter Actions",
     "dragToMove": "Drag to move",
     "findInputAria": "Find text",
@@ -473,6 +474,7 @@
       "autoPauseOnScroll": "Auto Pause on Scroll",
       "globalTimeline": "Show playback progress",
       "showMiniPreview": "Show Preview Timeline",
+      "miniPreviewHeight": "Preview Track Height",
       "timeDisplayCapsule": "Show Floating Time Capsule",
       "enableQuickPanel": "Enable Quick Panel",
       "simplayPerfect": "Use perfect timing for simulated input",
@@ -516,6 +518,7 @@
       "visualTrackMaxScale": "Visual Editor Track Max Scale",
       "themeMode": "Color Theme",
       "accentColor": "Accent Color",
+      "popupBackdropBlur": "Popup Backdrop Blur",
       "renderSurroundingAuxiliaryText": "Show Surrounding Auxiliary Info",
       "richHanabi": "Rich Hanabi Effects",
       "enablePreviewWaveform": "Enable Preview Waveform",
@@ -527,6 +530,8 @@
       "timeDisplayCapsulePosition": "Floating Time Capsule Position",
       "showUIPosition": "FPS Interface Position",
       "seekStepSeconds": "Seek Jump Step (s)",
+      "lockSplitRatio": "Lock Panel Split Ratio",
+      "lockMiniPreviewHeight": "Lock Preview Track Height",
       "cursorFollow": "Follow Text Cursor During Playback",
       "highlightCurrentNote": "Highlight Current Note During Playback",
       "editorAutoScroll": "Auto-Scroll Editor During Playback",
@@ -1259,7 +1264,8 @@
   "splitter": {
     "direction": "Toggle Horizontal / Vertical Layout",
     "drag": "Drag to Resize Panels (Double-Click to Center)",
-    "swap": "Swap Panel Positions"
+    "swap": "Swap Panel Positions",
+    "lock": "Lock Panel Split Ratio"
   },
   "skinChange": {
     "restart": "The appearance has been applied and will take effect on the next startup"

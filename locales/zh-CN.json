@@ -22,6 +22,7 @@
     "focusEditor": "聚焦编辑器",
     "splitterAria": "调整面板比例",
     "splitterTitle": "拖动调整面板比例",
+    "previewHeightResizer": "拖动调整预览高度（双击重置）",
     "splitterToolbar": "分割线操作",
     "dragToMove": "拖动移动",
     "findInputAria": "查找内容",
@@ -473,6 +474,7 @@
       "autoPauseOnScroll": "滚动时自动暂停",
       "globalTimeline": "显示播放进度条",
       "showMiniPreview": "显示预览时间轴",
+      "miniPreviewHeight": "预览轨道高度",
       "timeDisplayCapsule": "显示悬浮时间胶囊",
       "enableQuickPanel": "激活快速面板",
       "simplayPerfect": "模拟输入使用完美判定",
@@ -516,6 +518,7 @@
       "visualTrackMaxScale": "视觉编辑器轨道倍率上限",
       "themeMode": "色彩主题",
       "accentColor": "主色",
+      "popupBackdropBlur": "弹出窗口背景模糊",
       "renderSurroundingAuxiliaryText": "显示画布两侧信息",
       "richHanabi": "绚丽烟火特效",
       "enablePreviewWaveform": "启用预览波形",
@@ -527,6 +530,8 @@
       "timeDisplayCapsulePosition": "悬浮时间胶囊位置",
       "showUIPosition": "FPS 接口位置",
       "seekStepSeconds": "时间轴跳转秒数 (Ctrl+←/→)",
+      "lockSplitRatio": "锁定面板比例",
+      "lockMiniPreviewHeight": "锁定预览轨道高度",
       "cursorFollow": "播放时文字光标跟随进度",
       "highlightCurrentNote": "根据进度高亮当前音符",
       "editorAutoScroll": "播放时编辑器自动滚动",
@@ -1259,7 +1264,8 @@
   "splitter": {
     "direction": "切换左右或上下布局",
     "drag": "拖拽调整面板比例，双击居中",
-    "swap": "互换面板位置"
+    "swap": "互换面板位置",
+    "lock": "锁定面板比例"
   },
   "skinChange": {
     "restart": "外观已套用，将在下次启动时生效"

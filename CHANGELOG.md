@@ -1,6 +1,18 @@
 # Changelog
 
 本檔案將記錄Web mai Chart X 的可記錄變更
+
+## [2026.12.13 (1)]
+
+### Changed
+
+- 調整面板按鈕互動
+
+### Added
+
+- 加入可調 preview 高度
+- 加入比例鎖定
+
 ## [2026.12.12 (1)]
 
 ### Changed

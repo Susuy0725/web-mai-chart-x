@@ -22,6 +22,7 @@
     "focusEditor": "편집기에 포커스",
     "splitterAria": "패널 비율 조절",
     "splitterTitle": "드래그하여 패널 비율 조절",
+    "previewHeightResizer": "드래그하여 미리보기 높이 조절 (더블클릭으로 초기화)",
     "splitterToolbar": "분할선 작업",
     "dragToMove": "드래그하여 이동",
     "findInputAria": "찾을 내용",
@@ -473,6 +474,7 @@
       "autoPauseOnScroll": "스크롤 시 자동 일시정지",
       "globalTimeline": "전체 타임라인 표시",
       "showMiniPreview": "미리보기 타임라인 표시",
+      "miniPreviewHeight": "미리보기 트랙 높이",
       "timeDisplayCapsule": "플로팅 시간 캡슐 표시",
       "enableQuickPanel": "빠른 패널 활성화",
       "simplayPerfect": "모의 입력에 정확한 판정 타이밍 적용",
@@ -516,6 +518,7 @@
       "visualTrackMaxScale": "비주얼 에디터 트랙 배율 상한",
       "themeMode": "색상 테마",
       "accentColor": "강조 색상",
+      "popupBackdropBlur": "팝업 배경 흐림",
       "renderSurroundingAuxiliaryText": "캔버스 양쪽 보조 정보 표시",
       "richHanabi": "화려한 불꽃 효과",
       "enablePreviewWaveform": "미리보기 파형 활성화",
@@ -527,6 +530,8 @@
       "timeDisplayCapsulePosition": "플로팅 시간 캡슐 위치",
       "showUIPosition": "FPS UI 위치",
       "seekStepSeconds": "탐색 건너뛰기 (초)",
+      "lockSplitRatio": "패널 비율 잠금",
+      "lockMiniPreviewHeight": "미리보기 트랙 높이 잠금",
       "cursorFollow": "재생 시 텍스트 커서 위치 추적",
       "highlightCurrentNote": "진행 위치에 따라 현재 노트 강조",
       "editorAutoScroll": "재생 시 에디터 자동 스크롤",
@@ -1259,7 +1264,8 @@
   "splitter": {
     "direction": "좌우 / 상하 레이아웃 전환",
     "drag": "드래그하여 비율 조절 (더블 클릭 시 가운데 맞춤)",
-    "swap": "패널 위치 전환"
+    "swap": "패널 위치 전환",
+    "lock": "패널 비율 잠금"
   },
   "skinChange": {
     "restart": "모양이 적용되었으며 다음 시작 시 적용됩니다."

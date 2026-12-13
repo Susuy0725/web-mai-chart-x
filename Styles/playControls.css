@@ -16,6 +16,47 @@
     contain: layout style;
 }
 
+#playControls #previewHeightResizer {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 100%;
+    height: 6px;
+    cursor: row-resize;
+    z-index: 12;
+    touch-action: none;
+    background: transparent;
+    outline: none;
+}
+
+#playControls #previewHeightResizer::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    height: 2px;
+    background: transparent;
+    transition: background 0.15s ease, height 0.15s ease, top 0.15s ease;
+}
+
+#playControls #previewHeightResizer:hover::after,
+#playControls #previewHeightResizer:focus-visible::after,
+#playControls #previewHeightResizer.dragging::after {
+    top: 1px;
+    height: 4px;
+    background: var(--accent-color);
+}
+
+#playControls #previewHeightResizer.is-locked {
+    cursor: default;
+    pointer-events: none;
+}
+
+#playControls #previewHeightResizer.is-locked::after {
+    display: none;
+}
+
 #playControls #playCapsulesContainer {
     position: absolute;
     bottom: calc(100% + 8px);
@@ -163,6 +204,7 @@
     position: relative;
     width: 100%;
     height: 80px;
+    flex: 0 0 auto;
     bottom: 0;
     display: flex;
     flex-direction: column;
@@ -339,6 +381,16 @@
     background: var(--ui-active-bg, #484852);
     color: var(--ui-active-text, #ffffff);
     transform: scale(0.94);
+}
+
+.splitter-toolbar-btn.is-active {
+    color: var(--accent-color);
+    background: color-mix(in srgb, var(--accent-color, #4a90e2) 16%, transparent);
+}
+
+.splitter-toolbar-btn .splitter-lock-icon {
+    font-size: 19px;
+    line-height: 1;
 }
 
 .splitter-toolbar-btn .splitter-icon {

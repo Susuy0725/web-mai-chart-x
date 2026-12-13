@@ -1,18 +1,15 @@
 /**
  * subdivisionModal.js
- * 
+ *
  * simai 譜面切分細分與轉換工具彈窗
- * 支援選取區塊/全譜面的倍化細分 (x2, x3, x4)、壓縮折半 (/2, /3, /4) 與自訂切分轉換
+ * 支援選取區塊與全譜面的倍率縮放與自訂分數倍率轉換、即時預覽與衝突音符處理
  */
 
 import { popupWindow, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import {
     detectDivisionBefore,
-    detectDivisionsInText,
-    subdivideSimaiText,
-    compressSimaiText,
-    convertSimaiDivision
+    scaleSimaiDivision
 } from '../features/subdivision.js';
 
 function ensureSubdivisionStyles() {
@@ -28,8 +25,10 @@ function ensureSubdivisionStyles() {
             gap: 14px;
             color: var(--popup-text-main, #d0d0d0);
             font-size: 13px;
-            max-width: 640px;
+            max-width: 100%;
             width: 100%;
+            min-width: 0;
+            overflow-x: hidden;
             box-sizing: border-box;
         }
 
@@ -42,23 +41,13 @@ function ensureSubdivisionStyles() {
             border-radius: 6px;
             padding: 8px 12px;
             gap: 12px;
-        }
-
-        .subdiv-banner-info {
-            display: flex;
-            align-items: center;
-            gap: 8px;
             flex-wrap: wrap;
         }
 
-        .subdiv-tag {
-            background: var(--popup-accent-glow, rgba(73, 158, 238, 0.15));
-            border: 1px solid color-mix(in srgb, var(--accent-color, #49e) 40%, transparent);
-            color: var(--popup-accent, #38bdf8);
-            padding: 2px 8px;
-            border-radius: 4px;
+        .subdiv-banner-label {
             font-size: 12px;
             font-weight: 600;
+            color: var(--popup-text-sub, #9e9e9e);
         }
 
         .subdiv-segmented {
@@ -88,6 +77,13 @@ function ensureSubdivisionStyles() {
             background: var(--popup-surface-hover, rgba(255, 255, 255, 0.05));
         }
 
+        .subdiv-segment-btn:focus-visible,
+        .subdiv-select:focus-visible,
+        .subdiv-custom-input:focus-visible {
+            outline: 2px solid var(--popup-accent, #49e);
+            outline-offset: 2px;
+        }
+
         .subdiv-segment-btn.active {
             background: var(--popup-accent, #49e);
             color: var(--accent-contrast-text, #fff);
@@ -98,64 +94,44 @@ function ensureSubdivisionStyles() {
             background: var(--popup-surface, #202024);
             border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.06));
             border-radius: 6px;
-            padding: 12px;
+            padding: 8px 12px;
             display: flex;
             flex-direction: column;
             gap: 10px;
         }
 
-        .subdiv-section-title {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--popup-text-sub, #9e9e9e);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+        .subdiv-convert-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 12px;
+            flex-wrap: wrap;
         }
 
-        .subdiv-button-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        .subdiv-field-group {
+            display: flex;
+            align-items: center;
             gap: 8px;
+            flex-wrap: wrap;
         }
 
-        .subdiv-preset-btn {
-            background: var(--popup-background, #2a2a30);
-            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.08));
-            border-radius: 6px;
-            color: var(--popup-text-main, #e0e0e0);
-            padding: 8px 10px;
+        .subdiv-select {
+            background: var(--popup-background, #18181b);
+            color: var(--popup-text-main, #fff);
+            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
+            border-radius: 4px;
+            padding: 5px 8px;
             font-size: 13px;
-            font-weight: 500;
             cursor: pointer;
-            text-align: center;
-            transition: all 0.15s ease;
-            display: flex;
-            flex-direction: column;
+        }
+
+        .subdiv-fraction-group {
+            display: inline-flex;
             align-items: center;
-            gap: 2px;
-        }
-
-        .subdiv-preset-btn:hover {
-            border-color: var(--popup-accent, rgba(73, 158, 238, 0.5));
-            background: var(--popup-surface-hover, #32323a);
-        }
-
-        .subdiv-preset-btn.active {
-            background: var(--popup-accent-glow, rgba(73, 158, 238, 0.2));
-            border-color: var(--popup-accent, #49e);
-            color: var(--popup-title-color, #fff);
-        }
-
-        .subdiv-preset-hint {
-            font-size: 11px;
-            color: var(--popup-text-muted, #888);
-        }
-
-        .subdiv-custom-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 4px;
+            gap: 6px;
+            color: var(--popup-text-sub, #bbb);
+            font-weight: 500;
         }
 
         .subdiv-custom-input {
@@ -163,15 +139,10 @@ function ensureSubdivisionStyles() {
             border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
             border-radius: 4px;
             color: var(--popup-text-main, #fff);
-            padding: 6px 10px;
+            padding: 5px 8px;
             font-size: 13px;
-            width: 70px;
+            width: 56px;
             text-align: center;
-            outline: none;
-        }
-
-        .subdiv-custom-input:focus {
-            border-color: var(--popup-accent, #49e);
         }
 
         .subdiv-options-row {
@@ -202,13 +173,15 @@ function ensureSubdivisionStyles() {
 
         .subdiv-preview-container {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
             gap: 8px;
+            width: 100%;
+            min-width: 0;
         }
 
         @media (max-width: 520px) {
             .subdiv-preview-container {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
         }
 
@@ -216,6 +189,8 @@ function ensureSubdivisionStyles() {
             display: flex;
             flex-direction: column;
             gap: 4px;
+            min-width: 0;
+            width: 100%;
         }
 
         .subdiv-preview-header {
@@ -234,9 +209,15 @@ function ensureSubdivisionStyles() {
             font-family: Consolas, "Courier New", monospace;
             font-size: 12px;
             color: var(--popup-success);
-            height: 90px;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            height: 140px;
+            box-sizing: border-box;
+            overflow-x: hidden;
             overflow-y: auto;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
             word-break: break-all;
             line-height: 1.4;
         }
@@ -250,35 +231,87 @@ function ensureSubdivisionStyles() {
             align-items: center;
             justify-content: space-between;
             font-size: 12px;
+            font-weight: 600;
             color: var(--popup-text-sub);
-            padding: 4px 6px;
+            padding: 0 2px;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .subdiv-conflict-badge,
+        .subdiv-success-badge,
+        .subdiv-warning-badge,
+        .subdiv-neutral-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
         }
 
         .subdiv-conflict-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            background: var(--popup-danger-bg);
-            border: 1px solid color-mix(in srgb, var(--popup-danger) 40%, transparent);
-            color: var(--popup-danger);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
+            background: var(--popup-danger);
+            color: #ffffff;
         }
 
         .subdiv-success-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            background: var(--popup-success-bg);
-            border: 1px solid color-mix(in srgb, var(--popup-success) 40%, transparent);
-            color: var(--popup-success);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 11px;
+            background: var(--popup-success);
+            color: #ffffff;
+        }
+
+        .subdiv-warning-badge {
+            background: var(--popup-warning, #f59e0b);
+            color: #18181b;
+        }
+
+        .subdiv-neutral-badge {
+            background: var(--popup-surface-hover, #3f3f46);
+            color: var(--popup-text-main, #e4e4e7);
         }
     `;
     document.head.appendChild(style);
+}
+
+/**
+ * 計算兩正整數最大公因數
+ * @param {number} a
+ * @param {number} b
+ * @returns {number}
+ */
+function gcdInt(a, b) {
+    let x = Math.abs(a);
+    let y = Math.abs(b);
+    while (y !== 0) {
+        const tmp = x % y;
+        x = y;
+        y = tmp;
+    }
+    return x || 1;
+}
+
+/**
+ * 取得警告類型對應的多語系文字
+ * @param {string} type
+ * @returns {string}
+ */
+function getWarningMessage(type) {
+    switch (type) {
+        case 'trailingNotes':
+            return t('subdivision.statusWarningTrailing');
+        case 'impreciseDivision':
+            return t('subdivision.statusWarningImprecise');
+        case 'incompleteGroup':
+            return t('subdivision.statusWarningIncomplete');
+        case 'controlConflict':
+            return t('subdivision.statusWarningControl');
+        case 'ratioTooComplex':
+            return t('subdivision.statusWarningTooComplex');
+        default:
+            return '';
+    }
 }
 
 /**
@@ -303,23 +336,37 @@ export function openSubdivisionModal({
     const selEnd = editorInput.selectionEnd;
     const hasSelection = selStart !== selEnd && selEnd > selStart;
 
-    // 狀態設定
     let scope = hasSelection ? 'selection' : 'all';
-    let mode = 'multiply'; // 'multiply' | 'compress' | 'convert'
-    let multiplier = 2;
-    let divisor = 2;
-    let fromDivision = 4;
-    let toDivision = 8;
+    let scalePreset = '2x';
+    let customNum = 2;
+    let customDen = 1;
     let insertHeader = true;
     let restoreHeader = hasSelection;
     let mergeConflict = false;
 
-    // 偵測光標或選取區前的生效切分
-    const detectedDiv = detectDivisionBefore(fullText, selStart);
-    fromDivision = detectedDiv;
-    toDivision = Math.round(detectedDiv * 2);
+    function getEffectiveDivision() {
+        return scope === 'selection' && hasSelection
+            ? detectDivisionBefore(fullText, selStart)
+            : 4;
+    }
 
-    // 取得當前作用範圍的文字
+    function getRatio() {
+        switch (scalePreset) {
+            case '2x':
+                return { num: 2, den: 1 };
+            case '4x':
+                return { num: 4, den: 1 };
+            case '1/2':
+                return { num: 1, den: 2 };
+            case '1/4':
+                return { num: 1, den: 4 };
+            case 'custom':
+                return { num: customNum, den: customDen };
+            default:
+                return { num: 2, den: 1 };
+        }
+    }
+
     function getWorkingText() {
         if (scope === 'selection' && hasSelection) {
             return fullText.slice(selStart, selEnd);
@@ -327,89 +374,51 @@ export function openSubdivisionModal({
         return fullText;
     }
 
-    // 計算轉換結果
     function computeResult() {
-        const text = getWorkingText();
-        const activeDiv = detectedDiv || 4;
-
-        if (mode === 'multiply') {
-            return subdivideSimaiText(text, multiplier, {
-                activeDivision: activeDiv,
-                insertHeader,
-                restoreHeader: scope === 'selection' && restoreHeader
-            });
-        } else if (mode === 'compress') {
-            return compressSimaiText(text, divisor, {
-                activeDivision: activeDiv,
-                insertHeader,
-                restoreHeader: scope === 'selection' && restoreHeader,
-                mergeConflictNotes: mergeConflict
-            });
-        } else if (mode === 'convert') {
-            return convertSimaiDivision(text, fromDivision, toDivision, {
-                insertHeader,
-                restoreHeader: scope === 'selection' && restoreHeader
-            });
-        }
-        return { result: text, changed: false, originalSteps: 0, newSteps: 0, conflicts: [] };
+        const { num, den } = getRatio();
+        return scaleSimaiDivision(getWorkingText(), num, den, {
+            activeDivision: getEffectiveDivision(),
+            insertHeader,
+            restoreHeader: scope === 'selection' && restoreHeader,
+            mergeConflictNotes: mergeConflict
+        });
     }
 
-    // DOM 節點容器
     const container = document.createElement('div');
     container.className = 'subdiv-modal-container';
 
-    // 頂部資訊列 (範圍切換與目前切分顯示)
+    // 頂部範圍列
     const banner = document.createElement('div');
     banner.className = 'subdiv-banner';
 
-    const bannerInfo = document.createElement('div');
-    bannerInfo.className = 'subdiv-banner-info';
-    bannerInfo.innerHTML = `
-        <span>${t('subdivision.detectedDivision') || '目前切分'}:</span>
-        <span class="subdiv-tag">{${detectedDiv}}</span>
-        ${hasSelection ? `<span style="color: var(--popup-text-muted); font-size:12px;">(${selEnd - selStart} ${t('subdivision.scopeChars') || '字元'})</span>` : ''}
-    `;
+    const scopeLabel = document.createElement('span');
+    scopeLabel.className = 'subdiv-banner-label';
+    scopeLabel.textContent = t('subdivision.scope');
 
     const scopeSegmented = document.createElement('div');
     scopeSegmented.className = 'subdiv-segmented';
     if (hasSelection) {
         scopeSegmented.innerHTML = `
-            <button type="button" class="subdiv-segment-btn ${scope === 'selection' ? 'active' : ''}" data-scope="selection">${t('subdivision.scopeSelection') || '選取範圍'}</button>
-            <button type="button" class="subdiv-segment-btn ${scope === 'all' ? 'active' : ''}" data-scope="all">${t('subdivision.scopeAll') || '全譜面'}</button>
+            <button type="button" class="subdiv-segment-btn ${scope === 'selection' ? 'active' : ''}" data-scope="selection">${t('subdivision.scopeSelection')}</button>
+            <button type="button" class="subdiv-segment-btn ${scope === 'all' ? 'active' : ''}" data-scope="all">${t('subdivision.scopeAll')}</button>
         `;
     } else {
         scopeSegmented.innerHTML = `
-            <button type="button" class="subdiv-segment-btn active" data-scope="all">${t('subdivision.scopeAll') || '全譜面'}</button>
+            <button type="button" class="subdiv-segment-btn active" data-scope="all">${t('subdivision.scopeAll')}</button>
         `;
     }
 
-    banner.append(bannerInfo, scopeSegmented);
+    banner.append(scopeLabel, scopeSegmented);
 
-    // 模式切換 Tabs
-    const modeTabs = document.createElement('div');
-    modeTabs.className = 'subdiv-segmented';
-    modeTabs.style.width = '100%';
-    modeTabs.innerHTML = `
-        <button type="button" class="subdiv-segment-btn ${mode === 'multiply' ? 'active' : ''}" data-mode="multiply" style="flex:1;">
-            ${t('subdivision.modeMultiply') || '倍化細分'} (x2, x3, x4...)
-        </button>
-        <button type="button" class="subdiv-segment-btn ${mode === 'compress' ? 'active' : ''}" data-mode="compress" style="flex:1;">
-            ${t('subdivision.modeCompress') || '壓縮折半'} (/2, /3, /4...)
-        </button>
-        <button type="button" class="subdiv-segment-btn ${mode === 'convert' ? 'active' : ''}" data-mode="convert" style="flex:1;">
-            ${t('subdivision.modeConvert') || '指定切分轉換'}
-        </button>
-    `;
-
-    // 參數控制區
+    // 倍率設定區
     const configSection = document.createElement('div');
     configSection.className = 'subdiv-section';
 
-    // 選項勾選區
+    // 選項區
     const optionsSection = document.createElement('div');
     optionsSection.className = 'subdiv-options-row';
 
-    // 預覽區
+    // 預覽區（直接保留元素參照）
     const previewContainer = document.createElement('div');
     previewContainer.className = 'subdiv-preview-container';
 
@@ -417,217 +426,176 @@ export function openSubdivisionModal({
     originalBox.className = 'subdiv-preview-box';
     originalBox.innerHTML = `
         <div class="subdiv-preview-header">
-            <span>${t('subdivision.previewOriginal') || '轉換前 (Original)'}</span>
-            <span id="subdiv-orig-count">0 拍</span>
+            <span>${t('subdivision.previewOriginal')}</span>
+            <span data-role="orig-count"></span>
         </div>
-        <div class="subdiv-preview-content original" id="subdiv-preview-orig"></div>
+        <div class="subdiv-preview-content original" data-role="orig-preview"></div>
     `;
 
     const resultBox = document.createElement('div');
     resultBox.className = 'subdiv-preview-box';
     resultBox.innerHTML = `
         <div class="subdiv-preview-header">
-            <span>${t('subdivision.previewResult') || '轉換後 (Result)'}</span>
-            <span id="subdiv-res-count">0 拍</span>
+            <span>${t('subdivision.previewResult')}</span>
+            <span data-role="res-count"></span>
         </div>
-        <div class="subdiv-preview-content" id="subdiv-preview-res"></div>
+        <div class="subdiv-preview-content" data-role="res-preview"></div>
     `;
+
+    const origEl = originalBox.querySelector('[data-role="orig-preview"]');
+    const resEl = resultBox.querySelector('[data-role="res-preview"]');
+    const origCountEl = originalBox.querySelector('[data-role="orig-count"]');
+    const resCountEl = resultBox.querySelector('[data-role="res-count"]');
 
     previewContainer.append(originalBox, resultBox);
 
-    // 統計指標列
-    const statsBar = document.createElement('div');
-    statsBar.className = 'subdiv-stats-bar';
+    // 預覽標題與狀態列
+    const previewTitleRow = document.createElement('div');
+    previewTitleRow.className = 'subdiv-stats-bar';
 
-    container.append(banner, modeTabs, configSection, optionsSection, previewContainer, statsBar);
+    const previewTitleSpan = document.createElement('span');
+    previewTitleSpan.textContent = t('subdivision.previewTitle');
 
-    // 渲染模式控制項目
+    previewTitleRow.append(previewTitleSpan);
+
+    // 預覽區塊（標題與預覽框同包於一個卡片區塊）
+    const previewSection = document.createElement('div');
+    previewSection.className = 'subdiv-section';
+    previewSection.append(previewTitleRow, previewContainer);
+
+    container.append(banner, configSection, optionsSection, previewSection);
+
     function renderConfigUI() {
-        if (mode === 'multiply') {
-            configSection.innerHTML = `
-                <div class="subdiv-section-title">${t('subdivision.multiplier') || '細分倍數'}</div>
-                <div class="subdiv-button-grid">
-                    <button type="button" class="subdiv-preset-btn ${multiplier === 2 ? 'active' : ''}" data-mul="2">
-                        <span>x2 (2倍細分)</span>
-                        <span class="subdiv-preset-hint">{${detectedDiv}} → {${detectedDiv * 2}}</span>
-                    </button>
-                    <button type="button" class="subdiv-preset-btn ${multiplier === 3 ? 'active' : ''}" data-mul="3">
-                        <span>x3 (三連音)</span>
-                        <span class="subdiv-preset-hint">{${detectedDiv}} → {${detectedDiv * 3}}</span>
-                    </button>
-                    <button type="button" class="subdiv-preset-btn ${multiplier === 4 ? 'active' : ''}" data-mul="4">
-                        <span>x4 (4倍細分)</span>
-                        <span class="subdiv-preset-hint">{${detectedDiv}} → {${detectedDiv * 4}}</span>
-                    </button>
-                </div>
-                <div class="subdiv-custom-row">
-                    <span>${t('subdivision.customMultiplier') || '自訂倍數'}:</span>
-                    <input type="number" min="2" max="16" value="${multiplier}" class="subdiv-custom-input" id="subdiv-custom-mul">
-                    <span style="color: var(--popup-text-muted); font-size:12px;">(每個拍點擴充為 N 個逗號)</span>
-                </div>
-            `;
-        } else if (mode === 'compress') {
-            configSection.innerHTML = `
-                <div class="subdiv-section-title">${t('subdivision.divisor') || '壓縮除數'}</div>
-                <div class="subdiv-button-grid">
-                    <button type="button" class="subdiv-preset-btn ${divisor === 2 ? 'active' : ''}" data-div="2">
-                        <span>/2 (折半壓縮)</span>
-                        <span class="subdiv-preset-hint">{${detectedDiv}} → {${Math.max(1, Math.round(detectedDiv / 2))}}</span>
-                    </button>
-                    <button type="button" class="subdiv-preset-btn ${divisor === 3 ? 'active' : ''}" data-div="3">
-                        <span>/3 (3等分壓縮)</span>
-                        <span class="subdiv-preset-hint">{${detectedDiv}} → {${Math.max(1, Math.round(detectedDiv / 3))}}</span>
-                    </button>
-                    <button type="button" class="subdiv-preset-btn ${divisor === 4 ? 'active' : ''}" data-div="4">
-                        <span>/4 (4等分壓縮)</span>
-                        <span class="subdiv-preset-hint">{${detectedDiv}} → {${Math.max(1, Math.round(detectedDiv / 4))}}</span>
-                    </button>
-                </div>
-                <div class="subdiv-custom-row">
-                    <span>${t('subdivision.customDivisor') || '自訂除數'}:</span>
-                    <input type="number" min="2" max="16" value="${divisor}" class="subdiv-custom-input" id="subdiv-custom-div">
-                    <span style="color: var(--popup-text-muted); font-size:12px;">(每 N 個拍點合併為 1 個拍點)</span>
-                </div>
-            `;
-        } else if (mode === 'convert') {
-            const divs = [4, 8, 12, 16, 24, 32, 48, 64];
-            configSection.innerHTML = `
-                <div class="subdiv-section-title">${t('subdivision.targetDivision') || '切分轉換'}</div>
-                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span>來源:</span>
-                        <select id="subdiv-from-div" style="background: var(--popup-surface); color: var(--popup-text-main); border: 1px solid var(--popup-border-light); border-radius: 4px; padding: 4px 8px;">
-                            ${divs.map(d => `<option value="${d}" ${d === fromDivision ? 'selected' : ''}>{${d}} (${d}分音符)</option>`).join('')}
-                        </select>
-                    </div>
-                    <span style="color: var(--popup-text-muted);">➔</span>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span>目標:</span>
-                        <select id="subdiv-to-div" style="background: var(--popup-surface); color: var(--popup-text-main); border: 1px solid var(--popup-border-light); border-radius: 4px; padding: 4px 8px;">
-                            ${divs.map(d => `<option value="${d}" ${d === toDivision ? 'selected' : ''}>{${d}} (${d}分音符)</option>`).join('')}
-                        </select>
+        const isCustom = scalePreset === 'custom';
+        configSection.innerHTML = `
+            <div class="subdiv-convert-row">
+                <label for="subdiv-scale-select" class="subdiv-banner-label">${t('subdivision.scaleLabel')}</label>
+                <div class="subdiv-field-group">
+                    <select id="subdiv-scale-select" class="subdiv-select">
+                        <option value="2x" ${scalePreset === '2x' ? 'selected' : ''}>${t('subdivision.scale2x')}</option>
+                        <option value="4x" ${scalePreset === '4x' ? 'selected' : ''}>${t('subdivision.scale4x')}</option>
+                        <option value="1/2" ${scalePreset === '1/2' ? 'selected' : ''}>${t('subdivision.scaleHalf')}</option>
+                        <option value="1/4" ${scalePreset === '1/4' ? 'selected' : ''}>${t('subdivision.scaleQuarter')}</option>
+                        <option value="custom" ${isCustom ? 'selected' : ''}>${t('subdivision.scaleCustom')}</option>
+                    </select>
+                    <div id="subdiv-fraction-wrap" class="subdiv-fraction-group" style="display:${isCustom ? 'inline-flex' : 'none'};">
+                        <span>×</span>
+                        <input type="number" id="subdiv-custom-num" class="subdiv-custom-input" min="1" max="64" value="${customNum}" aria-label="${t('subdivision.customNumerator')}">
+                        <span>/</span>
+                        <input type="number" id="subdiv-custom-den" class="subdiv-custom-input" min="1" max="64" value="${customDen}" aria-label="${t('subdivision.customDenominator')}">
                     </div>
                 </div>
-            `;
-        }
+            </div>
+        `;
 
         renderOptionsUI();
         updatePreview();
     }
 
-    // 渲染選項核取方塊
     function renderOptionsUI() {
+        const { num, den } = getRatio();
+        const reducedDen = den / gcdInt(num, den);
+        const showMergeOption = reducedDen > 1;
+
         optionsSection.innerHTML = `
             <label class="subdiv-checkbox-label">
                 <input type="checkbox" id="subdiv-opt-insert-header" ${insertHeader ? 'checked' : ''}>
-                <span>${t('subdivision.insertHeader') || '在開頭補上新切分標籤 (例如 {8})'}</span>
+                <span>${t('subdivision.insertHeader')}</span>
             </label>
             ${scope === 'selection' ? `
                 <label class="subdiv-checkbox-label">
                     <input type="checkbox" id="subdiv-opt-restore-header" ${restoreHeader ? 'checked' : ''}>
-                    <span>${t('subdivision.restoreHeader') || '在結尾還原原切分標籤 (避免干擾後續譜面節奏)'}</span>
+                    <span>${t('subdivision.restoreHeader')}</span>
                 </label>
             ` : ''}
-            ${mode === 'compress' ? `
+            ${showMergeOption ? `
                 <label class="subdiv-checkbox-label">
                     <input type="checkbox" id="subdiv-opt-merge-conflict" ${mergeConflict ? 'checked' : ''}>
-                    <span>${t('subdivision.mergeConflict') || '壓縮遇實體音符時合併為雙打音符 (如 1/5)'}</span>
+                    <span>${t('subdivision.mergeConflict')}</span>
                 </label>
             ` : ''}
         `;
     }
 
-    // 更新即時預覽與統計
     function updatePreview() {
         const origText = getWorkingText();
         const res = computeResult();
 
-        const origEl = document.getElementById('subdiv-preview-orig');
-        const resEl = document.getElementById('subdiv-preview-res');
-        const origCountEl = document.getElementById('subdiv-orig-count');
-        const resCountEl = document.getElementById('subdiv-res-count');
+        origEl.textContent = origText;
+        resEl.textContent = res.result;
+        origCountEl.textContent = t('subdivision.stepUnit', { count: res.originalSteps || 0 });
+        resCountEl.textContent = t('subdivision.stepUnit', { count: res.newSteps || 0 });
 
-        if (origEl) origEl.textContent = origText;
-        if (resEl) resEl.textContent = res.result;
-        if (origCountEl) origCountEl.textContent = `${res.originalSteps || 0} 拍`;
-        if (resCountEl) resCountEl.textContent = `${res.newSteps || 0} 拍`;
+        const badge = document.createElement('span');
+        const warnings = res.warnings || [];
+        const conflicts = res.conflicts || [];
 
-        let badgeHtml = '';
-        if (res.conflicts && res.conflicts.length > 0) {
-            badgeHtml = `<span class="subdiv-conflict-badge">⚠️ 發現 ${res.conflicts.length} 處拍點衝突音符</span>`;
+        if (!res.changed && warnings.length === 0) {
+            badge.className = 'subdiv-neutral-badge';
+            badge.textContent = t('subdivision.statusNoChange');
+        } else if (conflicts.length > 0) {
+            badge.className = 'subdiv-conflict-badge';
+            badge.textContent = t('subdivision.statusConflicts', { count: conflicts.length });
+        } else if (warnings.length > 0) {
+            badge.className = 'subdiv-warning-badge';
+            badge.textContent = getWarningMessage(warnings[0].type);
         } else {
-            badgeHtml = `<span class="subdiv-success-badge">✓ 時值精確無損</span>`;
+            badge.className = 'subdiv-success-badge';
+            badge.textContent = t('subdivision.statusLossless');
         }
 
-        statsBar.innerHTML = `
-            <span>${t('subdivision.stepsChange') || '拍數'}: ${res.originalSteps || 0} ➔ ${res.newSteps || 0}</span>
-            ${badgeHtml}
-        `;
+        previewTitleRow.replaceChildren(previewTitleSpan, badge);
     }
 
-    // 綁定動態事件監聽
+    function clampFactor(rawVal) {
+        const parsed = parseInt(rawVal, 10);
+        if (isNaN(parsed) || parsed < 1) return null;
+        return Math.min(64, parsed);
+    }
+
     container.addEventListener('click', (e) => {
-        // 1. 範圍切換
         const scopeBtn = e.target.closest('[data-scope]');
-        if (scopeBtn) {
-            scope = scopeBtn.dataset.scope;
-            container.querySelectorAll('[data-scope]').forEach(b => b.classList.remove('active'));
-            scopeBtn.classList.add('active');
-            restoreHeader = (scope === 'selection');
-            renderOptionsUI();
-            updatePreview();
-            return;
-        }
+        if (!scopeBtn) return;
 
-        // 2. 模式切換
-        const modeBtn = e.target.closest('[data-mode]');
-        if (modeBtn) {
-            mode = modeBtn.dataset.mode;
-            container.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
-            modeBtn.classList.add('active');
-            renderConfigUI();
-            return;
-        }
+        scope = scopeBtn.dataset.scope;
+        container.querySelectorAll('[data-scope]').forEach(b => b.classList.remove('active'));
+        scopeBtn.classList.add('active');
 
-        // 3. 細分倍數按鈕
-        const mulBtn = e.target.closest('[data-mul]');
-        if (mulBtn) {
-            multiplier = parseInt(mulBtn.dataset.mul, 10);
-            renderConfigUI();
-            return;
-        }
-
-        // 4. 壓縮除數按鈕
-        const divBtn = e.target.closest('[data-div]');
-        if (divBtn) {
-            divisor = parseInt(divBtn.dataset.div, 10);
-            renderConfigUI();
-            return;
-        }
+        restoreHeader = (scope === 'selection');
+        renderOptionsUI();
+        updatePreview();
     });
 
     container.addEventListener('input', (e) => {
-        if (e.target.id === 'subdiv-custom-mul') {
-            const val = parseInt(e.target.value, 10);
-            if (!isNaN(val) && val >= 2) {
-                multiplier = val;
+        if (e.target.id === 'subdiv-custom-num') {
+            const val = clampFactor(e.target.value);
+            if (val !== null) {
+                customNum = val;
+                renderOptionsUI();
                 updatePreview();
             }
-        } else if (e.target.id === 'subdiv-custom-div') {
-            const val = parseInt(e.target.value, 10);
-            if (!isNaN(val) && val >= 2) {
-                divisor = val;
+        } else if (e.target.id === 'subdiv-custom-den') {
+            const val = clampFactor(e.target.value);
+            if (val !== null) {
+                customDen = val;
+                renderOptionsUI();
                 updatePreview();
             }
         }
     });
 
     container.addEventListener('change', (e) => {
-        if (e.target.id === 'subdiv-from-div') {
-            fromDivision = parseFloat(e.target.value) || 4;
-            updatePreview();
-        } else if (e.target.id === 'subdiv-to-div') {
-            toDivision = parseFloat(e.target.value) || 8;
+        if (e.target.id === 'subdiv-scale-select') {
+            scalePreset = e.target.value;
+            const fractionWrap = configSection.querySelector('#subdiv-fraction-wrap');
+            if (fractionWrap) {
+                fractionWrap.style.display = scalePreset === 'custom' ? 'inline-flex' : 'none';
+            }
+            if (scalePreset === 'custom') {
+                const numInput = configSection.querySelector('#subdiv-custom-num');
+                if (numInput) numInput.focus();
+            }
+            renderOptionsUI();
             updatePreview();
         } else if (e.target.id === 'subdiv-opt-insert-header') {
             insertHeader = e.target.checked;
@@ -643,10 +611,9 @@ export function openSubdivisionModal({
 
     renderConfigUI();
 
-    // 建立彈窗
     let modalInstance = null;
     modalInstance = popupWindow({
-        title: t('subdivision.title') || '切分細分與轉換',
+        title: t('subdivision.title'),
         customContent: container,
         width: 660,
         buttons: [
@@ -657,7 +624,7 @@ export function openSubdivisionModal({
                 }
             },
             {
-                text: t('subdivision.apply') || '套用轉換',
+                text: t('subdivision.apply'),
                 isPrimary: true,
                 onClick: () => {
                     const res = computeResult();
@@ -671,13 +638,9 @@ export function openSubdivisionModal({
                     if (scope === 'selection' && hasSelection) {
                         const newFull = `${originalFull.slice(0, selStart)}${res.result}${originalFull.slice(selEnd)}`;
                         editorInput.value = newFull;
-                        editorInput.selectionStart = selStart;
-                        editorInput.selectionEnd = selStart + res.result.length;
                         editorInput.setSelectionRange(selStart, selStart + res.result.length);
                     } else {
                         editorInput.value = res.result;
-                        editorInput.selectionStart = 0;
-                        editorInput.selectionEnd = res.result.length;
                         editorInput.setSelectionRange(0, 0);
                     }
 
@@ -693,7 +656,7 @@ export function openSubdivisionModal({
 
                     editorInput.focus();
                     simpleToast({
-                        content: t('subdivision.appliedToast') || '已成功套用切分細分與轉換',
+                        content: t('subdivision.appliedToast'),
                         type: 'success',
                         timeout: 1800
                     });

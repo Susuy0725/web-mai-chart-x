@@ -170,6 +170,7 @@ const settingsSync = createSettingsSync({
 });
 
 const saveSettingsDebounce = debounce(() => {
+    if (appContext.state.isClearingAllData) return;
     // 效能與防覆寫保護：在初始化完成且設定已完整載入前，嚴禁回寫 IndexedDB，避免以空物件覆寫既有設定
     if (!isInitComplete || !settings || Object.keys(settings).length < 5) {
         return;
@@ -269,7 +270,8 @@ const currentGridDivText = document.getElementById('currentGridDivText');
 const currentNoteIconContainer = document.getElementById('currentNoteIconContainer');
 const visualLayerGroupEl = document.getElementById('visualLayerGroup');
 const visualLayerBtn = document.getElementById('visualLayerBtn');
-const visualTouchViewBtn = document.getElementById('visualTouchViewBtn');
+const visualLayerPaletteEl = document.getElementById('visualLayerPalette');
+const visualLayerCurrentIcon = document.getElementById('visualLayerCurrentIcon');
 const visualTouchGroupBtn = document.getElementById('visualTouchGroupBtn');
 const visualTouchGroupPaletteEl = document.getElementById('visualTouchGroupPalette');
 const currentTouchGroupText = document.getElementById('currentTouchGroupText');
@@ -1141,7 +1143,9 @@ visualToolRadios.forEach(radio => {
 // --- 可復用子選單組件 (音符種類、效果附加、BPM與網格切分) ---
 const touchCompositeIconUrls = {
     touch: '',
-    touchhold: ''
+    touchhold: '',
+    touch_break: '',
+    touch_mine: ''
 };
 
 function isTouchAssetReady(img) {
@@ -1150,7 +1154,9 @@ function isTouchAssetReady(img) {
 
 function buildCompositeTouchIcon(type, imgMap) {
     if (!imgMap) return '';
-    const touchPoint = imgMap.touch_point;
+    const touchPoint = (type === 'touch_break')
+        ? (imgMap.touch_break_point || imgMap.touch_point_break || imgMap.touch_point)
+        : (type === 'touch_mine' ? (imgMap.touch_point_mine || imgMap.touch_point) : imgMap.touch_point);
     if (!isTouchAssetReady(touchPoint)) return '';
 
     const canvasEl = document.createElement('canvas');
@@ -1177,7 +1183,9 @@ function buildCompositeTouchIcon(type, imgMap) {
         }
         ctx.drawImage(touchPoint, -size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
     } else {
-        const touchImg = imgMap.touch;
+        const touchImg = (type === 'touch_break')
+            ? imgMap.touch_break
+            : (type === 'touch_mine' ? imgMap.touch_mine : imgMap.touch);
         if (!isTouchAssetReady(touchImg)) {
             ctx.restore();
             return '';
@@ -1194,6 +1202,29 @@ function buildCompositeTouchIcon(type, imgMap) {
     return canvasEl.toDataURL('image/png');
 }
 
+function getModifierIconUrl(modType) {
+    const isTouch = (settings.visualLayerMode === 'touch');
+    if (modType === 'break') {
+        return isTouch
+            ? (touchCompositeIconUrls.touch_break || './Skin/Shared/TouchSkins/touch_break.png')
+            : './Skin/Default/TapSkins/tap_break.png';
+    }
+    if (modType === 'mine') {
+        return isTouch
+            ? (touchCompositeIconUrls.touch_mine || './Skin/Shared/TouchSkins/touch_mine.png')
+            : './Skin/Default/TapSkins/tap_mine.png';
+    }
+    return '';
+}
+
+function syncModifierPaletteIcons() {
+    if (!visualModifierPaletteEl) return;
+    const breakImg = visualModifierPaletteEl.querySelector('[data-modifier-type="break"] img');
+    if (breakImg) breakImg.src = getModifierIconUrl('break');
+    const mineImg = visualModifierPaletteEl.querySelector('[data-modifier-type="mine"] img');
+    if (mineImg) mineImg.src = getModifierIconUrl('mine');
+}
+
 function refreshTouchToolbarIcons(imgMap = images) {
     const defaultTouchUrl = './Skin/Shared/TouchSkins/touch.png';
     const defaultTouchHoldUrl = './Skin/Shared/TouchHoldSkins/touchhold_1.png';
@@ -1203,15 +1234,31 @@ function refreshTouchToolbarIcons(imgMap = images) {
     touchCompositeIconUrls.touch = touchUrl || '';
     const touchPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touch"] img');
     if (touchPaletteImg) touchPaletteImg.src = touchUrl || defaultTouchUrl;
+    const touchLayerPaletteImg = visualLayerPaletteEl?.querySelector('[data-layer-mode="touch"] img');
+    if (touchLayerPaletteImg) touchLayerPaletteImg.src = touchUrl || defaultTouchUrl;
 
     touchCompositeIconUrls.touchhold = touchHoldUrl || '';
     const touchHoldPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touchhold"] img');
     if (touchHoldPaletteImg) touchHoldPaletteImg.src = touchHoldUrl || defaultTouchHoldUrl;
 
+    touchCompositeIconUrls.touch_break = buildCompositeTouchIcon('touch_break', imgMap) || '';
+    touchCompositeIconUrls.touch_mine = buildCompositeTouchIcon('touch_mine', imgMap) || '';
+    syncModifierPaletteIcons();
+
     if (settings.visualLayerMode !== 'bpm' && (settings.visualSelectedNoteType === 'touch' || settings.visualSelectedNoteType === 'touchhold')) {
         noteTypeSubMenu?.setValue(settings.visualSelectedNoteType, true);
     }
+    if (settings.visualLayerMode === 'touch') {
+        layerSubMenu?.setValue('touch', true);
+        if (settings.visualSelectedModifier === 'break' || settings.visualSelectedModifier === 'mine') {
+            modifierSubMenu?.setValue(settings.visualSelectedModifier, true);
+        }
+    }
 }
+
+const isTouchNoteType = (type) => (type === 'touch' || type === 'touchhold');
+let lastNoteLayerType = isTouchNoteType(settings.visualSelectedNoteType) ? 'tap' : (settings.visualSelectedNoteType || 'tap');
+let lastTouchLayerType = isTouchNoteType(settings.visualSelectedNoteType) ? settings.visualSelectedNoteType : 'touch';
 
 const noteTypeSubMenu = new VisualSubMenu({
     id: 'noteType',
@@ -1229,6 +1276,11 @@ const noteTypeSubMenu = new VisualSubMenu({
     },
     onSelect: (noteType) => {
         settings.visualSelectedNoteType = noteType;
+        if (isTouchNoteType(noteType)) {
+            lastTouchLayerType = noteType;
+        } else {
+            lastNoteLayerType = noteType;
+        }
         if (noteType !== 'hold' && noteType !== 'touchhold' && typeof visualEditorRenderer?.cancelHoldPlacement === 'function') {
             visualEditorRenderer.cancelHoldPlacement();
         }
@@ -1251,8 +1303,8 @@ const modifierSubMenu = new VisualSubMenu({
     itemDefinitions: {
         none: { render: () => '<span class="material-symbols-outlined mod-block-icon" translate="no" style="font-size: 20px;">block</span>' },
         ex: { render: () => '<span class="modifier-text-btn" translate="no">EX</span>' },
-        break: { render: () => '<img src="./Skin/Default/TapSkins/tap_break.png" alt="Break" style="width: 20px; height: 20px; object-fit: contain;">' },
-        mine: { render: () => `<img src="./Skin/Default/TapSkins/tap_mine.png" alt="${t('visualToolbar.modMine')}" style="width: 20px; height: 20px; object-fit: contain;">` },
+        break: { render: () => `<img src="${getModifierIconUrl('break')}" alt="Break" style="width: 20px; height: 20px; object-fit: contain;">` },
+        mine: { render: () => `<img src="${getModifierIconUrl('mine')}" alt="${t('visualToolbar.modMine')}" style="width: 20px; height: 20px; object-fit: contain;">` },
         firework: { render: () => '<span class="modifier-text-btn" translate="no">FW</span>' }
     },
     onSelect: (modType) => {
@@ -1381,10 +1433,36 @@ const touchGroupSubMenu = (visualTouchGroupBtn && visualTouchGroupPaletteEl) ? n
     defaultValue: settings.visualTouchGroup || 'A',
     itemValueAttr: 'touchGroup',
     highlightNonDefault: false,
-    isEnabled: () => (settings.visualLayerMode !== 'bpm'),
+    isEnabled: () => (settings.visualLayerMode === 'touch'),
     itemDefinitions: touchGroupDefinitions,
     onSelect: (groupVal) => {
         setTouchGroupUI(groupVal, { save: true, enterTouchView: true });
+    }
+}) : null;
+
+const layerSubMenu = (visualLayerBtn && visualLayerPaletteEl) ? new VisualSubMenu({
+    id: 'layerMode',
+    triggerEl: visualLayerBtn,
+    paletteEl: visualLayerPaletteEl,
+    iconContainerEl: visualLayerCurrentIcon || visualLayerBtn,
+    defaultValue: settings.visualLayerMode || 'note',
+    itemValueAttr: 'layerMode',
+    highlightNonDefault: false,
+    itemDefinitions: {
+        note: {
+            render: () => '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">'
+        },
+        touch: {
+            render: () => `<img src="${touchCompositeIconUrls.touch || './Skin/Shared/TouchSkins/touch.png'}" alt="Touch" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">`
+        },
+        bpm: {
+            render: () => '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>'
+        }
+    },
+    onSelect: (mode) => {
+        if (mode !== settings.visualLayerMode) {
+            setVisualLayerUI(mode, true);
+        }
     }
 }) : null;
 
@@ -1400,34 +1478,40 @@ const setVisualLayerUI = (mode, showNotice = false) => {
         visualToolBarEl.classList.toggle('layer-mode-bpm', isBpm);
         visualToolBarEl.classList.toggle('layer-mode-touch', isTouchView);
     }
+    layerSubMenu?.setValue(validMode, true);
+    if (!isTouchView) {
+        touchGroupSubMenu?.close();
+    }
     if (visualLayerBtn) {
         visualLayerBtn.classList.toggle('active-bpm', isBpm);
-        visualLayerBtn.title = isBpm ? (t('visualToolbar.switchToNoteLayer') || '切換至音符圖層') : (t('visualToolbar.switchToBpmLayer') || '切換至 BPM 與時值圖層');
+        visualLayerBtn.classList.toggle('active-touch', isTouchView);
+        visualLayerBtn.title = t('visualToolbar.layerSwitch') || '切換圖層 (音符 / Touch / BPM)';
         visualLayerBtn.setAttribute('aria-label', visualLayerBtn.title);
-    }
-    if (visualTouchViewBtn) {
-        visualTouchViewBtn.classList.toggle('active-touch', isTouchView);
-        visualTouchViewBtn.title = isTouchView
-            ? (t('visualToolbar.switchToNoteLayer') || '切換至音符圖層')
-            : (t('visualToolbar.touchViewSwitch') || '切換 Touch 視圖');
-        visualTouchViewBtn.setAttribute('aria-label', visualTouchViewBtn.title);
     }
     if (visualTouchGroupBtn) {
         visualTouchGroupBtn.classList.toggle('active-touch', isTouchView);
     }
-    const layerIconEl = document.getElementById('visualLayerCurrentIcon');
-    if (layerIconEl) {
-        if (isBpm) {
-            // 目前為 BPM 圖層，顯示目標（音符）圖示 Tap (20px，與放置按鈕完全一致)
-            layerIconEl.innerHTML = '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">';
-        } else {
-            // 目前為音符或 Touch 視圖，顯示目標（BPM）文字圖示
-            layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>';
-        }
-    }
     if (toolPlaceLabel) {
         toolPlaceLabel.title = isBpm ? (t('visualToolbar.toolPlaceTiming') || '放置 BPM / 時值') : (t('visualToolbar.toolPlace') || '放置音符');
         toolPlaceLabel.setAttribute('aria-label', toolPlaceLabel.title);
+    }
+    if (!isBpm) {
+        if (isTouchView && !isTouchNoteType(settings.visualSelectedNoteType)) {
+            settings.visualSelectedNoteType = lastTouchLayerType || 'touch';
+            visualEditorRenderer?.cancelHoldPlacement?.();
+        } else if (!isTouchView && isTouchNoteType(settings.visualSelectedNoteType)) {
+            settings.visualSelectedNoteType = lastNoteLayerType || 'tap';
+            visualEditorRenderer?.cancelHoldPlacement?.();
+        }
+        noteTypeSubMenu?.close();
+        if (isTouchView && settings.visualSelectedModifier === 'ex') {
+            settings.visualSelectedModifier = 'none';
+        } else if (!isTouchView && settings.visualSelectedModifier === 'firework') {
+            settings.visualSelectedModifier = 'none';
+        }
+        modifierSubMenu?.close();
+        syncModifierPaletteIcons();
+        modifierSubMenu?.setValue(settings.visualSelectedModifier || 'none', true);
     }
     if (currentNoteIconContainer) {
         if (isBpm) {
@@ -1442,6 +1526,9 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     const visualModifierPalette = document.getElementById('visualModifierPalette');
     if (toolModifierLabel) {
         toolModifierLabel.style.display = isBpm ? 'none' : '';
+        if (!isBpm) {
+            toolModifierLabel.classList.toggle('active-modifier', Boolean(settings.visualSelectedModifier && settings.visualSelectedModifier !== 'none'));
+        }
     }
     if (toolModifierRadio) {
         toolModifierRadio.style.display = 'none';
@@ -1478,24 +1565,10 @@ const setVisualLayerUI = (mode, showNotice = false) => {
 };
 
 if (visualLayerBtn) {
-    visualLayerBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const nextMode = (settings.visualLayerMode === 'bpm') ? 'note' : 'bpm';
-        setVisualLayerUI(nextMode, true);
-    });
-}
-
-if (visualTouchViewBtn) {
-    const handleTouchViewToggle = (e) => {
-        e.stopPropagation();
-        const nextMode = (settings.visualLayerMode === 'touch') ? 'note' : 'touch';
-        setVisualLayerUI(nextMode, true);
-    };
-    visualTouchViewBtn.addEventListener('click', handleTouchViewToggle);
-    visualTouchViewBtn.addEventListener('keydown', (e) => {
+    visualLayerBtn.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            handleTouchViewToggle(e);
+            visualLayerBtn.click();
         }
     });
 }
@@ -2494,6 +2567,7 @@ const offsetInputDebounce = debounce(() => {
 }, 500);
 
 function saveMaidataImmediate() {
+    if (appContext.state.isClearingAllData) return Promise.resolve();
     if (!maidata) return Promise.resolve();
     if (currentProjectId) {
         const name = maidata?.title || null;
@@ -6925,6 +6999,7 @@ window.formatDocument = () => handleFormatDocument(editorInput, { simpleToast, t
 
 // 全域頁面卸載/重新整理保護：立即 flush 尚未寫入 IndexedDB 的 maidata 與 settings
 const flushPendingSaves = () => {
+    if (appContext.state.isClearingAllData) return;
     if (typeof saveMaidata !== 'undefined' && typeof saveMaidata.flush === 'function') {
         saveMaidata.flush();
     } else if (typeof saveMaidataImmediate === 'function') {
@@ -6943,6 +7018,11 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
         flushPendingSaves();
     }
+});
+
+eventBus.on(EVENTS.DATA_CLEARING, () => {
+    saveMaidata.cancel();
+    saveSettingsDebounce.cancel();
 });
 
 let lastQuotaToastAt = 0;

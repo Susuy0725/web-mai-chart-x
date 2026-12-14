@@ -510,6 +510,23 @@
                     </div>
                 </div>
 
+                <!-- 左側圖層切換子面板 (音符 / Touch / BPM 與時值) -->
+                <div id="visualLayerPalette" class="visual-sub-palette visual-layer-palette"
+                    style="display: none;">
+                    <div class="palette-item active" data-layer-mode="note"
+                        data-i18n-title="visualToolbar.layerNote" title="音符圖層">
+                        <img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20">
+                    </div>
+                    <div class="palette-item" data-layer-mode="touch"
+                        data-i18n-title="visualToolbar.layerTouch" title="Touch 圖層">
+                        <img src="./Skin/Shared/TouchSkins/touch.png" alt="Touch" class="layer-tap-img" width="20" height="20">
+                    </div>
+                    <div class="palette-item" data-layer-mode="bpm"
+                        data-i18n-title="visualToolbar.layerBpm" title="BPM 與時值圖層">
+                        <span class="modifier-text-btn layer-bpm-text" translate="no">BPM</span>
+                    </div>
+                </div>
+
                 <!-- 1. 歷史操作群組 (撤銷 / 重作) -->
                 <div id="visualToolBarScroll" class="visual-toolbar-scroll">
                     <div id="visualHistoryGroup" class="visual-tool-group visual-history-group">
@@ -568,6 +585,10 @@
                             data-i18n-aria-label="visualToolbar.gridDivision" title="網格切分" aria-label="網格切分">
                             <span id="currentGridDivText" class="trigger-icon-slot"><span class="division-text-btn"
                                     translate="no">1/4</span></span>
+                            <svg class="corner-arrow" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true"
+                                focusable="false">
+                                <polygon points="0,6 0,0 6,6" fill="currentColor" />
+                            </svg>
                         </div>
                     </div>
 
@@ -629,14 +650,8 @@
                         </label>
                     </div>
 
-                    <!-- 3. 圖層與視圖切換群組 (音符 / Touch 視圖 / Touch 感應群組 / BPM與時值層) -->
+                    <!-- 3. 圖層切換群組 (Touch 感應群組 / 圖層選擇器) -->
                     <div id="visualLayerGroup" class="visual-tool-group visual-layer-group">
-                        <div id="visualTouchViewBtn" class="switch-item tool-touch-view-item" role="button" tabindex="0"
-                            data-i18n-title="visualToolbar.touchViewSwitch"
-                            data-i18n-aria-label="visualToolbar.touchViewSwitch" title="切換 Touch 視圖"
-                            aria-label="切換 Touch 視圖">
-                            <span class="material-symbols-outlined" translate="no">touch_app</span>
-                        </div>
                         <div id="visualTouchGroupBtn" class="switch-item tool-touch-group-item" role="button"
                             tabindex="0" data-i18n-title="visualToolbar.touchGroupSwitch"
                             data-i18n-aria-label="visualToolbar.touchGroupSwitch" title="切換 Touch 感應區群組 (A/B/C/D/E)"
@@ -649,14 +664,16 @@
                         </div>
                         <div id="visualLayerBtn" class="switch-item tool-layer-item" role="button" tabindex="0"
                             data-i18n-title="visualToolbar.layerSwitch" data-i18n-aria-label="visualToolbar.layerSwitch"
-                            title="切換圖層 (音符 / BPM)" aria-label="切換圖層 (音符 / BPM)">
+                            title="切換圖層 (音符 / Touch / BPM)" aria-label="切換圖層 (音符 / Touch / BPM)">
                             <div class="layer-switch-box">
                                 <span class="layer-switch-icon" id="visualLayerCurrentIcon">
-                                    <span class="modifier-text-btn layer-bpm-text" translate="no">BPM</span>
+                                    <img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20">
                                 </span>
-                                <span class="material-symbols-outlined layer-sync-badge" translate="no"
-                                    style="transform: none !important; animation: none !important; transition: none !important; pointer-events: none;">sync</span>
                             </div>
+                            <svg class="corner-arrow" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true"
+                                focusable="false">
+                                <polygon points="0,6 0,0 6,6" fill="currentColor" />
+                            </svg>
                         </div>
                     </div>
                 </div>

@@ -2483,8 +2483,8 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     color: var(--ui-active-text, #ffffff);
 }
 
-/* 處於 Touch 視圖時的高亮外觀 */
-.tool-touch-view-item.active-touch,
+/* 處於 Touch 圖層時的高亮外觀 */
+.tool-layer-item.active-touch,
 .tool-touch-group-item.active-touch,
 .tool-modifier-item.active-modifier {
     background: var(--ui-active-bg, #484852) !important;
@@ -2500,13 +2500,32 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
         'opsz' 24;
 }
 
-/* 當處於 BPM 圖層時，隱藏效果套用按鈕與 Touch 群組按鈕 */
+/* 當處於 BPM 圖層時，隱藏效果套用按鈕 */
 .visual-toolbar.layer-mode-bpm #tool-mode-modifier,
 .visual-toolbar.layer-mode-bpm #toolModifierLabel,
-.visual-toolbar.layer-mode-bpm #visualModifierPalette,
-.visual-toolbar.layer-mode-bpm #visualTouchGroupBtn,
-.visual-toolbar.layer-mode-bpm #visualTouchGroupPalette {
+.visual-toolbar.layer-mode-bpm #visualModifierPalette {
     display: none !important;
+}
+
+/* 僅於 Touch 圖層顯示 Touch 感應區群組按鈕 */
+.visual-toolbar:not(.layer-mode-touch) #visualTouchGroupBtn,
+.visual-toolbar:not(.layer-mode-touch) #visualTouchGroupPalette {
+    display: none;
+}
+
+/* 依圖層顯示對應音符類別（音符圖層僅顯示按鍵類，Touch 圖層僅顯示 Touch 類） */
+.visual-toolbar:not(.layer-mode-touch) #visualNotePalette [data-note-type="touch"],
+.visual-toolbar:not(.layer-mode-touch) #visualNotePalette [data-note-type="touchhold"],
+.visual-toolbar.layer-mode-touch #visualNotePalette [data-note-type="tap"],
+.visual-toolbar.layer-mode-touch #visualNotePalette [data-note-type="hold"],
+.visual-toolbar.layer-mode-touch #visualNotePalette [data-note-type="slide"] {
+    display: none;
+}
+
+/* 依圖層顯示對應效果項目（音符圖層隱藏煙火，Touch 圖層隱藏 EX） */
+.visual-toolbar:not(.layer-mode-touch) #visualModifierPalette [data-modifier-type="firework"],
+.visual-toolbar.layer-mode-touch #visualModifierPalette [data-modifier-type="ex"] {
+    display: none;
 }
 
 /* 子選單展開中的聚焦按鈕外觀 (通用模組) */

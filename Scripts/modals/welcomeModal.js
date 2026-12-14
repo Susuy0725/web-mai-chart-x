@@ -293,6 +293,25 @@ export function showWelcomeModal(options = {}) {
     const importBackupBtn = overlay.querySelector('#wmc-welcome-import-backup');
     const skipImportBtn = overlay.querySelector('#wmc-welcome-skip-import');
 
+    function setImportLoading(isLoading) {
+        if (!importBackupBtn) return;
+        importBackupBtn.disabled = isLoading;
+        if (skipImportBtn) skipImportBtn.disabled = isLoading;
+
+        if (isLoading) {
+            importBackupBtn.setAttribute('aria-busy', 'true');
+            importBackupBtn.setAttribute('aria-label', t('popup.maintenance.parsingZip'));
+            const spinnerEl = document.createElement('span');
+            spinnerEl.className = 'wmc-welcome-btn-spinner';
+            spinnerEl.setAttribute('aria-hidden', 'true');
+            importBackupBtn.replaceChildren(spinnerEl);
+        } else {
+            importBackupBtn.removeAttribute('aria-busy');
+            importBackupBtn.removeAttribute('aria-label');
+            importBackupBtn.textContent = t('popup.welcome.importBackup');
+        }
+    }
+
     if (importBackupBtn) {
         importBackupBtn.addEventListener('click', () => {
             const fileInput = document.createElement('input');
@@ -303,23 +322,31 @@ export function showWelcomeModal(options = {}) {
             fileInput.onchange = async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                    // 暫時隱藏導覽彈窗，避免遮擋匯入確認彈窗與還原進度條
-                    overlay.style.display = 'none';
+                    // 解析壓縮包期間維持導覽彈窗顯示，並於按鈕呈現載入狀態
+                    setImportLoading(true);
 
                     try {
                         await openImportSelectionModal(file, {
+                            onReady: () => {
+                                // 壓縮包解析完成且準備開啟匯入選擇彈窗時，再暫時隱藏導覽彈窗
+                                setImportLoading(false);
+                                overlay.style.display = 'none';
+                            },
                             onComplete: () => {
                                 // 匯入還原完成後恢復顯示導覽彈窗，並前進至第四步（歡迎使用）
+                                setImportLoading(false);
                                 overlay.style.display = '';
                                 goToNextStep();
                             },
                             onCancel: () => {
                                 // 若使用者取消或匯入中止，恢復顯示並維持在第三步
+                                setImportLoading(false);
                                 overlay.style.display = '';
                             }
                         });
                     } catch (err) {
                         console.error('[welcomeModal] 匯入備份包失敗:', err);
+                        setImportLoading(false);
                         overlay.style.display = '';
                     }
                 }

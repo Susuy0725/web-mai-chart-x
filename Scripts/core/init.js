@@ -1,7 +1,8 @@
 import { popupWindow } from '../helper.js';
 import { t, getLangSetting, setLang } from '../i18n.js';
 import { openDB } from '../indexDB.js';
-import { clearAcceptLog } from './legalVersionManager.js';
+import { appContext } from './appContext.js';
+import { eventBus, EVENTS } from './eventBus.js';
 import { normalizeAndMigrateSettings } from './settingsConfig.js';
 import { normalizeBootLang, readBootPrefs, syncBootPrefsFromSettings } from './bootCache.js';
 
@@ -418,15 +419,20 @@ function handleInitError(e) {
                 text: t('popup.init.clearAll'),
                 onClick: async () => {
                     if (!confirm(t('popup.init.confirmClearAll'))) return;
+                    appContext.state.isClearingAllData = true;
+                    eventBus.emit(EVENTS.DATA_CLEARING);
                     try {
                         await clearIndexedDBStore();
-                        clearAcceptLog();
                         try {
-                            localStorage.removeItem('simai_lastProjectId');
+                            localStorage.clear();
+                        } catch { }
+                        try {
+                            sessionStorage.clear();
                         } catch { }
                         console.log("已清除 IndexedDB 中的所有資料");
                         window.location.reload();
                     } catch (err) {
+                        appContext.state.isClearingAllData = false;
                         console.error("清除 IndexedDB 資料失敗:", err);
                     }
                 }

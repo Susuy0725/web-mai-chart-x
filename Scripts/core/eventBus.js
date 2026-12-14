@@ -125,4 +125,5 @@ export const EVENTS = {
     EXTENSION_DEACTIVATED: 'extension:deactivated', // { id: string }
     EXTENSION_ERROR: 'extension:error',             // { id: string, error: Error }
     EXTENSION_MENU_CHANGED: 'extension:menu-changed', // { extensionId: string }
+    DATA_CLEARING: 'data:clearing',
 };

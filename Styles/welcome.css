@@ -331,14 +331,14 @@
 .wmc-welcome-icon-box {
     width: 58px;
     height: 58px;
-    background: #252525;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--popup-content-bg, #252525);
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #e5e5e5;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    color: var(--popup-title-color, #e5e5e5);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 
 .wmc-welcome-arrow-right {
@@ -347,7 +347,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     animation: wmcArrowSlideRight 1.5s ease-in-out infinite;
 }
 
@@ -357,13 +357,13 @@
     100% {
         transform: translateX(0);
         opacity: 0.85;
-        filter: drop-shadow(2px 0 4px rgba(255, 255, 255, 0.2));
+        filter: drop-shadow(2px 0 4px transparent);
     }
 
     50% {
         transform: translateX(7px);
         opacity: 1;
-        filter: drop-shadow(5px 0 10px rgba(73, 238, 255, 0.5));
+        filter: drop-shadow(5px 0 10px var(--popup-accent-glow, rgba(73, 238, 255, 0.5)));
     }
 }
 
@@ -373,7 +373,7 @@
 .wmc-welcome-step-title {
     font-size: 19px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     margin-top: 14px;
     margin-bottom: 8px;
     letter-spacing: 0.3px;
@@ -381,7 +381,7 @@
 
 .wmc-welcome-step-desc {
     font-size: 13px;
-    color: #b5b5b5;
+    color: var(--popup-text-sub, #b5b5b5);
     line-height: 1.6;
     margin-bottom: 24px;
     white-space: pre-line;
@@ -393,7 +393,7 @@
 .wmc-welcome-final-title {
     font-size: 24px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     margin-top: 12px;
     margin-bottom: 8px;
     letter-spacing: 1px;
@@ -402,7 +402,7 @@
 .wmc-welcome-final-brand {
     font-size: 28px;
     font-weight: 800;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     letter-spacing: 0.5px;
     margin-bottom: 32px;
 }
@@ -416,22 +416,22 @@
     font-size: 14px;
     font-weight: 600;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: #282828;
-    color: #ffffff;
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
+    background: var(--popup-button-bg, #282828);
+    color: var(--popup-title-color, #ffffff);
     cursor: pointer;
     transition: all 0.18s ease;
 }
 
 .wmc-welcome-btn-full:hover:not(:disabled) {
-    background: #363636;
-    border-color: rgba(255, 255, 255, 0.35);
+    background: var(--popup-button-hover-bg, #363636);
+    border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.35));
 }
 
 .wmc-welcome-btn-full:disabled {
     opacity: 0.35;
     cursor: not-allowed;
-    border-color: rgba(255, 255, 255, 0.06);
+    border-color: var(--popup-border, rgba(255, 255, 255, 0.06));
 }
 
 .wmc-welcome-btn-row {
@@ -442,6 +442,10 @@
 
 .wmc-welcome-btn-half {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     padding: 10px 16px;
     font-size: 14px;
     font-weight: 600;
@@ -451,24 +455,49 @@
     border: none;
 }
 
-.wmc-welcome-btn-half.primary {
-    background: #ffffff;
-    color: #121212;
+.wmc-welcome-btn-half:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
-.wmc-welcome-btn-half.primary:hover {
-    background: #e2e2e2;
+.wmc-welcome-btn-half.primary {
+    background: var(--popup-title-color, #ffffff);
+    color: var(--popup-background, #121212);
+}
+
+.wmc-welcome-btn-half.primary:hover:not(:disabled) {
+    opacity: 0.88;
 }
 
 .wmc-welcome-btn-half.secondary {
-    background: #282828;
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--popup-button-bg, #282828);
+    color: var(--popup-title-color, #ffffff);
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
 }
 
-.wmc-welcome-btn-half.secondary:hover {
-    background: #363636;
-    border-color: rgba(255, 255, 255, 0.35);
+.wmc-welcome-btn-half.secondary:hover:not(:disabled) {
+    background: var(--popup-button-hover-bg, #363636);
+    border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.35));
+}
+
+.wmc-welcome-btn-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: wmcWelcomeSpin 0.8s linear infinite;
+}
+
+@keyframes wmcWelcomeSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .wmc-welcome-btn-confirm {
@@ -476,16 +505,16 @@
     padding: 11px 24px;
     font-size: 15px;
     font-weight: 700;
-    background: #ffffff;
-    color: #121212;
+    background: var(--popup-title-color, #ffffff);
+    color: var(--popup-background, #121212);
     border: none;
     border-radius: 8px;
     cursor: pointer;
-    transition: background-color 0.18s ease, transform 0.1s ease;
+    transition: opacity 0.18s ease, transform 0.1s ease;
 }
 
 .wmc-welcome-btn-confirm:hover {
-    background: #e5e5e5;
+    opacity: 0.88;
 }
 
 .wmc-welcome-btn-confirm:active {

@@ -48,6 +48,9 @@ export class VisualSubMenu {
     }
 
     _getItemValue(itemEl) {
+        if (this.itemValueAttr && itemEl.dataset[this.itemValueAttr] !== undefined) {
+            return itemEl.dataset[this.itemValueAttr];
+        }
         return itemEl.dataset.divisionVal || itemEl.dataset.value || itemEl.dataset.noteType || itemEl.dataset.modifierType;
     }
 

@@ -405,6 +405,20 @@ export const KEYBINDING_DEFINITIONS = [
         visualOnly: true,
     },
     {
+        id: 'visual.copySelected',
+        category: 'visual',
+        labelKey: 'keybindings.actions.visualCopySelected',
+        defaultShortcut: 'Mod+C',
+        visualOnly: true,
+    },
+    {
+        id: 'visual.pasteNotes',
+        category: 'visual',
+        labelKey: 'keybindings.actions.visualPasteNotes',
+        defaultShortcut: 'Mod+V',
+        visualOnly: true,
+    },
+    {
         id: 'visual.clearSelection',
         category: 'visual',
         labelKey: 'keybindings.actions.visualClearSelection',

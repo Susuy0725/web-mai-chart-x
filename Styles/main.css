@@ -1299,6 +1299,7 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     overflow-wrap: anywhere;
     word-wrap: normal;
     word-break: break-all;
+    line-break: anywhere;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-overflow-scrolling: touch;
@@ -1328,57 +1329,93 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     will-change: scroll-position;
 }
 
-#highlight-layer .hl-comment {
+#highlight-layer .hl-chunk {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    contain: layout style;
+}
+
+#highlight-layer .hl-spacer {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    pointer-events: none;
+}
+
+#highlight-layer .hl-giant-slice {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+#highlight-layer .hl-comment,
+.popup-setting-codeblock .hl-comment {
     color: var(--hl-comment, #508564);
 }
 
-#highlight-layer .hl-slide {
+#highlight-layer .hl-slide,
+.popup-setting-codeblock .hl-slide {
     color: var(--hl-slide, #7EBAF0);
 }
 
-#highlight-layer .hl-custom-slide {
+#highlight-layer .hl-custom-slide,
+.popup-setting-codeblock .hl-custom-slide {
     color: var(--hl-custom-slide, #c492bf);
 }
 
-#highlight-layer .hl-touch {
+#highlight-layer .hl-touch,
+.popup-setting-codeblock .hl-touch {
     color: var(--hl-touch, #7EBAF0);
 }
 
-#highlight-layer .hl-bpm {
+#highlight-layer .hl-bpm,
+.popup-setting-codeblock .hl-bpm {
     color: var(--hl-bpm, #ffbf5f);
     font-weight: bold;
 }
 
-#highlight-layer .hl-split {
+#highlight-layer .hl-split,
+.popup-setting-codeblock .hl-split {
     color: var(--hl-split, #c97554);
     font-weight: bold;
 }
 
-#highlight-layer .hl-time {
+#highlight-layer .hl-time,
+.popup-setting-codeblock .hl-time {
     color: var(--hl-time, #b5cea8);
 }
 
-#highlight-layer .hl-hold {
+#highlight-layer .hl-hold,
+.popup-setting-codeblock .hl-hold {
     color: var(--hl-hold, #9fd47b);
 }
 
-#highlight-layer .hl-break {
+#highlight-layer .hl-break,
+.popup-setting-codeblock .hl-break {
     color: var(--hl-break, #FF9707);
 }
 
-#highlight-layer .hl-ex {
+#highlight-layer .hl-ex,
+.popup-setting-codeblock .hl-ex {
     color: var(--hl-ex, #d1c70f);
 }
 
-#highlight-layer .hl-mine {
+#highlight-layer .hl-mine,
+.popup-setting-codeblock .hl-mine {
     color: var(--hl-mine, #c24e61);
 }
 
-#highlight-layer .hl-hanabi {
+#highlight-layer .hl-hanabi,
+.popup-setting-codeblock .hl-hanabi {
     color: var(--hl-hanabi, #d092ef);
 }
 
-#highlight-layer .hl-comma {
+#highlight-layer .hl-comma,
+.popup-setting-codeblock .hl-comma {
     color: var(--hl-comma, #656b6d);
 }
 
@@ -2446,10 +2483,29 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     color: var(--ui-active-text, #ffffff);
 }
 
-/* 當處於 BPM 圖層時，隱藏效果套用按鈕與其子選單 */
+/* 處於 Touch 視圖時的高亮外觀 */
+.tool-touch-view-item.active-touch,
+.tool-touch-group-item.active-touch,
+.tool-modifier-item.active-modifier {
+    background: var(--ui-active-bg, #484852) !important;
+    color: var(--ui-active-text, #ffffff) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+.material-symbols-outlined.mod-block-icon {
+    font-variation-settings:
+        'FILL' 0,
+        'wght' 400,
+        'GRAD' 0,
+        'opsz' 24;
+}
+
+/* 當處於 BPM 圖層時，隱藏效果套用按鈕與 Touch 群組按鈕 */
 .visual-toolbar.layer-mode-bpm #tool-mode-modifier,
 .visual-toolbar.layer-mode-bpm #toolModifierLabel,
-.visual-toolbar.layer-mode-bpm #visualModifierPalette {
+.visual-toolbar.layer-mode-bpm #visualModifierPalette,
+.visual-toolbar.layer-mode-bpm #visualTouchGroupBtn,
+.visual-toolbar.layer-mode-bpm #visualTouchGroupPalette {
     display: none !important;
 }
 
@@ -3464,9 +3520,29 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
 /* --- 視覺化編輯器音符與框選浮動選單 (復用 utilityDropdown-content) --- */
 .utilityDropdown-content.wmc-floating-note-menu,
 .utilityDropdown-content.wmc-box-floating-menu {
-    min-width: 135px;
+    min-width: 148px;
     width: max-content;
     z-index: 1150;
+}
+
+.wmc-fnm-transform-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid var(--ui-border, rgba(255, 255, 255, 0.1));
+}
+
+.wmc-fnm-transform-btn {
+    width: 26px;
+    height: 26px;
+}
+
+.wmc-fnm-transform-btn .material-symbols-outlined {
+    font-size: 17px;
+    line-height: 1;
 }
 
 .utilityDropdown-content .utilityButton.wmc-fnm-danger,

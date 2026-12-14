@@ -35,12 +35,81 @@ function ensureMenuElement() {
     return menuEl;
 }
 
+function positionMenuAtPoint(menu, screenPos, fallbackWidth = 140, fallbackHeight = 80) {
+    menu.style.visibility = 'hidden';
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    menu.classList.add('open');
+
+    const menuWidth = menu.offsetWidth || fallbackWidth;
+    const menuHeight = menu.offsetHeight || fallbackHeight;
+
+    // 空間判斷：優先置於右側（偏移 16px），右側放不下則放左側
+    const offset = 16;
+    const spaceRight = window.innerWidth - (screenPos.clientX + offset);
+    let left;
+    if (spaceRight >= menuWidth + 8) {
+        left = screenPos.clientX + offset;
+    } else {
+        left = Math.max(8, screenPos.clientX - offset - menuWidth);
+    }
+
+    // 垂直方向居中對齊目標點，並防止超出視窗邊緣
+    const top = Math.max(8, Math.min(window.innerHeight - menuHeight - 8, screenPos.clientY - menuHeight / 2));
+
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.visibility = '';
+}
+
+function buildTransformStripHtml() {
+    const items = [
+        { action: 'rotate-ccw', icon: 'rotate_left', key: 'visualMenu.rotateCCW', fallback: '逆時針旋轉 45°' },
+        { action: 'rotate-cw', icon: 'rotate_right', key: 'visualMenu.rotateCW', fallback: '順時針旋轉 45°' },
+        { action: 'rotate-180', icon: 'sync', key: 'visualMenu.rotate180', fallback: '旋轉 180°' },
+        { action: 'flip-v', icon: 'swap_vert', key: 'visualMenu.flipVertical', fallback: '上下反轉' },
+        { action: 'flip-h', icon: 'swap_horiz', key: 'visualMenu.flipHorizontal', fallback: '左右反轉' },
+    ];
+    return `
+        <div class="wmc-fnm-transform-row" role="group">
+            ${items.map((item) => {
+                const label = t(item.key) || item.fallback;
+                return `
+                    <button type="button" class="splitter-toolbar-btn wmc-fnm-transform-btn"
+                        data-action="${item.action}" title="${label}" aria-label="${label}">
+                        <span class="material-symbols-outlined" translate="no">${item.icon}</span>
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    `;
+}
+
+function bindTransformButtons(menu, callbacks) {
+    const map = [
+        ['rotate-ccw', () => callbacks?.onRotate?.(-1)],
+        ['rotate-cw', () => callbacks?.onRotate?.(1)],
+        ['rotate-180', () => callbacks?.onRotate?.(4)],
+        ['flip-v', () => callbacks?.onFlipVertical?.()],
+        ['flip-h', () => callbacks?.onFlipHorizontal?.()],
+    ];
+    for (const [action, fn] of map) {
+        const btn = menu.querySelector(`[data-action="${action}"]`);
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                fn();
+            });
+        }
+    }
+}
+
 /**
  * 顯示浮動音符選項選單
  * @param {Object} note 選中的音符物件
  * @param {Object} screenPos 螢幕物理座標 { clientX, clientY }
  * @param {Object} props 音符當前屬性 { isSlide, isHold }
- * @param {Object} callbacks 回呼函式 { onChangeDuration, onChangePattern }
+ * @param {Object} callbacks 回呼函式
  */
 export function showFloatingMenu(note, screenPos, props, callbacks) {
     if (!note || !screenPos || !props) {
@@ -52,7 +121,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
     currentNote = note;
     currentCallbacks = callbacks;
 
-    let html = '';
+    let html = buildTransformStripHtml();
 
     if (props.isHold && !props.isSlide) {
         html += `
@@ -78,8 +147,10 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
         `;
     }
 
-    // 所有單選音符皆提供「刪除音符」選項
     html += `
+        <button type="button" class="utilityButton" data-action="copy-note">
+            <span>${t('visualMenu.copyNote') || '複製音符'}</span>
+        </button>
         <button type="button" class="utilityButton wmc-fnm-danger" data-action="delete-note">
             <span>${t('visualMenu.deleteNote') || '刪除音符'}</span>
         </button>
@@ -87,78 +158,26 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     menu.innerHTML = html;
 
-    // 綁定選項按鈕點擊事件 (使用傳入之 callbacks 常數，避免被 hideFloatingMenu 重設影響)
-    const { onChangeDuration, onChangePattern, onEditTouchGroup, onDelete } = callbacks || {};
+    const { onChangeDuration, onChangePattern, onEditTouchGroup, onCopy, onDelete } = callbacks || {};
+    bindTransformButtons(menu, callbacks);
 
-    const durBtn = menu.querySelector('[data-action="change-duration"]');
-    if (durBtn) {
-        durBtn.addEventListener('click', (e) => {
+    const bindAction = (action, fn, closeBefore = true) => {
+        const btn = menu.querySelector(`[data-action="${action}"]`);
+        if (!btn) return;
+        btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            hideFloatingMenu(false);
-            if (onChangeDuration) {
-                onChangeDuration();
-            }
+            if (closeBefore) hideFloatingMenu(false);
+            fn?.();
         });
-    }
+    };
 
-    const patternBtn = menu.querySelector('[data-action="change-pattern"]');
-    if (patternBtn) {
-        patternBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            hideFloatingMenu(false);
-            if (onChangePattern) {
-                onChangePattern();
-            }
-        });
-    }
+    bindAction('change-duration', () => onChangeDuration?.());
+    bindAction('change-pattern', () => onChangePattern?.());
+    bindAction('edit-touch-group', () => onEditTouchGroup?.());
+    bindAction('copy-note', () => onCopy?.(note));
+    bindAction('delete-note', () => onDelete?.(note));
 
-    const touchGroupBtn = menu.querySelector('[data-action="edit-touch-group"]');
-    if (touchGroupBtn) {
-        touchGroupBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            hideFloatingMenu(false);
-            if (onEditTouchGroup) {
-                onEditTouchGroup();
-            }
-        });
-    }
-
-    const delBtn = menu.querySelector('[data-action="delete-note"]');
-    if (delBtn) {
-        delBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            hideFloatingMenu(false);
-            if (onDelete) {
-                onDelete(note);
-            }
-        });
-    }
-
-    // 暫時呈現以獲取精確尺寸
-    menu.style.visibility = 'hidden';
-    menu.style.left = '0px';
-    menu.style.top = '0px';
-    menu.classList.add('open');
-
-    const menuWidth = menu.offsetWidth || 135;
-    const menuHeight = menu.offsetHeight || 80;
-
-    // 空間判斷：優先置於音符右側（偏移 16px），右側放不下則放左側
-    const offset = 16;
-    const spaceRight = window.innerWidth - (screenPos.clientX + offset);
-    let left;
-    if (spaceRight >= menuWidth + 8) {
-        left = screenPos.clientX + offset;
-    } else {
-        left = Math.max(8, screenPos.clientX - offset - menuWidth);
-    }
-
-    // 垂直方向居中對齊音符頭部，並防止超出視窗邊緣
-    const top = Math.max(8, Math.min(window.innerHeight - menuHeight - 8, screenPos.clientY - menuHeight / 2));
-
-    menu.style.left = `${Math.round(left)}px`;
-    menu.style.top = `${Math.round(top)}px`;
-    menu.style.visibility = '';
+    positionMenuAtPoint(menu, screenPos, 156, 110);
 }
 
 /**
@@ -197,9 +216,7 @@ export function showTagFloatingMenu(tag, screenPos, callbacks) {
         editBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             hideFloatingMenu(false);
-            if (onEdit) {
-                onEdit(tag);
-            }
+            onEdit?.(tag);
         });
     }
 
@@ -208,34 +225,42 @@ export function showTagFloatingMenu(tag, screenPos, callbacks) {
         delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             hideFloatingMenu(false);
-            if (onDelete) {
-                onDelete(tag);
-            }
+            onDelete?.(tag);
         });
     }
 
-    menu.style.visibility = 'hidden';
-    menu.style.left = '0px';
-    menu.style.top = '0px';
-    menu.classList.add('open');
+    positionMenuAtPoint(menu, screenPos, 140, 80);
+}
 
-    const menuWidth = menu.offsetWidth || 140;
-    const menuHeight = menu.offsetHeight || 80;
+/**
+ * 於空白時間位置右鍵顯示貼上選單
+ */
+export function showPasteFloatingMenu(screenPos, count, callbacks) {
+    if (!screenPos || !count) {
+        hideFloatingMenu();
+        return;
+    }
+    const menu = ensureMenuElement();
+    currentNote = null;
+    currentCallbacks = callbacks;
 
-    const offset = 16;
-    const spaceRight = window.innerWidth - (screenPos.clientX + offset);
-    let left;
-    if (spaceRight >= menuWidth + 8) {
-        left = screenPos.clientX + offset;
-    } else {
-        left = Math.max(8, screenPos.clientX - offset - menuWidth);
+    const pasteLabel = t('visualMenu.pasteHere') || '在此貼上';
+    menu.innerHTML = `
+        <button type="button" class="utilityButton" data-action="paste-here">
+            <span>${pasteLabel} (${count})</span>
+        </button>
+    `;
+
+    const pasteBtn = menu.querySelector('[data-action="paste-here"]');
+    if (pasteBtn) {
+        pasteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideFloatingMenu(false);
+            callbacks?.onPaste?.();
+        });
     }
 
-    const top = Math.max(8, Math.min(window.innerHeight - menuHeight - 8, screenPos.clientY - menuHeight / 2));
-
-    menu.style.left = `${Math.round(left)}px`;
-    menu.style.top = `${Math.round(top)}px`;
-    menu.style.visibility = '';
+    positionMenuAtPoint(menu, screenPos, 140, 44);
 }
 
 /**
@@ -275,10 +300,10 @@ function ensureBoxMenuElement() {
 }
 
 /**
- * 於選取大框內顯示操作按鈕（例如刪除）
+ * 於選取大框內顯示操作按鈕（旋轉、反轉、複製、刪除）
  * @param {Object} boxRect 螢幕座標 { left, right, top, bottom, width, height }
  * @param {number} count 選取的音符數量
- * @param {Object} callbacks 回呼 { onDelete }
+ * @param {Object} callbacks 回呼 { onCopy, onDelete, onRotate, onFlipVertical, onFlipHorizontal }
  */
 export function showBoxFloatingMenu(boxRect, count, callbacks) {
     if (!boxRect) {
@@ -286,20 +311,48 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
         return;
     }
 
+    const durationBtnHtml = typeof callbacks?.onChangeDuration === 'function'
+        ? `<button type="button" class="utilityButton" data-action="duration">
+               <span>${t('visualMenu.editDuration') || '時長設定'}</span>
+           </button>`
+        : '';
+
     const menu = ensureBoxMenuElement();
     menu.innerHTML = `
+        ${buildTransformStripHtml()}
+        ${durationBtnHtml}
+        <button type="button" class="utilityButton" data-action="copy">
+            <span>${t('visualMenu.copySelected') || '複製選取'} (${count})</span>
+        </button>
         <button type="button" class="utilityButton wmc-fnm-danger" data-action="delete">
             <span>${t('visualMenu.deleteSelected') || '刪除選取'} (${count})</span>
         </button>
     `;
 
+    bindTransformButtons(menu, callbacks);
+
+    const durBtn = menu.querySelector('[data-action="duration"]');
+    if (durBtn) {
+        durBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideBoxFloatingMenu();
+            callbacks?.onChangeDuration?.();
+        });
+    }
+
+    const copyBtn = menu.querySelector('[data-action="copy"]');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            callbacks?.onCopy?.();
+        });
+    }
+
     const delBtn = menu.querySelector('[data-action="delete"]');
     if (delBtn) {
         delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (callbacks?.onDelete) {
-                callbacks.onDelete();
-            }
+            callbacks?.onDelete?.();
             hideBoxFloatingMenu();
         });
     }
@@ -309,8 +362,8 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
     menu.style.top = '0px';
     menu.classList.add('open');
 
-    const menuW = menu.offsetWidth || 135;
-    const menuH = menu.offsetHeight || 40;
+    const menuW = menu.offsetWidth || 168;
+    const menuH = menu.offsetHeight || 96;
 
     const pad = 10;
     let posX = boxRect.right - menuW - pad;
@@ -320,6 +373,7 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
     if (posX < 8) posX = 8;
     if (posX + menuW > window.innerWidth - 8) posX = window.innerWidth - menuW - 8;
     if (posY < 8) posY = 8;
+    if (posY + menuH > window.innerHeight - 8) posY = Math.max(8, window.innerHeight - menuH - 8);
 
     menu.style.left = `${Math.round(posX)}px`;
     menu.style.top = `${Math.round(posY)}px`;

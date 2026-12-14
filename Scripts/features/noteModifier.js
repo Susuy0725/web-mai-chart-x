@@ -223,6 +223,37 @@ export function applySelectedRotation(direction, { editorInput, applyHighlight, 
     editorInput.focus();
 }
 
+const VERTICAL_DE_MAP = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1, 6: 8, 7: 7, 8: 6 };
+const HORIZONTAL_DE_MAP = { 1: 1, 2: 8, 3: 7, 4: 6, 5: 5, 6: 4, 7: 3, 8: 2 };
+
+export function transformTokenRotate(text, direction) {
+    return contantRotate(text, direction);
+}
+
+export function transformTokenVerticalFlip(text) {
+    return flipSelectedText(text, VERTICAL_DE_MAP, (ch) => {
+        const n = parseInt(ch, 10);
+        return ((12 - n) % 8 + 1).toString();
+    }, {
+        p: 'q',
+        q: 'p'
+    });
+}
+
+export function transformTokenHorizontalFlip(text) {
+    return flipSelectedText(text, HORIZONTAL_DE_MAP, (ch) => {
+        const n = parseInt(ch, 10);
+        return ((8 - n) % 8 + 1).toString();
+    }, {
+        p: 'q',
+        q: 'p',
+        s: 'z',
+        z: 's',
+        '<': '>',
+        '>': '<'
+    });
+}
+
 /**
  * 垂直鏡像翻轉
  */
@@ -234,15 +265,7 @@ export function applyVerticalFlip({ editorInput, applyHighlight, recordEditorHis
 
     const fullText = editorInput.value;
     const selected = fullText.slice(start, end);
-
-    const deMap = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1, 6: 8, 7: 7, 8: 6 };
-    const rotated = flipSelectedText(selected, deMap, (ch) => {
-        const n = parseInt(ch, 10);
-        return ((12 - n) % 8 + 1).toString();
-    }, {
-        p: 'q',
-        q: 'p'
-    });
+    const rotated = transformTokenVerticalFlip(selected);
 
     const newText = `${fullText.slice(0, start)}${rotated}${fullText.slice(end)}`;
     editorInput.value = newText;
@@ -266,19 +289,7 @@ export function applyHorizontalFlip({ editorInput, applyHighlight, recordEditorH
 
     const fullText = editorInput.value;
     const selected = fullText.slice(start, end);
-
-    const deMap = { 1: 1, 2: 8, 3: 7, 4: 6, 5: 5, 6: 4, 7: 3, 8: 2 };
-    const rotated = flipSelectedText(selected, deMap, (ch) => {
-        const n = parseInt(ch, 10);
-        return ((8 - n) % 8 + 1).toString();
-    }, {
-        p: 'q',
-        q: 'p',
-        s: 'z',
-        z: 's',
-        '<': '>',
-        '>': '<'
-    });
+    const rotated = transformTokenHorizontalFlip(selected);
 
     const newText = `${fullText.slice(0, start)}${rotated}${fullText.slice(end)}`;
     editorInput.value = newText;

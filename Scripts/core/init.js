@@ -334,6 +334,9 @@ function initRenderers(ctx, settings, loadedImages) {
     if (typeof visualEditorRenderer.setLayerMode === 'function') {
         visualEditorRenderer.setLayerMode(settings.visualLayerMode || 'note');
     }
+    if (typeof visualEditorRenderer.setTouchGroup === 'function') {
+        visualEditorRenderer.setTouchGroup(settings.visualTouchGroup || 'A');
+    }
     if (typeof visualEditorRenderer.setTagEditCallbacks === 'function') {
         visualEditorRenderer.setTagEditCallbacks(
             ctx.visualPlaceTimingTag,

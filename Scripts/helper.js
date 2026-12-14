@@ -311,113 +311,195 @@ export function applySyntaxColors(syntaxColors = {}) {
 
 const COMBINED_HIGHLIGHT_REGEX = /(\|\*[\s\S]*?\*\||\|\|.*$)|((?:&lt;[A-Za-z][^&]*?&gt;)|(?:pp)|(?:qq)|(?:&amp;)|[-^vpqszVw]|(?:&lt;)|(?:&gt;))|(\([^()]*\))|(\{[^{}]*\})|(\[[^[\]]*\])|(\,)|(h)|(f)|(b)|(x)|(m)|(([ABCDE])(\d+)|C|C(d+))/gm;
 
+export function escapeHighlightHtml(value) {
+    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * 掃描整份文本中已閉合的多行註解 `|* ... *|` 區間（略過單行註解 `||...` 內的 `|*`）。
+ * 供虛擬化高亮層在跨越 chunk 邊界時保持多行註解狀態一致。
+ * @param {string} text
+ * @returns {Array<{start:number,end:number}>}
+ */
+export function findBlockCommentRanges(text) {
+    const ranges = [];
+    if (!text || text.indexOf('|*') === -1) return ranges;
+    const len = text.length;
+    let i = 0;
+    while (i < len) {
+        const barIdx = text.indexOf('|', i);
+        if (barIdx === -1) break;
+        const next = text[barIdx + 1];
+        if (next === '|') {
+            const nlIdx = text.indexOf('\n', barIdx + 2);
+            i = nlIdx === -1 ? len : nlIdx + 1;
+            continue;
+        }
+        if (next === '*') {
+            const closeIdx = text.indexOf('*|', barIdx + 2);
+            if (closeIdx !== -1) {
+                ranges.push({ start: barIdx, end: closeIdx + 2 });
+                i = closeIdx + 2;
+                continue;
+            }
+        }
+        i = barIdx + 1;
+    }
+    return ranges;
+}
+
+/**
+ * 將診斷範圍（error / warning）標準化、夾限、排序並合併重疊區間。
+ * @param {number} textLength
+ * @param {Array} pos
+ * @returns {Array<{start:number,end:number,level:'error'|'warning'}>}
+ */
+export function normalizeDiagnosticRanges(textLength, pos) {
+    if (!Array.isArray(pos) || pos.length === 0 || textLength <= 0) return [];
+
+    const normalizeRange = ({ start, end, level = 'warning' }) => {
+        const s = Number(start);
+        const e = Number(end);
+        if (!Number.isFinite(s) || !Number.isFinite(e) || s >= e) return null;
+        const clampedS = Math.max(0, Math.min(textLength, s));
+        const clampedE = Math.max(0, Math.min(textLength, e));
+        if (clampedS >= clampedE) return null;
+        return {
+            start: clampedS,
+            end: clampedE,
+            level: level === 'error' ? 'error' : 'warning'
+        };
+    };
+
+    const mergeRanges = (validRanges) => {
+        const merged = [];
+        for (const current of validRanges) {
+            if (merged.length === 0) {
+                merged.push(current);
+            } else {
+                const last = merged[merged.length - 1];
+                if (current.start <= last.end) {
+                    last.end = Math.max(last.end, current.end);
+                    if (current.level === 'error') last.level = 'error';
+                } else {
+                    merged.push(current);
+                }
+            }
+        }
+        return merged;
+    };
+
+    if (pos.every(item => item && typeof item === 'object' && 'start' in item && 'end' in item)) {
+        const valid = pos
+            .map(normalizeRange)
+            .filter(Boolean)
+            .sort((a, b) => a.start - b.start);
+        return mergeRanges(valid);
+    }
+
+    if (pos.length === 2 && Array.isArray(pos[0]) && Array.isArray(pos[1])) {
+        const [starts, ends] = pos;
+        const ranges = [];
+        for (let i = 0; i < Math.min(starts.length, ends.length); i++) {
+            const range = normalizeRange({ start: starts[i], end: ends[i] });
+            if (range) ranges.push(range);
+        }
+        const valid = ranges.sort((a, b) => a.start - b.start);
+        return mergeRanges(valid);
+    }
+
+    return [];
+}
+
+function highlightCodeSegment(segment) {
+    if (!segment) return '';
+    const escaped = escapeHighlightHtml(segment);
+    return escaped.replace(COMBINED_HIGHLIGHT_REGEX, (match, comment, slide, bpm, split, time, comm, hold, f, bk, ex, mine, touch) => {
+        if (comment) return `<span class="hl-comment">${comment}</span>`;
+        if (slide) {
+            if (slide === '&amp;') return '&amp;';
+            if (slide.startsWith('&lt;') && slide.endsWith('&gt;')) {
+                return `<span class="hl-custom-slide">${slide}</span>`;
+            }
+            return `<span class="hl-slide">${slide}</span>`;
+        }
+        if (touch) return `<span class="hl-touch">${touch}</span>`;
+        if (bpm) return `<span class="hl-bpm">${bpm}</span>`;
+        if (split) return `<span class="hl-split">${split}</span>`;
+        if (time) return `<span class="hl-time">${time}</span>`;
+        if (hold) return `<span class="hl-hold">${hold}</span>`;
+        if (bk) return `<span class="hl-break">${bk}</span>`;
+        if (ex) return `<span class="hl-ex">${ex}</span>`;
+        if (mine) return `<span class="hl-mine">${mine}</span>`;
+        if (f) return `<span class="hl-hanabi">${f}</span>`;
+        if (comm) return `<span class="hl-comma">${comm}</span>`;
+        return match;
+    });
+}
+
+function highlightWithBlockComments(segment, baseOffset, blockCommentRanges) {
+    if (!segment) return '';
+    if (!blockCommentRanges || blockCommentRanges.length === 0) {
+        return highlightCodeSegment(segment);
+    }
+    const segEnd = baseOffset + segment.length;
+    let html = '';
+    let cursor = baseOffset;
+    for (let i = 0; i < blockCommentRanges.length; i++) {
+        const bc = blockCommentRanges[i];
+        if (bc.end <= cursor) continue;
+        if (bc.start >= segEnd) break;
+        const cStart = Math.max(cursor, bc.start);
+        const cEnd = Math.min(segEnd, bc.end);
+        if (cStart > cursor) {
+            html += highlightCodeSegment(segment.slice(cursor - baseOffset, cStart - baseOffset));
+        }
+        if (cEnd > cStart) {
+            html += `<span class="hl-comment">${escapeHighlightHtml(segment.slice(cStart - baseOffset, cEnd - baseOffset))}</span>`;
+        }
+        cursor = cEnd;
+    }
+    if (cursor < segEnd) {
+        html += highlightCodeSegment(segment.slice(cursor - baseOffset));
+    }
+    return html;
+}
+
+/**
+ * 對單一片段文字套用語法高亮、跨段多行註解區間與片段內診斷區間（不附加結尾空白）。
+ * @param {string} sliceText
+ * @param {Array<{start:number,end:number,level:'error'|'warning'}>} [localDiagnosticRanges=[]]
+ * @param {Array<{start:number,end:number}>} [localBlockCommentRanges=[]]
+ * @returns {string}
+ */
+export function getHighlightSlice(sliceText, localDiagnosticRanges = [], localBlockCommentRanges = []) {
+    if (!sliceText) return '';
+    if (!localDiagnosticRanges || localDiagnosticRanges.length === 0) {
+        return highlightWithBlockComments(sliceText, 0, localBlockCommentRanges);
+    }
+    let html = '';
+    let cursor = 0;
+    for (let i = 0; i < localDiagnosticRanges.length; i++) {
+        const range = localDiagnosticRanges[i];
+        if (cursor < range.start) {
+            html += highlightWithBlockComments(sliceText.slice(cursor, range.start), cursor, localBlockCommentRanges);
+        }
+        const cls = range.level === 'error' ? 'highlight-error' : 'highlight-warning';
+        html += `<span class="${cls}">${highlightWithBlockComments(sliceText.slice(range.start, range.end), range.start, localBlockCommentRanges)}</span>`;
+        cursor = range.end;
+    }
+    if (cursor < sliceText.length) {
+        html += highlightWithBlockComments(sliceText.slice(cursor), cursor, localBlockCommentRanges);
+    }
+    return html;
+}
+
 export function getHighlight(text, errpos = []) {
     if (!text) {
         return '';
     }
-
-    const escapeHTML = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-    const normalizeRanges = (pos) => {
-        if (!Array.isArray(pos) || pos.length === 0) return [];
-
-        const normalizeRange = ({ start, end, level = 'warning' }) => {
-            const s = Number(start);
-            const e = Number(end);
-            if (!Number.isFinite(s) || !Number.isFinite(e) || s >= e) return null;
-            return {
-                start: Math.max(0, Math.min(text.length, s)),
-                end: Math.max(0, Math.min(text.length, e)),
-                level: level === 'error' ? 'error' : 'warning'
-            };
-        };
-
-        const mergeRanges = (validRanges) => {
-            const merged = [];
-            for (const current of validRanges) {
-                if (merged.length === 0) {
-                    merged.push(current);
-                } else {
-                    const last = merged[merged.length - 1];
-                    if (current.start <= last.end) {
-                        last.end = Math.max(last.end, current.end);
-                        if (current.level === 'error') last.level = 'error';
-                    } else {
-                        merged.push(current);
-                    }
-                }
-            }
-            return merged;
-        };
-
-        if (pos.every(item => item && typeof item === 'object' && 'start' in item && 'end' in item)) {
-            const valid = pos
-                .map(normalizeRange)
-                .filter(Boolean)
-                .sort((a, b) => a.start - b.start);
-            return mergeRanges(valid);
-        }
-
-        if (pos.length === 2 && Array.isArray(pos[0]) && Array.isArray(pos[1])) {
-            const [starts, ends] = pos;
-            const ranges = [];
-            for (let i = 0; i < Math.min(starts.length, ends.length); i++) {
-                const range = normalizeRange({ start: starts[i], end: ends[i] });
-                if (range) ranges.push(range);
-            }
-            const valid = ranges.sort((a, b) => a.start - b.start);
-            return mergeRanges(valid);
-        }
-
-        return [];
-    };
-
-    const ranges = normalizeRanges(errpos);
-
-    const highlightText = (segment) => {
-        const escaped = escapeHTML(segment);
-        return escaped.replace(COMBINED_HIGHLIGHT_REGEX, (match, comment, slide, bpm, split, time, comm, hold, f, bk, ex, mine, touch) => {
-            if (comment) return `<span class="hl-comment" style="color: var(--hl-comment, #508564);">${comment}</span>`;
-            if (slide) {
-                if (slide === '&amp;') return '&amp;';
-                if (slide.startsWith('&lt;') && slide.endsWith('&gt;')) {
-                    return `<span class="hl-custom-slide" style="color: var(--hl-custom-slide, #c492bf);">${slide}</span>`;
-                }
-                return `<span class="hl-slide" style="color: var(--hl-slide, #7EBAF0);">${slide}</span>`;
-            }
-            if (touch) return `<span class="hl-touch" style="color: var(--hl-touch, #7EBAF0);">${touch}</span>`;
-            if (bpm) return `<span class="hl-bpm" style="color: var(--hl-bpm, #ffbf5f); font-weight: bold;">${bpm}</span>`;
-            if (split) return `<span class="hl-split" style="color: var(--hl-split, #c97554); font-weight: bold;">${split}</span>`;
-            if (time) return `<span class="hl-time" style="color: var(--hl-time, #b5cea8);">${time}</span>`;
-            if (hold) return `<span class="hl-hold" style="color: var(--hl-hold, #9fd47b);">${hold}</span>`;
-            if (bk) return `<span class="hl-break" style="color: var(--hl-break, #FF9707);">${bk}</span>`;
-            if (ex) return `<span class="hl-ex" style="color: var(--hl-ex, #d1c70f);">${ex}</span>`;
-            if (mine) return `<span class="hl-mine" style="color: var(--hl-mine, #c24e61);">${mine}</span>`;
-            if (f) return `<span class="hl-hanabi" style="color: var(--hl-hanabi, #d092ef);">${f}</span>`;
-            if (comm) return `<span class="hl-comma" style="color: var(--hl-comma, #656b6d);">${comm}</span>`;
-            return match;
-        });
-    };
-
-    if (ranges.length === 0) {
-        return highlightText(text) + (text.endsWith('\n') ? ' ' : '');
-    }
-
-    let html = '';
-    let cursor = 0;
-    for (const range of ranges) {
-        if (cursor < range.start) {
-            html += highlightText(text.slice(cursor, range.start));
-        }
-        const cls = range.level === 'error' ? 'highlight-error' : 'highlight-warning';
-        html += `<span class="${cls}">${highlightText(text.slice(range.start, range.end))}</span>`;
-        cursor = range.end;
-    }
-    if (cursor < text.length) {
-        html += highlightText(text.slice(cursor));
-    }
-
-    return html + (text.endsWith('\n') ? ' ' : '');
+    const ranges = normalizeDiagnosticRanges(text.length, errpos);
+    return getHighlightSlice(text, ranges) + (text.endsWith('\n') ? ' ' : '');
 }
 
 export function getSimaiDataString(maidata) {
@@ -1835,10 +1917,12 @@ export function syncDifficultySelectIndicators(selectEl, maidata, activeDiff = n
         } else {
             rawChart = maidata?.[`inote_${diffVal}`];
         }
-        const hasData = typeof rawChart === 'string' && rawChart.trim().length > 0;
+        const hasData = typeof rawChart === 'string' && /\S/.test(rawChart);
         if (hasData) {
-            opt.dataset.hasData = 'true';
-        } else {
+            if (opt.dataset.hasData !== 'true') {
+                opt.dataset.hasData = 'true';
+            }
+        } else if (opt.dataset.hasData !== undefined) {
             delete opt.dataset.hasData;
         }
     }

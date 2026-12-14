@@ -57,9 +57,12 @@ export const defaultSettings = {
     renderSurroundingAuxiliaryText: true,
     visualZoom: 200, // 視覺模式下的縮放倍率
     visualTrackMaxScale: 0.5, // VisualEditor 軌道縮放倍率上限係數 (p_css 上限 = noteBaseSize * 倍率；0 表示不限制)
+    visualPlayheadPosition: 50, // VisualEditor 播放頭垂直位置 (10 ~ 90%，預設 50% 置中)
+    visualLaneOrder: '8-7-6-5-4-3-2-1', // VisualEditor 軌道排序: '8-7-6-5-4-3-2-1' | '1-2-3-4-5-6-7-8' | '5-6-7-8-1-2-3-4'
     gridDivision: 4, // SimaiVisualEditor 的網格切分 (4, 8, 12, 16, 24, 32...)
     visualToolMode: 'edit', // SimaiVisualEditor 工具模式: 'edit' (編輯) 或 'select' (選擇)
-    visualLayerMode: 'note', // SimaiVisualEditor 圖層模式: 'note' (音符層) 或 'bpm' (BPM/時值層)
+    visualLayerMode: 'note', // SimaiVisualEditor 圖層模式: 'note' (音符層) | 'touch' (Touch 視圖) | 'bpm' (BPM/時值層)
+    visualTouchGroup: 'A', // SimaiVisualEditor Touch 視圖感應區群組: 'A' | 'B' | 'C' | 'D' | 'E'
     visualSelectedNoteType: 'tap', // SimaiVisualEditor 選擇的音符類型: 'tap', 'hold', 'slide', 'touch', 'touchhold'
     visualSelectedModifier: 'none', // SimaiVisualEditor 選擇的附加效果: 'none', 'ex', 'break', 'mine', 'firework'
     splitRatio: 0.5, // 左右面板分割比例
@@ -483,6 +486,27 @@ export const settingsConfig = [
                 step: 0.05,
                 rangeOptions: { suffix: 'x' },
                 def: defaultSettings.visualTrackMaxScale ?? 0.5
+            },
+            {
+                id: 'visualPlayheadPosition',
+                type: 'range',
+                label: 'settings.items.visualPlayheadPosition',
+                min: 10,
+                max: 90,
+                step: 1,
+                rangeOptions: { suffix: '%' },
+                def: defaultSettings.visualPlayheadPosition ?? 50
+            },
+            {
+                id: 'visualLaneOrder',
+                type: 'dropdown',
+                label: 'settings.items.visualLaneOrder',
+                options: [
+                    { value: '8-7-6-5-4-3-2-1', label: 'settings.visualLaneOrderOpts.desc8to1' },
+                    { value: '1-2-3-4-5-6-7-8', label: 'settings.visualLaneOrderOpts.asc1to8' },
+                    { value: '5-6-7-8-1-2-3-4', label: 'settings.visualLaneOrderOpts.split5to4' },
+                ],
+                def: defaultSettings.visualLaneOrder || '8-7-6-5-4-3-2-1'
             },
             { type: 'header', label: 'settings.sections.previewTrack' },
             {

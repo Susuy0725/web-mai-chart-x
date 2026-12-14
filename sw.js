@@ -48,6 +48,7 @@ const ASSETS = [
     './Scripts/modals/tapBpmModal.js',
     './Scripts/modals/touchGroupModal.js',
     './Scripts/features/editorHighlightOverlay.js',
+    './Scripts/features/virtualHighlightLayer.js',
     './Scripts/features/formatter.js',
     './Scripts/features/subdivision.js',
     './Scripts/features/visualEditor.js',

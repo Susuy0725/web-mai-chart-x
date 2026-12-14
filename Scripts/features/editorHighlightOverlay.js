@@ -150,15 +150,18 @@ function drawPillRect(ctx, x, y, w, h, radius) {
  */
 export class EditorHighlightOverlay {
     /**
-     * @param {{canvas:HTMLCanvasElement|null, highlightLayer:HTMLElement, getDPR?:()=>number}} options
+     * @param {{canvas:HTMLCanvasElement|null, highlightLayer:HTMLElement, virtualLayer?:import('./virtualHighlightLayer.js').VirtualHighlightLayer|null, getDPR?:()=>number}} options
      */
-    constructor({ canvas, highlightLayer, getDPR }) {
+    constructor({ canvas, highlightLayer, virtualLayer = null, getDPR }) {
         this.canvas = canvas;
         this.ctx = canvas ? canvas.getContext('2d') : null;
         this.highlightLayer = highlightLayer;
+        this.virtualLayer = virtualLayer;
         this.getDPR = getDPR || (() => Math.min(window.devicePixelRatio || 1, 2));
         this.sharedRange = typeof document !== 'undefined' ? document.createRange() : null;
         this.textIndex = [];
+        this.indexedTextLength = 0;
+        this.textVersion = 0;
         this.rectCache = new Map();
         this.cachedLayoutWidth = -1;
         this.cachedCanvasW = 0;
@@ -187,6 +190,8 @@ export class EditorHighlightOverlay {
             try {
                 this.resizeObserver = new ResizeObserver(() => {
                     this.invalidateLayout();
+                    this.virtualLayer?.invalidateMetrics?.();
+                    this.virtualLayer?.refreshViewport();
                     if (this.activeCurrentRects || this.activeSelectionRects) {
                         this.render();
                     }
@@ -212,12 +217,22 @@ export class EditorHighlightOverlay {
     }
 
     /**
-     * 重建 #highlight-layer 的文字節點偏移索引並清空矩形快取。
+     * 重建文字偏移索引並清空矩形快取；若已掛載 VirtualHighlightLayer，免去全文件 TreeWalker 遍歷。
+     * @param {{ clearRects?: boolean }} [options]
      */
-    invalidateText() {
-        this.rectCache.clear();
+    invalidateText({ clearRects = true } = {}) {
+        if (clearRects) {
+            this.rectCache.clear();
+        }
         this.layoutDirty = true;
+        this.textVersion++;
+        if (this.virtualLayer) {
+            this.textIndex = [];
+            this.indexedTextLength = this.virtualLayer.textLength;
+            return;
+        }
         this.textIndex = [];
+        this.indexedTextLength = 0;
         if (!this.highlightLayer || typeof document === 'undefined') return;
         let acc = 0;
         const walker = document.createTreeWalker(this.highlightLayer, NodeFilter.SHOW_TEXT);
@@ -229,6 +244,32 @@ export class EditorHighlightOverlay {
                 acc += len;
             }
         }
+        this.indexedTextLength = acc;
+    }
+
+    /**
+     * 檢查高亮層是否已同步至指定長度的文本（O(1)，不觸發 DOM textContent 遍歷）。
+     * @param {number} expectedLength
+     * @returns {boolean}
+     */
+    hasSyncedText(expectedLength) {
+        if (this.virtualLayer) {
+            return this.virtualLayer.textLength === expectedLength && expectedLength > 0;
+        }
+        return this.textIndex.length > 0 && this.indexedTextLength >= expectedLength;
+    }
+
+    /**
+     * 將全域字元偏移量解析為 DOM 節點與內部偏移。
+     * @param {number} offset
+     * @param {boolean} [isEnd=false]
+     * @returns {{node:Node,offset:number}|null}
+     */
+    findDomPos(offset, isEnd = false) {
+        if (this.virtualLayer) {
+            return this.virtualLayer.findDomPos(offset, isEnd);
+        }
+        return findHighlightDomPos(this.textIndex, offset, isEnd);
     }
 
     /**
@@ -285,7 +326,10 @@ export class EditorHighlightOverlay {
      * @returns {Array<{x:number,y:number,w:number,h:number}>|null}
      */
     measureContentRects(startOffset, endOffset, padX = 2, useCache = true) {
-        if (startOffset >= endOffset || this.textIndex.length === 0 || !this.highlightLayer || !this.sharedRange) {
+        const hasContent = this.virtualLayer
+            ? this.virtualLayer.textLength > 0
+            : this.textIndex.length > 0;
+        if (startOffset >= endOffset || !hasContent || !this.highlightLayer || !this.sharedRange) {
             return null;
         }
         if (this.layoutDirty) {
@@ -296,8 +340,19 @@ export class EditorHighlightOverlay {
             return this.rectCache.get(cacheKey);
         }
 
-        const startPos = findHighlightDomPos(this.textIndex, startOffset, false);
-        const endPos = findHighlightDomPos(this.textIndex, endOffset, true);
+        // 若命中超長單行的佔位虛擬化區塊，以 O(1) 純數學直接計算矩形（免去百萬字 Range 量測）
+        if (this.virtualLayer && typeof this.virtualLayer.measureVirtualContentRects === 'function') {
+            const virtualRects = this.virtualLayer.measureVirtualContentRects(startOffset, endOffset, padX);
+            if (virtualRects) {
+                if (cacheKey) {
+                    this.rectCache.set(cacheKey, virtualRects);
+                }
+                return virtualRects;
+            }
+        }
+
+        const startPos = this.findDomPos(startOffset, false);
+        const endPos = this.findDomPos(endOffset, true);
         if (!startPos || !endPos) return null;
 
         this.sharedRange.setStart(startPos.node, startPos.offset);

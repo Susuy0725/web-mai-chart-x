@@ -1,6 +1,7 @@
 import { createVisualNoteCallbacks, initVisualScroller, stripLeadingTags, openDivisionInputModal } from './features/visualEditor.js';
 import { EditorHighlightOverlay } from './features/editorHighlightOverlay.js';
-import { showFloatingMenu, hideFloatingMenu, showBoxFloatingMenu, hideBoxFloatingMenu, showTagFloatingMenu } from './features/visualFloatingMenu.js';
+import { VirtualHighlightLayer } from './features/virtualHighlightLayer.js';
+import { showFloatingMenu, hideFloatingMenu, showBoxFloatingMenu, hideBoxFloatingMenu, showTagFloatingMenu, showPasteFloatingMenu } from './features/visualFloatingMenu.js';
 import { openNoteDurationModal } from './modals/noteDurationModal.js';
 import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
@@ -47,7 +48,7 @@ import { openSettingsModal } from './modals/settingsModal.js';
 import { openDB, idbGet, idbSet, idbSetProject, idbGetProject, projectList, projectCreate, projectDelete, projectRename, projectTouch, projectUpdateName, migrateFromLegacy } from './indexDB.js';
 import {
     getButton, disableNavigationGestures, debounce, throttle,
-    getHighlight, parseMaidata, popupWindow, loadAllImages,
+    parseMaidata, popupWindow, loadAllImages,
     simpleToast,
     formatCapsuleTime,
     clamp,
@@ -252,6 +253,8 @@ const visualHistoryGroupEl = document.getElementById('visualHistoryGroup');
 const visualZoomGroupEl = document.getElementById('visualZoomGroup');
 const visualUndoBtn = document.getElementById('visualUndoBtn');
 const visualRedoBtn = document.getElementById('visualRedoBtn');
+const visualCopyBtn = document.getElementById('visualCopyBtn');
+const visualPasteBtn = document.getElementById('visualPasteBtn');
 const visualZoomInBtn = document.getElementById('visualZoomInBtn');
 const visualZoomOutBtn = document.getElementById('visualZoomOutBtn');
 const visualModifierBtn = document.getElementById('visualModifierBtn');
@@ -268,6 +271,10 @@ const currentGridDivText = document.getElementById('currentGridDivText');
 const currentNoteIconContainer = document.getElementById('currentNoteIconContainer');
 const visualLayerGroupEl = document.getElementById('visualLayerGroup');
 const visualLayerBtn = document.getElementById('visualLayerBtn');
+const visualTouchViewBtn = document.getElementById('visualTouchViewBtn');
+const visualTouchGroupBtn = document.getElementById('visualTouchGroupBtn');
+const visualTouchGroupPaletteEl = document.getElementById('visualTouchGroupPalette');
+const currentTouchGroupText = document.getElementById('currentTouchGroupText');
 
 const setVisualToolUI = (mode) => {
     hideFloatingMenu();
@@ -381,6 +388,7 @@ const splitterSwapBtn = document.getElementById('splitterSwapBtn');
 const splitterLockBtn = document.getElementById('splitterLockBtn');
 const editorInput = document.getElementById('editor-input');
 const highlightLayer = document.getElementById('highlight-layer');
+const virtualHighlightLayer = new VirtualHighlightLayer(highlightLayer, editorInput);
 const editorHighlightCanvas = document.getElementById('editor-highlight-canvas');
 const findReplaceBar = document.getElementById('findReplaceBar');
 const findInput = document.getElementById('findInput');
@@ -479,11 +487,20 @@ function applyPanelSwapState() {
     syncPanelLockUI();
 }
 
+function setToolbarButtonDisabled(btn, disabled) {
+    if (!btn) return;
+    const isDisabled = Boolean(disabled);
+    btn.disabled = isDisabled;
+    btn.setAttribute('aria-disabled', String(isDisabled));
+}
+
 function syncPanelLockUI() {
     const lockSplit = Boolean(settings?.lockSplitRatio);
     if (panelSplitter) {
         panelSplitter.classList.toggle('is-locked', lockSplit);
     }
+    setToolbarButtonDisabled(splitterDirectionBtn, lockSplit);
+    setToolbarButtonDisabled(splitterSwapBtn, lockSplit);
     if (splitterLockBtn) {
         splitterLockBtn.classList.toggle('is-active', lockSplit);
         splitterLockBtn.setAttribute('aria-pressed', String(lockSplit));
@@ -497,6 +514,7 @@ function syncPanelLockUI() {
         previewHeightResizer.classList.toggle('is-locked', lockPreview);
         previewHeightResizer.setAttribute('aria-disabled', String(lockPreview));
     }
+    setToolbarButtonDisabled(previewHeightPositionBtn, lockPreview);
     if (previewHeightLockBtn) {
         previewHeightLockBtn.classList.toggle('is-active', lockPreview);
         previewHeightLockBtn.setAttribute('aria-pressed', String(lockPreview));
@@ -758,6 +776,10 @@ function bindFloatingToolbarButton(btn, containerEl, toolbarEl, onAction) {
     if (!btn || !containerEl || !toolbarEl) return;
     btn.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
+        if (btn.disabled) {
+            lastValidFloatingToolbarButtonDown = null;
+            return;
+        }
         const cs = window.getComputedStyle(toolbarEl);
         if (cs.pointerEvents === 'none') {
             lastValidFloatingToolbarButtonDown = null;
@@ -778,7 +800,7 @@ function bindFloatingToolbarButton(btn, containerEl, toolbarEl, onAction) {
         const isKeyboardActivate = (e.detail === 0);
         const isValid = isKeyboardActivate || (lastValidFloatingToolbarButtonDown === btn);
         lastValidFloatingToolbarButtonDown = null;
-        if (!isValid) return;
+        if (!isValid || btn.disabled) return;
         onAction(e);
     });
 }
@@ -794,6 +816,7 @@ if (panelSplitter) {
     let resizeRafId = null;
 
     bindFloatingToolbarButton(splitterDirectionBtn, panelSplitter, panelSplitterToolbar, () => {
+        if (settings.lockSplitRatio) return;
         const isVertical = normalizeLayoutDirection(settings.layoutDirection) === LAYOUT_DIRECTIONS.VERTICAL;
         settings.layoutDirection = isVertical ? LAYOUT_DIRECTIONS.HORIZONTAL : LAYOUT_DIRECTIONS.VERTICAL;
         applyPanelSwapState();
@@ -806,6 +829,7 @@ if (panelSplitter) {
     });
 
     bindFloatingToolbarButton(splitterSwapBtn, panelSplitter, panelSplitterToolbar, () => {
+        if (settings.lockSplitRatio) return;
         settings.panelSwapped = !settings.panelSwapped;
         applyPanelSwapState();
         if (canvasSnapped) {
@@ -1207,7 +1231,7 @@ const noteTypeSubMenu = new VisualSubMenu({
     },
     onSelect: (noteType) => {
         settings.visualSelectedNoteType = noteType;
-        if (noteType !== 'hold' && typeof visualEditorRenderer?.cancelHoldPlacement === 'function') {
+        if (noteType !== 'hold' && noteType !== 'touchhold' && typeof visualEditorRenderer?.cancelHoldPlacement === 'function') {
             visualEditorRenderer.cancelHoldPlacement();
         }
         const placeRadio = document.getElementById('tool-mode-place');
@@ -1227,7 +1251,7 @@ const modifierSubMenu = new VisualSubMenu({
     defaultValue: 'none',
     highlightNonDefault: false,
     itemDefinitions: {
-        none: { render: () => '<span class="material-symbols-outlined" translate="no" style="font-size: 20px;">block</span>' },
+        none: { render: () => '<span class="material-symbols-outlined mod-block-icon" translate="no" style="font-size: 20px;">block</span>' },
         ex: { render: () => '<span class="modifier-text-btn" translate="no">EX</span>' },
         break: { render: () => '<img src="./Skin/Default/TapSkins/tap_break.png" alt="Break" style="width: 20px; height: 20px; object-fit: contain;">' },
         mine: { render: () => `<img src="./Skin/Default/TapSkins/tap_mine.png" alt="${t('visualToolbar.modMine')}" style="width: 20px; height: 20px; object-fit: contain;">` },
@@ -1235,9 +1259,19 @@ const modifierSubMenu = new VisualSubMenu({
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
+        toolModifierLabel?.classList.toggle('active-modifier', Boolean(modType && modType !== 'none'));
         saveSettingsDebounce();
     }
 });
+
+if (toolModifierLabel) {
+    toolModifierLabel.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toolModifierLabel.click();
+        }
+    });
+}
 
 const divisionSubMenu = new VisualSubMenu({
     id: 'division',
@@ -1313,19 +1347,75 @@ const gridDivSubMenu = new VisualSubMenu({
     }
 });
 
+const TOUCH_GROUPS = ['A', 'B', 'C', 'D', 'E'];
+const touchGroupDefinitions = {};
+for (const g of TOUCH_GROUPS) {
+    touchGroupDefinitions[g] = {
+        label: g,
+        render: () => g
+    };
+}
+
+const setTouchGroupUI = (group, { save = false, enterTouchView = false } = {}) => {
+    const normalized = String(group || 'A').toUpperCase();
+    const validGroup = TOUCH_GROUPS.includes(normalized) ? normalized : 'A';
+    settings.visualTouchGroup = validGroup;
+    if (visualEditorRenderer && typeof visualEditorRenderer.setTouchGroup === 'function') {
+        visualEditorRenderer.setTouchGroup(validGroup);
+    }
+    if (currentTouchGroupText) {
+        currentTouchGroupText.textContent = validGroup;
+    }
+    if (enterTouchView && settings.visualLayerMode !== 'touch') {
+        setVisualLayerUI('touch', false);
+    }
+    if (save) {
+        saveSettingsDebounce();
+    }
+    draw();
+};
+
+const touchGroupSubMenu = (visualTouchGroupBtn && visualTouchGroupPaletteEl) ? new VisualSubMenu({
+    id: 'touchGroup',
+    triggerEl: visualTouchGroupBtn,
+    paletteEl: visualTouchGroupPaletteEl,
+    iconContainerEl: currentTouchGroupText || visualTouchGroupBtn,
+    defaultValue: settings.visualTouchGroup || 'A',
+    itemValueAttr: 'touchGroup',
+    highlightNonDefault: false,
+    isEnabled: () => (settings.visualLayerMode !== 'bpm'),
+    itemDefinitions: touchGroupDefinitions,
+    onSelect: (groupVal) => {
+        setTouchGroupUI(groupVal, { save: true, enterTouchView: true });
+    }
+}) : null;
+
 const setVisualLayerUI = (mode, showNotice = false) => {
-    const isBpm = (mode === 'bpm');
-    settings.visualLayerMode = mode;
+    const validMode = (mode === 'bpm' || mode === 'touch') ? mode : 'note';
+    const isBpm = (validMode === 'bpm');
+    const isTouchView = (validMode === 'touch');
+    settings.visualLayerMode = validMode;
     if (visualEditorRenderer && typeof visualEditorRenderer.setLayerMode === 'function') {
-        visualEditorRenderer.setLayerMode(mode);
+        visualEditorRenderer.setLayerMode(validMode);
     }
     if (visualToolBarEl) {
         visualToolBarEl.classList.toggle('layer-mode-bpm', isBpm);
+        visualToolBarEl.classList.toggle('layer-mode-touch', isTouchView);
     }
     if (visualLayerBtn) {
         visualLayerBtn.classList.toggle('active-bpm', isBpm);
         visualLayerBtn.title = isBpm ? (t('visualToolbar.switchToNoteLayer') || '切換至音符圖層') : (t('visualToolbar.switchToBpmLayer') || '切換至 BPM 與時值圖層');
         visualLayerBtn.setAttribute('aria-label', visualLayerBtn.title);
+    }
+    if (visualTouchViewBtn) {
+        visualTouchViewBtn.classList.toggle('active-touch', isTouchView);
+        visualTouchViewBtn.title = isTouchView
+            ? (t('visualToolbar.switchToNoteLayer') || '切換至音符圖層')
+            : (t('visualToolbar.touchViewSwitch') || '切換 Touch 視圖');
+        visualTouchViewBtn.setAttribute('aria-label', visualTouchViewBtn.title);
+    }
+    if (visualTouchGroupBtn) {
+        visualTouchGroupBtn.classList.toggle('active-touch', isTouchView);
     }
     const layerIconEl = document.getElementById('visualLayerCurrentIcon');
     if (layerIconEl) {
@@ -1333,7 +1423,7 @@ const setVisualLayerUI = (mode, showNotice = false) => {
             // 目前為 BPM 圖層，顯示目標（音符）圖示 Tap (20px，與放置按鈕完全一致)
             layerIconEl.innerHTML = '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">';
         } else {
-            // 目前為音符圖層，顯示目標（BPM）文字圖示
+            // 目前為音符或 Touch 視圖，顯示目標（BPM）文字圖示
             layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>';
         }
     }
@@ -1376,8 +1466,13 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     draw();
     updateVisualToolbarScrollState();
     if (showNotice) {
+        const noticeContent = isBpm
+            ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)')
+            : (isTouchView
+                ? (t('visualEditor.switchedToTouchLayer', { group: settings.visualTouchGroup || 'A' }) || `已切換至 Touch 視圖 (${settings.visualTouchGroup || 'A'} 區)`)
+                : (t('visualEditor.switchedToNoteLayer') || '已切換至音符圖層'));
         simpleToast({
-            content: isBpm ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)') : (t('visualEditor.switchedToNoteLayer') || '已切換至音符圖層'),
+            content: noticeContent,
             type: 'info',
             timeout: 1800
         });
@@ -1392,6 +1487,21 @@ if (visualLayerBtn) {
     });
 }
 
+if (visualTouchViewBtn) {
+    const handleTouchViewToggle = (e) => {
+        e.stopPropagation();
+        const nextMode = (settings.visualLayerMode === 'touch') ? 'note' : 'touch';
+        setVisualLayerUI(nextMode, true);
+    };
+    visualTouchViewBtn.addEventListener('click', handleTouchViewToggle);
+    visualTouchViewBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleTouchViewToggle(e);
+        }
+    });
+}
+
 // 根據目前設定初始化子選單項目與主按鈕外觀
 const syncVisualSubMenus = () => {
     if (settings.visualSelectedNoteType === 'break' || settings.visualSelectedNoteType === 'bpm') {
@@ -1402,10 +1512,15 @@ const syncVisualSubMenus = () => {
     }
     if (settings.visualSelectedModifier) {
         modifierSubMenu.setValue(settings.visualSelectedModifier, true);
+        toolModifierLabel?.classList.toggle('active-modifier', settings.visualSelectedModifier !== 'none');
     }
     const activeTiming = (settings.visualSelectedTiming === 'bpm') ? 'bpm' : 'custom';
     divisionSubMenu.setValue(activeTiming, true);
     syncGridDivMenuSelection(settings.gridDivision || 4);
+    touchGroupSubMenu?.setValue(settings.visualTouchGroup || 'A', true);
+    if (currentTouchGroupText) {
+        currentTouchGroupText.textContent = settings.visualTouchGroup || 'A';
+    }
     setVisualLayerUI(settings.visualLayerMode || 'note', false);
 };
 syncVisualSubMenus();
@@ -1443,6 +1558,16 @@ if (visualRedoBtn) {
         if (redoButton && !redoButton.classList.contains('disabled')) {
             redoButton.click();
         }
+    });
+}
+if (visualCopyBtn) {
+    visualCopyBtn.addEventListener('click', () => {
+        visualCopySelection(visualEditorRenderer?.selectedNotes);
+    });
+}
+if (visualPasteBtn) {
+    visualPasteBtn.addEventListener('click', () => {
+        visualPasteClipboard(realTime);
     });
 }
 
@@ -1717,8 +1842,10 @@ function switchVisualTool(mode, persist = true) {
 
 let notes = [], endTime = 1, musicDelay = 0, rawData = [], dataIndexToTime = [];
 let rawCharOffsets = new Int32Array(0);
+let _rawOffsetsFresh = false;
+let _lastDecodedText = '';
 
-const updateRawCharOffsets = () => {
+const updateRawCharOffsets = (sourceText = null) => {
     const len = rawData.length;
     if (rawCharOffsets.length !== len + 1) {
         rawCharOffsets = new Int32Array(len + 1);
@@ -1730,6 +1857,28 @@ const updateRawCharOffsets = () => {
         rawCharOffsets[i + 1] = acc;
         acc += 1;
     }
+    if (typeof sourceText === 'string') {
+        _lastDecodedText = sourceText;
+        _rawOffsetsFresh = true;
+    } else {
+        _rawOffsetsFresh = false;
+    }
+};
+
+const binarySearchRawCharIndex = (point) => {
+    const len = rawData.length;
+    if (len === 0 || point <= 0) return 0;
+    let lo = 0;
+    let hi = len - 1;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (rawCharOffsets[mid + 1] < point) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
 };
 
 const getCharOffsetAtIndex = (idx) => {
@@ -2045,85 +2194,76 @@ fetchFromMainoteButton.addEventListener('click', () => {
     });
 });
 
+const PROP_TAG_STICKY_RE = /<[A-Za-z]+\*[^>]*>/y;
+
 // 以逗號切分，支援 Simai 新語法（多行註解、單行註解、屬性標籤 <SIZE*(1.5,2)> 等內部的逗號不分割，且完整保留所有字元）
 const splitSimaiPreservingAll = (text) => {
     if (!text) return [];
     const out = [];
-    let cur = '';
+    let segStart = 0;
     let inBracket = 0;
     let inParen = 0;
     let inBrace = 0;
     const len = text.length;
 
     for (let i = 0; i < len;) {
-        const c = text[i];
-        const next = text[i + 1];
+        const code = text.charCodeAt(i);
 
-        // 1. 單行註解 ||：保留直到行尾（註解內逗號不分割）
-        if (c === '|' && next === '|') {
-            cur += '||';
-            i += 2;
-            while (i < len && text[i] !== '\n' && text[i] !== '\r') {
-                cur += text[i++];
-            }
-            if (i < len && text[i] === '\r') {
-                cur += '\r';
-                i++;
-                if (i < len && text[i] === '\n') { cur += '\n'; i++; }
-            } else if (i < len && text[i] === '\n') {
-                cur += '\n';
-                i++;
-            }
-            continue;
-        }
-
-        // 2. 多行註解 |* ... *|：保留完整內容（註解內逗號不分割）
-        if (c === '|' && next === '*') {
-            cur += '|*';
-            i += 2;
-            while (i < len) {
-                if (text[i] === '*' && text[i + 1] === '|') {
-                    cur += '*|';
-                    i += 2;
-                    break;
+        // 1. 單行註解 || 與多行註解 |* ... *|
+        if (code === 124 /* | */) {
+            const nextCode = text.charCodeAt(i + 1);
+            if (nextCode === 124 /* | */) {
+                i += 2;
+                while (i < len) {
+                    const nc = text.charCodeAt(i);
+                    if (nc === 10 || nc === 13) break;
+                    i++;
                 }
-                cur += text[i++];
+                if (i < len && text.charCodeAt(i) === 13) {
+                    i++;
+                    if (i < len && text.charCodeAt(i) === 10) i++;
+                } else if (i < len && text.charCodeAt(i) === 10) {
+                    i++;
+                }
+                continue;
             }
-            continue;
+            if (nextCode === 42 /* * */) {
+                const closeIdx = text.indexOf('*|', i + 2);
+                i = closeIdx === -1 ? len : closeIdx + 2;
+                continue;
+            }
         }
 
-        // 3. 屬性標籤 <[A-Za-z]+\*[^>]*> (例如 <SIZE*(1.5,2)>, <HS*1.25>, <COLOR*...>)：原子消費（內含逗號不分割）
-        if (c === '<') {
-            const rest = text.slice(i);
-            const propMatch = rest.match(/^<[A-Za-z]+\*[^>]*>/);
+        // 3. 屬性標籤 <[A-Za-z]+\*[^>]*>：使用 sticky RegExp 零切片比對
+        if (code === 60 /* < */) {
+            PROP_TAG_STICKY_RE.lastIndex = i;
+            const propMatch = PROP_TAG_STICKY_RE.exec(text);
             if (propMatch) {
-                cur += propMatch[0];
                 i += propMatch[0].length;
                 continue;
             }
         }
 
         // 4. 括號巢狀層級追蹤
-        if (c === '[') inBracket++;
-        else if (c === ']') inBracket = Math.max(0, inBracket - 1);
-        else if (c === '(') inParen++;
-        else if (c === ')') inParen = Math.max(0, inParen - 1);
-        else if (c === '{') inBrace++;
-        else if (c === '}') inBrace = Math.max(0, inBrace - 1);
+        if (code === 91 /* [ */) inBracket++;
+        else if (code === 93 /* ] */) { if (inBracket > 0) inBracket--; }
+        else if (code === 40 /* ( */) inParen++;
+        else if (code === 41 /* ) */) { if (inParen > 0) inParen--; }
+        else if (code === 123 /* { */) inBrace++;
+        else if (code === 125 /* } */) { if (inBrace > 0) inBrace--; }
 
         // 5. 頂層逗號分隔符
-        if (c === ',' && inBracket === 0 && inParen === 0 && inBrace === 0) {
-            out.push(cur);
-            cur = '';
+        if (code === 44 /* , */ && inBracket === 0 && inParen === 0 && inBrace === 0) {
+            out.push(text.slice(segStart, i));
             i++;
+            segStart = i;
             continue;
         }
 
-        cur += c;
         i++;
     }
 
-    out.push(cur);
+    out.push(text.slice(segStart));
     return out;
 };
 
@@ -2150,7 +2290,7 @@ function applyDecodeResult(result, simaiDataValue) {
 
     playScoreRes = buildPlayScoreRes(result.notesCounts);
     rawData = splitSimaiPreservingAll(simaiDataValue);
-    updateRawCharOffsets();
+    updateRawCharOffsets(simaiDataValue);
     lastCursorIndex = -1;
 
     // 預先計算二分搜尋結構與前綴和，確保播放無冷啟動延遲
@@ -2685,24 +2825,23 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
 let _highlightSyncPending = false;
 let _lastProgrammaticScrollTop = null;
 function syncHighlightLayerScroll() {
+    const scrollTop = editorInput.scrollTop;
+    const scrollLeft = editorInput.scrollLeft;
     if (
         _lastProgrammaticScrollTop !== null &&
-        Math.abs(editorInput.scrollTop - _lastProgrammaticScrollTop) < 0.5 &&
-        highlightLayer.scrollTop === editorInput.scrollTop
+        Math.abs(scrollTop - _lastProgrammaticScrollTop) < 0.5 &&
+        highlightLayer.scrollTop === scrollTop
     ) {
         _lastProgrammaticScrollTop = null;
         return;
     }
     _lastProgrammaticScrollTop = null;
-    if (_highlightSyncPending) return;
-    _highlightSyncPending = true;
-    requestAnimationFrame(() => {
-        _cachedEditorScrollTop = editorInput.scrollTop;
-        highlightLayer.scrollTop = editorInput.scrollTop;
-        highlightLayer.scrollLeft = editorInput.scrollLeft;
-        editorHighlightOverlay.render();
-        _highlightSyncPending = false;
-    });
+    _cachedEditorScrollTop = scrollTop;
+    // 同步捲動位置與可視切片，消除 rAF 延遲 1 幀導致的視覺脫節
+    highlightLayer.scrollTop = scrollTop;
+    highlightLayer.scrollLeft = scrollLeft;
+    virtualHighlightLayer.refreshViewport(scrollTop, highlightLayer.clientHeight);
+    editorHighlightOverlay.render();
 }
 
 const getClampedMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
@@ -2825,6 +2964,7 @@ const setEditorCss = (visible = null) => {
             resizeVisualEditor();
         }
         if (editorVisible) {
+            virtualHighlightLayer.refreshViewport();
             editorHighlightOverlay.invalidateLayout();
             editorHighlightOverlay.render();
         }
@@ -3153,8 +3293,10 @@ const {
     visualPlaceHoldNote,
     visualDeleteNote,
     visualChangeNote,
+    visualApplyModifierToNotes,
     getNoteCurrentProperties,
     visualUpdateNoteProperty,
+    visualUpdateNotesDuration,
     getNoteTouchGroup,
     visualUpdateTouchGroup,
     visualPlaceTimingTag,
@@ -3162,7 +3304,10 @@ const {
     visualEditTag,
     visualUpdateHoldDuration,
     visualUpdateSlideDelay,
-    visualMoveNotes
+    visualMoveNotes,
+    visualCopyNotes,
+    visualPasteNotes,
+    visualTransformNotes
 } = createVisualNoteCallbacks({
     quantizeTime,
     getRawData: () => rawData,
@@ -3196,21 +3341,188 @@ const onVisualTagSelect = (tag, screenPos) => {
     });
 };
 
-const onVisualSelectionChange = (selectedNotes) => {
-    // 1. 若處於框選模式且有作用中大框
-    const boxRect = visualEditorRenderer?.getBoxScreenRect();
-    if (boxRect && selectedNotes && selectedNotes.size > 0) {
-        hideFloatingMenu();
-        showBoxFloatingMenu(boxRect, selectedNotes.size, {
+let visualClipboard = null;
+
+function syncVisualClipboardUI() {
+    const hasSelection = Boolean(visualEditorRenderer?.selectedNotes?.size > 0);
+    const hasClipboard = Boolean(visualClipboard?.items?.length > 0);
+    if (visualCopyBtn) {
+        visualCopyBtn.classList.toggle('disabled', !hasSelection);
+        visualCopyBtn.setAttribute('aria-disabled', String(!hasSelection));
+    }
+    if (visualPasteBtn) {
+        visualPasteBtn.classList.toggle('disabled', !hasClipboard);
+        visualPasteBtn.setAttribute('aria-disabled', String(!hasClipboard));
+    }
+}
+
+function visualCopySelection(notesToCopy = visualEditorRenderer?.selectedNotes) {
+    const list = notesToCopy instanceof Set ? Array.from(notesToCopy) : (Array.isArray(notesToCopy) ? notesToCopy : []);
+    if (list.length === 0) return false;
+    const copied = visualCopyNotes(list);
+    if (!copied || copied.count === 0) return false;
+    visualClipboard = copied;
+    syncVisualClipboardUI();
+    simpleToast({ content: t('visualEditor.notesCopied', { count: copied.count }) || `已複製 ${copied.count} 個音符`, type: 'info', timeout: 1200 });
+    return true;
+}
+
+function visualPasteClipboard(anchorTime = realTime) {
+    if (!visualClipboard?.items?.length) {
+        simpleToast({ content: t('visualEditor.clipboardEmpty') || '剪貼簿內沒有可貼上的音符', type: 'warning', timeout: 1400 });
+        return false;
+    }
+    const targets = visualPasteNotes({
+        clipboardItems: visualClipboard.items,
+        anchorTime,
+        onBeforeCommit: (pastedTargets) => {
+            visualEditorRenderer?.clearBoxAnchorOnly?.();
+            visualEditorRenderer?.setPendingSelectionRemap?.(pastedTargets);
+        }
+    });
+    if (!targets || targets.length === 0) return false;
+    syncVisualClipboardUI();
+    draw();
+    simpleToast({ content: t('visualEditor.notesPasted', { count: targets.length }) || `已貼上 ${targets.length} 個音符`, type: 'success', timeout: 1200 });
+    return true;
+}
+
+function visualTransformSelection(kind, direction = 1, notesOverride = null) {
+    const source = notesOverride ?? visualEditorRenderer?.selectedNotes;
+    const list = source instanceof Set ? Array.from(source) : (Array.isArray(source) ? source : []);
+    if (list.length === 0) {
+        simpleToast({ content: t('visualEditor.noSelectionToTransform') || '請先選取要旋轉或反轉的音符', type: 'warning', timeout: 1400 });
+        return false;
+    }
+    const res = visualTransformNotes(list, kind, direction, {
+        onBeforeCommit: (transformedTargets) => {
+            const keepMenuOpen = Boolean(visualEditorRenderer?.isGroupMenuOpen);
+            visualEditorRenderer?.clearBoxAnchorOnly?.();
+            visualEditorRenderer?.setPendingSelectionRemap?.(transformedTargets, { keepMenuOpen });
+        }
+    });
+    if (res.changedCount > 0) {
+        draw();
+    }
+    return true;
+}
+
+const onVisualApplyModifierToGroup = (notesList, modType) => {
+    const list = Array.isArray(notesList) ? notesList : [];
+    if (list.length === 0) return;
+    const targets = list.map(n => ({
+        time: n.time,
+        pos: n.pos,
+        touchPos: n.touchPos || null,
+        type: n.type,
+        hitPart: n.hitPart,
+        slideEnd: n.slideEnd,
+        slideMid: n.slideMid,
+        slideType: n.slideType,
+        chainIndex: n.chainIndex,
+        slideDelay: n.slideDelay
+    }));
+    visualEditorRenderer?.setPendingSelectionRemap?.(targets, { keepMenuOpen: false });
+    visualApplyModifierToNotes(list, modType);
+    draw();
+};
+
+const onVisualEmptyContextMenu = (ctxPos) => {
+    if (!ctxPos || !visualClipboard?.items?.length) return;
+    hideBoxFloatingMenu();
+    showPasteFloatingMenu({ clientX: ctxPos.clientX, clientY: ctxPos.clientY }, visualClipboard.count, {
+        onPaste: () => {
+            visualPasteClipboard(ctxPos.time);
+        }
+    });
+};
+
+const onVisualSelectionChange = (selectedNotes, meta = {}) => {
+    syncVisualClipboardUI();
+    const groupMenuOpen = Boolean(meta?.groupMenuOpen ?? visualEditorRenderer?.isGroupMenuOpen);
+    const buildSelectionActionCallbacks = (notesArg) => {
+        const list = Array.isArray(notesArg) ? notesArg : [];
+        const canEditDuration = list.length > 0 && list.every(n => (
+            n && (n.type === 'hold' || n.type === 'slide' || (n.type === 'touch' && n.holdDuration !== undefined && n.holdDuration !== null))
+        ));
+        const callbacks = {
+            onCopy: () => {
+                visualCopySelection(list);
+                visualEditorRenderer?.setGroupMenuOpen?.(false);
+            },
+            onRotate: (dir) => {
+                visualTransformSelection('rotate', dir, list);
+            },
+            onFlipVertical: () => {
+                visualTransformSelection('flipV', 1, list);
+            },
+            onFlipHorizontal: () => {
+                visualTransformSelection('flipH', 1, list);
+            },
             onDelete: () => {
-                visualDeleteNote(Array.from(selectedNotes));
+                visualDeleteNote(list);
                 visualEditorRenderer?.clearActiveBox();
                 draw();
             }
-        });
-        return;
+        };
+        if (canEditDuration) {
+            callbacks.onChangeDuration = () => {
+                const firstNote = list[0];
+                const propsList = list.map(n => getNoteCurrentProperties(n) || {});
+                const firstDur = propsList[0]?.duration || '';
+                const sameDur = propsList.every(p => (p?.duration || '') === firstDur);
+                const allSlide = list.every(n => n.type === 'slide');
+                openNoteDurationModal({
+                    note: firstNote,
+                    currentDuration: sameDur ? firstDur : '',
+                    isSlide: allSlide,
+                    onApply: (newDurationStr) => {
+                        const targets = list.map(n => ({
+                            time: n.time,
+                            pos: n.pos,
+                            touchPos: n.touchPos || null,
+                            type: n.type,
+                            hitPart: n.hitPart,
+                            slideEnd: n.slideEnd,
+                            slideMid: n.slideMid,
+                            slideType: n.slideType,
+                            chainIndex: n.chainIndex,
+                            slideDelay: n.slideDelay
+                        }));
+                        visualEditorRenderer?.setPendingSelectionRemap?.(targets, { keepMenuOpen: true });
+                        visualUpdateNotesDuration(list, newDurationStr);
+                        draw();
+                    }
+                });
+            };
+        }
+        return callbacks;
+    };
+
+    // 1. 框選或群組多選：只有在點一下 group 時選項才出現
+    const isGroup = Boolean(
+        selectedNotes &&
+        selectedNotes.size > 0 &&
+        (visualEditorRenderer?.hasMultiGroupSelection?.() || visualEditorRenderer?.getBoxScreenRect())
+    );
+    if (isGroup) {
+        hideFloatingMenu();
+        if (!groupMenuOpen) {
+            hideBoxFloatingMenu();
+            return;
+        }
+        const boxRect = visualEditorRenderer?.getBoxScreenRect() || visualEditorRenderer?.getSelectionScreenRect();
+        if (boxRect) {
+            showBoxFloatingMenu(boxRect, selectedNotes.size, buildSelectionActionCallbacks(Array.from(selectedNotes)));
+            return;
+        }
     }
     hideBoxFloatingMenu();
+
+    if (meta?.suppressAutoMenu) {
+        hideFloatingMenu();
+        return;
+    }
 
     // 2. 單一音符選取 (支援 Tap、Hold、Slide、連鎖 Chain Slide、Touch 等單選音符選單與刪除)
     const resolveSingleLogicalNote = (notesSet) => {
@@ -3225,10 +3537,12 @@ const onVisualSelectionChange = (selectedNotes) => {
     };
     const singleNote = resolveSingleLogicalNote(selectedNotes);
     if (singleNote) {
+        hideBoxFloatingMenu();
         const note = singleNote;
         const props = getNoteCurrentProperties(note) || {};
         const screenPos = visualEditorRenderer?.getNoteScreenPos(note);
         if (screenPos) {
+            const logicalList = Array.from(selectedNotes);
             showFloatingMenu(note, screenPos, props, {
                 onChangeDuration: () => {
                     hideFloatingMenu();
@@ -3280,6 +3594,18 @@ const onVisualSelectionChange = (selectedNotes) => {
                         }
                     });
                 },
+                onCopy: () => {
+                    visualCopySelection(logicalList);
+                },
+                onRotate: (dir) => {
+                    visualTransformSelection('rotate', dir, logicalList);
+                },
+                onFlipVertical: () => {
+                    visualTransformSelection('flipV', 1, logicalList);
+                },
+                onFlipHorizontal: () => {
+                    visualTransformSelection('flipH', 1, logicalList);
+                },
                 onDelete: () => {
                     hideFloatingMenu();
                     visualDeleteNote(note);
@@ -3309,54 +3635,71 @@ document.addEventListener('selectionchange', () => {
     // 確保只有在編輯器獲得焦點時才執行邏輯
     if (document.activeElement === editorInput) {
         const point = editorInput.selectionStart;
-        cursorLastIndexTime = dataIndexToTime[indexFromCursor(editorInput.value, point)] ?? 0;
+        const cursorIdx = (_rawOffsetsFresh && rawCharOffsets.length === rawData.length + 1 && editorInput.textLength === _lastDecodedText.length)
+            ? binarySearchRawCharIndex(point)
+            : indexFromCursor(editorInput.value, point);
+        cursorLastIndexTime = dataIndexToTime[cursorIdx] ?? 0;
 
         const playing = playButton.dataset.playing === 'true';
         const previewVisibleFlag = previewVisible();
         const isVisualModeFlag = isVisualMode();
-        const visualHeight = (() => {
-            if (isVisualModeFlag) {
-                return visualEditorRenderer?.getCanvasWH()?.height || 0;
-            } else if (previewVisibleFlag) {
-                return (previewRender?.getCanvasWH()?.width || 0) / 2;
-            }
-            return 0;
-        })();
-        const visualBuckets = { slide: [], tapnhold: [], touch: [], tags: [] };
-        const V = (visualHeight || 0) / (settings.visualZoom || 1);
-        const visRange = isVisualModeFlag
-            ? beatWindowToTimeRange(buildBpmTimeline(decodedTags, clockBpm || 120), globalTime, V)
-            : { minTime: globalTime - V, maxTime: globalTime + V };
+        const shouldDrawPreview = (!isVisualModeFlag || editorContainer.style.display === 'none') && previewVisibleFlag && !playing;
 
-        for (let i = notes.length - 1; i >= 0; i--) {
-            const note = notes[i];
-            const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
+        if (shouldDrawPreview) {
+            const visualHeight = (previewRender?.getCanvasWH()?.width || 0) / 2;
+            const visualBuckets = { slide: [], tapnhold: [], touch: [], tags: [] };
+            const V = (visualHeight || 0) / (settings.visualZoom || 1);
+            const minTime = globalTime - V;
+            const maxTime = globalTime + V;
 
-            const isVisualVisible = (note.time <= visRange.maxTime) && ((note.time + skipT) >= visRange.minTime);
-
-            if (isVisualVisible) {
-                const noteType = note.type;
-                if (noteType === 'slide') {
-                    visualBuckets.slide.push(note);
-                } else if (noteType === 'hold' || noteType === 'tap') {
-                    visualBuckets.tapnhold.push(note);
-                } else if (noteType === 'touch') {
-                    visualBuckets.touch.push(note);
+            if (simaiLogicControler?._canOptimize && simaiLogicControler._isSorted && simaiLogicControler._noteTimes.length === notes.length) {
+                // O(log N + visible) 二分搜尋視窗，避免在數十萬音符譜面中每次選取變動全量遍歷
+                const noteTimes = simaiLogicControler._noteTimes;
+                const searchMin = minTime - (simaiLogicControler._maxRetain || 10);
+                let lo = 0;
+                let hi = notes.length;
+                while (lo < hi) {
+                    const mid = (lo + hi) >>> 1;
+                    if (noteTimes[mid] < searchMin) lo = mid + 1;
+                    else hi = mid;
+                }
+                const startIdx = lo;
+                lo = startIdx;
+                hi = notes.length;
+                while (lo < hi) {
+                    const mid = (lo + hi) >>> 1;
+                    if (noteTimes[mid] <= maxTime) lo = mid + 1;
+                    else hi = mid;
+                }
+                const endIdx = lo;
+                for (let i = endIdx - 1; i >= startIdx; i--) {
+                    const note = notes[i];
+                    const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
+                    if (note.time <= maxTime && (note.time + skipT) >= minTime) {
+                        const noteType = note.type;
+                        if (noteType === 'slide') visualBuckets.slide.push(note);
+                        else if (noteType === 'hold' || noteType === 'tap') visualBuckets.tapnhold.push(note);
+                        else if (noteType === 'touch') visualBuckets.touch.push(note);
+                    }
+                }
+            } else {
+                for (let i = notes.length - 1; i >= 0; i--) {
+                    const note = notes[i];
+                    const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0);
+                    if ((note.time <= maxTime) && ((note.time + skipT) >= minTime)) {
+                        const noteType = note.type;
+                        if (noteType === 'slide') visualBuckets.slide.push(note);
+                        else if (noteType === 'hold' || noteType === 'tap') visualBuckets.tapnhold.push(note);
+                        else if (noteType === 'touch') visualBuckets.touch.push(note);
+                    }
                 }
             }
-        }
 
-        // 標籤分類
-        const tagsLength = decodedTags.length;
-        for (let i = 0; i < tagsLength; i++) {
-            const tag = decodedTags[i];
-            visualBuckets.tags.push(tag);
-            if (Math.abs(tag.time - globalTime) <= V) {
-                // 標籤邏輯保留（如果需要額外處理）
+            const tagsLength = decodedTags.length;
+            for (let i = 0; i < tagsLength; i++) {
+                visualBuckets.tags.push(decodedTags[i]);
             }
-        }
 
-        if ((!isVisualModeFlag || editorContainer.style.display === 'none') && previewVisibleFlag && !playing) {
             previewRender.drawFrame({
                 globalTime,
                 visualBuckets,
@@ -3364,7 +3707,7 @@ document.addEventListener('selectionchange', () => {
                 offset: musicDelay,
                 indexTime: dataIndexToTime[nowIndex],
                 cursorIndexTime: cursorLastIndexTime,
-                isPlaying: Boolean(playing),
+                isPlaying: false,
             });
         }
     }
@@ -3372,13 +3715,14 @@ document.addEventListener('selectionchange', () => {
 });
 
 editorInput.addEventListener('input', () => {
+    _rawOffsetsFresh = false;
     renderer?.clearJudgeEffects();
     renderer?.clearHitEffects();
     const value = editorInput.value;
     isContextEdited = true;
 
-    // 同步捲動位置
-    setEditorCss();
+    // 同步捲動位置（避免打字時呼叫 setEditorCss 反覆寫入 :root CSS 變數與重算版面）
+    syncHighlightLayerScroll();
 
     // 立即更新顏色高亮 (視覺上達到打字立刻出現)
     applyHighlight(value);
@@ -4447,6 +4791,7 @@ let _lastRenderedWarningKey = null;
 const editorHighlightOverlay = new EditorHighlightOverlay({
     canvas: editorHighlightCanvas,
     highlightLayer,
+    virtualLayer: virtualHighlightLayer,
     getDPR,
 });
 
@@ -4464,7 +4809,7 @@ editorAutocomplete = initEditorAutocomplete({
     openSettings: () => openSettingsModal({ initialTab: 'operation' }),
 });
 let _lastHighlightedNoteIndex = -1;
-let _lastHighlightedText = null;
+let _lastHighlightedVersion = -1;
 let _lastHighlightedEnabled = null;
 let _lastAutoScrollEnabled = null;
 let _editorAutoScrollRafId = null;
@@ -4504,6 +4849,7 @@ function stepEditorAutoScroll(nowMs = performance.now()) {
         highlightLayer.scrollTop = _editorAutoScrollTarget;
         _lastProgrammaticScrollTop = _editorAutoScrollTarget;
         _cachedEditorScrollTop = _editorAutoScrollTarget;
+        virtualHighlightLayer.refreshViewport(_editorAutoScrollTarget, _cachedEditorClientHeight || highlightLayer.clientHeight);
         editorHighlightOverlay.render();
         _editorAutoScrollTarget = null;
         return false;
@@ -4518,6 +4864,7 @@ function stepEditorAutoScroll(nowMs = performance.now()) {
     highlightLayer.scrollTop = nextTop;
     _lastProgrammaticScrollTop = nextTop;
     _cachedEditorScrollTop = nextTop;
+    virtualHighlightLayer.refreshViewport(nextTop, viewH);
     editorHighlightOverlay.render();
     return true;
 }
@@ -4599,7 +4946,7 @@ function updateUnfocusedSelectionHighlight(force = false) {
         return;
     }
 
-    const key = `${selStart}:${selEnd}:${editorHighlightOverlay.textIndex.length}:${editorInput.value.length}`;
+    const key = `${selStart}:${selEnd}:${editorHighlightOverlay.textVersion}:${editorInput.textLength}`;
     if (!force && key === _lastUnfocusedSelKey) return;
     _lastUnfocusedSelKey = key;
 
@@ -4626,13 +4973,13 @@ function updateCurrentNoteHighlight(force = false) {
         return;
     }
 
-    const text = editorInput.value;
+    const currentVersion = virtualHighlightLayer.version;
     if (
         !force &&
         _lastHighlightedEnabled === highlightEnabled &&
         _lastAutoScrollEnabled === autoScrollEnabled &&
         nowIndex === _lastHighlightedNoteIndex &&
-        text === _lastHighlightedText
+        currentVersion === _lastHighlightedVersion
     ) {
         return;
     }
@@ -4640,7 +4987,9 @@ function updateCurrentNoteHighlight(force = false) {
     _lastHighlightedEnabled = highlightEnabled;
     _lastAutoScrollEnabled = autoScrollEnabled;
     _lastHighlightedNoteIndex = nowIndex;
-    _lastHighlightedText = text;
+    _lastHighlightedVersion = currentVersion;
+
+    const text = virtualHighlightLayer.textLength > 0 ? virtualHighlightLayer.text : editorInput.value;
 
     const rawRange = getNoteRangeAtIndex(nowIndex);
     const rangeOffsets = getTrimmedNoteRange(text, rawRange.start, rawRange.end);
@@ -4688,13 +5037,22 @@ function renderHighlightNow(text) {
 
     _lastRenderedHighlightText = text;
     _lastRenderedWarningKey = warningKey;
-    highlightLayer.innerHTML = getHighlight(text, diagnosticRanges);
-    editorHighlightOverlay.invalidateText();
+    const { textChanged } = virtualHighlightLayer.update(text, diagnosticRanges);
+    // 確保文字高度變化後立刻與 editorInput 捲動位置對齊
+    if (highlightLayer.scrollTop !== editorInput.scrollTop || highlightLayer.scrollLeft !== editorInput.scrollLeft) {
+        highlightLayer.scrollTop = editorInput.scrollTop;
+        highlightLayer.scrollLeft = editorInput.scrollLeft;
+        virtualHighlightLayer.refreshViewport(editorInput.scrollTop, highlightLayer.clientHeight);
+    }
+    editorHighlightOverlay.invalidateText({ clearRects: textChanged });
     updateCurrentNoteHighlight(true);
     updateUnfocusedSelectionHighlight(true);
 }
 
 function applyHighlight(text, immediate = false) {
+    if (text !== _lastDecodedText) {
+        _rawOffsetsFresh = false;
+    }
     _pendingHighlightText = text;
 
     if (immediate) {
@@ -5062,6 +5420,7 @@ if (previewHeightResizer) {
     let lastPreviewTapTime = 0;
 
     bindFloatingToolbarButton(previewHeightPositionBtn, previewHeightResizer, previewHeightResizerToolbar, () => {
+        if (settings.lockMiniPreviewHeight) return;
         const nextPos = normalizeMiniPreviewPosition(settings.miniPreviewPosition) === 'top' ? 'bottom' : 'top';
         settings.miniPreviewPosition = nextPos;
         syncMiniPreviewLayout();
@@ -5315,6 +5674,9 @@ function findCommaCharIndex(text, commaIndex) {
 
 function indexFromCursor(text, point) {
     if (!text || point <= 0) return 0;
+    if (_rawOffsetsFresh && text === _lastDecodedText && rawCharOffsets.length === rawData.length + 1) {
+        return binarySearchRawCharIndex(point);
+    }
     const limit = Math.min(point, text.length);
     let count = 0;
     let inBracket = 0;
@@ -5388,9 +5750,27 @@ getCursorNoteIndex.addEventListener('click', () => {
     editorInput.focus();
 });
 
-const rotateSelection = (dir) => applySelectedRotation(dir, { editorInput, applyHighlight, recordEditorHistory, inputDebounce });
-const flipVertical = () => applyVerticalFlip({ editorInput, applyHighlight, recordEditorHistory, inputDebounce });
-const flipHorizontal = () => applyHorizontalFlip({ editorInput, applyHighlight, recordEditorHistory, inputDebounce });
+const rotateSelection = (dir) => {
+    if (isVisualMode()) {
+        visualTransformSelection('rotate', dir);
+        return;
+    }
+    applySelectedRotation(dir, { editorInput, applyHighlight, recordEditorHistory, inputDebounce });
+};
+const flipVertical = () => {
+    if (isVisualMode()) {
+        visualTransformSelection('flipV');
+        return;
+    }
+    applyVerticalFlip({ editorInput, applyHighlight, recordEditorHistory, inputDebounce });
+};
+const flipHorizontal = () => {
+    if (isVisualMode()) {
+        visualTransformSelection('flipH');
+        return;
+    }
+    applyHorizontalFlip({ editorInput, applyHighlight, recordEditorHistory, inputDebounce });
+};
 
 rCwiseButton.addEventListener('click', () => rotateSelection(1));
 rCCwiseButton.addEventListener('click', () => rotateSelection(-1));
@@ -5599,6 +5979,18 @@ const KEYBINDING_HANDLERS = {
             visualEditorRenderer.clearSelection();
         }
     },
+    'visual.copySelected': () => {
+        if (visualEditorRenderer?.selectedNotes?.size > 0) {
+            visualCopySelection(visualEditorRenderer.selectedNotes);
+            return true;
+        }
+        const domSelection = window.getSelection?.()?.toString();
+        if (domSelection) return false;
+        return true;
+    },
+    'visual.pasteNotes': () => {
+        visualPasteClipboard(realTime);
+    },
     'visual.clearSelection': () => {
         if (visualEditorRenderer && typeof visualEditorRenderer.clearSelection === 'function') {
             visualEditorRenderer.clearSelection();
@@ -5629,8 +6021,10 @@ window.addEventListener('keydown', (e) => {
     const handler = KEYBINDING_HANDLERS[match.action.id];
     if (!handler) return;
 
-    e.preventDefault();
-    handler(e);
+    const handled = handler(e);
+    if (handled !== false) {
+        e.preventDefault();
+    }
 });
 
 function closeExternalWindow() {
@@ -6162,7 +6556,18 @@ async function _init() {
         },
         setVisualEditorRenderer: (val) => {
             visualEditorRenderer = val;
-            visualEditorRenderer?.setSelectionCallback(onVisualSelectionChange);
+            if (visualEditorRenderer) {
+                visualEditorRenderer.setSelectionCallback(onVisualSelectionChange);
+                visualEditorRenderer.onEmptyContextMenu = onVisualEmptyContextMenu;
+                visualEditorRenderer.onApplyModifierToGroup = onVisualApplyModifierToGroup;
+                if (typeof visualEditorRenderer.setToggleTouchViewCallback === 'function') {
+                    visualEditorRenderer.setToggleTouchViewCallback((targetMode) => setVisualLayerUI(targetMode, true));
+                }
+                if (typeof visualEditorRenderer.setTouchGroup === 'function') {
+                    visualEditorRenderer.setTouchGroup(settings.visualTouchGroup || 'A');
+                }
+            }
+            syncVisualClipboardUI();
         },
         setPreviewRender: (val) => { previewRender = val; },
         onInitFinished: () => {
@@ -6527,7 +6932,7 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'lowRes' || key === 'canvasAspectRatio') {
         resize(true);
     }
-    if (key === 'visualTrackMaxScale' || key === 'noteBaseSize') {
+    if (key === 'visualTrackMaxScale' || key === 'noteBaseSize' || key === 'visualPlayheadPosition') {
         resizeVisualEditor(true);
     }
 
@@ -6559,7 +6964,8 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
         'enablePreviewWaveform', 'rotateStars', 'pinkStars',
         'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor', 'slideIllegalRed',
         'middleDisplay', 'speed', 'touchSpeed', 'slideSpeed',
-        'noteBaseSize', 'middleDistance'
+        'noteBaseSize', 'middleDistance',
+        'visualPlayheadPosition', 'visualLaneOrder'
     ];
     if (key === 'simplayCheckMode' && source !== 'toolbar') {
         applySimplayCheckMode(value);

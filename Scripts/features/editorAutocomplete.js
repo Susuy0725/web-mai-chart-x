@@ -80,9 +80,8 @@ export function getLegalSlideEnds(head, slideType, mid = null) {
  */
 export function detectSlideContext(text, cursor) {
     if (typeof text !== 'string' || cursor <= 0 || cursor > text.length) return null;
-    if (isCursorInComment(text, cursor)) return null;
 
-    // 往回取出目前這個音符群組片段（遇換行、逗號、斜線、反引號、空白或標籤結尾/未閉合括號停止；允許通過 `[...]`）
+    // 先往回取出目前這個音符群組片段（遇換行、逗號等即止，O(1)），確認符合 Slide 結構後才檢查註解
     let segStart = cursor;
     while (segStart > 0) {
         const ch = text[segStart - 1];
@@ -133,6 +132,7 @@ export function detectSlideContext(text, cursor) {
     }
 
     if (isNaN(head) || head < 1 || head > 8) return null;
+    if (isCursorInComment(text, cursor)) return null;
 
     const mid = midStr ? parseInt(midStr, 10) : null;
     const hasFollowingBracket = text[cursor] === '[';
@@ -158,41 +158,41 @@ export function detectSlideContext(text, cursor) {
  * @returns {boolean}
  */
 export function isCursorInComment(text, cursor) {
-    let i = 0;
+    if (!text || cursor <= 0) return false;
     const len = Math.min(cursor, text.length);
-    let inBlockComment = false;
-    let inLineComment = false;
+    const firstBar = text.indexOf('|');
+    if (firstBar === -1 || firstBar >= len) return false;
 
+    let i = firstBar;
     while (i < len) {
-        const ch = text[i];
-        const next = text[i + 1];
-        if (inBlockComment) {
-            if (ch === '*' && next === '|') {
-                inBlockComment = false;
-                i += 2;
-                continue;
+        const barIdx = text.indexOf('|', i);
+        if (barIdx === -1 || barIdx >= len) return false;
+        const next = text[barIdx + 1];
+        if (next === '*') {
+            if (barIdx + 1 >= len) return false;
+            const closeIdx = text.indexOf('*|', barIdx + 2);
+            if (closeIdx === -1 || closeIdx + 2 > len) {
+                return true;
             }
-            i++;
-        } else if (inLineComment) {
-            if (ch === '\n' || ch === '\r') {
-                inLineComment = false;
-            }
-            i++;
-        } else {
-            if (ch === '|' && next === '*') {
-                inBlockComment = true;
-                i += 2;
-                continue;
-            }
-            if (ch === '|' && next === '|') {
-                inLineComment = true;
-                i += 2;
-                continue;
-            }
-            i++;
+            i = closeIdx + 2;
+            continue;
         }
+        if (next === '|') {
+            if (barIdx + 1 >= len) return false;
+            const nlIdx = text.indexOf('\n', barIdx + 2);
+            const crIdx = text.indexOf('\r', barIdx + 2);
+            let lineEnd = -1;
+            if (nlIdx !== -1 && crIdx !== -1) lineEnd = Math.min(nlIdx, crIdx);
+            else lineEnd = nlIdx !== -1 ? nlIdx : crIdx;
+            if (lineEnd === -1 || lineEnd >= len) {
+                return true;
+            }
+            i = lineEnd + 1;
+            continue;
+        }
+        i = barIdx + 1;
     }
-    return inBlockComment || inLineComment;
+    return false;
 }
 
 /**
@@ -203,9 +203,8 @@ export function isCursorInComment(text, cursor) {
  */
 export function detectAutocompleteContext(text, cursor) {
     if (typeof text !== 'string' || cursor < 0 || cursor > text.length) return null;
-    if (isCursorInComment(text, cursor)) return null;
 
-    // 往回尋找最近的未閉合開括號，遇到換行、逗號或對應閉括號即停止
+    // 先往回尋找最近的未閉合開括號（遇換行、逗號或對應閉括號即停止），命中後才檢查註解
     let openIdx = -1;
     let openChar = '';
     for (let i = cursor - 1; i >= 0; i--) {
@@ -220,6 +219,7 @@ export function detectAutocompleteContext(text, cursor) {
     }
 
     if (openIdx === -1) return null;
+    if (isCursorInComment(text, cursor)) return null;
 
     const cfg = CONTEXT_CONFIG[openChar];
     const prefix = text.slice(openIdx + 1, cursor);
@@ -324,7 +324,7 @@ function collectCrossDifficultyTokens(maidata, regex, currentText, filterFn = nu
     for (const key of keys) {
         const raw = maidata[key];
         if (typeof raw !== 'string' || !raw || raw === currentText) continue;
-        const clean = stripComments(raw);
+        const clean = stripComments(raw.length > 100000 ? raw.slice(0, 60000) : raw);
         const re = new RegExp(regex.source, regex.flags);
         let match;
         while ((match = re.exec(clean)) !== null) {
@@ -349,7 +349,16 @@ function collectCrossDifficultyTokens(maidata, regex, currentText, filterFn = nu
  * @returns {Array<{ value: string, display: string, insertText: string, cursorBeforeClose?: boolean }>}
  */
 export function buildSuggestions(ctx, text, cursor, { recentMap, wholeBpm = null, maidata = null } = {}) {
-    const cleanText = stripComments(text);
+    // 超長譜面僅針對游標前後局部視窗掃描候選值，避免對數百萬字跑全篇 RegExp
+    let scanText = text;
+    let scanCursor = cursor;
+    if (text.length > 100000) {
+        const winStart = Math.max(0, cursor - 30000);
+        const winEnd = Math.min(text.length, cursor + 30000);
+        scanText = text.slice(winStart, winEnd);
+        scanCursor = cursor - winStart;
+    }
+    const cleanText = stripComments(scanText);
     const prefix = ctx.prefix;
     const prefixLower = prefix.toLowerCase();
     const recentList = recentMap?.get(ctx.type) || [];
@@ -380,7 +389,7 @@ export function buildSuggestions(ctx, text, cursor, { recentMap, wholeBpm = null
             for (const r of recentList) {
                 if (r.startsWith('#')) pushItem(r);
             }
-            const chartTokens = collectChartTokens(cleanText, /\[([^\[\]\r\n]+)\]/g, cursor);
+            const chartTokens = collectChartTokens(cleanText, /\[([^\[\]\r\n]+)\]/g, scanCursor);
             for (const tok of chartTokens) {
                 if (tok.startsWith('#')) pushItem(tok);
             }
@@ -398,7 +407,7 @@ export function buildSuggestions(ctx, text, cursor, { recentMap, wholeBpm = null
                 pushItem(c, c, false, { replaceStart, recentKey: `timeCount:${divPart}` });
             }
 
-            const chartTokens = collectChartTokens(cleanText, /\[([^\[\]\r\n]+)\]/g, cursor);
+            const chartTokens = collectChartTokens(cleanText, /\[([^\[\]\r\n]+)\]/g, scanCursor);
             for (const tok of chartTokens) {
                 const tcIdx = tok.lastIndexOf(':');
                 if (tcIdx === -1) continue;
@@ -427,7 +436,7 @@ export function buildSuggestions(ctx, text, cursor, { recentMap, wholeBpm = null
             return [...starts, ...contains].slice(0, MAX_VISIBLE_ITEMS);
         } else {
             // 第一階段：建議基本切分 `1:`、`2:`、`4:`、`8:`、`3:`、`6:`、`12:` ...，採納後自動進入第二階段
-            const chartTokens = collectChartTokens(cleanText, /\[([^\[\]\r\n]+)\]/g, cursor);
+            const chartTokens = collectChartTokens(cleanText, /\[([^\[\]\r\n]+)\]/g, scanCursor);
             const chartDivs = [];
             for (const tok of chartTokens) {
                 const tcIdx = tok.lastIndexOf(':');
@@ -448,12 +457,12 @@ export function buildSuggestions(ctx, text, cursor, { recentMap, wholeBpm = null
             }
         }
     } else if (ctx.type === 'split') {
-        const chartTokens = collectChartTokens(cleanText, /\{([^{}\r\n]+)\}/g, cursor);
+        const chartTokens = collectChartTokens(cleanText, /\{([^{}\r\n]+)\}/g, scanCursor);
         for (const tok of chartTokens) pushItem(tok);
         for (const def of DEFAULT_SPLIT_SUGGESTIONS) pushItem(def);
     } else if (ctx.type === 'bpm') {
         const isPositiveBpm = (v) => /^\d+(?:\.\d+)?$/.test(v) && parseFloat(v) > 0;
-        const chartTokens = collectChartTokens(cleanText, /\(([^()\r\n]+)\)/g, cursor);
+        const chartTokens = collectChartTokens(cleanText, /\(([^()\r\n]+)\)/g, scanCursor);
         for (const tok of chartTokens) {
             if (isPositiveBpm(tok)) pushItem(tok);
         }
@@ -497,7 +506,7 @@ export function buildSuggestions(ctx, text, cursor, { recentMap, wholeBpm = null
         }
         return rawItems.slice(0, MAX_VISIBLE_ITEMS);
     } else if (ctx.type === 'tag') {
-        const chartTokens = collectChartTokens(cleanText, /<([A-Za-z][^<>\r\n]*)>/g, cursor);
+        const chartTokens = collectChartTokens(cleanText, /<([A-Za-z][^<>\r\n]*)>/g, scanCursor);
         for (const tok of chartTokens) pushItem(tok);
         for (const tpl of DEFAULT_TAG_TEMPLATES) {
             pushItem(tpl.value, tpl.insertText, tpl.cursorBeforeClose);
@@ -547,17 +556,26 @@ function measureCaretViewportRect(editorInput, highlightLayer, editorHighlightOv
 
     const isSynced = Boolean(
         editorHighlightOverlay
-        && editorHighlightOverlay.textIndex.length > 0
         && highlightLayer
-        && highlightLayer.textContent.length >= text.length
+        && (
+            typeof editorHighlightOverlay.hasSyncedText === 'function'
+                ? editorHighlightOverlay.hasSyncedText(text.length)
+                : (editorHighlightOverlay.textIndex.length > 0 && highlightLayer.textContent.length >= text.length)
+        )
+    );
+
+    const resolveDomPos = (offset, isEnd) => (
+        typeof editorHighlightOverlay.findDomPos === 'function'
+            ? editorHighlightOverlay.findDomPos(offset, isEnd)
+            : findHighlightDomPos(editorHighlightOverlay.textIndex, offset, isEnd)
     );
 
     if (isSynced && text.length > 0) {
         const range = document.createRange();
         // 優先測量游標前一個非換行字元的右緣
         if (cursor > 0 && text[cursor - 1] !== '\n' && text[cursor - 1] !== '\r') {
-            const startPos = findHighlightDomPos(editorHighlightOverlay.textIndex, cursor - 1, false);
-            const endPos = findHighlightDomPos(editorHighlightOverlay.textIndex, cursor, true);
+            const startPos = resolveDomPos(cursor - 1, false);
+            const endPos = resolveDomPos(cursor, true);
             if (startPos && endPos) {
                 range.setStart(startPos.node, startPos.offset);
                 range.setEnd(endPos.node, endPos.offset);
@@ -571,8 +589,8 @@ function measureCaretViewportRect(editorInput, highlightLayer, editorHighlightOv
 
         // 若游標位於行首且右側有非換行字元，取該字元的左緣
         if (cursor < text.length && text[cursor] !== '\n' && text[cursor] !== '\r') {
-            const startPos = findHighlightDomPos(editorHighlightOverlay.textIndex, cursor, false);
-            const endPos = findHighlightDomPos(editorHighlightOverlay.textIndex, cursor + 1, true);
+            const startPos = resolveDomPos(cursor, false);
+            const endPos = resolveDomPos(cursor + 1, true);
             if (startPos && endPos) {
                 range.setStart(startPos.node, startPos.offset);
                 range.setEnd(endPos.node, endPos.offset);
@@ -581,6 +599,27 @@ function measureCaretViewportRect(editorInput, highlightLayer, editorHighlightOv
                 if (firstRect && firstRect.height > 0) {
                     return { left: firstRect.left, top: firstRect.top, bottom: firstRect.bottom };
                 }
+            }
+        }
+    }
+
+    // 若處於佔位虛擬化超長單行模式，優先用 O(1) 數學計算游標視口座標，避免對數百萬字做 slice/split
+    const virtualLayer = editorHighlightOverlay?.virtualLayer;
+    if (isSynced && virtualLayer && typeof virtualLayer.measureVirtualContentRects === 'function' && text.length > 0) {
+        const originX = layerRect.left + (refEl.clientLeft || 0) - editorInput.scrollLeft;
+        const originY = layerRect.top + (refEl.clientTop || 0) - editorInput.scrollTop;
+        if (cursor > 0 && text[cursor - 1] !== '\n' && text[cursor - 1] !== '\r') {
+            const vRects = virtualLayer.measureVirtualContentRects(cursor - 1, cursor, 0);
+            if (vRects && vRects.length > 0) {
+                const last = vRects[vRects.length - 1];
+                return { left: originX + last.x + last.w, top: originY + last.y, bottom: originY + last.y + last.h };
+            }
+        }
+        if (cursor < text.length && text[cursor] !== '\n' && text[cursor] !== '\r') {
+            const vRects = virtualLayer.measureVirtualContentRects(cursor, cursor + 1, 0);
+            if (vRects && vRects.length > 0) {
+                const first = vRects[0];
+                return { left: originX + first.x, top: originY + first.y, bottom: originY + first.y + first.h };
             }
         }
     }

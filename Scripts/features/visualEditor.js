@@ -1,6 +1,11 @@
 import { simpleToast, popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
 import { resolveOrCreateCommaAtTime, cleanupSimaiDivisions } from './autoDivision.js';
+import {
+    transformTokenRotate,
+    transformTokenVerticalFlip,
+    transformTokenHorizontalFlip
+} from './noteModifier.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -156,8 +161,24 @@ function removePartPreservingTags(parts, partIndex) {
     }
 }
 
+export function parseTouchLaneToken(lane) {
+    if (typeof lane !== 'string' || !lane.startsWith('TOUCH:')) return null;
+    const parts = lane.split(':');
+    const group = String(parts[1] || 'A').toUpperCase();
+    const pos = Math.max(1, Math.min(8, parseInt(parts[2], 10) || 1));
+    const prefix = (group === 'C') ? 'C' : `${group}${pos}`;
+    return { group, pos, prefix };
+}
+
+function matchesTouchPrefix(clean, parsedTouch) {
+    const upper = String(clean || '').toUpperCase();
+    if (!parsedTouch) return /^[A-E]\d|C/i.test(upper);
+    if (parsedTouch.group === 'C') return upper.startsWith('C');
+    return upper.startsWith(parsedTouch.prefix);
+}
+
 /**
- * 將單個乾淨音符字串（不含前導標籤）平移至目標軌道；Touch 保留原感應區，Slide 等比旋轉所有鍵位數字
+ * 將單個乾淨音符字串（不含前導標籤）平移至目標軌道；Touch 可於指定感應區前綴更新或保留原感應區，Slide 等比旋轉所有鍵位數字
  * @param {string} cleanToken
  * @param {number|string} oldLane
  * @param {number|string} targetLane
@@ -166,7 +187,12 @@ function removePartPreservingTags(parts, partIndex) {
 export function shiftNoteTokenLane(cleanToken, oldLane, targetLane) {
     if (!cleanToken) return cleanToken;
     const peeled = peelNoteStructure(cleanToken);
-    if (peeled.isTouch || targetLane === 'T') {
+    const parsedTouch = parseTouchLaneToken(targetLane);
+    if (peeled.isTouch || targetLane === 'T' || parsedTouch) {
+        if (parsedTouch && peeled.isTouch) {
+            peeled.pos = parsedTouch.prefix;
+            return rebuildPeeledNote(peeled);
+        }
         return cleanToken;
     }
 
@@ -241,8 +267,11 @@ export function moveNotesInSimai({
         if (!cleanToken) continue;
 
         const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const parsedTouchTarget = isTouch ? parseTouchLaneToken(m.targetLane) : null;
         const origLane = isTouch ? 'T' : note.pos;
-        const targetLane = isTouch ? 'T' : (Math.max(1, Math.min(8, parseInt(m.targetLane, 10) || origLane)));
+        const targetLane = isTouch
+            ? (parsedTouchTarget ? m.targetLane : 'T')
+            : (Math.max(1, Math.min(8, parseInt(m.targetLane, 10) || origLane)));
         const shiftedClean = shiftNoteTokenLane(cleanToken, origLane, targetLane);
 
         const rawTargetTime = Math.max(0, Number(m.targetTime) || 0);
@@ -254,6 +283,7 @@ export function moveNotesInSimai({
             commaIndex,
             partIndex,
             isTouch,
+            parsedTouchTarget,
             note,
             shiftedClean,
             targetLane,
@@ -314,6 +344,7 @@ export function moveNotesInSimai({
         const dupIdx = destParts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (item.isTouch) {
+                if (item.parsedTouchTarget) return matchesTouchPrefix(clean, item.parsedTouchTarget);
                 if (item.note.touchPos === 'C') return clean.startsWith('C');
                 if (item.note.touchPos && item.note.pos) return clean.startsWith(item.note.touchPos + item.note.pos);
                 return false;
@@ -333,8 +364,8 @@ export function moveNotesInSimai({
 
         movedTargets.push({
             time: item.targetTime,
-            pos: item.isTouch ? item.note.pos : item.targetLane,
-            touchPos: item.note.touchPos || null,
+            pos: item.isTouch ? (item.parsedTouchTarget ? item.parsedTouchTarget.pos : item.note.pos) : item.targetLane,
+            touchPos: item.parsedTouchTarget ? item.parsedTouchTarget.group : (item.note.touchPos || null),
             type: item.note.type
         });
     }
@@ -345,6 +376,322 @@ export function moveNotesInSimai({
         rawData: finalRes.rawData,
         dataIndexToTime: finalRes.dataIndexToTime || times,
         movedTargets
+    };
+}
+
+/**
+ * 從 rawData / dataIndexToTime 擷取指定音符集合的剪貼簿資料（依相對時間偏移保存）
+ */
+export function copyNotesFromSimai({ rawData, dataIndexToTime, notes }) {
+    const raw = Array.isArray(rawData) ? rawData : [];
+    const times = Array.isArray(dataIndexToTime) ? dataIndexToTime : [];
+    const list = Array.isArray(notes) ? notes : (notes instanceof Set ? Array.from(notes) : (notes ? [notes] : []));
+    if (list.length === 0) return { items: [], count: 0, minTime: 0 };
+
+    const rawItems = [];
+    const seenKeys = new Set();
+
+    for (const note of list) {
+        if (!note) continue;
+        const commaIndex = note.index;
+        if (commaIndex === undefined || commaIndex === null || commaIndex < 0 || commaIndex >= raw.length) continue;
+
+        const segment = (raw[commaIndex] || '').trim();
+        if (!segment || segment.startsWith('||')) continue;
+
+        const parts = splitAndExpandSegmentParts(segment);
+        const partIndex = findNotePartIndex(parts, note);
+        if (partIndex === -1) continue;
+
+        const dedupeKey = `${commaIndex}:${partIndex}`;
+        if (seenKeys.has(dedupeKey)) continue;
+        seenKeys.add(dedupeKey);
+
+        const cleanToken = stripLeadingTags(parts[partIndex]);
+        if (!cleanToken) continue;
+
+        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const itemTime = (typeof times[commaIndex] === 'number' && Number.isFinite(times[commaIndex]))
+            ? times[commaIndex]
+            : (Number(note.time) || 0);
+
+        rawItems.push({
+            time: itemTime,
+            isTouch,
+            origPos: note.pos,
+            lane: isTouch ? 'T' : note.pos,
+            touchPos: note.touchPos || null,
+            type: note.type,
+            cleanToken,
+            origNoteMeta: {
+                pos: note.pos,
+                touchPos: note.touchPos || null,
+                type: note.type,
+                hitPart: note.hitPart,
+                slideEnd: note.slideEnd,
+                slideMid: note.slideMid,
+                slideType: note.slideType,
+                slideDelay: note.slideDelay,
+                chainIndex: note.chainIndex
+            }
+        });
+    }
+
+    if (rawItems.length === 0) {
+        return { items: [], count: 0, minTime: 0 };
+    }
+
+    const minTime = Math.min(...rawItems.map(item => item.time));
+    const items = rawItems
+        .map(item => ({
+            ...item,
+            deltaTime: Math.max(0, item.time - minTime)
+        }))
+        .sort((a, b) => a.deltaTime - b.deltaTime);
+
+    return {
+        items,
+        count: items.length,
+        minTime
+    };
+}
+
+/**
+ * 將剪貼簿中的音符貼上至 anchorTime（依各音符相對 deltaTime 與當前網格對齊插入）
+ */
+export function pasteNotesInSimai({
+    rawData,
+    dataIndexToTime,
+    clipboardItems,
+    anchorTime,
+    quantizeTime = null,
+    gridDivision = 4,
+    defaultBpm = 60
+}) {
+    let raw = Array.isArray(rawData) ? [...rawData] : [];
+    let times = Array.isArray(dataIndexToTime) ? [...dataIndexToTime] : [];
+    if (!Array.isArray(clipboardItems) || clipboardItems.length === 0) {
+        return { rawData: raw, dataIndexToTime: times, pastedTargets: [] };
+    }
+
+    const rawAnchor = Math.max(0, Number(anchorTime) || 0);
+    const snappedAnchor = (typeof quantizeTime === 'function')
+        ? (quantizeTime(rawAnchor) ?? rawAnchor)
+        : rawAnchor;
+
+    const pastedTargets = [];
+    for (const item of clipboardItems) {
+        if (!item?.cleanToken) continue;
+        const rawTargetTime = Math.max(0, snappedAnchor + (Number(item.deltaTime) || 0));
+        const snappedTime = (typeof quantizeTime === 'function')
+            ? (quantizeTime(rawTargetTime) ?? rawTargetTime)
+            : rawTargetTime;
+
+        const loc = resolveOrCreateCommaAtTime({
+            rawData: raw,
+            dataIndexToTime: times,
+            targetTime: snappedTime,
+            gridDivision,
+            defaultBpm
+        });
+        raw = loc.rawData;
+        times = loc.dataIndexToTime;
+        const destIdx = loc.index;
+        if (destIdx === null || destIdx === undefined) continue;
+
+        const rawSeg = raw[destIdx] || '';
+        const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
+        const segment = rawSeg.trim();
+        if (segment.startsWith('||')) continue;
+
+        const destParts = splitAndExpandSegmentParts(segment);
+        const dupIdx = destParts.findIndex(p => {
+            const clean = stripLeadingTags(p);
+            if (item.isTouch) {
+                if (item.touchPos === 'C') return clean.startsWith('C');
+                if (item.touchPos && item.origPos) return clean.startsWith(item.touchPos + item.origPos);
+                return false;
+            }
+            return clean.startsWith(String(item.lane));
+        });
+
+        if (dupIdx !== -1) {
+            const clean = stripLeadingTags(destParts[dupIdx]);
+            const leadingTags = destParts[dupIdx].substring(0, destParts[dupIdx].length - clean.length);
+            destParts[dupIdx] = leadingTags + item.cleanToken;
+            raw[destIdx] = leadingWs + destParts.join('/');
+        } else {
+            const cleanNotePart = stripLeadingTags(segment);
+            raw[destIdx] = leadingWs + (cleanNotePart === '' ? `${segment}${item.cleanToken}` : `${segment}/${item.cleanToken}`);
+        }
+
+        const meta = item.origNoteMeta || {};
+        pastedTargets.push({
+            time: snappedTime,
+            pos: meta.pos ?? item.origPos ?? item.lane,
+            touchPos: item.touchPos || null,
+            type: meta.type || item.type || 'tap',
+            hitPart: meta.hitPart,
+            slideEnd: meta.slideEnd,
+            slideMid: meta.slideMid,
+            slideType: meta.slideType,
+            slideDelay: meta.slideDelay,
+            chainIndex: meta.chainIndex
+        });
+    }
+
+    if (pastedTargets.length === 0) {
+        return { rawData: raw, dataIndexToTime: times, pastedTargets: [] };
+    }
+
+    const finalRes = cleanupSimaiDivisions(raw, times, defaultBpm);
+    return {
+        rawData: finalRes.rawData,
+        dataIndexToTime: finalRes.dataIndexToTime || times,
+        pastedTargets
+    };
+}
+
+const VISUAL_VERTICAL_DE_MAP = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1, 6: 8, 7: 7, 8: 6 };
+const VISUAL_HORIZONTAL_DE_MAP = { 1: 1, 2: 8, 3: 7, 4: 6, 5: 5, 6: 4, 7: 3, 8: 2 };
+
+function mapNoteLaneByTransform(laneVal, touchPos, kind, direction = 1) {
+    if (touchPos === 'C') return laneVal;
+    const n = parseInt(laneVal, 10);
+    if (Number.isNaN(n) || n < 1 || n > 8) return laneVal;
+    if (kind === 'rotate') {
+        return (((n - 1 + direction) % 8) + 8) % 8 + 1;
+    }
+    const isDE = touchPos === 'D' || touchPos === 'E';
+    if (kind === 'flipV') {
+        return isDE ? VISUAL_VERTICAL_DE_MAP[n] : (((12 - n) % 8) + 1);
+    }
+    if (kind === 'flipH') {
+        return isDE ? VISUAL_HORIZONTAL_DE_MAP[n] : (((8 - n) % 8) + 1);
+    }
+    return laneVal;
+}
+
+function mapSlideTypeByTransform(slideType, origHeadPos, newHeadPos, kind) {
+    if (!slideType) return slideType;
+    if (kind === 'flipV') {
+        if (slideType === 'p') return 'q';
+        if (slideType === 'q') return 'p';
+        if (slideType === 'pp') return 'qq';
+        if (slideType === 'qq') return 'pp';
+        return slideType;
+    }
+    if (kind === 'flipH') {
+        if (slideType === 'p') return 'q';
+        if (slideType === 'q') return 'p';
+        if (slideType === 'pp') return 'qq';
+        if (slideType === 'qq') return 'pp';
+        if (slideType === 's') return 'z';
+        if (slideType === 'z') return 's';
+        if (slideType === '<') return '>';
+        if (slideType === '>') return '<';
+        return slideType;
+    }
+    if (kind === 'rotate' && (slideType === '<' || slideType === '>')) {
+        const oldN = parseInt(origHeadPos, 10);
+        const newN = parseInt(newHeadPos, 10);
+        if (!Number.isNaN(oldN) && !Number.isNaN(newN)) {
+            const oldFlip = oldN >= 3 && oldN <= 6;
+            const newFlip = newN >= 3 && newN <= 6;
+            if (oldFlip !== newFlip) {
+                return slideType === '<' ? '>' : '<';
+            }
+        }
+    }
+    return slideType;
+}
+
+/**
+ * 對視覺化選取的音符集合套用旋轉或反轉，並回傳供重新對齊選取的目標資訊
+ */
+export function transformNotesInSimai({ rawData, notes, kind, direction = 1 }) {
+    const raw = Array.isArray(rawData) ? [...rawData] : [];
+    const list = Array.isArray(notes) ? notes : (notes instanceof Set ? Array.from(notes) : (notes ? [notes] : []));
+    if (list.length === 0) {
+        return { rawData: raw, changedCount: 0, transformedTargets: [] };
+    }
+
+    const transformToken = (token) => {
+        if (kind === 'rotate') return transformTokenRotate(token, direction);
+        if (kind === 'flipV') return transformTokenVerticalFlip(token);
+        if (kind === 'flipH') return transformTokenHorizontalFlip(token);
+        return token;
+    };
+
+    const byComma = new Map();
+    const seenKeys = new Set();
+
+    for (const note of list) {
+        if (!note) continue;
+        const commaIndex = note.index;
+        if (commaIndex === undefined || commaIndex === null || commaIndex < 0 || commaIndex >= raw.length) continue;
+
+        const segment = (raw[commaIndex] || '').trim();
+        if (!segment || segment.startsWith('||')) continue;
+
+        const parts = splitAndExpandSegmentParts(segment);
+        const partIndex = findNotePartIndex(parts, note);
+        if (partIndex === -1) continue;
+
+        const dedupeKey = `${commaIndex}:${partIndex}`;
+        if (seenKeys.has(dedupeKey)) continue;
+        seenKeys.add(dedupeKey);
+
+        if (!byComma.has(commaIndex)) byComma.set(commaIndex, []);
+        byComma.get(commaIndex).push(partIndex);
+    }
+
+    if (byComma.size === 0) {
+        return { rawData: raw, changedCount: 0, transformedTargets: [] };
+    }
+
+    let changedCount = 0;
+    for (const [commaIndex, partIndices] of byComma.entries()) {
+        const rawSeg = raw[commaIndex] || '';
+        const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
+        const parts = splitAndExpandSegmentParts(rawSeg.trim());
+        for (const partIndex of partIndices) {
+            if (partIndex < 0 || partIndex >= parts.length) continue;
+            const origPart = parts[partIndex];
+            const clean = stripLeadingTags(origPart);
+            if (!clean) continue;
+            const leadingTags = origPart.substring(0, origPart.length - clean.length);
+            const transformedClean = transformToken(clean);
+            if (transformedClean !== clean) {
+                parts[partIndex] = leadingTags + transformedClean;
+                changedCount++;
+            }
+        }
+        raw[commaIndex] = leadingWs + parts.join('/');
+    }
+
+    const transformedTargets = list.map((note) => {
+        const touchPos = note.touchPos || null;
+        const newPos = mapNoteLaneByTransform(note.pos, touchPos, kind, direction);
+        const isTouch = (note.type === 'touch' || Boolean(touchPos));
+        return {
+            time: note.time,
+            pos: newPos,
+            touchPos,
+            type: note.type,
+            hitPart: note.hitPart,
+            slideEnd: isTouch ? note.slideEnd : mapNoteLaneByTransform(note.slideEnd, null, kind, direction),
+            slideMid: isTouch ? note.slideMid : mapNoteLaneByTransform(note.slideMid, null, kind, direction),
+            slideType: mapSlideTypeByTransform(note.slideType, note.pos, newPos, kind),
+            slideDelay: note.slideDelay,
+            chainIndex: note.chainIndex
+        };
+    });
+
+    return {
+        rawData: raw,
+        changedCount,
+        transformedTargets
     };
 }
 
@@ -483,19 +830,33 @@ export function peelNoteStructure(clean) {
     };
 }
 
+function sortModifierFlags(flags, order = { b: 1, x: 2, f: 3, m: 4 }) {
+    return Array.from(flags || []).sort((a, b) => (order[a] || 9) - (order[b] || 9)).join('');
+}
+
+function applyOverlayFlagToSet(flags, targetFlag, clearAll = false) {
+    if (!flags) return;
+    if (clearAll) {
+        flags.delete('b');
+        flags.delete('x');
+        flags.delete('m');
+        flags.delete('f');
+        return;
+    }
+    if (!targetFlag) return;
+    if (targetFlag === 'x') flags.delete('m');
+    if (targetFlag === 'm') flags.delete('x');
+    flags.add(targetFlag);
+}
+
 /**
  * 將剝皮後的結構重新拼裝為標準 simai 字串
  * @param {Object} peeled 
  */
 export function rebuildPeeledNote(peeled) {
     if (peeled.type === 'slide') {
-        const headFlagsArr = Array.from(peeled.headFlags);
-        headFlagsArr.sort((a, b) => {
-            const order = { b: 1, x: 2, m: 3 };
-            return (order[a] || 9) - (order[b] || 9);
-        });
-        const headFlagsStr = headFlagsArr.join('');
-        const trackFlagsStr = Array.from(peeled.trackFlags).join('');
+        const headFlagsStr = sortModifierFlags(peeled.headFlags, { b: 1, x: 2, m: 3 });
+        const trackFlagsStr = sortModifierFlags(peeled.trackFlags, { b: 1, m: 2 });
         return `${peeled.headLane}${headFlagsStr}${peeled.trackPart}${trackFlagsStr}${peeled.duration}`;
     }
 
@@ -506,12 +867,7 @@ export function rebuildPeeledNote(peeled) {
         return `${peeled.pos}${holdStr}${durStr}${flagsStr}`;
     }
 
-    const flagsArr = Array.from(peeled.flags);
-    flagsArr.sort((a, b) => {
-        const order = { b: 1, x: 2, m: 3 };
-        return (order[a] || 9) - (order[b] || 9);
-    });
-    const flagsStr = flagsArr.join('');
+    const flagsStr = sortModifierFlags(peeled.flags, { b: 1, x: 2, m: 3 });
     const holdStr = peeled.isHold ? 'h' : '';
     return `${peeled.pos}${flagsStr}${holdStr}${peeled.duration}`;
 }
@@ -714,7 +1070,9 @@ export function createVisualNoteCallbacks(ctx) {
         const settings = getSettings();
         const selectedType = settings?.visualSelectedNoteType || 'tap';
 
-        const isTouchLane = (lane === 'T' || lane === 9);
+        const parsedTouchLane = parseTouchLaneToken(lane);
+        const isTouchLane = (lane === 'T' || lane === 9 || Boolean(parsedTouchLane));
+        const touchPrefix = parsedTouchLane ? parsedTouchLane.prefix : 'C';
         const isTouchType = (selectedType === 'touch' || selectedType === 'touchhold');
 
         if (isTouchLane && !isTouchType) {
@@ -780,7 +1138,7 @@ export function createVisualNoteCallbacks(ctx) {
         const existingIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
             if (isTouchLane) {
-                return /^[A-E]\d|C/i.test(clean);
+                return matchesTouchPrefix(clean, parsedTouchLane);
             }
             return clean.startsWith(String(lane));
         });
@@ -812,8 +1170,69 @@ export function createVisualNoteCallbacks(ctx) {
                 origType = 'tap';
             }
 
-            // 1. 拿著相同種類音符點擊：維持原樣不發生任何變更
+            // 1. 拿著相同種類音符點擊：套用或移除效果（none 清空效果；break/ex/mine/firework 疊加至現有音符，保留原有時長與軌道）
             if (origType === effectiveType) {
+                const modFlag = selectedModifier === 'ex' ? 'x'
+                    : (selectedModifier === 'break' ? 'b'
+                        : (selectedModifier === 'mine' ? 'm'
+                            : (selectedModifier === 'firework' ? 'f' : '')));
+                if (modFlag === 'f' && !(origType === 'touch' || origType === 'touchhold')) {
+                    simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
+                    return;
+                }
+
+                const hasStarBranches = (origType === 'slide' && origClean.includes('*'));
+                const branches = hasStarBranches ? origClean.split('*') : [origClean];
+                const peeledBranches = branches.map(branch => {
+                    const peeled = peelNoteStructure(branch);
+                    let targetSet = peeled.flags;
+                    if (peeled.type === 'slide') {
+                        if (modFlag === 'x') {
+                            targetSet = peeled.headFlags;
+                        } else if (modFlag === 'b' || modFlag === 'm') {
+                            const useHead = (peeled.headFlags.has('b') || peeled.headFlags.has('m')) && peeled.trackFlags.size === 0;
+                            targetSet = useHead ? peeled.headFlags : peeled.trackFlags;
+                        } else {
+                            targetSet = null;
+                        }
+                    }
+                    return { peeled, targetSet };
+                });
+
+                const shouldRemoveSingleMod = Boolean(
+                    selectedModifier !== 'none' &&
+                    modFlag &&
+                    peeledBranches.every(({ targetSet }) => targetSet && targetSet.has(modFlag))
+                );
+
+                const updatedBranches = peeledBranches.map(({ peeled, targetSet }) => {
+                    if (peeled.type === 'slide') {
+                        if (selectedModifier === 'none') {
+                            applyOverlayFlagToSet(peeled.headFlags, '', true);
+                            applyOverlayFlagToSet(peeled.trackFlags, '', true);
+                        } else if (shouldRemoveSingleMod) {
+                            targetSet?.delete(modFlag);
+                        } else {
+                            applyOverlayFlagToSet(targetSet, modFlag, false);
+                        }
+                    } else if (selectedModifier === 'none') {
+                        applyOverlayFlagToSet(peeled.flags, '', true);
+                    } else if (shouldRemoveSingleMod) {
+                        peeled.flags.delete(modFlag);
+                    } else {
+                        applyOverlayFlagToSet(peeled.flags, modFlag, false);
+                    }
+                    return rebuildPeeledNote(peeled);
+                });
+
+                const updatedClean = hasStarBranches ? updatedBranches.join('*') : updatedBranches[0];
+                if (updatedClean === origClean) {
+                    return;
+                }
+
+                parts[existingIndex] = leadingTags + updatedClean;
+                rawData[closestIndex] = leadingWs + parts.join('/');
+                commitRawDataWithDivisionCleanup(rawData);
                 return;
             }
 
@@ -828,11 +1247,11 @@ export function createVisualNoteCallbacks(ctx) {
                 newLabel = 'Slide';
             } else if (effectiveType === 'touch') {
                 const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-                newNoteStr = `C${touchMod}`;
+                newNoteStr = `${touchPrefix}${touchMod}`;
                 newLabel = 'Touch';
             } else if (effectiveType === 'touchhold') {
                 const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-                newNoteStr = `Ch${touchMod}[4:1]`;
+                newNoteStr = `${touchPrefix}h${touchMod}[4:1]`;
                 newLabel = 'TouchHold';
             } else if (effectiveType === 'hold') {
                 let holdTag = 'h';
@@ -868,11 +1287,11 @@ export function createVisualNoteCallbacks(ctx) {
             noteLabel = 'Slide';
         } else if (effectiveType === 'touch') {
             const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-            noteString = `C${touchMod}`;
+            noteString = `${touchPrefix}${touchMod}`;
             noteLabel = 'Touch';
         } else if (effectiveType === 'touchhold') {
             const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-            noteString = `Ch${touchMod}[4:1]`;
+            noteString = `${touchPrefix}h${touchMod}[4:1]`;
             noteLabel = 'TouchHold';
         } else if (effectiveType === 'hold') {
             let holdTag = 'h';
@@ -924,20 +1343,33 @@ export function createVisualNoteCallbacks(ctx) {
         const tickPeriod = (240 / currentBpm) / gridDiv;
 
         let numTicks = Math.max(0, Math.round(durationTime / tickPeriod));
-        let holdTag = 'h';
-        if (selectedModifier === 'break') holdTag = 'bh';
-        else if (selectedModifier === 'ex') holdTag = 'hx';
-        else if (selectedModifier === 'mine') holdTag = 'hm';
+        const parsedTouchLane = parseTouchLaneToken(lane);
+        const isTouchLane = (lane === 'T' || lane === 9 || Boolean(parsedTouchLane));
+        const lanePrefix = isTouchLane ? (parsedTouchLane ? parsedTouchLane.prefix : 'C') : String(lane);
 
-        let noteStr = numTicks === 0 ? `${lane}${holdTag}` : `${lane}${holdTag}[${gridDiv}:${numTicks}]`;
+        let noteStr = '';
+        if (isTouchLane) {
+            let touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
+            if (originalNote) {
+                touchMod = originalNote.isMine ? 'm' : (originalNote.isBreak ? 'b' : (originalNote.isFirework ? 'f' : ''));
+            }
+            noteStr = numTicks === 0 ? `${lanePrefix}h${touchMod}` : `${lanePrefix}h${touchMod}[${gridDiv}:${numTicks}]`;
+        } else {
+            let holdTag = 'h';
+            if (selectedModifier === 'break') holdTag = 'bh';
+            else if (selectedModifier === 'ex') holdTag = 'hx';
+            else if (selectedModifier === 'mine') holdTag = 'hm';
 
-        if (originalNote) {
-            if (originalNote.isBreak) {
-                noteStr = numTicks === 0 ? `${lane}bh` : `${lane}bh[${gridDiv}:${numTicks}]`;
-            } else if (originalNote.isMine) {
-                noteStr = numTicks === 0 ? `${lane}hm` : `${lane}hm[${gridDiv}:${numTicks}]`;
-            } else if (originalNote.isEx) {
-                noteStr = numTicks === 0 ? `${lane}hx` : `${lane}hx[${gridDiv}:${numTicks}]`;
+            noteStr = numTicks === 0 ? `${lanePrefix}${holdTag}` : `${lanePrefix}${holdTag}[${gridDiv}:${numTicks}]`;
+
+            if (originalNote) {
+                if (originalNote.isBreak) {
+                    noteStr = numTicks === 0 ? `${lanePrefix}bh` : `${lanePrefix}bh[${gridDiv}:${numTicks}]`;
+                } else if (originalNote.isMine) {
+                    noteStr = numTicks === 0 ? `${lanePrefix}hm` : `${lanePrefix}hm[${gridDiv}:${numTicks}]`;
+                } else if (originalNote.isEx) {
+                    noteStr = numTicks === 0 ? `${lanePrefix}hx` : `${lanePrefix}hx[${gridDiv}:${numTicks}]`;
+                }
             }
         }
 
@@ -951,6 +1383,9 @@ export function createVisualNoteCallbacks(ctx) {
         let parts = splitAndExpandSegmentParts(segment);
         const existingIndex = parts.findIndex(p => {
             const clean = stripLeadingTags(p);
+            if (isTouchLane) {
+                return matchesTouchPrefix(clean, parsedTouchLane);
+            }
             return clean.startsWith(String(lane));
         });
 
@@ -971,7 +1406,7 @@ export function createVisualNoteCallbacks(ctx) {
         rawData[closestIndex] = leadingWs + parts.join('/');
         commitRawDataWithDivisionCleanup(rawData);
 
-        simpleToast({ content: t('visualEditor.holdSetSuccess', { lane, division: gridDiv, ticks: numTicks }), type: 'success', timeout: 1000 });
+        simpleToast({ content: t('visualEditor.holdSetSuccess', { lane: lanePrefix, division: gridDiv, ticks: numTicks }), type: 'success', timeout: 1000 });
     };
 
     const visualDeleteNote = (noteOrNotes) => {
@@ -1014,6 +1449,135 @@ export function createVisualNoteCallbacks(ctx) {
                 simpleToast({ content: t('visualEditor.notesDeleted', { count: deletedCount }), type: 'info', timeout: 1000 });
             }
         }
+    };
+
+    const visualApplyModifierToNotes = (notesOrSet, modType) => {
+        const list = Array.isArray(notesOrSet)
+            ? notesOrSet
+            : (notesOrSet instanceof Set ? Array.from(notesOrSet) : (notesOrSet ? [notesOrSet] : []));
+        if (list.length === 0) return 0;
+
+        const targetMod = modType || 'none';
+        const targetFlag = targetMod === 'ex' ? 'x'
+            : (targetMod === 'break' ? 'b'
+                : (targetMod === 'mine' ? 'm'
+                    : (targetMod === 'firework' ? 'f' : '')));
+
+        const rawData = getRawData();
+        const items = [];
+        const seenKeys = new Set();
+
+        for (const note of list) {
+            if (!note) continue;
+            const commaIndex = note.index;
+            if (commaIndex === undefined || commaIndex === null) continue;
+            const lane = note.pos;
+            const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+            if (!lane && !isTouch) continue;
+
+            const rawSeg = rawData[commaIndex] || '';
+            const segment = rawSeg.trim();
+            if (!segment || segment.startsWith('||')) continue;
+
+            const parts = splitAndExpandSegmentParts(segment);
+            const partIndex = findNotePartIndex(parts, note);
+            if (partIndex === -1) continue;
+
+            const originalPart = parts[partIndex];
+            const clean = stripLeadingTags(originalPart);
+            const hasStarBranches = ((note.type === 'slide' || Boolean(note.isStar)) && clean.includes('*'));
+            const targetBranchIdx = (hasStarBranches && note.type === 'slide')
+                ? findSlideStarBranchIndex(clean, note)
+                : 0;
+
+            const key = `${commaIndex}:${partIndex}:${targetBranchIdx}`;
+            if (seenKeys.has(key)) continue;
+            seenKeys.add(key);
+
+            const branches = hasStarBranches ? clean.split('*') : [clean];
+            const peeled = peelNoteStructure(branches[targetBranchIdx]);
+
+            // 相容性判定
+            if (targetFlag === 'f' && !peeled.isTouch) continue;
+            if (peeled.type === 'slide') {
+                const isExplicitHead = (note.hitPart === 'head');
+                const applyToHead = (targetFlag === 'x') || (isExplicitHead && targetFlag !== '');
+                if (targetFlag === 'x' && note.hitPart === 'track') continue;
+                items.push({ note, commaIndex, partIndex, targetBranchIdx, peeled, slideTarget: applyToHead ? 'head' : 'track' });
+            } else {
+                items.push({ note, commaIndex, partIndex, targetBranchIdx, peeled, slideTarget: null });
+            }
+        }
+
+        if (items.length === 0) {
+            if (targetFlag === 'f') {
+                simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
+            }
+            return 0;
+        }
+
+        const modLabel = targetMod === 'ex' ? 'EX'
+            : (targetMod === 'break' ? 'Break'
+                : (targetMod === 'mine' ? t('visualToolbar.modMine')
+                    : (targetMod === 'firework' ? t('visualToolbar.modFirework') : '')));
+
+        let shouldRemove = false;
+        if (targetMod !== 'none' && targetFlag) {
+            shouldRemove = items.every(item => {
+                if (item.peeled.type === 'slide') {
+                    const flags = (item.slideTarget === 'head') ? item.peeled.headFlags : item.peeled.trackFlags;
+                    return flags.has(targetFlag);
+                }
+                return item.peeled.flags.has(targetFlag);
+            });
+        }
+
+        for (const item of items) {
+            const p = item.peeled;
+            if (targetMod === 'none') {
+                if (p.type === 'slide') {
+                    p.headFlags.clear();
+                    p.trackFlags.clear();
+                } else {
+                    p.flags.clear();
+                }
+            } else if (targetFlag) {
+                const flags = (p.type === 'slide')
+                    ? (item.slideTarget === 'head' ? p.headFlags : p.trackFlags)
+                    : p.flags;
+                if (shouldRemove) {
+                    flags.delete(targetFlag);
+                } else {
+                    applyOverlayFlagToSet(flags, targetFlag, false);
+                }
+            }
+
+            const rawSeg = rawData[item.commaIndex] || '';
+            const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
+            const parts = splitAndExpandSegmentParts(rawSeg.trim());
+            if (item.partIndex < 0 || item.partIndex >= parts.length) continue;
+
+            const origPart = parts[item.partIndex];
+            const clean = stripLeadingTags(origPart);
+            const prefix = origPart.substring(0, origPart.length - clean.length);
+            const hasStarBranches = ((item.note.type === 'slide' || Boolean(item.note.isStar)) && clean.includes('*'));
+            const branches = hasStarBranches ? clean.split('*') : [clean];
+            branches[item.targetBranchIdx] = rebuildPeeledNote(p);
+            parts[item.partIndex] = prefix + (hasStarBranches ? branches.join('*') : branches[0]);
+            rawData[item.commaIndex] = leadingWs + parts.join('/');
+        }
+
+        updateEditorAndSave(rawData.join(','));
+
+        if (targetMod === 'none') {
+            simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
+        } else if (shouldRemove) {
+            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
+        } else {
+            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
+        }
+
+        return items.length;
     };
 
     const visualChangeNote = (note) => {
@@ -1071,13 +1635,7 @@ export function createVisualNoteCallbacks(ctx) {
                     if (allHaveFlag) {
                         item.peeled.flags.delete(targetFlag);
                     } else {
-                        if (targetFlag === 'm') {
-                            item.peeled.flags.delete('b');
-                            item.peeled.flags.delete('x');
-                        } else if (targetFlag === 'b' || targetFlag === 'x') {
-                            item.peeled.flags.delete('m');
-                        }
-                        item.peeled.flags.add(targetFlag);
+                        applyOverlayFlagToSet(item.peeled.flags, targetFlag, false);
                     }
                     parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
                 }
@@ -1166,14 +1724,12 @@ export function createVisualNoteCallbacks(ctx) {
                             peeled.trackFlags.delete(targetFlag);
                             simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetTrack'), mod: modLabel }), type: 'info', timeout: 1000 });
                         } else {
-                            // 不存在 -> 注入 (Toggle on)，互斥處理
-                            if (targetFlag === 'm') peeled.trackFlags.delete('b');
-                            if (targetFlag === 'b') peeled.trackFlags.delete('m');
-                            peeled.trackFlags.add(targetFlag);
+                            // 不存在 -> 疊加 (b 與 m 可共存)
+                            applyOverlayFlagToSet(peeled.trackFlags, targetFlag, false);
                             simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetTrack'), mod: modLabel }), type: 'success', timeout: 1000 });
                         }
                     } else {
-                        // 點擊星星頭：支援 b, x, m (x 與 b 完美共存)
+                        // 點擊星星頭：支援 b, x, m (b 與 m/x 共存)
                         if (targetFlag === 'f') {
                             simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
                             return;
@@ -1184,14 +1740,8 @@ export function createVisualNoteCallbacks(ctx) {
                             peeled.headFlags.delete(targetFlag);
                             simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetStarHead'), mod: modLabel }), type: 'info', timeout: 1000 });
                         } else {
-                            // 不存在 -> 注入 (Toggle on)
-                            if (targetFlag === 'm') {
-                                peeled.headFlags.delete('b');
-                                peeled.headFlags.delete('x');
-                            } else {
-                                peeled.headFlags.delete('m');
-                            }
-                            peeled.headFlags.add(targetFlag);
+                            // 不存在 -> 疊加
+                            applyOverlayFlagToSet(peeled.headFlags, targetFlag, false);
                             simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetStarHead'), mod: modLabel }), type: 'success', timeout: 1000 });
                         }
                     }
@@ -1202,14 +1752,8 @@ export function createVisualNoteCallbacks(ctx) {
                         peeled.flags.delete(targetFlag);
                         simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
                     } else {
-                        // 不存在 -> 注入 (Toggle on)
-                        if (targetFlag === 'm') {
-                            peeled.flags.delete('b');
-                            peeled.flags.delete('x');
-                        } else if (targetFlag === 'b' || targetFlag === 'x') {
-                            peeled.flags.delete('m');
-                        }
-                        peeled.flags.add(targetFlag);
+                        // 不存在 -> 疊加 (b 與 m 可共存)
+                        applyOverlayFlagToSet(peeled.flags, targetFlag, false);
                         simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
                     }
                 }
@@ -1274,21 +1818,23 @@ export function createVisualNoteCallbacks(ctx) {
         };
     };
 
-    const visualUpdateNoteProperty = (note, { duration, slidePattern, fullSlideString, slideDelaySec, omitDefaultDelay }) => {
+    const applyNotePropertyInRawData = (rawData, note, { duration, slidePattern, fullSlideString, slideDelaySec, omitDefaultDelay }) => {
         const commaIndex = note?.index;
-        if (commaIndex === undefined || commaIndex === null) return;
+        if (commaIndex === undefined || commaIndex === null) return null;
         const lane = note.pos;
         const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
-        if (!lane && !isTouch) return;
+        if (!lane && !isTouch) return null;
 
-        const rawData = getRawData();
-        const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
-        if (segment === "" || segment.startsWith("||")) return;
+        const rawSeg = rawData[commaIndex] || '';
+        const leadingWsMatch = rawSeg.match(/^(\s*)/);
+        const leadingWs = leadingWsMatch ? leadingWsMatch[1] : '';
+        const segment = rawSeg.trim();
+        if (segment === "" || segment.startsWith("||")) return null;
 
         const parts = splitAndExpandSegmentParts(segment);
         const partIndex = findNotePartIndex(parts, note);
 
-        if (partIndex === -1) return;
+        if (partIndex === -1) return null;
 
         const originalPart = parts[partIndex];
         const clean = stripLeadingTags(originalPart);
@@ -1344,11 +1890,57 @@ export function createVisualNoteCallbacks(ctx) {
 
         const newPart = prefix + nextClean;
         parts[partIndex] = newPart;
-        rawData[commaIndex] = parts.join('/');
+        rawData[commaIndex] = leadingWs + parts.join('/');
+        return nextClean;
+    };
+
+    const visualUpdateNoteProperty = (note, propertyOpts) => {
+        const rawData = getRawData();
+        const nextClean = applyNotePropertyInRawData(rawData, note, propertyOpts);
+        if (!nextClean) return;
 
         const newContent = rawData.join(',');
         updateEditorAndSave(newContent);
         simpleToast({ content: t('visualEditor.noteUpdated', { note: nextClean }), type: 'success', timeout: 1000 });
+    };
+
+    const visualUpdateNotesDuration = (notesOrEntries, fixedDurationStr = null) => {
+        const list = Array.isArray(notesOrEntries) ? notesOrEntries : (notesOrEntries ? [notesOrEntries] : []);
+        if (list.length === 0) return;
+
+        const rawData = getRawData();
+        const settings = getSettings();
+        const gridDiv = settings?.gridDivision || 4;
+        let updatedCount = 0;
+        let lastClean = '';
+
+        for (const entry of list) {
+            const note = entry?.note || entry;
+            if (!note) continue;
+            let durationStr = fixedDurationStr;
+            if (!durationStr) {
+                const durSec = Number(entry?.duration);
+                if (!Number.isFinite(durSec) || durSec <= 0) continue;
+                const currentBpm = getBpmAtTime(note.time);
+                const tickPeriod = (240 / currentBpm) / gridDiv;
+                const numTicks = Math.max(1, Math.round(durSec / tickPeriod));
+                durationStr = `${gridDiv}:${numTicks}`;
+            }
+            const nextClean = applyNotePropertyInRawData(rawData, note, { duration: durationStr });
+            if (nextClean) {
+                updatedCount++;
+                lastClean = nextClean;
+            }
+        }
+
+        if (updatedCount > 0) {
+            updateEditorAndSave(rawData.join(','));
+            if (updatedCount === 1) {
+                simpleToast({ content: t('visualEditor.noteUpdated', { note: lastClean }), type: 'success', timeout: 1000 });
+            } else {
+                simpleToast({ content: t('visualEditor.notesUpdatedCount', { count: updatedCount }) || `已更新 ${updatedCount} 個音符時長`, type: 'success', timeout: 1000 });
+            }
+        }
     };
 
     const getNoteTouchGroup = (note) => {
@@ -1557,16 +2149,20 @@ export function createVisualNoteCallbacks(ctx) {
         return currentBpm;
     };
 
-    const visualUpdateHoldDuration = (note, durationSec) => {
-        if (!note || durationSec <= 0) return;
-        const currentBpm = getBpmAtTime(note.time);
+    const visualUpdateHoldDuration = (noteOrBatch, durationSec) => {
+        if (Array.isArray(noteOrBatch)) {
+            visualUpdateNotesDuration(noteOrBatch);
+            return;
+        }
+        if (!noteOrBatch || durationSec <= 0) return;
+        const currentBpm = getBpmAtTime(noteOrBatch.time);
         const settings = getSettings();
         const gridDiv = settings?.gridDivision || 4;
         const tickPeriod = (240 / currentBpm) / gridDiv;
         const numTicks = Math.max(1, Math.round(durationSec / tickPeriod));
 
         const durationStr = `${gridDiv}:${numTicks}`;
-        visualUpdateNoteProperty(note, { duration: durationStr });
+        visualUpdateNoteProperty(noteOrBatch, { duration: durationStr });
     };
 
     const visualUpdateSlideDelay = (note, delaySec) => {
@@ -1601,6 +2197,56 @@ export function createVisualNoteCallbacks(ctx) {
         return res.movedTargets;
     };
 
+    const visualCopyNotes = (noteOrNotes) => {
+        return copyNotesFromSimai({
+            rawData: getRawData(),
+            dataIndexToTime: getDataIndexToTime(),
+            notes: noteOrNotes
+        });
+    };
+
+    const visualPasteNotes = ({ clipboardItems, anchorTime, onBeforeCommit }) => {
+        if (!Array.isArray(clipboardItems) || clipboardItems.length === 0) return [];
+        const settings = getSettings();
+        const res = pasteNotesInSimai({
+            rawData: getRawData(),
+            dataIndexToTime: getDataIndexToTime(),
+            clipboardItems,
+            anchorTime,
+            quantizeTime,
+            gridDivision: settings?.gridDivision || 4,
+            defaultBpm: getClockBpm() || 60
+        });
+        if (res.pastedTargets.length > 0) {
+            if (typeof onBeforeCommit === 'function') {
+                onBeforeCommit(res.pastedTargets);
+            }
+            setRawData(res.rawData);
+            if (res.dataIndexToTime) {
+                setDataIndexToTime(res.dataIndexToTime);
+            }
+            updateEditorAndSave(res.rawData.join(','));
+        }
+        return res.pastedTargets;
+    };
+
+    const visualTransformNotes = (noteOrNotes, kind, direction = 1, { onBeforeCommit } = {}) => {
+        const res = transformNotesInSimai({
+            rawData: getRawData(),
+            notes: noteOrNotes,
+            kind,
+            direction
+        });
+        if (res.changedCount > 0) {
+            if (typeof onBeforeCommit === 'function') {
+                onBeforeCommit(res.transformedTargets);
+            }
+            setRawData(res.rawData);
+            updateEditorAndSave(res.rawData.join(','));
+        }
+        return res;
+    };
+
     return {
         getOrCreateCommaIndex,
         stripLeadingTags,
@@ -1608,8 +2254,10 @@ export function createVisualNoteCallbacks(ctx) {
         visualPlaceHoldNote,
         visualDeleteNote,
         visualChangeNote,
+        visualApplyModifierToNotes,
         getNoteCurrentProperties,
         visualUpdateNoteProperty,
+        visualUpdateNotesDuration,
         getNoteTouchGroup,
         visualUpdateTouchGroup,
         visualPlaceTimingTag,
@@ -1617,7 +2265,10 @@ export function createVisualNoteCallbacks(ctx) {
         visualEditTag,
         visualUpdateHoldDuration,
         visualUpdateSlideDelay,
-        visualMoveNotes
+        visualMoveNotes,
+        visualCopyNotes,
+        visualPasteNotes,
+        visualTransformNotes
     };
 }
 

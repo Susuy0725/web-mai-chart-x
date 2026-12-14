@@ -4,7 +4,7 @@ import { openExportSelectionModal, openImportSelectionModal } from '../modals/ma
 import { openResourceManager } from '../modals/resourceManagerModal.js';
 import { simpleToast, defaultSyntaxColors, applySyntaxColors } from '../helper.js';
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './themeManager.js';
-import { DEFAULT_PAIR_SERVER_URL } from '../sync/roomSync.js';
+import { DEFAULT_PAIR_SERVER_URL, normalizePairServerUrl } from '../sync/roomSync.js';
 
 export const defaultSettings = {
     // Game
@@ -1068,6 +1068,12 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
             hasNewKeys = true;
             break;
         }
+    }
+
+    const normalizedPairServerUrl = normalizePairServerUrl(merged.pairServerUrl);
+    if (merged.pairServerUrl !== normalizedPairServerUrl) {
+        merged.pairServerUrl = normalizedPairServerUrl;
+        hasNewKeys = true;
     }
 
     return { settings: merged, hasNewKeys };

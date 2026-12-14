@@ -432,6 +432,7 @@
       "roomUnavailable": "Invalid room code or room closed",
       "pairExpired": "Pairing timed out",
       "rateLimited": "Too many pairing attempts. Try again shortly.",
+      "pairServerUnconfigured": "Pairing server URL is not configured. Please set it in Settings first.",
       "countdownExpired": "Room code expired",
       "countdownRemaining": "{time} remaining",
       "createBtn": "Start Pairing",

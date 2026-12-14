@@ -6485,6 +6485,9 @@ async function _init() {
             }
             syncVisualSubMenus();
             simPlayCheckController.syncButtonUI(simplayCheckBtn, val?.simplayCheckMode);
+            if (val) {
+                editorSync.setPairServerUrl(val.pairServerUrl);
+            }
         },
         syncVisualSubMenus,
         applyAudioSettings,

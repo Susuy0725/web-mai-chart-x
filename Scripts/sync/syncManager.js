@@ -34,7 +34,7 @@ export class SyncManager {
         this.options = options;
         this.lockRole = options.lockRole || null;
         this.role = this.lockRole || safeGetStorage('wmcx_webrtc_role') || options.defaultRole || 'client';
-        this.pairServerUrl = normalizePairServerUrl(options.pairServerUrl || safeGetStorage('wmcx_pair_server_url'));
+        this.pairServerUrl = normalizePairServerUrl(options.pairServerUrl ?? safeGetStorage('wmcx_pair_server_url'));
 
         this.callbacks = {
             onChart: options.onChart || null,

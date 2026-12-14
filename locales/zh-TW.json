@@ -432,6 +432,7 @@
       "roomUnavailable": "房號無效或房間已關閉",
       "pairExpired": "配對已逾時",
       "rateLimited": "配對請求太頻繁，請稍後再試",
+      "pairServerUnconfigured": "尚未設定配對伺服器位址，請先於設定中填寫",
       "countdownExpired": "房間號碼已逾期",
       "countdownRemaining": "{time} 剩餘",
       "createBtn": "開始配對",

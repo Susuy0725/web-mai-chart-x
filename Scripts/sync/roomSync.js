@@ -3,7 +3,7 @@ import { encodeChart, sendChartMessage } from './chartTransfer.js';
 
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 const CONTROLS = new Set(['play', 'pause', 'seek', 'speed', 'restart']);
-export const DEFAULT_PAIR_SERVER_URL = 'https://wmcx-signal.manda201703.workers.dev';
+export const DEFAULT_PAIR_SERVER_URL = '';
 const SIGNAL_ERRORS = {
     roomFull: 'roomFull',
     joinClosed: 'joinClosed',
@@ -95,8 +95,14 @@ export class RoomSync {
 
     openSignaling(role, path) {
         this.disconnect();
+        if (!this.pairServerUrl) return Promise.reject(new Error('pairServerUnconfigured'));
+        let url;
+        try {
+            url = new URL(`/api/room/${path}`, this.pairServerUrl);
+        } catch {
+            return Promise.reject(new Error('pairServerUnconfigured'));
+        }
         this.role = role;
-        const url = new URL(`/api/room/${path}`, this.pairServerUrl);
         url.protocol = (url.protocol === 'https:' || url.protocol === 'wss:') ? 'wss:' : 'ws:';
         const socket = new WebSocket(url);
         this.socket = socket;

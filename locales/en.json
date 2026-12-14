@@ -1389,6 +1389,8 @@
     "notesCopied": "Copied {count} notes",
     "notesPasted": "Pasted {count} notes",
     "clipboardEmpty": "Clipboard is empty",
+    "pasteDisabledInBpmLayer": "Cannot paste notes in BPM & Timing layer",
+    "pasteSkippedComments": "Skipped {count} note(s) on comment segments",
     "noSelectionToTransform": "Select notes to rotate or flip first",
     "clearSlideModifier": "Cleared slide track modifier",
     "clearStarModifier": "Cleared star head modifier",

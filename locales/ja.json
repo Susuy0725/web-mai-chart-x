@@ -1381,6 +1381,8 @@
     "notesCopied": "{count} 個のノーツをコピーしました",
     "notesPasted": "{count} 個のノーツを貼り付けました",
     "clipboardEmpty": "貼り付け可能なノーツがクリップボードにありません",
+    "pasteDisabledInBpmLayer": "BPM・拍子レイヤーではノーツを貼り付けできません",
+    "pasteSkippedComments": "コメント区間のノーツ {count} 個をスキップしました",
     "noSelectionToTransform": "回転・反転するノーツを先に選択してください",
     "clearSlideModifier": "スライド軌道の修飾効果をクリアしました",
     "clearStarModifier": "星頭の修飾効果をクリアしました",

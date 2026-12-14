@@ -382,8 +382,72 @@ export class SimaiVisualEditor {
         return [note];
     }
 
-    _getSelectionUnit(note) {
+    _isOnCollapsedCrossTrack(note) {
+        if (!note) return false;
+        const isTouch = this._isTouchNote(note);
+        return (this.layerMode === 'note' && isTouch) || (this.layerMode === 'touch' && !isTouch);
+    }
+
+    _getCollapsedTrackNotes(note, sourceNotes = null) {
         if (!note) return [];
+        const hasSource = Array.isArray(sourceNotes);
+        if (!hasSource && (!this._state || !this._state.visualBuckets)) {
+            return [note];
+        }
+        const isTouch = this._isTouchNote(note);
+        const hasIdx = (note.index !== undefined && note.index !== null);
+        const isSameBeat = (candidate) => {
+            if (!candidate) return false;
+            if (hasIdx && candidate.index !== undefined && candidate.index !== null) {
+                return candidate.index === note.index;
+            }
+            return Math.abs((candidate.time ?? 0) - (note.time ?? 0)) <= 1e-4;
+        };
+
+        const resultSet = new Set();
+        if (hasSource) {
+            for (const candidate of sourceNotes) {
+                if (!candidate) continue;
+                const candIsTouch = this._isTouchNote(candidate);
+                if (isTouch !== candIsTouch) continue;
+                if (!isSameBeat(candidate)) continue;
+                if (!candIsTouch && candidate.type === 'slide') {
+                    for (const seg of this._getSlideChain(candidate)) {
+                        resultSet.add(seg);
+                    }
+                } else {
+                    resultSet.add(candidate);
+                }
+            }
+        } else if (isTouch) {
+            for (const candidate of (this._state.visualBuckets.touch || [])) {
+                if (isSameBeat(candidate)) {
+                    resultSet.add(candidate);
+                }
+            }
+        } else {
+            for (const candidate of (this._state.visualBuckets.tapnhold || [])) {
+                if (isSameBeat(candidate)) resultSet.add(candidate);
+            }
+            for (const candidate of (this._state.visualBuckets.slide || [])) {
+                if (isSameBeat(candidate)) {
+                    for (const seg of this._getSlideChain(candidate)) {
+                        resultSet.add(seg);
+                    }
+                }
+            }
+        }
+        if (resultSet.size === 0) {
+            resultSet.add(note);
+        }
+        return Array.from(resultSet);
+    }
+
+    _getSelectionUnit(note, sourceNotes = null) {
+        if (!note) return [];
+        if (this._isOnCollapsedCrossTrack(note)) {
+            return this._getCollapsedTrackNotes(note, sourceNotes);
+        }
         if (note.type === 'slide') {
             return this._getSlideChain(note);
         }
@@ -1395,7 +1459,7 @@ export class SimaiVisualEditor {
             if (best) {
                 if (t.hitPart) best.hitPart = t.hitPart;
                 else if (best.type === 'slide') best.hitPart = 'track';
-                for (const u of this._getSelectionUnit(best)) {
+                for (const u of this._getSelectionUnit(best, newNotes)) {
                     nextSelection.add(u);
                 }
             }
@@ -1406,7 +1470,7 @@ export class SimaiVisualEditor {
             if (hadPending) {
                 this.isGroupMenuOpen = keepMenuOpen;
                 this._suppressAutoMenu = false;
-                this._notifySelectionChange();
+                this._notifySelectionChange({ isRemap: true });
             }
             if (!this._isLoopActive()) this._upd();
         }
@@ -1423,11 +1487,12 @@ export class SimaiVisualEditor {
         if (!this._isLoopActive()) this._upd();
     }
 
-    _notifySelectionChange() {
+    _notifySelectionChange(extraMeta = {}) {
         if (typeof this.onSelectionChange === 'function') {
             this.onSelectionChange(this.selectedNotes, {
                 groupMenuOpen: this.isGroupMenuOpen,
-                suppressAutoMenu: this._suppressAutoMenu
+                suppressAutoMenu: this._suppressAutoMenu,
+                ...extraMeta
             });
         }
     }
@@ -2741,7 +2806,10 @@ export class SimaiVisualEditor {
             if (e.button === 0 && clickedNote !== null) {
                 e.stopPropagation();
                 if (this.onDeleteNote) {
-                    this.onDeleteNote(clickedNote);
+                    const deleteTarget = this._isOnCollapsedCrossTrack(clickedNote)
+                        ? this._getCollapsedTrackNotes(clickedNote)
+                        : clickedNote;
+                    this.onDeleteNote(deleteTarget);
                 }
             }
             if (!this._isLoopActive()) this._upd();
@@ -2956,7 +3024,10 @@ export class SimaiVisualEditor {
                 if (clickedNote !== null) {
                     e.stopPropagation();
                     if (this.onDeleteNote) {
-                        this.onDeleteNote(clickedNote);
+                        const deleteTarget = this._isOnCollapsedCrossTrack(clickedNote)
+                            ? this._getCollapsedTrackNotes(clickedNote)
+                            : clickedNote;
+                        this.onDeleteNote(deleteTarget);
                     }
                 }
             }
@@ -3050,7 +3121,10 @@ export class SimaiVisualEditor {
                 if (clickedNote !== null) {
                     e.stopPropagation();
                     if (this.onDeleteNote) {
-                        this.onDeleteNote(clickedNote);
+                        const deleteTarget = this._isOnCollapsedCrossTrack(clickedNote)
+                            ? this._getCollapsedTrackNotes(clickedNote)
+                            : clickedNote;
+                        this.onDeleteNote(deleteTarget);
                     }
                 } else {
                     e.stopPropagation();
@@ -3126,7 +3200,7 @@ export class SimaiVisualEditor {
                 this._pendingBoxGroupTap = null;
                 e.stopPropagation();
                 const activeMod = this.settings?.visualSelectedModifier;
-                if (activeMod && activeMod !== 'none' && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
+                if (this.editMode === 'modifier' && activeMod && activeMod !== 'none' && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
                     this.isGroupMenuOpen = false;
                     this._suppressAutoMenu = false;
                     this.onApplyModifierToGroup(Array.from(this.selectedNotes), activeMod);
@@ -3146,7 +3220,7 @@ export class SimaiVisualEditor {
                 if (!sg.moved && !sg.ctrlKey && !sg.shiftKey && !this.isSelectingBox) {
                     if (sg.insideGroup) {
                         const activeMod = this.settings?.visualSelectedModifier;
-                        if (activeMod && activeMod !== 'none' && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
+                        if (this.editMode === 'modifier' && activeMod && activeMod !== 'none' && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
                             this.isGroupMenuOpen = false;
                             this._suppressAutoMenu = false;
                             this.onApplyModifierToGroup(Array.from(this.selectedNotes), activeMod);
@@ -3318,7 +3392,7 @@ export class SimaiVisualEditor {
                 } else {
                     if (dragState.didGroupToggleClick) {
                         const activeMod = this.settings?.visualSelectedModifier;
-                        if (activeMod && activeMod !== 'none' && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
+                        if (this.editMode === 'modifier' && activeMod && activeMod !== 'none' && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
                             this.isGroupMenuOpen = false;
                             this._suppressAutoMenu = false;
                             this.onApplyModifierToGroup(Array.from(this.selectedNotes), activeMod);
@@ -3375,7 +3449,10 @@ export class SimaiVisualEditor {
 
             if (this.editMode === 'modifier') {
                 if (this.modifierClickedNote) {
-                    if (this.onChangeNote) {
+                    if (this._isOnCollapsedCrossTrack(this.modifierClickedNote) && typeof this.onApplyModifierToGroup === 'function') {
+                        const targets = this._getCollapsedTrackNotes(this.modifierClickedNote);
+                        this.onApplyModifierToGroup(targets, this.settings?.visualSelectedModifier || 'none');
+                    } else if (this.onChangeNote) {
                         this.onChangeNote(this.modifierClickedNote);
                     }
                     this.modifierClickedNote = null;

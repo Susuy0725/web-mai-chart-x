@@ -275,6 +275,7 @@ const visualLayerCurrentIcon = document.getElementById('visualLayerCurrentIcon')
 const visualTouchGroupBtn = document.getElementById('visualTouchGroupBtn');
 const visualTouchGroupPaletteEl = document.getElementById('visualTouchGroupPalette');
 const currentTouchGroupText = document.getElementById('currentTouchGroupText');
+let visualClipboard = null;
 
 const setVisualToolUI = (mode) => {
     hideFloatingMenu();
@@ -1205,11 +1206,17 @@ function buildCompositeTouchIcon(type, imgMap) {
 function getModifierIconUrl(modType) {
     const isTouch = (settings.visualLayerMode === 'touch');
     if (modType === 'break') {
+        if (isTouch && !touchCompositeIconUrls.touch_break) {
+            touchCompositeIconUrls.touch_break = buildCompositeTouchIcon('touch_break', images) || '';
+        }
         return isTouch
             ? (touchCompositeIconUrls.touch_break || './Skin/Shared/TouchSkins/touch_break.png')
             : './Skin/Default/TapSkins/tap_break.png';
     }
     if (modType === 'mine') {
+        if (isTouch && !touchCompositeIconUrls.touch_mine) {
+            touchCompositeIconUrls.touch_mine = buildCompositeTouchIcon('touch_mine', images) || '';
+        }
         return isTouch
             ? (touchCompositeIconUrls.touch_mine || './Skin/Shared/TouchSkins/touch_mine.png')
             : './Skin/Default/TapSkins/tap_mine.png';
@@ -1225,7 +1232,14 @@ function syncModifierPaletteIcons() {
     if (mineImg) mineImg.src = getModifierIconUrl('mine');
 }
 
+let touchMineIconRetryTimer = null;
+
 function refreshTouchToolbarIcons(imgMap = images) {
+    if (touchMineIconRetryTimer) {
+        clearTimeout(touchMineIconRetryTimer);
+        touchMineIconRetryTimer = null;
+    }
+
     const defaultTouchUrl = './Skin/Shared/TouchSkins/touch.png';
     const defaultTouchHoldUrl = './Skin/Shared/TouchHoldSkins/touchhold_1.png';
     const touchUrl = buildCompositeTouchIcon('touch', imgMap);
@@ -1253,6 +1267,28 @@ function refreshTouchToolbarIcons(imgMap = images) {
         if (settings.visualSelectedModifier === 'break' || settings.visualSelectedModifier === 'mine') {
             modifierSubMenu?.setValue(settings.visualSelectedModifier, true);
         }
+    }
+
+    // touch_mine 位於背景次要載入清單，若首屏完成時尚未就緒則有限次數等待補建
+    if (!touchCompositeIconUrls.touch_mine && imgMap) {
+        let retries = 0;
+        const pollMineIcon = () => {
+            touchMineIconRetryTimer = null;
+            if (imgMap !== images) return;
+            const builtMineUrl = buildCompositeTouchIcon('touch_mine', imgMap);
+            if (builtMineUrl) {
+                touchCompositeIconUrls.touch_mine = builtMineUrl;
+                syncModifierPaletteIcons();
+                if (settings.visualLayerMode === 'touch' && settings.visualSelectedModifier === 'mine') {
+                    modifierSubMenu?.setValue('mine', true);
+                }
+                return;
+            }
+            if (++retries < 24) {
+                touchMineIconRetryTimer = setTimeout(pollMineIcon, 250);
+            }
+        };
+        touchMineIconRetryTimer = setTimeout(pollMineIcon, 250);
     }
 }
 
@@ -1300,6 +1336,9 @@ const modifierSubMenu = new VisualSubMenu({
     iconContainerEl: currentModifierIcon,
     defaultValue: 'none',
     highlightNonDefault: false,
+    onToggle: (isOpen) => {
+        if (isOpen) syncModifierPaletteIcons();
+    },
     itemDefinitions: {
         none: { render: () => '<span class="material-symbols-outlined mod-block-icon" translate="no" style="font-size: 20px;">block</span>' },
         ex: { render: () => '<span class="modifier-text-btn" translate="no">EX</span>' },
@@ -1309,7 +1348,11 @@ const modifierSubMenu = new VisualSubMenu({
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
-        toolModifierLabel?.classList.toggle('active-modifier', Boolean(modType && modType !== 'none'));
+        const modifierRadio = document.getElementById('tool-mode-modifier');
+        if (modifierRadio && !modifierRadio.checked) {
+            modifierRadio.checked = true;
+            modifierRadio.dispatchEvent(new Event('change'));
+        }
         saveSettingsDebounce();
     }
 });
@@ -1483,13 +1526,8 @@ const setVisualLayerUI = (mode, showNotice = false) => {
         touchGroupSubMenu?.close();
     }
     if (visualLayerBtn) {
-        visualLayerBtn.classList.toggle('active-bpm', isBpm);
-        visualLayerBtn.classList.toggle('active-touch', isTouchView);
         visualLayerBtn.title = t('visualToolbar.layerSwitch') || '切換圖層 (音符 / Touch / BPM)';
         visualLayerBtn.setAttribute('aria-label', visualLayerBtn.title);
-    }
-    if (visualTouchGroupBtn) {
-        visualTouchGroupBtn.classList.toggle('active-touch', isTouchView);
     }
     if (toolPlaceLabel) {
         toolPlaceLabel.title = isBpm ? (t('visualToolbar.toolPlaceTiming') || '放置 BPM / 時值') : (t('visualToolbar.toolPlace') || '放置音符');
@@ -1526,9 +1564,6 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     const visualModifierPalette = document.getElementById('visualModifierPalette');
     if (toolModifierLabel) {
         toolModifierLabel.style.display = isBpm ? 'none' : '';
-        if (!isBpm) {
-            toolModifierLabel.classList.toggle('active-modifier', Boolean(settings.visualSelectedModifier && settings.visualSelectedModifier !== 'none'));
-        }
     }
     if (toolModifierRadio) {
         toolModifierRadio.style.display = 'none';
@@ -1550,6 +1585,7 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     saveSettingsDebounce();
     draw();
     updateVisualToolbarScrollState();
+    syncVisualClipboardUI();
     if (showNotice) {
         const noticeContent = isBpm
             ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)')
@@ -1583,7 +1619,6 @@ const syncVisualSubMenus = () => {
     }
     if (settings.visualSelectedModifier) {
         modifierSubMenu.setValue(settings.visualSelectedModifier, true);
-        toolModifierLabel?.classList.toggle('active-modifier', settings.visualSelectedModifier !== 'none');
     }
     const activeTiming = (settings.visualSelectedTiming === 'bpm') ? 'bpm' : 'custom';
     divisionSubMenu.setValue(activeTiming, true);
@@ -1635,10 +1670,22 @@ if (visualCopyBtn) {
     visualCopyBtn.addEventListener('click', () => {
         visualCopySelection(visualEditorRenderer?.selectedNotes);
     });
+    visualCopyBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            visualCopySelection(visualEditorRenderer?.selectedNotes);
+        }
+    });
 }
 if (visualPasteBtn) {
     visualPasteBtn.addEventListener('click', () => {
         visualPasteClipboard(realTime);
+    });
+    visualPasteBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            visualPasteClipboard(realTime);
+        }
     });
 }
 
@@ -1707,7 +1754,9 @@ function setVisualToolCollapsed(isCollapsed) {
 function updateVisualToolbarScrollState() {
     if (!visualToolBarScrollEl) return;
     const hasOverflow = visualToolBarScrollEl.scrollHeight > visualToolBarScrollEl.clientHeight + 1;
+    const canScrollUp = hasOverflow && visualToolBarScrollEl.scrollTop > 1;
     const canScrollDown = hasOverflow && (visualToolBarScrollEl.scrollTop + visualToolBarScrollEl.clientHeight < visualToolBarScrollEl.scrollHeight - 1);
+    visualToolBarScrollEl.classList.toggle('can-scroll-up', canScrollUp);
     visualToolBarScrollEl.classList.toggle('can-scroll-down', canScrollDown);
 }
 
@@ -2172,7 +2221,7 @@ function openTapBpmModal(extraOptions = {}) {
         getDecodedTags: () => decodedTags,
         getDataIndexToTime: () => dataIndexToTime,
         findCommaCharIndex: (...args) => findCommaCharIndex(...args),
-        updateEditorAndSave: (content) => updateEditorAndSave(content),
+        updateEditorAndSave: (content, options) => updateEditorAndSave(content, options),
         offsetInput,
         offsetInputDebounce,
         editorInput,
@@ -3346,13 +3395,13 @@ const quantizeTime = (time) => {
     return quantizeTimeToGrid(timeline, time, globalGridDiv);
 };
 
-function updateEditorAndSave(newContent) {
+function updateEditorAndSave(newContent, options = {}) {
     recordEditorHistory();
     editorInput.value = newContent;
     recordEditorHistory();
 
     applyHighlight(newContent);
-    getres(newContent);
+    getres(newContent, options);
 
     maidata["inote_" + nowDifficulty] = newContent;
     saveMaidata();
@@ -3412,22 +3461,24 @@ const onVisualTagSelect = (tag, screenPos) => {
     });
 };
 
-let visualClipboard = null;
-
 function syncVisualClipboardUI() {
+    const isBpmLayer = (settings.visualLayerMode === 'bpm');
     const hasSelection = Boolean(visualEditorRenderer?.selectedNotes?.size > 0);
     const hasClipboard = Boolean(visualClipboard?.items?.length > 0);
     if (visualCopyBtn) {
-        visualCopyBtn.classList.toggle('disabled', !hasSelection);
-        visualCopyBtn.setAttribute('aria-disabled', String(!hasSelection));
+        const disabled = isBpmLayer || !hasSelection;
+        visualCopyBtn.classList.toggle('disabled', disabled);
+        visualCopyBtn.setAttribute('aria-disabled', String(disabled));
     }
     if (visualPasteBtn) {
-        visualPasteBtn.classList.toggle('disabled', !hasClipboard);
-        visualPasteBtn.setAttribute('aria-disabled', String(!hasClipboard));
+        const disabled = isBpmLayer || !hasClipboard;
+        visualPasteBtn.classList.toggle('disabled', disabled);
+        visualPasteBtn.setAttribute('aria-disabled', String(disabled));
     }
 }
 
 function visualCopySelection(notesToCopy = visualEditorRenderer?.selectedNotes) {
+    if (settings.visualLayerMode === 'bpm') return false;
     const list = notesToCopy instanceof Set ? Array.from(notesToCopy) : (Array.isArray(notesToCopy) ? notesToCopy : []);
     if (list.length === 0) return false;
     const copied = visualCopyNotes(list);
@@ -3439,22 +3490,38 @@ function visualCopySelection(notesToCopy = visualEditorRenderer?.selectedNotes) 
 }
 
 function visualPasteClipboard(anchorTime = realTime) {
+    if (settings.visualLayerMode === 'bpm') {
+        simpleToast({ content: t('visualEditor.pasteDisabledInBpmLayer') || 'BPM 與時值圖層無法貼上音符', type: 'warning', timeout: 1400 });
+        return false;
+    }
     if (!visualClipboard?.items?.length) {
         simpleToast({ content: t('visualEditor.clipboardEmpty') || '剪貼簿內沒有可貼上的音符', type: 'warning', timeout: 1400 });
         return false;
     }
+    let skippedCount = 0;
     const targets = visualPasteNotes({
         clipboardItems: visualClipboard.items,
         anchorTime,
         onBeforeCommit: (pastedTargets) => {
             visualEditorRenderer?.clearBoxAnchorOnly?.();
             visualEditorRenderer?.setPendingSelectionRemap?.(pastedTargets);
+        },
+        onResult: (res) => {
+            skippedCount = res?.skippedCount || 0;
         }
     });
-    if (!targets || targets.length === 0) return false;
+    if (!targets || targets.length === 0) {
+        if (skippedCount > 0) {
+            simpleToast({ content: t('visualEditor.pasteSkippedComments', { count: skippedCount }) || `已略過 ${skippedCount} 個位於註解區段的音符`, type: 'warning', timeout: 1800 });
+        }
+        return false;
+    }
     syncVisualClipboardUI();
     draw();
     simpleToast({ content: t('visualEditor.notesPasted', { count: targets.length }) || `已貼上 ${targets.length} 個音符`, type: 'success', timeout: 1200 });
+    if (skippedCount > 0) {
+        simpleToast({ content: t('visualEditor.pasteSkippedComments', { count: skippedCount }) || `已略過 ${skippedCount} 個位於註解區段的音符`, type: 'warning', timeout: 1800 });
+    }
     return true;
 }
 
@@ -3499,6 +3566,7 @@ const onVisualApplyModifierToGroup = (notesList, modType) => {
 };
 
 const onVisualEmptyContextMenu = (ctxPos) => {
+    if (settings.visualLayerMode === 'bpm') return;
     if (!ctxPos || !visualClipboard?.items?.length) return;
     hideBoxFloatingMenu();
     showPasteFloatingMenu({ clientX: ctxPos.clientX, clientY: ctxPos.clientY }, visualClipboard.count, {
@@ -3510,6 +3578,7 @@ const onVisualEmptyContextMenu = (ctxPos) => {
 
 const onVisualSelectionChange = (selectedNotes, meta = {}) => {
     syncVisualClipboardUI();
+    const preservePosition = Boolean(meta?.isRemap);
     const groupMenuOpen = Boolean(meta?.groupMenuOpen ?? visualEditorRenderer?.isGroupMenuOpen);
     const buildSelectionActionCallbacks = (notesArg) => {
         const list = Array.isArray(notesArg) ? notesArg : [];
@@ -3522,13 +3591,13 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                 visualEditorRenderer?.setGroupMenuOpen?.(false);
             },
             onRotate: (dir) => {
-                visualTransformSelection('rotate', dir, list);
+                visualTransformSelection('rotate', dir);
             },
             onFlipVertical: () => {
-                visualTransformSelection('flipV', 1, list);
+                visualTransformSelection('flipV', 1);
             },
             onFlipHorizontal: () => {
-                visualTransformSelection('flipH', 1, list);
+                visualTransformSelection('flipH', 1);
             },
             onDelete: () => {
                 visualDeleteNote(list);
@@ -3584,7 +3653,7 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
         }
         const boxRect = visualEditorRenderer?.getBoxScreenRect() || visualEditorRenderer?.getSelectionScreenRect();
         if (boxRect) {
-            showBoxFloatingMenu(boxRect, selectedNotes.size, buildSelectionActionCallbacks(Array.from(selectedNotes)));
+            showBoxFloatingMenu(boxRect, selectedNotes.size, buildSelectionActionCallbacks(Array.from(selectedNotes)), { preservePosition });
             return;
         }
     }
@@ -3669,13 +3738,13 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                     visualCopySelection(logicalList);
                 },
                 onRotate: (dir) => {
-                    visualTransformSelection('rotate', dir, logicalList);
+                    visualTransformSelection('rotate', dir);
                 },
                 onFlipVertical: () => {
-                    visualTransformSelection('flipV', 1, logicalList);
+                    visualTransformSelection('flipV', 1);
                 },
                 onFlipHorizontal: () => {
-                    visualTransformSelection('flipH', 1, logicalList);
+                    visualTransformSelection('flipH', 1);
                 },
                 onDelete: () => {
                     hideFloatingMenu();
@@ -3683,7 +3752,7 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                     visualEditorRenderer?.clearSelection();
                     draw();
                 }
-            });
+            }, { preservePosition });
             return;
         }
     }

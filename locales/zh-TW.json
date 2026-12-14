@@ -1389,6 +1389,8 @@
     "notesCopied": "已複製 {count} 個音符",
     "notesPasted": "已貼上 {count} 個音符",
     "clipboardEmpty": "剪貼簿內沒有可貼上的音符",
+    "pasteDisabledInBpmLayer": "BPM 與時值圖層無法貼上音符",
+    "pasteSkippedComments": "已略過 {count} 個位於註解區段的音符",
     "noSelectionToTransform": "請先選取要旋轉或反轉的音符",
     "clearSlideModifier": "已清除滑星軌跡的修飾效果",
     "clearStarModifier": "已清除星星頭的修飾效果",

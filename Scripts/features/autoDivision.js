@@ -493,11 +493,8 @@ export function resolveOrCreateCommaAtTime({
         cursorTime = tailEndTime + stepsAfterFirst * baseStep;
 
         if (rem <= EPS_TIME) {
-            // 若 fullSteps === 1 且 rem <= EPS_TIME，targetTime === tailEndTime
-            if (Math.abs(targetTime - cursorTime) > EPS_TIME && targetTime > cursorTime) {
-                raw.push('');
-                times.push(targetTime);
-            }
+            raw.push('');
+            times.push(appendedStartTime);
             return { index: raw.length - 1, rawData: raw, dataIndexToTime: times, changed: true };
         }
 

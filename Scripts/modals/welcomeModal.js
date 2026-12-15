@@ -104,15 +104,14 @@ export function showWelcomeModal(options = {}) {
     let currentStepIndex = 0;
 
     // 建立 DOM 結構
-    const overlay = document.createElement('div');
+    const overlay = document.createElement('dialog');
     overlay.id = 'wmc-welcome-overlay';
     overlay.className = 'wmc-welcome-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('closedby', 'none');
     overlay.setAttribute('aria-label', t('popup.welcome.welcomeTitle') || 'Welcome');
 
     overlay.innerHTML = `
-        <div class="wmc-welcome-dialog" id="wmc-welcome-dialog">
+        <div class="wmc-welcome-dialog" id="wmc-welcome-dialog" tabindex="-1">
             <!-- 語言選擇器 (左上角) -->
             <div class="wmc-welcome-lang-selector" id="wmc-welcome-lang-selector" title="Language / 語言">
                 <svg class="wmc-welcome-lang-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -128,8 +127,10 @@ export function showWelcomeModal(options = {}) {
                 <div class="wmc-welcome-logo-wrapper">
                     <img src="./favicon.png" alt="Web mai Chart X Logo" class="wmc-welcome-logo" draggable="false" />
                     <div class="wmc-welcome-greeting-badge" id="wmc-welcome-greeting-badge" title="Greetings!">
-                        <div class="wmc-welcome-greeting-roller" id="wmc-welcome-greeting-roller">
-                            <span class="wmc-welcome-greeting-text current" id="wmc-welcome-greeting-text">你好</span>
+                        <div class="wmc-welcome-greeting-pill">
+                            <div class="wmc-welcome-greeting-roller" id="wmc-welcome-greeting-roller">
+                                <span class="wmc-welcome-greeting-text current" id="wmc-welcome-greeting-text">你好</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -139,7 +140,7 @@ export function showWelcomeModal(options = {}) {
                     <input type="checkbox" id="wmc-welcome-agree-check" class="wmc-welcome-checkbox" />
                     <span>
                         <span id="wmc-welcome-txt-agree">${t('popup.welcome.agreeText')}</span>
-                        <a href="./terms.html" id="wmc-welcome-terms-link" target="_blank" rel="noopener noreferrer">${t('popup.about.termsOfService')}</a>
+                        <a href="./terms.html" id="wmc-welcome-terms-link" target="_blank" rel="noopener noreferrer">${t('popup.welcome.termsOfUse')}</a>
                         <span id="wmc-welcome-txt-and">${t('popup.welcome.andText')}</span>
                         <a href="./privacy.html" id="wmc-welcome-privacy-link" target="_blank" rel="noopener noreferrer">${t('popup.about.privacyPolicy')}</a>
                     </span>
@@ -202,11 +203,14 @@ export function showWelcomeModal(options = {}) {
     `;
 
     document.body.appendChild(overlay);
+    overlay.showModal();
 
     // 觸發顯示動畫
     requestAnimationFrame(() => {
         overlay.classList.add('active');
     });
+
+    const FOCUSABLE_SELECTOR = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
     /**
      * 切換步驟展示
@@ -224,6 +228,8 @@ export function showWelcomeModal(options = {}) {
         if (langSelector) {
             langSelector.style.display = stepNum === 1 ? '' : 'none';
         }
+        const firstFocusable = targetStep?.querySelector(FOCUSABLE_SELECTOR) || overlay.querySelector('#wmc-welcome-dialog');
+        firstFocusable?.focus({ preventScroll: true });
     }
 
     /**
@@ -328,26 +334,26 @@ export function showWelcomeModal(options = {}) {
                     try {
                         await openImportSelectionModal(file, {
                             onReady: () => {
-                                // 壓縮包解析完成且準備開啟匯入選擇彈窗時，再暫時隱藏導覽彈窗
+                                // 壓縮包解析完成且準備開啟匯入選擇彈窗時，暫時關閉原生對話框以免底層被 inert 鎖定
                                 setImportLoading(false);
-                                overlay.style.display = 'none';
+                                if (overlay.open) overlay.close();
                             },
                             onComplete: () => {
                                 // 匯入還原完成後恢復顯示導覽彈窗，並前進至第四步（歡迎使用）
                                 setImportLoading(false);
-                                overlay.style.display = '';
+                                if (!overlay.open) overlay.showModal();
                                 goToNextStep();
                             },
                             onCancel: () => {
                                 // 若使用者取消或匯入中止，恢復顯示並維持在第三步
                                 setImportLoading(false);
-                                overlay.style.display = '';
+                                if (!overlay.open) overlay.showModal();
                             }
                         });
                     } catch (err) {
                         console.error('[welcomeModal] 匯入備份包失敗:', err);
                         setImportLoading(false);
-                        overlay.style.display = '';
+                        if (!overlay.open) overlay.showModal();
                     }
                 }
             };
@@ -475,7 +481,7 @@ export function showWelcomeModal(options = {}) {
         const txtAgree = overlay.querySelector('#wmc-welcome-txt-agree');
         if (txtAgree) txtAgree.textContent = t('popup.welcome.agreeText');
         const termsLink = overlay.querySelector('#wmc-welcome-terms-link');
-        if (termsLink) termsLink.textContent = t('popup.about.termsOfService');
+        if (termsLink) termsLink.textContent = t('popup.welcome.termsOfUse');
         const txtAnd = overlay.querySelector('#wmc-welcome-txt-and');
         if (txtAnd) txtAnd.textContent = t('popup.welcome.andText');
         const privacyLink = overlay.querySelector('#wmc-welcome-privacy-link');
@@ -542,6 +548,9 @@ export function showWelcomeModal(options = {}) {
         }
         overlay.classList.remove('active');
         setTimeout(() => {
+            if (overlay.open) {
+                overlay.close();
+            }
             overlay.remove();
         }, 300);
     };
@@ -554,11 +563,18 @@ export function showWelcomeModal(options = {}) {
         });
     }
 
+    overlay.addEventListener('cancel', (e) => {
+        e.preventDefault();
+    });
+
     // -------------------------------------------------------------
     // 凍結操作防護：攔截所有鍵盤與點擊事件冒泡至底層編輯器
     // -------------------------------------------------------------
     overlay.addEventListener('keydown', (e) => {
         // 防止 Esc 或快捷鍵關閉與穿透
+        if (e.key === 'Escape') {
+            e.preventDefault();
+        }
         e.stopPropagation();
     });
     overlay.addEventListener('pointerdown', (e) => {

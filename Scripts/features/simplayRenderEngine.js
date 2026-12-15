@@ -1,5 +1,6 @@
 import { SimulatedPlayController } from '../../_play/simplay.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
+import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
     upperBound,
     prepareChartForPlayJudge,
@@ -230,7 +231,7 @@ export class SimplayVideoSession {
                 forcePerfect,
                 randomOffset: stepOffset,
                 useButton: !touchFirst,
-                virtualFinger: settings.simplayVirtualFinger ?? true,
+                virtualFinger: isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger),
                 virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
                 unlockHoldLock,
             });

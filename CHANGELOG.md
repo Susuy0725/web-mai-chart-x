@@ -1,6 +1,13 @@
 # Changelog
 
 本檔案將記錄Web mai Chart X 的可記錄變更
+## [2026.12.15 (1)]
+
+### Changed
+- 調整介面
+
+### Removed
+- 視覺化編輯器一堆多餘的toast
 
 ## [2026.12.14 (2)]
 

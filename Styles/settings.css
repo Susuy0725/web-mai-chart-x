@@ -17,7 +17,7 @@
 .popup-setting-sidebar {
     display: flex;
     flex-direction: column;
-    width: 86px;
+    width: 129px;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
@@ -32,7 +32,6 @@
 .popup-setting-tab {
     padding: 8px 8px;
     cursor: pointer;
-    border-left: 3px solid transparent;
     color: var(--popup-text-muted, #888888);
     transition: all 0.2s ease;
     font-size: 14px;
@@ -49,7 +48,6 @@
 }
 
 .popup-setting-tab.active {
-    border-left-color: var(--accent-color, #49e);
     color: var(--popup-title-color, #ffffff);
     font-weight: 700;
     background: var(--popup-surface-active, rgba(255, 255, 255, 0.08));
@@ -114,11 +112,12 @@
     font-size: 16px !important;
     line-height: 1;
     transition: transform 0.18s ease;
+    transform: rotate(180deg);
     opacity: 0.85;
 }
 
 .popup-setting-section-title.collapsed .popup-setting-section-chevron {
-    transform: rotate(-90deg);
+    transform: rotate(0deg);
 }
 
 .popup-setting-section-body {
@@ -226,9 +225,9 @@
 
 .popup-setting-info-tooltip {
     display: none;
-    position: absolute;
+    position: fixed;
     left: 0;
-    top: calc(100% + 6px);
+    top: 0;
     min-width: 210px;
     max-width: 280px;
     padding: 7px 10px;
@@ -241,13 +240,11 @@
     white-space: pre-line;
     word-break: break-word;
     box-shadow: 0 6px 8px rgba(0, 0, 0, 0.35);
-    z-index: 40;
+    z-index: 100000;
     pointer-events: none;
 }
 
-.popup-setting-info-btn:hover .popup-setting-info-tooltip,
-.popup-setting-info-btn:focus-visible .popup-setting-info-tooltip,
-.popup-setting-info-btn.open .popup-setting-info-tooltip {
+.popup-setting-info-tooltip.is-visible {
     display: block;
 }
 
@@ -375,7 +372,8 @@
 
 .popup-setting-range-val {
     font-size: 11.5px;
-    font-family: 'mono', monospace, sans-serif;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
     color: var(--popup-text-main, #ffffff);
     min-width: 36px;
     padding: 2px 4px;
@@ -403,7 +401,7 @@
     background: var(--popup-surface, #202026);
     color: var(--popup-text-main, #ffffff);
     font-size: 11.5px;
-    font-family: 'mono', monospace, sans-serif;
+    font-family: inherit;
     font-weight: 600;
     text-align: right;
     outline: none;
@@ -797,7 +795,7 @@
 
 .popup-setting-color-hex {
     display: flex;
-    font-family: 'mono', monospace, sans-serif;
+    font-family: inherit;
     font-size: 11.5px;
     color: var(--popup-text-sub, #a0a0b4);
     min-width: 68px;
@@ -830,7 +828,7 @@
     border-radius: 4px;
     background: var(--popup-surface, #202026);
     color: var(--popup-text-main, #ffffff);
-    font-family: 'mono', monospace, sans-serif;
+    font-family: inherit;
     font-size: 11.5px;
     font-weight: 500;
     text-transform: uppercase;
@@ -925,8 +923,7 @@
     }
 
     .popup-setting-sidebar {
-        width: 60px;
-        padding-right: 4px;
+        width: 75px;
     }
 
     .popup-setting-row {

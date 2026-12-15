@@ -4,6 +4,9 @@ import { openExportSelectionModal, openImportSelectionModal } from '../modals/ma
 import { openResourceManager } from '../modals/resourceManagerModal.js';
 import { simpleToast, defaultSyntaxColors, applySyntaxColors } from '../helper.js';
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './themeManager.js';
+import { normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from './settingNormalizers.js';
+
+export { normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled };
 
 export const defaultSettings = {
     // Game
@@ -36,7 +39,7 @@ export const defaultSettings = {
     judgePolicy: 'permissive', // 判定策略：'permissive' (寬鬆 CP) | 'strict' (嚴格 1 幀基準)
     simplayPerfect: true, // 模擬輸入採用完美判定
     simplayTouchFirst: false, // 模擬輸入內框優先 (A1~A8)
-    simplayVirtualFinger: true, // 啟用虛擬手指模擬
+    simplayVirtualFinger: 'virtualFinger', // 模擬遊玩判定觸發方式: 'sensor' | 'virtualFinger'
     simplayShowVirtualFinger: false, // 顯示虛擬手指
     simplayVirtualFingerRadius: 3.6, // 虛擬手指擴張判定半徑
     simplayUnlockHoldLock: false, // 遊玩模擬時解除其他難度的 Hold 按鍵鎖
@@ -130,8 +133,9 @@ export const defaultSettings = {
     showMiniPreview: true, // 顯示預覽時間軸
     miniPreviewHeight: 60, // 預覽時間軸高度 (px)
     miniPreviewPosition: 'bottom', // 預覽時間軸位置 ('bottom' | 'top')
-    timeDisplayCapsule: true, // 懸浮時間膠囊
+    timeDisplayCapsule: 'both', // 懸浮膠囊顯示模式: 'both' | 'time' | 'speed' | 'off'
     timeDisplayCapsulePosition: 'center', // 懸浮時間膠囊位置: 'left' | 'center' | 'right'
+    timeDisplayCapsuleHoverOpacity: 0.25, // 懸浮時間膠囊指標懸停透明度
     drawHanabiEffect: true,
     richHitEffect: 'standard', // 'off' | 'wmcx' | 'standard'
     showBorder: true,
@@ -150,66 +154,8 @@ export const settingsConfig = [
             { id: 'speed', type: 'number', label: 'settings.items.speed', step: 0.25, min: -1, max: 40, def: defaultSettings.speed },
             { id: 'slideSpeed', type: 'number', label: 'settings.items.slideSpeed', step: 0.1, min: -1, max: 1, def: defaultSettings.slideSpeed },
             { id: 'touchSpeed', type: 'number', label: 'settings.items.touchSpeed', step: 0.25, min: -1, max: 40, def: defaultSettings.touchSpeed },
-            {
-                id: 'pinkStars',
-                type: 'checkbox',
-                label: 'settings.items.pinkStars',
-                def: defaultSettings.pinkStars || false
-            },
-            { type: 'header', label: 'settings.sections.language' },
-            {
-                id: 'lang',
-                type: 'dropdown',
-                label: 'settings.items.lang',
-                get options() {
-                    const detectedCode = detectDefaultLanguage();
-                    const autoLabel = t('settings.items.langAuto', {}, detectedCode);
 
-                    return [
-                        { value: 'auto', label: autoLabel },
-                        ...getAvailableLanguages().map(l => ({ value: l.code, label: l.name }))
-                    ];
-                },
-                def: 'auto',
-                get: () => getLangSetting(),
-                apply: (val) => {
-                    setLang(val);
-                }
-            },
-        ]
-    },
-    {
-        label: 'settings.tabs.display',
-        items: [
-            { type: 'header', label: 'settings.sections.theme' },
-            {
-                id: 'themeMode',
-                type: 'dropdown',
-                label: 'settings.items.themeMode',
-                options: [
-                    { value: 'dark', label: 'settings.themeModeOpts.dark' },
-                    { value: 'light', label: 'settings.themeModeOpts.light' },
-                    { value: 'auto', label: 'settings.themeModeOpts.auto' },
-                ],
-                def: defaultSettings.themeMode || DEFAULT_THEME_MODE
-            },
-            {
-                id: 'accentColor',
-                type: 'color',
-                label: 'settings.items.accentColor',
-                def: defaultSettings.accentColor || DEFAULT_ACCENT_COLOR
-            },
-            {
-                id: 'popupBackdropBlur',
-                type: 'range',
-                label: 'settings.items.popupBackdropBlur',
-                min: 0,
-                max: 24,
-                step: 1,
-                rangeOptions: { suffix: ' px' },
-                def: defaultSettings.popupBackdropBlur ?? 6
-            },
-            { type: 'header', label: 'settings.sections.appearanceAndNotes' },
+
             {
                 id: 'middleDisplay',
                 type: 'dropdown',
@@ -239,6 +185,32 @@ export const settingsConfig = [
                     if (fn) fn(val);
                 }
             },
+            { type: 'header', label: 'settings.sections.language' },
+            {
+                id: 'lang',
+                type: 'dropdown',
+                label: 'settings.items.lang',
+                get options() {
+                    const detectedCode = detectDefaultLanguage();
+                    const autoLabel = t('settings.items.langAuto', {}, detectedCode);
+
+                    return [
+                        { value: 'auto', label: autoLabel },
+                        ...getAvailableLanguages().map(l => ({ value: l.code, label: l.name }))
+                    ];
+                },
+                def: 'auto',
+                get: () => getLangSetting(),
+                apply: (val) => {
+                    setLang(val);
+                }
+            },
+        ]
+    },
+    {
+        label: 'settings.tabs.display',
+        items: [
+            { type: 'header', label: 'settings.sections.appearanceAndNotes' },
             {
                 id: 'skin',
                 type: 'dropdown',
@@ -248,6 +220,12 @@ export const settingsConfig = [
                     { value: 'Deluxe', label: 'Deluxe' },
                 ],
                 def: defaultSettings.skin || 'Default',
+            },
+            {
+                id: 'pinkStars',
+                type: 'checkbox',
+                label: 'settings.items.pinkStars',
+                def: defaultSettings.pinkStars || false
             },
             {
                 id: 'rotateStars',
@@ -340,6 +318,7 @@ export const settingsConfig = [
                 def: defaultSettings.showBreakCriticalPerfect ?? true,
             },
             { type: 'header', label: 'settings.sections.backgroundAndSensor' },
+
             {
                 id: 'enableVideo',
                 type: 'checkbox',
@@ -379,6 +358,20 @@ export const settingsConfig = [
             },
             { type: 'header', label: 'settings.sections.canvasInfo' },
             {
+                id: 'canvasAspectRatio',
+                type: 'dropdown',
+                label: 'settings.items.canvasAspectRatio',
+                options: [
+                    { value: 'auto', label: 'settings.aspectRatioOpts.auto' },
+                    { value: '16:9', label: 'settings.aspectRatioOpts.r16_9' },
+                    { value: '4:3', label: 'settings.aspectRatioOpts.r4_3' },
+                    { value: '1:1', label: 'settings.aspectRatioOpts.r1_1' },
+                    { value: '3:4', label: 'settings.aspectRatioOpts.r3_4' },
+                    { value: '9:16', label: 'settings.aspectRatioOpts.r9_16' },
+                ],
+                def: defaultSettings.canvasAspectRatio || 'auto'
+            },
+            {
                 id: 'renderSurroundingAuxiliaryText',
                 type: 'checkbox',
                 label: 'settings.items.renderSurroundingAuxiliaryText',
@@ -400,38 +393,41 @@ export const settingsConfig = [
                 ],
                 def: defaultSettings.showUIPosition || 'top-left'
             },
+        ]
+    },
+    {
+        id: 'interface',
+        label: 'settings.tabs.interface',
+        items: [
+            { type: 'header', label: 'settings.sections.theme' },
             {
-                id: 'globalTimeline', type: 'checkbox', label: 'settings.items.globalTimeline', def: defaultSettings.globalTimeline
-            },
-            {
-                id: 'showMiniPreview', type: 'checkbox', label: 'settings.items.showMiniPreview', def: defaultSettings.showMiniPreview ?? true
-            },
-            {
-                id: 'miniPreviewHeight',
-                type: 'range',
-                label: 'settings.items.miniPreviewHeight',
-                min: 36,
-                max: 300,
-                step: 2,
-                rangeOptions: { suffix: ' px' },
-                visibleWhen: (s) => s.showMiniPreview !== false,
-                def: defaultSettings.miniPreviewHeight ?? 60
-            },
-            {
-                id: 'timeDisplayCapsule', type: 'checkbox', label: 'settings.items.timeDisplayCapsule', def: defaultSettings.timeDisplayCapsule
-            },
-            {
-                id: 'timeDisplayCapsulePosition',
+                id: 'themeMode',
                 type: 'dropdown',
-                label: 'settings.items.timeDisplayCapsulePosition',
-                visibleWhen: (s) => Boolean(s.timeDisplayCapsule),
+                label: 'settings.items.themeMode',
                 options: [
-                    { value: 'left', label: 'settings.positionOpts.left' },
-                    { value: 'center', label: 'settings.positionOpts.center' },
-                    { value: 'right', label: 'settings.positionOpts.right' },
+                    { value: 'dark', label: 'settings.themeModeOpts.dark' },
+                    { value: 'light', label: 'settings.themeModeOpts.light' },
+                    { value: 'auto', label: 'settings.themeModeOpts.auto' },
                 ],
-                def: defaultSettings.timeDisplayCapsulePosition || 'center'
+                def: defaultSettings.themeMode || DEFAULT_THEME_MODE
             },
+            {
+                id: 'accentColor',
+                type: 'color',
+                label: 'settings.items.accentColor',
+                def: defaultSettings.accentColor || DEFAULT_ACCENT_COLOR
+            },
+            {
+                id: 'popupBackdropBlur',
+                type: 'range',
+                label: 'settings.items.popupBackdropBlur',
+                min: 0,
+                max: 24,
+                step: 1,
+                rangeOptions: { suffix: ' px' },
+                def: defaultSettings.popupBackdropBlur ?? 6
+            },
+            { type: 'header', label: 'settings.sections.editorDisplay' },
             {
                 id: 'highlightCurrentNote', type: 'checkbox', label: 'settings.items.highlightCurrentNote', def: defaultSettings.highlightCurrentNote ?? true
             },
@@ -461,19 +457,40 @@ export const settingsConfig = [
                 }
             },
             {
-                id: 'canvasAspectRatio',
+                id: 'timeDisplayCapsule',
                 type: 'dropdown',
-                label: 'settings.items.canvasAspectRatio',
+                label: 'settings.items.timeDisplayCapsule',
                 options: [
-                    { value: 'auto', label: 'settings.aspectRatioOpts.auto' },
-                    { value: '16:9', label: 'settings.aspectRatioOpts.r16_9' },
-                    { value: '4:3', label: 'settings.aspectRatioOpts.r4_3' },
-                    { value: '1:1', label: 'settings.aspectRatioOpts.r1_1' },
-                    { value: '3:4', label: 'settings.aspectRatioOpts.r3_4' },
-                    { value: '9:16', label: 'settings.aspectRatioOpts.r9_16' },
+                    { value: 'both', label: 'settings.capsuleModeOpts.both' },
+                    { value: 'time', label: 'settings.capsuleModeOpts.time' },
+                    { value: 'speed', label: 'settings.capsuleModeOpts.speed' },
+                    { value: 'off', label: 'settings.capsuleModeOpts.off' },
                 ],
-                def: defaultSettings.canvasAspectRatio || 'auto'
+                def: defaultSettings.timeDisplayCapsule || 'both'
             },
+            {
+                id: 'timeDisplayCapsulePosition',
+                type: 'dropdown',
+                label: 'settings.items.timeDisplayCapsulePosition',
+                visibleWhen: (s) => normalizeTimeDisplayCapsuleMode(s.timeDisplayCapsule) !== 'off',
+                options: [
+                    { value: 'left', label: 'settings.positionOpts.left' },
+                    { value: 'center', label: 'settings.positionOpts.center' },
+                    { value: 'right', label: 'settings.positionOpts.right' },
+                ],
+                def: defaultSettings.timeDisplayCapsulePosition || 'center'
+            },
+            {
+                id: 'timeDisplayCapsuleHoverOpacity',
+                type: 'range',
+                label: 'settings.items.timeDisplayCapsuleHoverOpacity',
+                min: 0,
+                max: 1,
+                step: 0.05,
+                visibleWhen: (s) => normalizeTimeDisplayCapsuleMode(s.timeDisplayCapsule) !== 'off',
+                def: defaultSettings.timeDisplayCapsuleHoverOpacity ?? 0.25
+            },
+            { type: 'header', label: 'settings.sections.visualEditor' },
             {
                 id: 'visualTrackMaxScale',
                 type: 'range',
@@ -508,9 +525,16 @@ export const settingsConfig = [
             },
             { type: 'header', label: 'settings.sections.previewTrack' },
             {
+                id: 'globalTimeline', type: 'checkbox', label: 'settings.items.globalTimeline', def: defaultSettings.globalTimeline
+            },
+            {
+                id: 'showMiniPreview', type: 'checkbox', label: 'settings.items.showMiniPreview', def: defaultSettings.showMiniPreview ?? true
+            },
+            {
                 id: 'previewAudioVisualMode',
                 type: 'dropdown',
                 label: 'settings.items.previewAudioVisualMode',
+                visibleWhen: (s) => s.showMiniPreview !== false,
                 options: [
                     { value: 'waveform', label: 'settings.previewAudioVisualOpts.waveform' },
                     { value: 'spectrogram', label: 'settings.previewAudioVisualOpts.spectrogram' },
@@ -522,14 +546,14 @@ export const settingsConfig = [
                 id: 'previewWaveformColor',
                 type: 'color',
                 label: 'settings.items.previewWaveformColor',
-                visibleWhen: (s) => (s.previewAudioVisualMode || 'waveform') === 'waveform',
+                visibleWhen: (s) => s.showMiniPreview !== false && (s.previewAudioVisualMode || 'waveform') === 'waveform',
                 def: defaultSettings.previewWaveformColor || '#888888'
             },
             {
                 id: 'previewSpectrogramMinFreq',
                 type: 'range',
                 label: 'settings.items.previewSpectrogramMinFreq',
-                visibleWhen: (s) => s.previewAudioVisualMode === 'spectrogram',
+                visibleWhen: (s) => s.showMiniPreview !== false && s.previewAudioVisualMode === 'spectrogram',
                 min: 0,
                 max: 16000,
                 step: 50,
@@ -540,7 +564,7 @@ export const settingsConfig = [
                 id: 'previewSpectrogramMaxFreq',
                 type: 'range',
                 label: 'settings.items.previewSpectrogramMaxFreq',
-                visibleWhen: (s) => s.previewAudioVisualMode === 'spectrogram',
+                visibleWhen: (s) => s.showMiniPreview !== false && s.previewAudioVisualMode === 'spectrogram',
                 min: 500,
                 max: 22050,
                 step: 100,
@@ -551,7 +575,7 @@ export const settingsConfig = [
                 id: 'previewSpectrogramBrightness',
                 type: 'range',
                 label: 'settings.items.previewSpectrogramBrightness',
-                visibleWhen: (s) => s.previewAudioVisualMode === 'spectrogram',
+                visibleWhen: (s) => s.showMiniPreview !== false && s.previewAudioVisualMode === 'spectrogram',
                 min: 0,
                 max: 2,
                 step: 0.05,
@@ -561,6 +585,7 @@ export const settingsConfig = [
                 id: 'previewTagOpacity',
                 type: 'range',
                 label: 'settings.items.previewTagOpacity',
+                visibleWhen: (s) => s.showMiniPreview !== false,
                 min: 0,
                 max: 1,
                 step: 0.05,
@@ -570,6 +595,7 @@ export const settingsConfig = [
                 id: 'previewBpmLineOpacity',
                 type: 'range',
                 label: 'settings.items.previewBpmLineOpacity',
+                visibleWhen: (s) => s.showMiniPreview !== false,
                 min: 0,
                 max: 1,
                 step: 0.05,
@@ -581,12 +607,6 @@ export const settingsConfig = [
         id: 'simplay',
         label: 'settings.tabs.simplay',
         items: [
-            {
-                id: 'simplayCheckMode',
-                type: 'checkbox',
-                label: 'settings.items.simplayCheckMode',
-                def: defaultSettings.simplayCheckMode ?? false,
-            },
             {
                 id: 'showFastLate',
                 type: 'checkbox',
@@ -618,6 +638,16 @@ export const settingsConfig = [
                 def: defaultSettings.simplayPerfect ?? true,
             },
             {
+                id: 'randomOffset',
+                type: 'range',
+                min: 0,
+                max: 0.75,
+                step: 0.01,
+                label: 'settings.items.randomOffset',
+                visibleWhen: (s) => !s.simplayPerfect,
+                def: defaultSettings.randomOffset ?? 0,
+            },
+            {
                 id: 'simplayTouchFirst',
                 type: 'checkbox',
                 label: 'settings.items.simplayTouchFirst',
@@ -632,15 +662,19 @@ export const settingsConfig = [
             },
             {
                 id: 'simplayVirtualFinger',
-                type: 'checkbox',
+                type: 'dropdown',
                 label: 'settings.items.simplayVirtualFinger',
-                def: defaultSettings.simplayVirtualFinger ?? true,
+                options: [
+                    { value: 'sensor', label: 'settings.simplayTriggerOpts.sensor' },
+                    { value: 'virtualFinger', label: 'settings.simplayTriggerOpts.virtualFinger' },
+                ],
+                def: defaultSettings.simplayVirtualFinger || 'virtualFinger',
             },
             {
                 id: 'simplayShowVirtualFinger',
                 type: 'checkbox',
                 label: 'settings.items.simplayShowVirtualFinger',
-                visibleWhen: (s) => Boolean(s.simplayVirtualFinger),
+                visibleWhen: (s) => isSimplayVirtualFingerEnabled(s.simplayVirtualFinger),
                 def: defaultSettings.simplayShowVirtualFinger ?? true,
             },
             {
@@ -650,18 +684,8 @@ export const settingsConfig = [
                 max: 10,
                 step: 0.2,
                 label: 'settings.items.simplayVirtualFingerRadius',
-                visibleWhen: (s) => Boolean(s.simplayVirtualFinger),
+                visibleWhen: (s) => isSimplayVirtualFingerEnabled(s.simplayVirtualFinger),
                 def: defaultSettings.simplayVirtualFingerRadius ?? 3.6,
-            },
-            {
-                id: 'randomOffset',
-                type: 'range',
-                min: 0,
-                max: 0.75,
-                step: 0.01,
-                label: 'settings.items.randomOffset',
-                visibleWhen: (s) => !s.simplayPerfect,
-                def: defaultSettings.randomOffset ?? 0,
             },
         ]
     },
@@ -737,18 +761,6 @@ export const settingsConfig = [
                 max: 60,
                 step: 0.5,
                 def: defaultSettings.seekStepSeconds ?? 5
-            },
-            {
-                id: 'lockSplitRatio',
-                type: 'checkbox',
-                label: 'settings.items.lockSplitRatio',
-                def: defaultSettings.lockSplitRatio ?? false
-            },
-            {
-                id: 'lockMiniPreviewHeight',
-                type: 'checkbox',
-                label: 'settings.items.lockMiniPreviewHeight',
-                def: defaultSettings.lockMiniPreviewHeight ?? false
             },
             { type: 'header', label: 'settings.sections.wheelControl' },
             {
@@ -995,6 +1007,28 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
             hasNewKeys = true;
         } else if (merged.autoPlay === false) {
             merged.autoPlay = 'off';
+            hasNewKeys = true;
+        }
+
+        if (merged.timeDisplayCapsule === true) {
+            merged.timeDisplayCapsule = 'both';
+            hasNewKeys = true;
+        } else if (merged.timeDisplayCapsule === false) {
+            merged.timeDisplayCapsule = 'off';
+            hasNewKeys = true;
+        } else if (!['both', 'time', 'speed', 'off'].includes(merged.timeDisplayCapsule)) {
+            merged.timeDisplayCapsule = 'both';
+            hasNewKeys = true;
+        }
+
+        if (merged.simplayVirtualFinger === true) {
+            merged.simplayVirtualFinger = 'virtualFinger';
+            hasNewKeys = true;
+        } else if (merged.simplayVirtualFinger === false) {
+            merged.simplayVirtualFinger = 'sensor';
+            hasNewKeys = true;
+        } else if (merged.simplayVirtualFinger !== 'sensor' && merged.simplayVirtualFinger !== 'virtualFinger') {
+            merged.simplayVirtualFinger = 'virtualFinger';
             hasNewKeys = true;
         }
 

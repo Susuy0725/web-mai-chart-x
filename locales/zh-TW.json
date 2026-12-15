@@ -409,13 +409,14 @@
     "title": "設定",
     "tabs": {
       "basic": "基本",
-      "display": "顯示",
+      "display": "畫布顯示",
       "simplay": "遊玩模擬",
       "sfx": "音效",
       "operation": "操作",
       "other": "其他",
       "maintenance": "維護",
-      "keybindings": "快速鍵"
+      "keybindings": "快速鍵",
+      "interface": "編輯器介面"
     },
     "sections": {
       "playAndTouch": "遊玩模式與觸控",
@@ -426,14 +427,16 @@
       "effectsAndJudge": "特效與判定",
       "backgroundAndSensor": "背景與感應器",
       "canvasInfo": "畫布資訊",
-      "previewTrack": "預覽軌道與音訊視覺化",
+      "previewTrack": "進度條與預覽軌道",
       "volume": "音量設定",
       "sfxBehavior": "播放行為",
       "editorAssist": "編輯器輔助",
       "timelineAndPanel": "時間軸與面板",
       "wheelControl": "滾輪控制",
       "performanceAndUi": "效能與介面",
-      "externalConnection": "外部連線"
+      "externalConnection": "外部連線",
+      "editorDisplay": "編輯器顯示",
+      "visualEditor": "視覺化編輯器"
     },
     "items": {
       "skin": "音符外觀",
@@ -477,12 +480,12 @@
       "globalTimeline": "顯示播放進度條",
       "showMiniPreview": "顯示預覽時間軸",
       "miniPreviewHeight": "預覽軌道高度",
-      "timeDisplayCapsule": "顯示懸浮時間膠囊",
+      "timeDisplayCapsule": "懸浮膠囊顯示",
       "enableQuickPanel": "啟用快速面板",
       "simplayPerfect": "模擬輸入採用完美判定",
       "simplayTouchFirst": "模擬輸入內框優先",
       "simplayUnlockHoldLock": "解開其他難度按鍵鎖",
-      "simplayVirtualFinger": "虛擬手指",
+      "simplayVirtualFinger": "判定觸發方式",
       "simplayShowVirtualFinger": "顯示虛擬手指",
       "simplayVirtualFingerRadius": "虛擬手指擴張範圍",
       "simplayCheckMode": "遊玩模擬模式（檢查 Slide 撞尾與配置）",
@@ -545,12 +548,13 @@
       "previewSpectrogramMaxFreq": "頻譜圖最高頻率",
       "previewSpectrogramBrightness": "頻譜圖亮度",
       "previewTagOpacity": "Tag 線透明度",
-      "previewBpmLineOpacity": "BPM 線透明度"
+      "previewBpmLineOpacity": "BPM 線透明度",
+      "timeDisplayCapsuleHoverOpacity": "懸浮時間膠囊懸停透明度"
     },
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
       "simplayUnlockHoldLock": "U•TA•GE 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。",
-      "visualTrackMaxScale": "限制視覺編輯器畫面比例 p_css 的最大值（p_css ≤ noteBaseSize × 此倍率）；當軌道寬度達到上限時停止放大。\n設為 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",
@@ -558,12 +562,12 @@
       "off": "關閉"
     },
     "visualLaneOrderOpts": {
-      "desc8to1": "8-7-6-5-4-3-2-1",
-      "asc1to8": "1-2-3-4-5-6-7-8",
-      "split5to4": "5-6-7-8-1-2-3-4"
+      "desc8to1": "8|7|6|5|4|3|2|1",
+      "asc1to8": "1|2|3|4|5|6|7|8",
+      "split5to4": "5|6|7|8|1|2|3|4"
     },
     "middleDisplayOpts": {
-      "off": "關閉",
+      "off": "無",
       "combo": "COMBO",
       "score": "分數(101%+)",
       "scorePlus": "分數(101%+)",
@@ -660,6 +664,16 @@
       "C": "C 區",
       "D": "D 區",
       "E": "E 區"
+    },
+    "capsuleModeOpts": {
+      "both": "皆顯示",
+      "time": "僅顯示時間",
+      "speed": "僅顯示倍率",
+      "off": "關閉"
+    },
+    "simplayTriggerOpts": {
+      "sensor": "感應器觸發",
+      "virtualFinger": "虛擬手指"
     }
   },
   "popup": {
@@ -1202,8 +1216,9 @@
     },
     "welcome": {
       "step1Desc": "一個開源、易用的 maimai 譜面線上編輯器",
-      "agreeText": "勾選即表示已閱畢",
-      "andText": "及",
+      "agreeText": "我已閱讀並同意",
+      "termsOfUse": "使用條款",
+      "andText": "與",
       "nextStep": "下一步",
       "migrateTitle": "自舊站遷移資料",
       "migrateDesc": "本工具做了網址遷移，但請放心，\n您的專案仍完好保存在原處，您可以使用下方的工具導出\n您在舊站的所有資料",

@@ -6,7 +6,7 @@ import { openNoteDurationModal } from './modals/noteDurationModal.js';
 import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
 import { VisualSubMenu } from './features/visualSubMenu.js';
-import { settingsConfig, defaultSettings } from './core/settingsConfig.js';
+import { settingsConfig, defaultSettings, normalizeTimeDisplayCapsuleMode } from './core/settingsConfig.js';
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
 import { readBootPrefs, writeBootPrefs, syncBootPrefsFromSettings } from './core/bootCache.js';
@@ -1586,18 +1586,6 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     draw();
     updateVisualToolbarScrollState();
     syncVisualClipboardUI();
-    if (showNotice) {
-        const noticeContent = isBpm
-            ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)')
-            : (isTouchView
-                ? (t('visualEditor.switchedToTouchLayer', { group: settings.visualTouchGroup || 'A' }) || `已切換至 Touch 視圖 (${settings.visualTouchGroup || 'A'} 區)`)
-                : (t('visualEditor.switchedToNoteLayer') || '已切換至音符圖層'));
-        simpleToast({
-            content: noticeContent,
-            type: 'info',
-            timeout: 1800
-        });
-    }
 };
 
 if (visualLayerBtn) {
@@ -2123,7 +2111,8 @@ let lastTimeCapsuleText = '';
  */
 let lastTimeCapsuleUpdateTime = 0;
 const updateTimeCapsule = (time, force = false, now = performance.now()) => {
-    if (!timeDisplayCapsule || settings.timeDisplayCapsule === false) return;
+    const capsuleMode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+    if (!timeDisplayCapsule || (capsuleMode !== 'both' && capsuleMode !== 'time')) return;
     const minInterval = (playbackEngine?.isPlaying && !isTimelineDragging) ? 100 : 33;
     if (!force && now - lastTimeCapsuleUpdateTime < minInterval) return;
     lastTimeCapsuleUpdateTime = now;
@@ -2151,6 +2140,44 @@ const updateSpeedCapsule = (speed) => {
     }
     speedDisplayCapsule.classList.toggle('is-modified', text !== '1.00x');
 };
+
+let isCapsulePointerHover = false;
+const setCapsulePointerHover = (next) => {
+    const normalized = Boolean(next);
+    if (normalized === isCapsulePointerHover) return;
+    isCapsulePointerHover = normalized;
+    playCapsulesContainer?.classList.toggle('is-pointer-hover', isCapsulePointerHover);
+};
+
+const applyPlayCapsuleHoverOpacity = (value) => {
+    if (!playCapsulesContainer) return;
+    const numeric = Number(value);
+    const clamped = Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : 0.25;
+    playCapsulesContainer.style.setProperty('--play-capsule-hover-opacity', String(clamped));
+    if (clamped >= 1) {
+        setCapsulePointerHover(false);
+    }
+};
+
+if (playCapsulesContainer) {
+    window.addEventListener('pointermove', (e) => {
+        if (playCapsulesContainer.style.display === 'none' || normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule) === 'off') {
+            setCapsulePointerHover(false);
+            return;
+        }
+        const numeric = Number(settings.timeDisplayCapsuleHoverOpacity);
+        const hoverOpacity = Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : 0.25;
+        if (hoverOpacity >= 1) {
+            setCapsulePointerHover(false);
+            return;
+        }
+        const rect = playCapsulesContainer.getBoundingClientRect();
+        const isInside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+        setCapsulePointerHover(isInside);
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => setCapsulePointerHover(false));
+    window.addEventListener('blur', () => setCapsulePointerHover(false));
+}
 
 let isTimelineDragging = false;
 
@@ -3047,11 +3074,19 @@ const setEditorCss = (visible = null) => {
     if (playCapsulesContainer) {
         const pos = settings.timeDisplayCapsulePosition;
         playCapsulesContainer.dataset.position = (pos === 'left' || pos === 'right') ? pos : 'center';
-        const showCapsule = hideButton.dataset.hidden !== 'true' && settings.timeDisplayCapsule !== false;
+        applyPlayCapsuleHoverOpacity(settings.timeDisplayCapsuleHoverOpacity);
+        const capsuleMode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+        const showTime = capsuleMode === 'both' || capsuleMode === 'time';
+        const showSpeed = capsuleMode === 'both' || capsuleMode === 'speed';
+        const showCapsule = hideButton.dataset.hidden !== 'true' && (showTime || showSpeed);
         playCapsulesContainer.style.display = showCapsule ? '' : 'none';
+        if (timeDisplayCapsule) timeDisplayCapsule.style.display = showTime ? '' : 'none';
+        if (speedDisplayCapsule) speedDisplayCapsule.style.display = showSpeed ? '' : 'none';
         if (showCapsule) {
-            updateTimeCapsule(playbackEngine?.realTime ?? realTime);
-            updateSpeedCapsule(settings.playbackSpeed);
+            if (showTime) updateTimeCapsule(playbackEngine?.realTime ?? realTime);
+            if (showSpeed) updateSpeedCapsule(settings.playbackSpeed);
+        } else {
+            setCapsulePointerHover(false);
         }
     }
     if (visible === null) {
@@ -3485,7 +3520,6 @@ function visualCopySelection(notesToCopy = visualEditorRenderer?.selectedNotes) 
     if (!copied || copied.count === 0) return false;
     visualClipboard = copied;
     syncVisualClipboardUI();
-    simpleToast({ content: t('visualEditor.notesCopied', { count: copied.count }) || `已複製 ${copied.count} 個音符`, type: 'info', timeout: 1200 });
     return true;
 }
 
@@ -3518,7 +3552,6 @@ function visualPasteClipboard(anchorTime = realTime) {
     }
     syncVisualClipboardUI();
     draw();
-    simpleToast({ content: t('visualEditor.notesPasted', { count: targets.length }) || `已貼上 ${targets.length} 個音符`, type: 'success', timeout: 1200 });
     if (skippedCount > 0) {
         simpleToast({ content: t('visualEditor.pasteSkippedComments', { count: skippedCount }) || `已略過 ${skippedCount} 個位於註解區段的音符`, type: 'warning', timeout: 1800 });
     }
@@ -5435,18 +5468,28 @@ function updatePlaycontrol(visualVisible = false, isHidden = false) {
         setSpeedPopoverOpen(false);
         timeline.style.display = 'none';
         pc.style.display = 'none';
-        if (playCapsulesContainer) playCapsulesContainer.style.display = 'none';
+        if (playCapsulesContainer) {
+            playCapsulesContainer.style.display = 'none';
+            setCapsulePointerHover(false);
+        }
         hideButton.dataset.hidden = 'true';
         syncMiniPreviewLayout({ isVisual: visualVisible, isPlayHidden: true });
         showPlayControlsBtn.style.display = 'flex';
     } else {
         showPlayControlsBtn.style.display = 'none';
         if (playCapsulesContainer) {
-            const showCapsule = settings.timeDisplayCapsule !== false;
+            const capsuleMode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+            const showTime = capsuleMode === 'both' || capsuleMode === 'time';
+            const showSpeed = capsuleMode === 'both' || capsuleMode === 'speed';
+            const showCapsule = showTime || showSpeed;
             playCapsulesContainer.style.display = showCapsule ? '' : 'none';
+            if (timeDisplayCapsule) timeDisplayCapsule.style.display = showTime ? '' : 'none';
+            if (speedDisplayCapsule) speedDisplayCapsule.style.display = showSpeed ? '' : 'none';
             if (showCapsule) {
-                updateTimeCapsule(playbackEngine?.realTime ?? realTime);
-                updateSpeedCapsule(settings.playbackSpeed);
+                if (showTime) updateTimeCapsule(playbackEngine?.realTime ?? realTime);
+                if (showSpeed) updateSpeedCapsule(settings.playbackSpeed);
+            } else {
+                setCapsulePointerHover(false);
             }
         }
         hideButton.dataset.hidden = 'false';
@@ -6960,7 +7003,7 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     }
 
     // 6. 需觸發畫布重繪與膠囊/編輯器版面同步的項目
-    if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'globalTimeline', 'showMiniPreview'].includes(key)) {
+    if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'timeDisplayCapsuleHoverOpacity', 'globalTimeline', 'showMiniPreview'].includes(key)) {
         setEditorCss();
     }
     if (key === 'miniPreviewHeight' && source !== 'resizer') {

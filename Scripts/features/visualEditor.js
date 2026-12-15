@@ -1289,7 +1289,6 @@ export function createVisualNoteCallbacks(ctx) {
                     raw[closestIndex] = formatSegmentTags(curSegment, { bpm: bpmVal });
                     const newContent = raw.join(',');
                     updateEditorAndSave(newContent);
-                    simpleToast({ content: t('visualEditor.bpmSetSuccess', { bpm: bpmVal }), type: 'success', timeout: 1000 });
                 }
             });
             return;
@@ -1430,9 +1429,6 @@ export function createVisualNoteCallbacks(ctx) {
             parts[existingIndex] = leadingTags + newNoteStr;
             rawData[closestIndex] = leadingWs + parts.join('/');
             commitRawDataWithDivisionCleanup(rawData);
-
-            const laneLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
-            //simpleToast({ content: t('visualEditor.noteReplaced', { lane: laneLabel, note: newLabel }), type: 'info', timeout: 1000 });
             return;
         }
 
@@ -1475,13 +1471,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         rawData[closestIndex] = leadingWs + newSegment;
         commitRawDataWithDivisionCleanup(rawData);
-
-        const modName = (selectedModifier === 'ex') ? 'EX ' :
-            (selectedModifier === 'break') ? 'Break ' :
-                (selectedModifier === 'mine') ? `${t('visualToolbar.modMine')} ` :
-                    (selectedModifier === 'firework') ? `${t('visualToolbar.modFirework')} ` : '';
-        const targetLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
-        //simpleToast({ content: t('visualEditor.notePlaced', { lane: targetLabel, note: `${modName}${noteLabel}` }), type: 'success', timeout: 1000 });
     };
 
     const visualPlaceHoldNote = (lane, clickTime, durationTime, originalNote = null) => {
@@ -1566,8 +1555,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         rawData[closestIndex] = leadingWs + parts.join('/');
         commitRawDataWithDivisionCleanup(rawData);
-
-        simpleToast({ content: t('visualEditor.holdSetSuccess', { lane: lanePrefix, division: gridDiv, ticks: numTicks }), type: 'success', timeout: 1000 });
     };
 
     const visualDeleteNote = (noteOrNotes) => {
@@ -1601,14 +1588,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         if (deletedCount > 0) {
             commitRawDataWithDivisionCleanup(rawData);
-            if (deletedCount === 1) {
-                const firstNote = list[0];
-                const isTouch = (firstNote?.type === 'touch' || Boolean(firstNote?.touchPos));
-                const label = isTouch ? t('visualToolbar.noteTouch') : t('visualEditor.laneLabel', { lane: firstNote?.pos || '' });
-                simpleToast({ content: t('visualEditor.noteDeleted', { lane: label }), type: 'info', timeout: 1000 });
-            } else {
-                simpleToast({ content: t('visualEditor.notesDeleted', { count: deletedCount }), type: 'info', timeout: 1000 });
-            }
         }
     };
 
@@ -1730,14 +1709,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         updateEditorAndSave(rawData.join(','));
 
-        if (targetMod === 'none') {
-            simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
-        } else if (shouldRemove) {
-            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
-        } else {
-            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
-        }
-
         return items.length;
     };
 
@@ -1778,17 +1749,12 @@ export function createVisualNoteCallbacks(ctx) {
                     item.peeled.flags.clear();
                     parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
                 }
-                simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
             } else {
                 const targetFlag = selectedModifier === 'ex' ? 'x' :
                                    selectedModifier === 'break' ? 'b' :
                                    selectedModifier === 'mine' ? 'm' :
                                    selectedModifier === 'firework' ? 'f' : '';
                 if (!targetFlag) return;
-                const modLabel = selectedModifier === 'ex' ? 'EX' :
-                                 selectedModifier === 'break' ? 'Break' :
-                                 selectedModifier === 'mine' ? t('visualToolbar.modMine') :
-                                 selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
 
                 // 同時間所有 Touch 皆已具備該旗標時才全面移除，否則統一套用
                 const allHaveFlag = touchItems.every(item => item.peeled.flags.has(targetFlag));
@@ -1799,12 +1765,6 @@ export function createVisualNoteCallbacks(ctx) {
                         applyOverlayFlagToSet(item.peeled.flags, targetFlag, false);
                     }
                     parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
-                }
-
-                if (allHaveFlag) {
-                    simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
-                } else {
-                    simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
                 }
             }
 
@@ -1840,14 +1800,11 @@ export function createVisualNoteCallbacks(ctx) {
                         || (note.type === 'slide' && note.hitPart !== 'head');
                     if (isTrackClick) {
                         peeled.trackFlags.clear();
-                        simpleToast({ content: t('visualEditor.clearSlideModifier'), type: 'info', timeout: 1000 });
                     } else {
                         peeled.headFlags.clear();
-                        simpleToast({ content: t('visualEditor.clearStarModifier'), type: 'info', timeout: 1000 });
                     }
                 } else {
                     peeled.flags.clear();
-                    simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
                 }
             } else {
                 // 2. 具體旗標操作
@@ -1855,10 +1812,6 @@ export function createVisualNoteCallbacks(ctx) {
                     selectedModifier === 'break' ? 'b' :
                         selectedModifier === 'mine' ? 'm' :
                             selectedModifier === 'firework' ? 'f' : '';
-                const modLabel = selectedModifier === 'ex' ? 'EX' :
-                    selectedModifier === 'break' ? 'Break' :
-                        selectedModifier === 'mine' ? t('visualToolbar.modMine') :
-                            selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
 
                 // 相容性防呆校驗 (參考 decode.js)
                 if (targetFlag === 'f' && !peeled.isTouch) {
@@ -1883,11 +1836,9 @@ export function createVisualNoteCallbacks(ctx) {
                         if (peeled.trackFlags.has(targetFlag)) {
                             // 已存在 -> 剝除 (Toggle off)
                             peeled.trackFlags.delete(targetFlag);
-                            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetTrack'), mod: modLabel }), type: 'info', timeout: 1000 });
                         } else {
                             // 不存在 -> 疊加 (b 與 m 可共存)
                             applyOverlayFlagToSet(peeled.trackFlags, targetFlag, false);
-                            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetTrack'), mod: modLabel }), type: 'success', timeout: 1000 });
                         }
                     } else {
                         // 點擊星星頭：支援 b, x, m (b 與 m/x 共存)
@@ -1899,11 +1850,9 @@ export function createVisualNoteCallbacks(ctx) {
                         if (peeled.headFlags.has(targetFlag)) {
                             // 已存在 -> 剝除 (Toggle off)
                             peeled.headFlags.delete(targetFlag);
-                            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetStarHead'), mod: modLabel }), type: 'info', timeout: 1000 });
                         } else {
                             // 不存在 -> 疊加
                             applyOverlayFlagToSet(peeled.headFlags, targetFlag, false);
-                            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetStarHead'), mod: modLabel }), type: 'success', timeout: 1000 });
                         }
                     }
                 } else {
@@ -1911,11 +1860,9 @@ export function createVisualNoteCallbacks(ctx) {
                     if (peeled.flags.has(targetFlag)) {
                         // 已存在 -> 剝除 (Toggle off)
                         peeled.flags.delete(targetFlag);
-                        simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
                     } else {
                         // 不存在 -> 疊加 (b 與 m 可共存)
                         applyOverlayFlagToSet(peeled.flags, targetFlag, false);
-                        simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
                     }
                 }
             }
@@ -1924,7 +1871,6 @@ export function createVisualNoteCallbacks(ctx) {
             nextClean = hasStarBranches ? branches.join('*') : branches[0];
         } else {
             nextClean = getNextNoteClean(clean, lane);
-            simpleToast({ content: t('visualEditor.noteTypeChanged', { note: nextClean }), type: 'success', timeout: 1000 });
         }
 
         const newPart = prefix + nextClean;
@@ -2062,7 +2008,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         const newContent = rawData.join(',');
         updateEditorAndSave(newContent);
-        simpleToast({ content: t('visualEditor.noteUpdated', { note: nextClean }), type: 'success', timeout: 1000 });
     };
 
     const visualUpdateNotesDuration = (notesOrEntries, fixedDurationStr = null) => {
@@ -2073,7 +2018,6 @@ export function createVisualNoteCallbacks(ctx) {
         const settings = getSettings();
         const gridDiv = settings?.gridDivision || 4;
         let updatedCount = 0;
-        let lastClean = '';
 
         for (const entry of list) {
             const note = entry?.note || entry;
@@ -2090,17 +2034,11 @@ export function createVisualNoteCallbacks(ctx) {
             const nextClean = applyNotePropertyInRawData(rawData, note, { duration: durationStr });
             if (nextClean) {
                 updatedCount++;
-                lastClean = nextClean;
             }
         }
 
         if (updatedCount > 0) {
             updateEditorAndSave(rawData.join(','));
-            if (updatedCount === 1) {
-                simpleToast({ content: t('visualEditor.noteUpdated', { note: lastClean }), type: 'success', timeout: 1000 });
-            } else {
-                simpleToast({ content: t('visualEditor.notesUpdatedCount', { count: updatedCount }) || `已更新 ${updatedCount} 個音符時長`, type: 'success', timeout: 1000 });
-            }
         }
     };
 
@@ -2214,7 +2152,6 @@ export function createVisualNoteCallbacks(ctx) {
                 let curSegment = raw[closestIndex] ? raw[closestIndex].trim() : "";
                 raw[closestIndex] = formatSegmentTags(curSegment, { bpm: bpmVal });
                 updateEditorAndSave(raw.join(','));
-                simpleToast({ content: t('visualEditor.bpmSetSuccess', { bpm: bpmVal }), type: 'success', timeout: 1000 });
             };
 
             // 放置或編輯時皆彈窗詢問該點要設定的 BPM 數值
@@ -2240,7 +2177,6 @@ export function createVisualNoteCallbacks(ctx) {
                 let curSegment = raw[closestIndex] ? raw[closestIndex].trim() : "";
                 raw[closestIndex] = formatSegmentTags(curSegment, { split: divVal });
                 updateEditorAndSave(raw.join(','));
-                simpleToast({ content: t('visualEditor.divisionSetSuccess', { division: divVal }), type: 'success', timeout: 1000 });
             };
 
             // 放置或編輯時皆彈窗詢問該點要放置的時值
@@ -2286,12 +2222,10 @@ export function createVisualNoteCallbacks(ctx) {
             segment = segment.replace(/\([0-9]+(?:\.[0-9]+)?\)/, '');
             rawData[targetIdx] = segment;
             updateEditorAndSave(rawData.join(','));
-            simpleToast({ content: t('visualEditor.bpmDeleted') || '已刪除 BPM 標籤', type: 'success', timeout: 1000 });
         } else if (tag.type === 'split') {
             segment = segment.replace(/\{[^\}]+\}/, '');
             rawData[targetIdx] = segment;
             updateEditorAndSave(rawData.join(','));
-            simpleToast({ content: t('visualEditor.divisionDeleted') || '已刪除時值標籤', type: 'success', timeout: 1000 });
         }
     };
 

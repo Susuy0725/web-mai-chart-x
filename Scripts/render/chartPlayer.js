@@ -225,10 +225,16 @@ export async function createChartPlayer({
 
     const updateSettings = (patch = {}) => {
         if (destroyed || !patch || typeof patch !== 'object') return;
-        Object.assign(activeSettings, patch);
-        renderer.updateCanvasMetrics();
-        renderer.invalidateCaches();
-        renderAt(currentTimeSec, { skipAudioQueue: true });
+        const effect = renderer.updateSettings(patch);
+        if (renderer.settings !== activeSettings) {
+            Object.assign(activeSettings, patch);
+        }
+        if (effect.needsResize) {
+            syncDomCanvasSize();
+        }
+        if (effect.needsResize || effect.needsRedraw) {
+            renderAt(currentTimeSec, { skipAudioQueue: true });
+        }
     };
 
     const resize = (width, height, dpr = 1, force = false) => {

@@ -549,7 +549,8 @@
       "previewSpectrogramBrightness": "스펙트로그램 밝기",
       "previewTagOpacity": "Tag 선 투명도",
       "previewBpmLineOpacity": "BPM 선 투명도",
-      "timeDisplayCapsuleHoverOpacity": "플로팅 시간 캡슐 호버 투명도"
+      "timeDisplayCapsuleHoverOpacity": "플로팅 시간 캡슐 호버 투명도",
+      "miniPreviewZoomPosition": "미리보기 트랙 확대/축소 버튼 위치"
     },
     "itemTooltips": {
       "judgePolicy": "관대함: Critical Perfect 판정 범위를 넓혀 낮은 FPS나 시뮬레이션 프레임 오차를 보정합니다.\n엄격함: 아케이드 1프레임 기준 판정을 사용합니다.",
@@ -777,12 +778,12 @@
       "statSettingsCount": "설정 항목",
       "statAudioTracks": "오디오 리소스",
       "statMediaCount": "배경 이미지 및 영상",
-      "exportSettingsTitle": "전역 설정 파일 (settings.json) 포함",
+      "exportSettingsTitle": "설정이 포함되어 있습니다.",
       "exportSettingsDesc": "저장된 환경 설정 및 상태 정보",
       "noSettingsData": "현재 설정 파일 데이터가 없습니다",
       "importSettingsTitle": "전역 설정 파일 (settings.json) 복원",
       "importSettingsCount": "({count}개 설정)",
-      "archiveNoSettings": "압축 파일에 settings.json 설정 파일이 없습니다",
+      "archiveNoSettings": "아카이브에 구성 파일이 없습니다",
       "exportProjectsHeader": "내보낼 프로젝트 ({checked}/{total})",
       "importProjectsHeader": "가져올 프로젝트 ({checked}/{total})",
       "selectAll": "전체 선택",
@@ -1129,7 +1130,7 @@
       "overallBrightness": "전체 영상 밝기",
       "movieBrightness": "배경 영상 밝기",
       "noteBrightness": "노트 밝기",
-      "previewTitle": "렌더링 뷰 미리보기",
+      "previewTitle": "영상 녹화 미리보기",
       "previewTimeline": "미리보기 타임라인",
       "jumpStart": "시작점으로 이동",
       "jumpEnd": "끝점으로 이동",

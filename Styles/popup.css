@@ -219,13 +219,15 @@
 .popup-body:has(.popup-setting-container),
 .popup-body:has(.changelog-modal),
 .popup-body:has(.help-dialog-content),
-.popup-body:has(.popup-tap-container) {
+.popup-body:has(.popup-tap-container),
+.popup-body:has(.record-video-modal) {
     overflow: clip;
 }
 
 .popup-custom-content.has-content:has(.popup-setting-container),
 .popup-custom-content.has-content:has(.changelog-modal),
-.popup-custom-content.has-content:has(.popup-tap-container) {
+.popup-custom-content.has-content:has(.popup-tap-container),
+.popup-custom-content.has-content:has(.record-video-modal) {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;

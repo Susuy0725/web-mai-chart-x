@@ -549,7 +549,8 @@
       "previewSpectrogramBrightness": "频谱图亮度",
       "previewTagOpacity": "Tag 线透明度",
       "previewBpmLineOpacity": "BPM 线透明度",
-      "timeDisplayCapsuleHoverOpacity": "悬浮时间胶囊悬停透明度"
+      "timeDisplayCapsuleHoverOpacity": "悬浮时间胶囊悬停透明度",
+      "miniPreviewZoomPosition": "预览轨道缩放按钮位置"
     },
     "itemTooltips": {
       "judgePolicy": "宽松：放宽大 P (Critical Perfect) 判定窗口，补偿低帧率或模拟采样误差。\n严格：采用街机 1 帧基准判定。",
@@ -777,12 +778,12 @@
       "statSettingsCount": "设置档项目",
       "statAudioTracks": "音频素材",
       "statMediaCount": "背景图与视频",
-      "exportSettingsTitle": "包含全域设置档 (settings.json)",
+      "exportSettingsTitle": "包含设定档",
       "exportSettingsDesc": "已保存的偏好设置与元数据状态",
       "noSettingsData": "目前无设置档数据",
       "importSettingsTitle": "还原全域设置档 (settings.json)",
       "importSettingsCount": "({count} 项设置)",
-      "archiveNoSettings": "压缩包内无 settings.json 设置档",
+      "archiveNoSettings": "压缩档内没有设定档",
       "exportProjectsHeader": "欲导出项目 ({checked}/{total})",
       "importProjectsHeader": "欲导入项目 ({checked}/{total})",
       "selectAll": "全选",
@@ -1129,7 +1130,7 @@
       "overallBrightness": "整体视频亮度",
       "movieBrightness": "背景视频亮度",
       "noteBrightness": "音符亮度",
-      "previewTitle": "渲染视图预览",
+      "previewTitle": "视频录制预览",
       "previewTimeline": "预览时间轴",
       "jumpStart": "跳至起点",
       "jumpEnd": "跳至终点",

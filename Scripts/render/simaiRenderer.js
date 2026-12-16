@@ -23,7 +23,7 @@ import {
     easeInBack,
     createWorkCanvas,
 } from './renderPrimitives.js';
-import { DEFAULT_RENDER_SETTINGS } from './defaultRenderSettings.js';
+import { DEFAULT_RENDER_SETTINGS, classifyRenderSettingsPatch } from './defaultRenderSettings.js';
 
 // Safari / WebKit 專屬優化與 Polyfill: ctx.setAlpha()
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.setAlpha) {
@@ -1261,6 +1261,60 @@ export class SimaiRenderer {
         this._middleGlyphCache?.clear();
         this._canvasWH = null;
         this._cachedDomOutline = null;
+    }
+
+    /**
+     * 套用局部渲染設定更新並自動維護內部指標、平滑品質與離屏快取。
+     * @param {Object} [patch={}]
+     * @returns {{
+     *   changedKeys: string[],
+     *   renderKeys: string[],
+     *   hasRenderChange: boolean,
+     *   needsResize: boolean,
+     *   needsSkinReload: boolean,
+     *   needsRedraw: boolean,
+     * }}
+     */
+    updateSettings(patch = {}) {
+        if (!patch || typeof patch !== 'object') {
+            return {
+                changedKeys: [],
+                renderKeys: [],
+                hasRenderChange: false,
+                needsResize: false,
+                needsSkinReload: false,
+                needsRedraw: false,
+            };
+        }
+
+        if (!this.settings || typeof this.settings !== 'object') {
+            this.settings = { ...DEFAULT_RENDER_SETTINGS };
+        }
+
+        for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined) continue;
+            this.settings[key] = value;
+        }
+
+        const effects = classifyRenderSettingsPatch(patch);
+        if (effects.needsMetrics) {
+            this.updateCanvasMetrics();
+        }
+        if (effects.needsSmoothingQuality && this.ctx) {
+            this.ctx.imageSmoothingQuality = this.getSmoothingQuality();
+        }
+        if (effects.needsInvalidateCaches) {
+            this.invalidateCaches();
+        }
+
+        return {
+            changedKeys: effects.changedKeys,
+            renderKeys: effects.renderKeys,
+            hasRenderChange: effects.hasRenderChange,
+            needsResize: effects.needsResize,
+            needsSkinReload: effects.needsSkinReload,
+            needsRedraw: effects.needsRedraw,
+        };
     }
 
     // --- 核心工具函式 ---

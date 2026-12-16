@@ -549,7 +549,8 @@
       "previewSpectrogramBrightness": "スペクトログラム輝度",
       "previewTagOpacity": "Tag ライン不透明度",
       "previewBpmLineOpacity": "BPM ライン不透明度",
-      "timeDisplayCapsuleHoverOpacity": "フローティング時間カプセルのホバー不透明度"
+      "timeDisplayCapsuleHoverOpacity": "フローティング時間カプセルのホバー不透明度",
+      "miniPreviewZoomPosition": "プレビュー軌道のズームボタン位置"
     },
     "itemTooltips": {
       "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
@@ -777,12 +778,12 @@
       "statSettingsCount": "設定項目数",
       "statAudioTracks": "音声素材",
       "statMediaCount": "画像と動画",
-      "exportSettingsTitle": "グローバル設定を含める (settings.json)",
+      "exportSettingsTitle": "設定が含まれています",
       "exportSettingsDesc": "保存された設定とメタデータ",
       "noSettingsData": "設定データがありません",
       "importSettingsTitle": "グローバル設定を復元 (settings.json)",
       "importSettingsCount": "({count} 件の設定)",
-      "archiveNoSettings": "アーカイブに settings.json がありません",
+      "archiveNoSettings": "アーカイブに設定ファイルがありません",
       "exportProjectsHeader": "エクスポートするプロジェクト ({checked}/{total})",
       "importProjectsHeader": "インポートするプロジェクト ({checked}/{total})",
       "selectAll": "すべて選択",
@@ -1129,7 +1130,7 @@
       "overallBrightness": "動画全体の明るさ",
       "movieBrightness": "背景動画の明るさ",
       "noteBrightness": "ノーツの明るさ",
-      "previewTitle": "レンダリングプレビュー",
+      "previewTitle": "動画録画プレビュー",
       "previewTimeline": "プレビュータイムライン",
       "jumpStart": "開始位置へ",
       "jumpEnd": "終了位置へ",

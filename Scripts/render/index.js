@@ -27,7 +27,9 @@ export {
 
 export {
     DEFAULT_RENDER_SETTINGS,
+    RENDER_SETTING_EFFECTS,
     normalizeRenderSettings,
+    classifyRenderSettingsPatch,
 } from './defaultRenderSettings.js';
 
 export {

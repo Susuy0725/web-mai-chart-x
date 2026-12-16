@@ -1285,10 +1285,11 @@ const settingsSync = createSettingsSync({
         let needsAudio = false;
         let needsTheme = false;
         let needsResize = false;
+        const rendererPatch = {};
 
         for (const key of changedKeys) {
             const val = settings[key];
-            if (renderer?.settings) renderer.settings[key] = val;
+            rendererPatch[key] = val;
             if (key === 'themeMode' || key === 'accentColor') needsTheme = true;
             if (key === 'globalVolume' || key === 'musicVolume' || key === 'SfxVolume' || key === 'sfxVolumes') needsAudio = true;
             if (key === 'playbackSpeed') setPlaybackSpeed(val || 1, { skipSave: true });
@@ -1305,8 +1306,17 @@ const settingsSync = createSettingsSync({
                 globalTime = realTime - musicDelay - getAdjustOffsetSec();
                 resetNotesForSeek(globalTime);
             }
-            if (key === 'canvasAspectRatio') needsResize = true;
             if (key === 'lang' && val !== getLangSetting()) setLang(val);
+        }
+
+        const renderEffect = (renderer && typeof renderer.updateSettings === 'function')
+            ? renderer.updateSettings(rendererPatch)
+            : null;
+        if (!renderEffect && renderer?.settings) {
+            Object.assign(renderer.settings, rendererPatch);
+        }
+        if (renderEffect?.needsResize || Object.prototype.hasOwnProperty.call(rendererPatch, 'canvasAspectRatio')) {
+            needsResize = true;
         }
 
         if (needsTheme) {

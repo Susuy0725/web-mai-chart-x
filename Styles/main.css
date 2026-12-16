@@ -334,12 +334,18 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 
 #miniPreviewContainer .zoomContainer {
     position: absolute;
+    top: 0;
     left: 18px;
     height: 100%;
     display: flex;
     align-items: center;
     gap: 10px;
     z-index: 5;
+}
+
+#miniPreviewContainer .zoomContainer[data-position="right"] {
+    left: auto;
+    right: 18px;
 }
 
 #miniPreviewContainer #mpzoomOut,
@@ -355,9 +361,18 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     color: var(--ui-text, white);
     display: flex;
     justify-content: center;
+    align-items: center;
     font-size: 20px;
+    line-height: 1;
     transition: background 100ms ease, box-shadow 200ms ease;
     box-sizing: border-box;
+}
+
+#miniPreviewContainer #mpzoomOut .material-symbols-outlined,
+#miniPreviewContainer #mpzoomIn .material-symbols-outlined {
+    font-size: 20px;
+    line-height: 1;
+    pointer-events: none;
 }
 
 #miniPreviewContainer #mpzoomOut:hover,
@@ -1006,14 +1021,14 @@ body.layout-vertical #panelSplitter::after {
     height: 2px;
 }
 
-#panelSplitter:hover::after,
+#panelSplitter.toolbar-active:not(.is-locked)::after,
 #panelSplitter.dragging::after {
     left: 1px;
     width: 4px;
     background: var(--accent-color);
 }
 
-body.layout-vertical #panelSplitter:hover::after,
+body.layout-vertical #panelSplitter.toolbar-active:not(.is-locked)::after,
 body.layout-vertical #panelSplitter.dragging::after {
     left: 0;
     width: auto;
@@ -1043,11 +1058,12 @@ body.layout-vertical #panelSplitter.dragging::after {
     border-radius: 2px;
 }
 
-#panelSplitter.snapped:hover {
+#panelSplitter.snapped.toolbar-active:not(.is-locked),
+#panelSplitter.snapped.dragging {
     background: color-mix(in srgb, var(--accent-color, #4a90e2) 20%, transparent);
 }
 
-#panelSplitter.snapped:hover::after,
+#panelSplitter.snapped.toolbar-active:not(.is-locked)::after,
 #panelSplitter.snapped.dragging::after {
     left: 2px;
     width: 8px;
@@ -1082,7 +1098,7 @@ body.layout-vertical #panelSplitter.snapped::after {
     width: auto;
 }
 
-body.layout-vertical #panelSplitter.snapped:hover::after,
+body.layout-vertical #panelSplitter.snapped.toolbar-active:not(.is-locked)::after,
 body.layout-vertical #panelSplitter.snapped.dragging::after {
     top: 2px;
     height: 8px;
@@ -1151,6 +1167,36 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
         z-index: 100;
     }
 
+    #panelSplitter:hover:not(.suppress-toolbar):not(.is-locked)::after {
+        left: 1px;
+        width: 4px;
+        background: var(--accent-color);
+    }
+
+    body.layout-vertical #panelSplitter:hover:not(.suppress-toolbar):not(.is-locked)::after {
+        left: 0;
+        width: auto;
+        top: 1px;
+        height: 4px;
+    }
+
+    #panelSplitter.snapped:hover:not(.suppress-toolbar):not(.is-locked) {
+        background: color-mix(in srgb, var(--accent-color, #4a90e2) 20%, transparent);
+    }
+
+    #panelSplitter.snapped:hover:not(.suppress-toolbar):not(.is-locked)::after {
+        left: 2px;
+        width: 8px;
+        background: var(--accent-color);
+    }
+
+    body.layout-vertical #panelSplitter.snapped:hover:not(.suppress-toolbar):not(.is-locked)::after {
+        top: 2px;
+        height: 8px;
+        left: 0;
+        width: auto;
+    }
+
     #panelSplitter:hover .splitter-toolbar {
         opacity: 1;
         pointer-events: auto;
@@ -1164,25 +1210,6 @@ body.layout-vertical #panelSplitter.is-locked,
 #panelSplitter.is-locked .splitter-toolbar-handle,
 body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     cursor: default;
-}
-
-#panelSplitter.is-locked:hover::after {
-    left: 2px;
-    width: 2px;
-    background: var(--splitter-line, #3a3a3a);
-}
-
-body.layout-vertical #panelSplitter.is-locked:hover::after {
-    left: 0;
-    width: auto;
-    top: 2px;
-    height: 2px;
-    background: var(--splitter-line, #3a3a3a);
-}
-
-#panelSplitter.snapped.is-locked:hover::after,
-body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
-    background: var(--splitter-line, #3a3a3a);
 }
 
 #panelSplitter.is-locked .splitter-handle-bars {
@@ -3107,10 +3134,10 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     cursor: pointer;
 }
 
-.ext-card-btn:hover {
-    background: var(--accent-color);
-    border-color: var(--accent-color);
-    color: var(--popup-text-main, #ffffff);
+.ext-card-btn:hover:not(:disabled) {
+    background: var(--popup-button-hover-bg, #333333);
+    border-color: var(--popup-button-hover-border, #555555);
+    color: var(--popup-title-color, #ffffff);
 }
 
 .ext-card-btn.is-danger:hover {

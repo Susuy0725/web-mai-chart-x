@@ -370,6 +370,7 @@ const recordVideoButton = getButton("recordVideo", "utility");
 const fetchFromMainoteButton = getButton("fetchFromMainote", "utility");
 const miniPreviewDock = document.getElementById('miniPreviewDock');
 const previewContainer = document.getElementById('miniPreviewContainer');
+const previewZoomContainer = previewContainer?.querySelector('.zoomContainer') || null;
 const previewHeightResizer = document.getElementById('previewHeightResizer');
 const previewHeightResizerToolbar = document.getElementById('previewHeightResizerToolbar');
 const previewHeightPositionBtn = document.getElementById('previewHeightPositionBtn');
@@ -865,7 +866,11 @@ if (panelSplitter) {
         if (settings.lockSplitRatio) {
             panelSplitter.classList.remove('suppress-toolbar');
             updateSplitterToolbarDock();
-            panelSplitter.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                panelSplitter.classList.remove('toolbar-active');
+            } else {
+                panelSplitter.classList.toggle('toolbar-active');
+            }
             e.preventDefault();
             return;
         }
@@ -971,7 +976,11 @@ if (panelSplitter) {
                 lastHandleTapTime = 0;
             }
             updateSplitterToolbarDock();
-            panelSplitter.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                panelSplitter.classList.remove('toolbar-active');
+            } else {
+                panelSplitter.classList.toggle('toolbar-active');
+            }
         } else {
             lastHandleTapTime = 0;
         }
@@ -3071,6 +3080,9 @@ const setEditorCss = (visible = null) => {
     syncPanelLockUI();
 
     timeline.style.display = settings.globalTimeline ? 'block' : 'none';
+    if (previewZoomContainer) {
+        previewZoomContainer.dataset.position = settings.miniPreviewZoomPosition === 'right' ? 'right' : 'left';
+    }
     if (playCapsulesContainer) {
         const pos = settings.timeDisplayCapsulePosition;
         playCapsulesContainer.dataset.position = (pos === 'left' || pos === 'right') ? pos : 'center';
@@ -5558,7 +5570,11 @@ if (previewHeightResizer) {
     previewHeightResizer.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
         if (settings.lockMiniPreviewHeight) {
-            previewHeightResizer.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                previewHeightResizer.classList.remove('toolbar-active');
+            } else {
+                previewHeightResizer.classList.toggle('toolbar-active');
+            }
             e.preventDefault();
             return;
         }
@@ -5625,7 +5641,11 @@ if (previewHeightResizer) {
             } else {
                 lastPreviewTapTime = 0;
             }
-            previewHeightResizer.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                previewHeightResizer.classList.remove('toolbar-active');
+            } else {
+                previewHeightResizer.classList.toggle('toolbar-active');
+            }
         } else {
             lastPreviewTapTime = 0;
         }
@@ -6945,7 +6965,10 @@ eventBus.on(EVENTS.CANVAS_RESIZE, ({ force } = {}) => {
 
 eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     // 1. 同步到 Renderers
-    if (renderer && renderer.settings) {
+    const renderEffect = (renderer && typeof renderer.updateSettings === 'function')
+        ? renderer.updateSettings({ [key]: value })
+        : null;
+    if (!renderEffect && renderer && renderer.settings) {
         renderer.settings[key] = value;
     }
     if (visualEditorRenderer && visualEditorRenderer.settings) {
@@ -7014,53 +7037,50 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     }
 
     // 5. 低解析度模式與畫面比例
-    if (key === 'lowRes' || key === 'canvasAspectRatio') {
+    let didResize = false;
+    if (renderEffect?.needsResize || key === 'lowRes' || key === 'canvasAspectRatio') {
         resize(true);
+        didResize = true;
     }
     if (key === 'visualTrackMaxScale' || key === 'noteBaseSize' || key === 'visualPlayheadPosition') {
         resizeVisualEditor(true);
     }
 
     // 6. 需觸發畫布重繪與膠囊/編輯器版面同步的項目
-    if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'timeDisplayCapsuleHoverOpacity', 'globalTimeline', 'showMiniPreview'].includes(key)) {
+    if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'timeDisplayCapsuleHoverOpacity', 'globalTimeline', 'showMiniPreview', 'miniPreviewZoomPosition'].includes(key)) {
         setEditorCss();
     }
     if (key === 'miniPreviewHeight' && source !== 'resizer') {
         applyMiniPreviewHeight(value);
         setEditorCss();
         resize(true);
+        didResize = true;
     }
     if (key === 'miniPreviewPosition' && source !== 'resizerToolbar') {
         syncMiniPreviewLayout();
         resize(true);
+        didResize = true;
     }
     if (key === 'lockSplitRatio' || key === 'lockMiniPreviewHeight') {
         syncPanelLockUI();
     }
-    const redrawKeys = [
-        'showOutline', 'showTapHold', 'showTouch', 'showSlideTrack', 'showNoteArc', 'showBorder', 'showUI', 'showUIPosition',
-        'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
+    const editorRedrawKeys = [
         'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayShowVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
-        'sensorHighlight',
-        'richHitEffect', 'drawHanabiEffect', 'richHanabi',
         'previewAudioVisualMode', 'previewWaveformColor',
         'previewSpectrogramMinFreq', 'previewSpectrogramMaxFreq', 'previewSpectrogramBrightness',
         'previewTagOpacity', 'previewBpmLineOpacity',
-        'enablePreviewWaveform', 'rotateStars', 'pinkStars',
-        'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor', 'slideIllegalRed',
-        'middleDisplay', 'speed', 'touchSpeed', 'slideSpeed',
-        'noteBaseSize', 'middleDistance',
+        'enablePreviewWaveform',
         'visualPlayheadPosition', 'visualLaneOrder'
     ];
     if (key === 'simplayCheckMode' && source !== 'toolbar') {
         applySimplayCheckMode(value);
     }
-    if (redrawKeys.includes(key)) {
+    if (!didResize && (renderEffect?.needsRedraw || editorRedrawKeys.includes(key))) {
         draw();
     }
 
     // 7. 皮膚切換
-    if (key === 'skin') {
+    if (renderEffect?.needsSkinReload || key === 'skin') {
         switchSkin(value);
     }
 

@@ -27,7 +27,7 @@
     z-index: 106;
     background: var(--main-color);
     box-shadow: 0px -1px 4px #00000040;
-    padding-top: 5px;
+    padding: 5px 0;
     box-sizing: border-box;
     contain: layout style;
 }
@@ -35,8 +35,6 @@
 #miniPreviewDock.is-top {
     top: var(--utility-height, 40px);
     bottom: auto;
-    padding-top: 0;
-    padding-bottom: 5px;
     box-shadow: 0px 1px 4px #00000040;
 }
 

@@ -133,6 +133,7 @@ export const defaultSettings = {
     showMiniPreview: true, // 顯示預覽時間軸
     miniPreviewHeight: 60, // 預覽時間軸高度 (px)
     miniPreviewPosition: 'bottom', // 預覽時間軸位置 ('bottom' | 'top')
+    miniPreviewZoomPosition: 'left', // 預覽時間軸縮放按鈕位置 ('left' | 'right')
     timeDisplayCapsule: 'both', // 懸浮膠囊顯示模式: 'both' | 'time' | 'speed' | 'off'
     timeDisplayCapsulePosition: 'center', // 懸浮時間膠囊位置: 'left' | 'center' | 'right'
     timeDisplayCapsuleHoverOpacity: 0.25, // 懸浮時間膠囊指標懸停透明度
@@ -529,6 +530,17 @@ export const settingsConfig = [
             },
             {
                 id: 'showMiniPreview', type: 'checkbox', label: 'settings.items.showMiniPreview', def: defaultSettings.showMiniPreview ?? true
+            },
+            {
+                id: 'miniPreviewZoomPosition',
+                type: 'dropdown',
+                label: 'settings.items.miniPreviewZoomPosition',
+                visibleWhen: (s) => s.showMiniPreview !== false,
+                options: [
+                    { value: 'left', label: 'settings.positionOpts.left' },
+                    { value: 'right', label: 'settings.positionOpts.right' },
+                ],
+                def: defaultSettings.miniPreviewZoomPosition || 'left'
             },
             {
                 id: 'previewAudioVisualMode',

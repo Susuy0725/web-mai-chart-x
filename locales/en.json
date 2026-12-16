@@ -549,7 +549,8 @@
       "previewSpectrogramBrightness": "Spectrogram Brightness",
       "previewTagOpacity": "Tag Line Opacity",
       "previewBpmLineOpacity": "BPM Line Opacity",
-      "timeDisplayCapsuleHoverOpacity": "Floating Time Capsule Hover Opacity"
+      "timeDisplayCapsuleHoverOpacity": "Floating Time Capsule Hover Opacity",
+      "miniPreviewZoomPosition": "Preview Track Zoom Button Position"
     },
     "itemTooltips": {
       "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
@@ -777,12 +778,12 @@
       "statSettingsCount": "Settings Count",
       "statAudioTracks": "Audio Tracks",
       "statMediaCount": "Images & Videos",
-      "exportSettingsTitle": "Include Global Settings (settings.json)",
+      "exportSettingsTitle": "Contains settings",
       "exportSettingsDesc": "Saved preferences and metadata",
       "noSettingsData": "No settings data found",
       "importSettingsTitle": "Restore Global Settings (settings.json)",
       "importSettingsCount": "({count} items)",
-      "archiveNoSettings": "No settings.json in archive",
+      "archiveNoSettings": "There is no configuration file in the archive",
       "exportProjectsHeader": "Projects to Export ({checked}/{total})",
       "importProjectsHeader": "Projects to Import ({checked}/{total})",
       "selectAll": "Select All",
@@ -1129,7 +1130,7 @@
       "overallBrightness": "Overall Video Brightness",
       "movieBrightness": "BG Video Brightness",
       "noteBrightness": "Notes Brightness",
-      "previewTitle": "Render View Preview",
+      "previewTitle": "Video Recording Preview",
       "previewTimeline": "Preview Timeline",
       "jumpStart": "Jump to Start",
       "jumpEnd": "Jump to End",

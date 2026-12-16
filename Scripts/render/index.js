@@ -36,10 +36,15 @@ export {
     parseMaidata,
     imgNotExists,
     createWorkCanvas,
+    parseNoteColor,
+    getColoredImage,
+    clearColorCache,
     getTintedImage,
     clearTintCache,
     getBrightenedImage,
     clearBrightnessCache,
+    getTintedAndBrightenedImage,
+    clearFusedBreakCache,
 } from './renderPrimitives.js';
 
 export { simaiDecode } from '../decode.js';

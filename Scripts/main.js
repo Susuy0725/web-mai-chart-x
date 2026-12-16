@@ -4989,6 +4989,7 @@ let _editorAutoScrollTarget = null;
 let _cachedEditorClientHeight = 0;
 let _cachedEditorScrollTop = null;
 let _lastAutoScrollStepMs = 0;
+let _lastNoteHighlightUpdateMs = 0;
 let _lastUnfocusedSelKey = '';
 
 function cancelEditorAutoScroll() {
@@ -5156,6 +5157,18 @@ function updateCurrentNoteHighlight(force = false) {
         return;
     }
 
+    // 播放期間節流文字高亮與 DOM 量測（~22Hz），避免高 BPM 極密譜面每幀觸發 getClientRects/getBoundingClientRect 同步排版重排
+    const isPlaying = Boolean(playbackEngine?.isPlaying);
+    if (!force && isPlaying && _lastHighlightedEnabled === highlightEnabled && _lastAutoScrollEnabled === autoScrollEnabled) {
+        const nowMs = performance.now();
+        if (_lastNoteHighlightUpdateMs > 0 && (nowMs - _lastNoteHighlightUpdateMs) < 45) {
+            return;
+        }
+        _lastNoteHighlightUpdateMs = nowMs;
+    } else {
+        _lastNoteHighlightUpdateMs = isPlaying ? performance.now() : 0;
+    }
+
     _lastHighlightedEnabled = highlightEnabled;
     _lastAutoScrollEnabled = autoScrollEnabled;
     _lastHighlightedNoteIndex = nowIndex;
@@ -5177,9 +5190,12 @@ function updateCurrentNoteHighlight(force = false) {
         const firstRect = rects[0];
         const noteTop = firstRect.y;
         const noteBottom = noteTop + firstRect.h;
-        const viewTop = _editorAutoScrollTarget !== null ? _editorAutoScrollTarget : editorInput.scrollTop;
-        const viewH = editorInput.clientHeight;
+        const viewTop = _editorAutoScrollTarget !== null
+            ? _editorAutoScrollTarget
+            : (_cachedEditorScrollTop !== null ? _cachedEditorScrollTop : editorInput.scrollTop);
+        const viewH = _cachedEditorClientHeight > 0 ? _cachedEditorClientHeight : editorInput.clientHeight;
         if (viewH > 0) {
+            _cachedEditorClientHeight = viewH;
             const topSafe = viewH * 0.15;
             const bottomSafe = viewH * 0.65;
             if (noteTop < viewTop + topSafe || noteBottom > viewTop + bottomSafe) {
@@ -6180,9 +6196,10 @@ function draw(dt = 0) {
     const playing = playbackEngine.isPlaying;
     const previewVisibleFlag = previewVisible();
     const isVisualModeFlag = isVisualMode();
+    const previewCanUseTiles = !isVisualModeFlag && previewVisibleFlag && Boolean(previewRender?.canUseNoteTiles?.(notes));
     const visualHeight = isVisualModeFlag
         ? (visualEditorRenderer?.getCanvasWH()?.height || 0)
-        : (previewVisibleFlag ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
+        : ((previewVisibleFlag && !previewCanUseTiles) ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
 
     frameProfiler.start('1. logicGet');
     const isSimplayCheck = simPlayCheckController.enabled;
@@ -6293,6 +6310,8 @@ function draw(dt = 0) {
         previewRender.drawFrame({
             globalTime,
             visualBuckets,
+            allNotes: notes,
+            tags: decodedTags,
             audioBuffer: audioManager.bgmBuffer,
             offset: musicDelay,
             indexTime: (lastStartTime ?? 0) - musicDelay,

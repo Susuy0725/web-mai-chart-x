@@ -214,6 +214,175 @@ export const touchPaths = (typeof Path2D !== 'undefined') ? getTouchPaths(Path2D
 let _tintScratchCanvas = null;
 let _tintScratchCtx = null;
 
+const _parsedNoteColorCache = new Map();
+
+/**
+ * 解析音符 <COLOR*RRGGBB> / <COLOR*RRGGBBAA> 屬性字串（具備快取，熱路徑零正則配置）
+ * @param {string|null|undefined} colorStr
+ * @returns {{ hex: string, r: number, g: number, b: number, alpha: number }|null}
+ */
+export function parseNoteColor(colorStr) {
+    if (!colorStr || typeof colorStr !== 'string') return null;
+    if (_parsedNoteColorCache.has(colorStr)) {
+        return _parsedNoteColorCache.get(colorStr);
+    }
+
+    let hex = colorStr.charCodeAt(0) === 35 ? colorStr.slice(1) : colorStr;
+    let result = null;
+    if (/^[0-9A-Fa-f]{6}$/.test(hex)) {
+        const lower = hex.toLowerCase();
+        const r = parseInt(lower.slice(0, 2), 16);
+        const g = parseInt(lower.slice(2, 4), 16);
+        const b = parseInt(lower.slice(4, 6), 16);
+        result = { hex: '#' + lower, r, g, b, alpha: 1 };
+    } else if (/^[0-9A-Fa-f]{8}$/.test(hex)) {
+        const lower = hex.toLowerCase();
+        const r = parseInt(lower.slice(0, 2), 16);
+        const g = parseInt(lower.slice(2, 4), 16);
+        const b = parseInt(lower.slice(4, 6), 16);
+        const alpha = parseInt(lower.slice(6, 8), 16) / 255;
+        result = { hex: '#' + lower.slice(0, 6), r, g, b, alpha };
+    }
+
+    if (_parsedNoteColorCache.size >= 256) {
+        _parsedNoteColorCache.clear();
+    }
+    _parsedNoteColorCache.set(colorStr, result);
+    return result;
+}
+
+function acquireScratchCanvas(w, h, createCanvas) {
+    if (createCanvas == null) {
+        if (!_tintScratchCanvas) {
+            _tintScratchCanvas = createWorkCanvas(w, h, null);
+            _tintScratchCtx = _tintScratchCanvas ? _tintScratchCanvas.getContext('2d') : null;
+        }
+        const canvas = _tintScratchCanvas;
+        const ctx = _tintScratchCtx;
+        if (!canvas || !ctx) {
+            _tintScratchCanvas = null;
+            _tintScratchCtx = null;
+            return null;
+        }
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+        } else {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            ctx.clearRect(0, 0, w, h);
+        }
+        return { canvas, ctx };
+    }
+    const canvas = createWorkCanvas(w, h, createCanvas);
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    return { canvas, ctx };
+}
+
+/**
+ * 對圖像進行保留明暗邊框的換色 (<COLOR> 屬性專用)
+ * 使用 'color' 混色保留白框、高光與黑邊，並針對極深／極淺色自動補齊明度偏移。
+ */
+function colorizeImage(img, r, g, b, createCanvas = null) {
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (w === 0 || h === 0) return null;
+
+    const canvas = createWorkCanvas(w, h, createCanvas);
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const fillStyle = `rgb(${r}, ${g}, ${b})`;
+    try {
+        const scratch = acquireScratchCanvas(w, h, createCanvas);
+        if (scratch) {
+            const { canvas: sCanvas, ctx: sctx } = scratch;
+            sctx.drawImage(img, 0, 0, w, h);
+            sctx.globalCompositeOperation = 'source-in';
+            sctx.fillStyle = fillStyle;
+            sctx.fillRect(0, 0, w, h);
+            sctx.globalCompositeOperation = 'source-over';
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'color';
+            ctx.drawImage(sCanvas, 0, 0);
+            ctx.restore();
+        }
+
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        if (maxC < 128) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.fillStyle = fillStyle;
+            ctx.globalAlpha = (1 - maxC / 128) * 0.72;
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+        } else if (minC > 220) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.fillStyle = fillStyle;
+            ctx.globalAlpha = ((minC - 220) / 35) * 0.35;
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+        }
+    } catch (_) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = fillStyle;
+        ctx.globalAlpha = 0.65;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+    }
+
+    return canvas;
+}
+
+let _colorCache = new WeakMap();
+
+/**
+ * 取得套用 <COLOR> 換色後的快取圖片
+ */
+export function getColoredImage(img, colorCode, createCanvas = null) {
+    if (!img || !colorCode) return img || null;
+    const parsed = typeof colorCode === 'string' ? parseNoteColor(colorCode) : colorCode;
+    if (!parsed) return img;
+
+    let map = _colorCache.get(img);
+    if (!map) {
+        map = new Map();
+        _colorCache.set(img, map);
+    }
+
+    const key = parsed.hex;
+    if (map.has(key)) return map.get(key);
+
+    const canvas = colorizeImage(img, parsed.r, parsed.g, parsed.b, createCanvas);
+    if (!canvas) return img;
+    if (map.size >= 64) {
+        const oldestKey = map.keys().next().value;
+        map.delete(oldestKey);
+    }
+    map.set(key, canvas);
+    return canvas;
+}
+
+export function clearColorCache(img) {
+    if (img) {
+        _colorCache.delete(img);
+    } else {
+        _colorCache = new WeakMap();
+    }
+}
+
 /**
  * 對圖像套用色調 (Flat Tint)
  */
@@ -232,35 +401,9 @@ function tintImage(img, r, g, b, amount = 0.5, createCanvas = null) {
     if (amount <= 0) return canvas;
 
     try {
-        let tintCanvas;
-        let tctx;
-        if (createCanvas == null) {
-            if (!_tintScratchCanvas) {
-                _tintScratchCanvas = createWorkCanvas(w, h, null);
-                _tintScratchCtx = _tintScratchCanvas ? _tintScratchCanvas.getContext('2d') : null;
-            }
-            tintCanvas = _tintScratchCanvas;
-            tctx = _tintScratchCtx;
-            if (!tintCanvas || !tctx) {
-                _tintScratchCanvas = null;
-                _tintScratchCtx = null;
-                return canvas;
-            }
-            if (tintCanvas.width !== w || tintCanvas.height !== h) {
-                tintCanvas.width = w;
-                tintCanvas.height = h;
-            } else {
-                tctx.setTransform(1, 0, 0, 1, 0, 0);
-                tctx.globalCompositeOperation = 'source-over';
-                tctx.globalAlpha = 1;
-                tctx.clearRect(0, 0, w, h);
-            }
-        } else {
-            tintCanvas = createWorkCanvas(w, h, createCanvas);
-            if (!tintCanvas) return canvas;
-            tctx = tintCanvas.getContext('2d');
-            if (!tctx) return canvas;
-        }
+        const scratch = acquireScratchCanvas(w, h, createCanvas);
+        if (!scratch) return canvas;
+        const { canvas: tintCanvas, ctx: tctx } = scratch;
 
         tctx.drawImage(img, 0, 0, w, h);
 
@@ -353,6 +496,7 @@ export function clearTintCache(img) {
 
 /**
  * 對圖像調整亮度 (1.0 為原始亮度，< 1 變暗，> 1 變亮，完整保留透明通道)
+ * 以純 GPU 混色通道取代 ctx.filter('brightness(...)')，避免 Chromium 初次命中時觸發 Skia 軟體濾鏡卡頓。
  */
 function brightenImage(img, brightness = 1, createCanvas = null) {
     const w = img.naturalWidth || img.width || 0;
@@ -377,17 +521,6 @@ function brightenImage(img, brightness = 1, createCanvas = null) {
         return canvas;
     }
 
-    try {
-        if (typeof ctx.filter === 'string') {
-            ctx.clearRect(0, 0, w, h);
-            ctx.save();
-            ctx.filter = `brightness(${brightness})`;
-            ctx.drawImage(img, 0, 0, w, h);
-            ctx.restore();
-            return canvas;
-        }
-    } catch (_) { }
-
     const extraPasses = Math.min(4, brightness - 1);
     let remain = extraPasses;
     while (remain > 0.01) {
@@ -399,6 +532,11 @@ function brightenImage(img, brightness = 1, createCanvas = null) {
         ctx.restore();
         remain -= alpha;
     }
+    // 使用 destination-in 還原原圖抗鋸齒邊緣透明度，與 brightness() 行為完全一致
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.restore();
 
     return canvas;
 }
@@ -409,7 +547,8 @@ export function getBrightenedImage(img, brightness = 1, createCanvas = null) {
     if (!img) return null;
 
     const safeBrightness = Number.isFinite(brightness) ? Math.max(0, brightness) : 1;
-    const normalized = Math.round(safeBrightness * 20) / 20;
+    // 以 0.10 粒度量化（取代 0.05），大幅降低 Break 閃爍動態快取張數與貼圖上傳壓力
+    const normalized = Math.round(safeBrightness * 10) / 10;
 
     if (normalized === 1) return img;
 
@@ -419,12 +558,16 @@ export function getBrightenedImage(img, brightness = 1, createCanvas = null) {
         _brightnessCache.set(img, map);
     }
 
-    const key = `${normalized.toFixed(2)}`;
+    const key = `${normalized.toFixed(1)}`;
     if (map.has(key)) return map.get(key);
 
     const result = brightenImage(img, normalized, createCanvas);
     if (!result) return img;
 
+    if (map.size >= 32) {
+        const oldestKey = map.keys().next().value;
+        map.delete(oldestKey);
+    }
     map.set(key, result);
     return result;
 }
@@ -434,5 +577,49 @@ export function clearBrightnessCache(img) {
         _brightnessCache.delete(img);
     } else {
         _brightnessCache = new WeakMap();
+    }
+}
+
+let _fusedBreakCache = new WeakMap();
+
+/**
+ * 單層融合「染色 + 提亮」快取（供 Break 音符閃爍專用，避免雙層快取笛卡兒積導致上百張離屏 Canvas）
+ */
+export function getTintedAndBrightenedImage(img, tintAmount = 0, tintColorCode = '#fff8a6', brightness = 1, createCanvas = null) {
+    if (!img) return null;
+    const normTint = Math.max(0, Math.min(1, Math.round((tintAmount || 0) * 10) / 10));
+    const safeBri = Number.isFinite(brightness) ? Math.max(0, brightness) : 1;
+    const normBri = Math.round(safeBri * 10) / 10;
+
+    if (normTint <= 0 && normBri === 1) return img;
+    if (normTint <= 0) return getBrightenedImage(img, normBri, createCanvas);
+    if (normBri === 1) return getTintedImage(img, normTint, { colorCode: tintColorCode, createCanvas });
+
+    let map = _fusedBreakCache.get(img);
+    if (!map) {
+        map = new Map();
+        _fusedBreakCache.set(img, map);
+    }
+
+    const key = `${tintColorCode}|${normTint.toFixed(1)}|${normBri.toFixed(1)}`;
+    if (map.has(key)) return map.get(key);
+
+    const tinted = getTintedImage(img, normTint, { colorCode: tintColorCode, createCanvas });
+    const result = brightenImage(tinted || img, normBri, createCanvas);
+    if (!result) return tinted || img;
+
+    if (map.size >= 48) {
+        const oldestKey = map.keys().next().value;
+        map.delete(oldestKey);
+    }
+    map.set(key, result);
+    return result;
+}
+
+export function clearFusedBreakCache(img) {
+    if (img) {
+        _fusedBreakCache.delete(img);
+    } else {
+        _fusedBreakCache = new WeakMap();
     }
 }

@@ -138,6 +138,10 @@ export class SimaiLogicControler {
         this._maxRetain = 10;
         this._minAbsHispeed = 1;
         this._slowFutureNotes = [];
+        this._slowRenderFutureNotes = [];
+        this._hasRenderDedup = false;
+        this._renderIndices = new Int32Array(0);
+        this._renderTimes = new Float64Array(0);
         this._noteSkipT = new Float32Array(0);
         this._noteRenderSkipT = new Float32Array(0);
         this._winCtx = {
@@ -192,6 +196,12 @@ export class SimaiLogicControler {
             this._canOptimize = false;
             this._minAbsHispeed = 1;
             this._slowFutureNotes = [];
+            this._slowRenderFutureNotes = [];
+            this._longDurationNotes = [];
+            this._longRenderDurationNotes = [];
+            this._hasRenderDedup = false;
+            this._renderIndices = new Int32Array(0);
+            this._renderTimes = new Float64Array(0);
             this._noteSkipT = new Float32Array(0);
             this._noteRenderSkipT = new Float32Array(0);
             return;
@@ -204,6 +214,7 @@ export class SimaiLogicControler {
         let isSorted = true;
         let minAbsHispeed = 1;
         const slowFutureNotes = [];
+        const longDurationNotes = [];
 
         for (let i = 0; i < len; i++) {
             const n = notes[i];
@@ -215,6 +226,9 @@ export class SimaiLogicControler {
             noteSkipT[i] = skipT;
             noteRenderSkipT[i] = renderSkipT;
             if (renderSkipT > maxRetain) maxRetain = renderSkipT;
+            if (skipT > 2.0) {
+                longDurationNotes.push(i);
+            }
 
             const hs = Math.abs(n.hispeed ?? 1);
             if (hs < SLOW_HISPEED_THRESHOLD) {
@@ -231,6 +245,120 @@ export class SimaiLogicControler {
         this._maxRetain = maxRetain + 3.0; // 包含 decay 緩衝
         this._minAbsHispeed = minAbsHispeed;
         this._slowFutureNotes = slowFutureNotes;
+        this._longDurationNotes = longDurationNotes;
+
+        // 針對高密度同時間戳完全重疊且不透明的相同音符建立渲染代表索引（不影響 Combo／分數／物量計算）
+        // - 同時間音符數 <= 16 時完整保留（例如 1w5*w5*w5*w5 等蓄意疊加透明度的 gimmick 全部顯示）
+        // - 超高密度同時間堆疊（> 16 顆）時，依類型保留上限：Slide 最多 8 層（保留漸顯與光暈疊加）、Touch 最多 4 層、Tap/Hold 保留 1 層
+        if (isSorted && len > 16) {
+            const renderIdxList = [];
+            const slowRenderList = [];
+            const longRenderList = [];
+            const seenAtTime = new Map();
+            let groupStart = 0;
+
+            while (groupStart < len) {
+                const groupTime = notes[groupStart].time;
+                let groupEnd = groupStart + 1;
+                while (groupEnd < len && notes[groupEnd].time === groupTime) {
+                    groupEnd++;
+                }
+                const groupSize = groupEnd - groupStart;
+
+                if (groupSize <= 16) {
+                    for (let i = groupStart; i < groupEnd; i++) {
+                        const n = notes[i];
+                        n._renderDupCount = 1;
+                        const rPos = renderIdxList.length;
+                        renderIdxList.push(i);
+                        if (Math.abs(n.hispeed ?? 1) < SLOW_HISPEED_THRESHOLD) {
+                            slowRenderList.push(rPos);
+                        }
+                        if (noteSkipT[i] > 2.0) {
+                            longRenderList.push(rPos);
+                        }
+                    }
+                } else {
+                    seenAtTime.clear();
+                    for (let i = groupStart; i < groupEnd; i++) {
+                        const n = notes[i];
+                        n._renderDupCount = 1;
+                        // 半透明 <COLOR*RRGGBBAA> 音符疊加會影響透明度，不合併
+                        const color = n.color || '';
+                        const isTranslucent = color.length === 9 && color.slice(7).toLowerCase() !== 'ff';
+                        if (!isTranslucent) {
+                            const maxStack = n.type === 'slide' ? 8 : (n.type === 'touch' ? 4 : 1);
+                            const sizeKey = Array.isArray(n.size) ? `${n.size[0]},${n.size[1]}` : (n.size ?? '');
+                            const flags =
+                                (n.isStar ? 1 : 0) |
+                                (n.isMultiple ? 2 : 0) |
+                                (n.isBreak ? 4 : 0) |
+                                (n.isDouble ? 8 : 0) |
+                                (n.isMine ? 16 : 0) |
+                                (n.isEx ? 32 : 0) |
+                                (n.isHanabi ? 64 : 0) |
+                                (n.noHead ? 128 : 0) |
+                                (n.hideHead ? 256 : 0) |
+                                (n.firstSlide ? 512 : 0) |
+                                (n.lastSlide ? 1024 : 0) |
+                                (n.isIllegal ? 2048 : 0);
+                            const dedupKey = n.type === 'slide'
+                                ? `s|${n.pos}|${n.slideType || ''}|${n.slideMid ?? ''}|${n.slideEnd ?? ''}|${n.slideDelay ?? ''}|${n.slideDuration ?? ''}|${n.hispeed ?? 1}|${sizeKey}|${color}|${flags}`
+                                : `${n.type}|${n.pos}|${n.touchPos || ''}|${n.holdDuration ?? ''}|${n.slideDuration ?? ''}|${n.hispeed ?? 1}|${sizeKey}|${color}|${flags}`;
+                            let entry = seenAtTime.get(dedupKey);
+                            if (entry) {
+                                entry.count++;
+                                if (entry.count > maxStack) {
+                                    notes[entry.repIdx]._renderDupCount = (notes[entry.repIdx]._renderDupCount || 1) + 1;
+                                    continue;
+                                }
+                            } else {
+                                seenAtTime.set(dedupKey, { repIdx: i, count: 1 });
+                            }
+                        }
+                        const rPos = renderIdxList.length;
+                        renderIdxList.push(i);
+                        if (Math.abs(n.hispeed ?? 1) < SLOW_HISPEED_THRESHOLD) {
+                            slowRenderList.push(rPos);
+                        }
+                        if (noteSkipT[i] > 2.0) {
+                            longRenderList.push(rPos);
+                        }
+                    }
+                }
+                groupStart = groupEnd;
+            }
+            if (renderIdxList.length < len) {
+                const rLen = renderIdxList.length;
+                const renderIndices = new Int32Array(rLen);
+                const renderTimes = new Float64Array(rLen);
+                for (let r = 0; r < rLen; r++) {
+                    const origIdx = renderIdxList[r];
+                    renderIndices[r] = origIdx;
+                    renderTimes[r] = noteTimes[origIdx];
+                }
+                this._hasRenderDedup = true;
+                this._renderIndices = renderIndices;
+                this._renderTimes = renderTimes;
+                this._slowRenderFutureNotes = slowRenderList;
+                this._longRenderDurationNotes = longRenderList;
+            } else {
+                this._hasRenderDedup = false;
+                this._renderIndices = new Int32Array(0);
+                this._renderTimes = new Float64Array(0);
+                this._slowRenderFutureNotes = [];
+                this._longRenderDurationNotes = [];
+            }
+        } else {
+            for (let i = 0; i < len; i++) {
+                notes[i]._renderDupCount = 1;
+            }
+            this._hasRenderDedup = false;
+            this._renderIndices = new Int32Array(0);
+            this._renderTimes = new Float64Array(0);
+            this._slowRenderFutureNotes = [];
+            this._longRenderDurationNotes = [];
+        }
 
         // Non-slide 音符，用於快速二分搜尋 nowIndex
         const nsTimes = [];
@@ -454,16 +582,23 @@ export class SimaiLogicControler {
         const maxFutureBySpeed = TIME_FUNC_VIS_X_LIMIT / effMinNormalSpeed + 0.2;
 
         // 二分搜尋可見音符視窗區間 [lo, hi)
+        // 一般短時長音符僅掃描 [-baseRetain, +maxFutureBySpeed]，超長 Hold/Slide (>2s) 由專屬索引補充，避免單一長音符拖累全曲每幀掃描上萬顆音符
         const safeV = Number.isFinite(V) ? Math.max(0, V) : 0;
-        const visualRange = this._getVisualTimeRange(settings, globalTime, safeV, decodedTags, clockBpm);
-        const searchLo = Math.min(
-            globalTime - Math.max(this._maxRetain, safeV + this._maxRetain),
-            visualRange.minTime - this._maxRetain
-        );
-        const searchHi = Math.max(
-            globalTime + Math.max(6, safeV, maxFutureBySpeed),
-            visualRange.maxTime + 1
-        );
+        const hasVisualWindow = safeV > 0;
+        const visualRange = hasVisualWindow
+            ? this._getVisualTimeRange(settings, globalTime, safeV, decodedTags, clockBpm)
+            : { minTime: globalTime, maxTime: globalTime };
+        const baseRetain = Math.max(2.0, Number(effectDecayTime) || 0.4, Number(hanabiEffectDecayTime) || 0.6) + 0.5;
+        const baseFuture = Math.max(1.5, maxFutureBySpeed);
+        const searchLo = hasVisualWindow
+            ? Math.min(globalTime - baseRetain, visualRange.minTime - baseRetain)
+            : (globalTime - baseRetain);
+        const searchHi = hasVisualWindow
+            ? Math.max(globalTime + baseFuture, visualRange.maxTime + 0.5)
+            : (globalTime + baseFuture);
+        const longActiveFloor = hasVisualWindow
+            ? Math.min(globalTime - (Number(hanabiEffectDecayTime) || 0.6) - 0.5, visualRange.minTime)
+            : (globalTime - Math.max(Number(effectDecayTime) || 0.4, Number(hanabiEffectDecayTime) || 0.6) - 0.5);
         const lo = binarySearchLowerBound(this._noteTimes, searchLo);
         const hi = binarySearchUpperBound(this._noteTimes, searchHi);
 
@@ -492,17 +627,91 @@ export class SimaiLogicControler {
         const buckets = this._buckets;
         const visualBuckets = this._visualBuckets;
 
-        // 先走訪超過 searchHi 的極慢速 hi-speed 音符 (保持嚴格由後往前的渲染順序)
-        const slowFutureNotes = this._slowFutureNotes;
-        for (let s = slowFutureNotes.length - 1; s >= 0; s--) {
-            const idx = slowFutureNotes[s];
-            if (idx < hi) break;
-            this._processWindowNote(notes[idx], idx);
-        }
+        const isVisualEditorMode = settings?.displayMode === 'visual';
+        wctx.skipVisualPush = !hasVisualWindow || (this._hasRenderDedup && isVisualEditorMode);
 
-        // 僅走訪視窗內音符 (從後往前，維持完全相同的桶子順序)
-        for (let i = hi - 1; i >= lo; i--) {
-            this._processWindowNote(notes[i], i);
+        if (this._hasRenderDedup) {
+            const renderIndices = this._renderIndices;
+            const renderTimes = this._renderTimes;
+            const rLo = binarySearchLowerBound(renderTimes, searchLo);
+            const rHi = binarySearchUpperBound(renderTimes, searchHi);
+
+            const slowRenderFuture = this._slowRenderFutureNotes;
+            for (let s = slowRenderFuture.length - 1; s >= 0; s--) {
+                const rPos = slowRenderFuture[s];
+                if (rPos < rHi) break;
+                const origIdx = renderIndices[rPos];
+                this._processWindowNote(notes[origIdx], origIdx);
+            }
+            for (let r = rHi - 1; r >= rLo; r--) {
+                const origIdx = renderIndices[r];
+                this._processWindowNote(notes[origIdx], origIdx);
+            }
+            const longRenderNotes = this._longRenderDurationNotes;
+            const noteSkipT = this._noteSkipT;
+            for (let l = longRenderNotes.length - 1; l >= 0; l--) {
+                const rPos = longRenderNotes[l];
+                if (rPos >= rLo) continue;
+                const origIdx = renderIndices[rPos];
+                if (renderTimes[rPos] + noteSkipT[origIdx] >= longActiveFloor) {
+                    this._processWindowNote(notes[origIdx], origIdx);
+                }
+            }
+
+            // 視覺編輯器模式仍保留完整音符清單供點選／框選／刪除重疊音符使用（繪製去重交由視覺編輯器 drawFrame 處理）
+            if (hasVisualWindow && isVisualEditorMode) {
+                const vMin = visualRange.minTime;
+                const vMax = visualRange.maxTime;
+                const vSlide = visualBuckets.slide;
+                const vTapHold = visualBuckets.tapnhold;
+                const vTouch = visualBuckets.touch;
+                for (let i = hi - 1; i >= lo; i--) {
+                    const n = notes[i];
+                    if (n.time <= vMax && (n.time + noteSkipT[i]) >= vMin) {
+                        const nt = n.type;
+                        if (nt === 'slide') vSlide.push(n);
+                        else if (nt === 'hold' || nt === 'tap') vTapHold.push(n);
+                        else if (nt === 'touch') vTouch.push(n);
+                    }
+                }
+                const longNotes = this._longDurationNotes;
+                for (let l = longNotes.length - 1; l >= 0; l--) {
+                    const idx = longNotes[l];
+                    if (idx >= lo) continue;
+                    const n = notes[idx];
+                    if (n.time <= vMax && (n.time + noteSkipT[idx]) >= vMin) {
+                        const nt = n.type;
+                        if (nt === 'slide') vSlide.push(n);
+                        else if (nt === 'hold' || nt === 'tap') vTapHold.push(n);
+                        else if (nt === 'touch') vTouch.push(n);
+                    }
+                }
+            }
+        } else {
+            // 先走訪超過 searchHi 的極慢速 hi-speed 音符 (保持嚴格由後往前的渲染順序)
+            const slowFutureNotes = this._slowFutureNotes;
+            for (let s = slowFutureNotes.length - 1; s >= 0; s--) {
+                const idx = slowFutureNotes[s];
+                if (idx < hi) break;
+                this._processWindowNote(notes[idx], idx);
+            }
+
+            // 僅走訪視窗內音符 (從後往前，維持完全相同的桶子順序)
+            for (let i = hi - 1; i >= lo; i--) {
+                this._processWindowNote(notes[i], i);
+            }
+
+            // 補充早於 lo 開始但仍處於有效時間內的長時長 Hold / Slide (>2s)
+            const longNotes = this._longDurationNotes;
+            const noteSkipT = this._noteSkipT;
+            const noteTimes = this._noteTimes;
+            for (let l = longNotes.length - 1; l >= 0; l--) {
+                const idx = longNotes[l];
+                if (idx >= lo) continue;
+                if (noteTimes[idx] + noteSkipT[idx] >= longActiveFloor) {
+                    this._processWindowNote(notes[idx], idx);
+                }
+            }
         }
 
         cullSlideBucket(buckets.slide, maxSlideCount);
@@ -630,7 +839,7 @@ export class SimaiLogicControler {
             }
         }
 
-        const isVisualVisible = (note.time <= wctx.visualMaxTime) && ((note.time + skipT) >= wctx.visualMinTime);
+        const isVisualVisible = !wctx.skipVisualPush && (note.time <= wctx.visualMaxTime) && ((note.time + skipT) >= wctx.visualMinTime);
 
         if (isVisible) {
             if (noteType === 'slide') {

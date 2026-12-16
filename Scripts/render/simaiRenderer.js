@@ -568,6 +568,7 @@ const HANABI_SPARKLES = (() => {
             ? clamp(list[list.length - 1].maxDist + (rand() - 0.5) * 5.0, 12, 42)
             : 14 + rand() * 24;
         list.push({
+            angle,
             cosA: Math.cos(angle),
             sinA: Math.sin(angle),
             minDist: 2 + rand() * 5,
@@ -3982,6 +3983,8 @@ export class SimaiRenderer {
             const uctx = this._uiCacheCtx;
             if (uctx) {
                 uctx.clearRect(0, 0, 200, 110);
+                uctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+                uctx.fillRect(0, 0, 200, 110);
                 uctx.font = "14px mono, monospace";
                 uctx.fillStyle = "rgba(255, 255, 255, 0.85)";
                 uctx.textAlign = textAlign;

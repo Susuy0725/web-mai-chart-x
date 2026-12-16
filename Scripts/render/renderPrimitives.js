@@ -521,6 +521,32 @@ function brightenImage(img, brightness = 1, createCanvas = null) {
         return canvas;
     }
 
+    // 優先使用像素 LUT 等比提亮 RGB 並完整保留原始 Alpha（避免 lighter + destination-in 平方衰減半透明光暈，亦不依賴高開銷的 ctx.filter）
+    const pixelCount = w * h;
+    if (pixelCount <= 262144 && typeof ctx.getImageData === 'function' && typeof ctx.putImageData === 'function') {
+        try {
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const data = imgData && imgData.data;
+            if (data) {
+                const scale = Math.min(5, brightness);
+                const lut = new Uint8ClampedArray(256);
+                for (let v = 0; v < 256; v++) {
+                    lut[v] = Math.min(255, Math.round(v * scale));
+                }
+                for (let i = 0, n = data.length; i < n; i += 4) {
+                    if (data[i + 3] === 0) continue;
+                    data[i] = lut[data[i]];
+                    data[i + 1] = lut[data[i + 1]];
+                    data[i + 2] = lut[data[i + 2]];
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return canvas;
+            }
+        } catch {
+            // 畫布受跨來源污染時降級至合成模式
+        }
+    }
+
     const extraPasses = Math.min(4, brightness - 1);
     let remain = extraPasses;
     while (remain > 0.01) {
@@ -532,11 +558,6 @@ function brightenImage(img, brightness = 1, createCanvas = null) {
         ctx.restore();
         remain -= alpha;
     }
-    // 使用 destination-in 還原原圖抗鋸齒邊緣透明度，與 brightness() 行為完全一致
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(img, 0, 0, w, h);
-    ctx.restore();
 
     return canvas;
 }
@@ -608,7 +629,7 @@ export function getTintedAndBrightenedImage(img, tintAmount = 0, tintColorCode =
     const result = brightenImage(tinted || img, normBri, createCanvas);
     if (!result) return tinted || img;
 
-    if (map.size >= 48) {
+    if (map.size >= 96) {
         const oldestKey = map.keys().next().value;
         map.delete(oldestKey);
     }

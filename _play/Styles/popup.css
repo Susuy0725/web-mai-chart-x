@@ -280,25 +280,39 @@
 }
 
 .popup-button {
-    background: var(--popup-button-bg, #202020);
+    background: var(--ui-hover-bg, rgba(255, 255, 255, 0.1));
     color: var(--popup-text-main, #ffffff);
-    padding: 7px 12px;
+    padding: 7px 14px;
     cursor: pointer;
-    border: 1px solid var(--popup-button-border, #404040);
-    border-radius: 4px;
+    border: none;
+    border-radius: var(--popup-radius-md, 6px);
     white-space: nowrap;
     font-size: 13px;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
 .popup-button:hover:not(:disabled) {
-    background: var(--popup-button-hover-bg, #333333);
-    border-color: var(--popup-button-hover-border, #555555);
+    background: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
+    color: var(--popup-title-color, #ffffff);
+}
+
+.popup-button:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.popup-button:focus-visible {
+    outline: 2px solid var(--popup-accent, #4499ee);
+    outline-offset: 2px;
 }
 
 .popup-button:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.5;
+}
+
+.popup-buttons .popup-btn {
+    border: none;
 }
 
 

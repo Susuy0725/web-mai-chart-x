@@ -6,7 +6,7 @@
  * 置頂固定預覽窗採用 SimaiRenderer 繪製真實機台畫面，全面關閉判定顯示 (無 CRITICAL PERFECT)
  */
 
-import { popupWindow, simpleToast } from '../helper.js';
+import { popupWindow } from '../helper.js';
 import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { t } from '../i18n.js';
@@ -1150,7 +1150,6 @@ export function openTouchGroupModal({
                         onApply({ touchNotes });
                     }
                     modalInstance?.close();
-                    simpleToast({ content: t('touchGroupModal.appliedToast'), type: 'success', timeout: 1200 });
                 }
             }
         ]

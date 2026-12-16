@@ -31,8 +31,7 @@
     font-size: 13px;
     font-weight: 500;
     padding: 6px 16px;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-    border-bottom: 2px solid transparent;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 
 .pm-tab-btn:hover {
@@ -41,9 +40,9 @@
 }
 
 .pm-tab-btn--active {
-    color: var(--popup-text-main, #ffffff);
-    border-bottom: 2px solid var(--popup-accent, #49e);
-    background: var(--ui-hover-bg, rgba(255, 255, 255, 0.05));
+    color: var(--popup-title-color, #ffffff);
+    font-weight: 600;
+    background: var(--popup-surface-active, rgba(255, 255, 255, 0.08));
 }
 
 /* ── 雲端分頁主容器 ────────────────────────────────────────── */

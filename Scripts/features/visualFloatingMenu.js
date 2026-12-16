@@ -85,13 +85,14 @@ function buildTransformStripHtml() {
     `;
 }
 
-function bindTransformButtons(menu, callbacks) {
+function bindTransformButtons(menu, callbacksOrGetter) {
+    const getCb = (typeof callbacksOrGetter === 'function') ? callbacksOrGetter : () => callbacksOrGetter;
     const map = [
-        ['rotate-ccw', () => callbacks?.onRotate?.(-1)],
-        ['rotate-cw', () => callbacks?.onRotate?.(1)],
-        ['rotate-180', () => callbacks?.onRotate?.(4)],
-        ['flip-v', () => callbacks?.onFlipVertical?.()],
-        ['flip-h', () => callbacks?.onFlipHorizontal?.()],
+        ['rotate-ccw', () => getCb()?.onRotate?.(-1)],
+        ['rotate-cw', () => getCb()?.onRotate?.(1)],
+        ['rotate-180', () => getCb()?.onRotate?.(4)],
+        ['flip-v', () => getCb()?.onFlipVertical?.()],
+        ['flip-h', () => getCb()?.onFlipHorizontal?.()],
     ];
     for (const [action, fn] of map) {
         const btn = menu.querySelector(`[data-action="${action}"]`);
@@ -111,15 +112,20 @@ function bindTransformButtons(menu, callbacks) {
  * @param {Object} props 音符當前屬性 { isSlide, isHold }
  * @param {Object} callbacks 回呼函式
  */
-export function showFloatingMenu(note, screenPos, props, callbacks) {
+export function showFloatingMenu(note, screenPos, props, callbacks, options = {}) {
     if (!note || !screenPos || !props) {
         hideFloatingMenu();
         return;
     }
 
     const menu = ensureMenuElement();
+    const wasOpen = menu.classList.contains('open');
     currentNote = note;
     currentCallbacks = callbacks;
+
+    if (options?.preservePosition && wasOpen) {
+        return;
+    }
 
     let html = buildTransformStripHtml();
 
@@ -158,8 +164,7 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
 
     menu.innerHTML = html;
 
-    const { onChangeDuration, onChangePattern, onEditTouchGroup, onCopy, onDelete } = callbacks || {};
-    bindTransformButtons(menu, callbacks);
+    bindTransformButtons(menu, () => currentCallbacks);
 
     const bindAction = (action, fn, closeBefore = true) => {
         const btn = menu.querySelector(`[data-action="${action}"]`);
@@ -171,11 +176,11 @@ export function showFloatingMenu(note, screenPos, props, callbacks) {
         });
     };
 
-    bindAction('change-duration', () => onChangeDuration?.());
-    bindAction('change-pattern', () => onChangePattern?.());
-    bindAction('edit-touch-group', () => onEditTouchGroup?.());
-    bindAction('copy-note', () => onCopy?.(note));
-    bindAction('delete-note', () => onDelete?.(note));
+    bindAction('change-duration', () => currentCallbacks?.onChangeDuration?.());
+    bindAction('change-pattern', () => currentCallbacks?.onChangePattern?.());
+    bindAction('edit-touch-group', () => currentCallbacks?.onEditTouchGroup?.());
+    bindAction('copy-note', () => currentCallbacks?.onCopy?.(currentNote));
+    bindAction('delete-note', () => currentCallbacks?.onDelete?.(currentNote));
 
     positionMenuAtPoint(menu, screenPos, 156, 110);
 }
@@ -285,6 +290,7 @@ export function hideFloatingMenu(isCanceled = false) {
 }
 
 let boxMenuEl = null;
+let currentBoxCallbacks = null;
 
 function ensureBoxMenuElement() {
     if (boxMenuEl) return boxMenuEl;
@@ -305,7 +311,7 @@ function ensureBoxMenuElement() {
  * @param {number} count 選取的音符數量
  * @param {Object} callbacks 回呼 { onCopy, onDelete, onRotate, onFlipVertical, onFlipHorizontal }
  */
-export function showBoxFloatingMenu(boxRect, count, callbacks) {
+export function showBoxFloatingMenu(boxRect, count, callbacks, options = {}) {
     if (!boxRect) {
         hideBoxFloatingMenu();
         return;
@@ -318,6 +324,13 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
         : '';
 
     const menu = ensureBoxMenuElement();
+    const wasOpen = menu.classList.contains('open');
+    currentBoxCallbacks = callbacks;
+
+    if (options?.preservePosition && wasOpen) {
+        return;
+    }
+
     menu.innerHTML = `
         ${buildTransformStripHtml()}
         ${durationBtnHtml}
@@ -329,14 +342,14 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
         </button>
     `;
 
-    bindTransformButtons(menu, callbacks);
+    bindTransformButtons(menu, () => currentBoxCallbacks);
 
     const durBtn = menu.querySelector('[data-action="duration"]');
     if (durBtn) {
         durBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             hideBoxFloatingMenu();
-            callbacks?.onChangeDuration?.();
+            currentBoxCallbacks?.onChangeDuration?.();
         });
     }
 
@@ -344,7 +357,7 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
     if (copyBtn) {
         copyBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            callbacks?.onCopy?.();
+            currentBoxCallbacks?.onCopy?.();
         });
     }
 
@@ -352,7 +365,7 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
     if (delBtn) {
         delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            callbacks?.onDelete?.();
+            currentBoxCallbacks?.onDelete?.();
             hideBoxFloatingMenu();
         });
     }
@@ -384,6 +397,7 @@ export function showBoxFloatingMenu(boxRect, count, callbacks) {
  * 隱藏選取大框操作列
  */
 export function hideBoxFloatingMenu() {
+    currentBoxCallbacks = null;
     if (boxMenuEl && boxMenuEl.classList.contains('open')) {
         boxMenuEl.classList.remove('open');
         boxMenuEl.style.visibility = '';

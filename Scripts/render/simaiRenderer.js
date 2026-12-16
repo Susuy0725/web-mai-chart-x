@@ -5,6 +5,7 @@ import {
     touchRefPos,
 } from '../core/chartGeometry.js';
 import { parseCanvasAspectRatio } from '../core/panelLayout.js';
+import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
     imgNotExists,
     getTintedImage,
@@ -1073,7 +1074,7 @@ export class SimaiRenderer {
      */
     drawVirtualFingers(virtualFingers) {
         if (
-            !this.settings?.simplayVirtualFinger ||
+            !isSimplayVirtualFingerEnabled(this.settings?.simplayVirtualFinger) ||
             this.settings?.simplayShowVirtualFinger === false ||
             !Array.isArray(virtualFingers) ||
             virtualFingers.length === 0

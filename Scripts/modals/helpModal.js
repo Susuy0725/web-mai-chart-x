@@ -62,7 +62,7 @@ export function openHelpModal(type = 'basic') {
                 li.appendChild(span);
             });
 
-            if (def.visualOnly) {
+            if (def.visualOnly && def.category !== 'visual') {
                 const scope = document.createElement('span');
                 scope.className = 'help-shortcut-scope';
                 scope.textContent = `(${t('popup.help.shortcutScopeVisual')})`;

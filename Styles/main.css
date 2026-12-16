@@ -32,8 +32,8 @@
     --ui-border: rgba(255, 255, 255, 0.08);
     --ui-border-strong: rgba(255, 255, 255, 0.18);
     --ui-shadow-floating:
-        0 5px 6px rgba(0, 0, 0, 0.4),
-        0 2px 3px rgba(0, 0, 0, 0.4);
+        0 3px 3px rgba(0, 0, 0, 0.4),
+        0 1px 1px rgba(0, 0, 0, 0.4);
     --ui-shadow-menu: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.6);
     --ui-ripple-bg: rgba(255, 255, 255, 0.4);
     --splitter-line: #3a3a3a;
@@ -81,7 +81,9 @@
     --ui-border: rgba(15, 23, 42, 0.1);
     --ui-border-strong: rgba(15, 23, 42, 0.2);
     --ui-shadow-floating: 0 6px 20px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.08);
-    --ui-shadow-menu: 0 10px 30px rgba(15, 23, 42, 0.16), 0 0 1px rgba(15, 23, 42, 0.2);
+    --ui-shadow-floating:
+        0 3px 3px rgba(0, 0, 0, 0.4),
+        0 1px 1px rgba(0, 0, 0, 0.4);
     --ui-ripple-bg: rgba(15, 23, 42, 0.22);
     --splitter-line: color-mix(in srgb, var(--accent-color, #4499ee) 10%, #cccccc);
     --input-underline: #94a3b8;
@@ -1876,7 +1878,7 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     -webkit-user-select: none;
 }
 
-#utilityContainer.expanded ~ #findReplaceBar {
+#utilityContainer.expanded~#findReplaceBar {
     top: 10px;
 }
 
@@ -2260,9 +2262,40 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     pointer-events: none;
 }
 
-.visual-toolbar:not(.collapsed) .visual-toolbar-scroll.can-scroll-down {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
+.visual-toolbar-scroll::before,
+.visual-toolbar-scroll::after {
+    content: '';
+    position: sticky;
+    display: block;
+    width: 40px;
+    height: 12px;
+    flex-shrink: 0;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.visual-toolbar-scroll::before {
+    top: -4px;
+    margin-bottom: -18px;
+    box-shadow: inset 0 10px 8px -8px rgba(0, 0, 0, 0.35);
+}
+
+.visual-toolbar-scroll::after {
+    bottom: -4px;
+    margin-top: -18px;
+    box-shadow: inset 0 -10px 8px -8px rgba(0, 0, 0, 0.35);
+}
+
+.visual-toolbar:not(.collapsed) .visual-toolbar-scroll.can-scroll-up::before,
+.visual-toolbar:not(.collapsed) .visual-toolbar-scroll.can-scroll-down::after {
+    opacity: 1;
+}
+
+.visual-toolbar.collapsed .visual-toolbar-scroll::before,
+.visual-toolbar.collapsed .visual-toolbar-scroll::after {
+    display: none;
 }
 
 /* 主垂直工具組 (風格同 switchBox) */
@@ -2472,26 +2505,6 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
     transform: none !important;
 }
 
-/* 處於 BPM 圖層時的高亮外觀 */
-.tool-layer-item.active-bpm {
-    background: var(--ui-active-bg, #484852) !important;
-    color: var(--ui-active-text, #ffffff) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
-}
-
-.tool-layer-item.active-bpm .layer-sync-badge {
-    color: var(--ui-active-text, #ffffff);
-}
-
-/* 處於 Touch 視圖時的高亮外觀 */
-.tool-touch-view-item.active-touch,
-.tool-touch-group-item.active-touch,
-.tool-modifier-item.active-modifier {
-    background: var(--ui-active-bg, #484852) !important;
-    color: var(--ui-active-text, #ffffff) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
-}
-
 .material-symbols-outlined.mod-block-icon {
     font-variation-settings:
         'FILL' 0,
@@ -2500,13 +2513,32 @@ body.layout-vertical #panelSplitter.snapped.is-locked:hover::after {
         'opsz' 24;
 }
 
-/* 當處於 BPM 圖層時，隱藏效果套用按鈕與 Touch 群組按鈕 */
+/* 當處於 BPM 圖層時，隱藏效果套用按鈕 */
 .visual-toolbar.layer-mode-bpm #tool-mode-modifier,
 .visual-toolbar.layer-mode-bpm #toolModifierLabel,
-.visual-toolbar.layer-mode-bpm #visualModifierPalette,
-.visual-toolbar.layer-mode-bpm #visualTouchGroupBtn,
-.visual-toolbar.layer-mode-bpm #visualTouchGroupPalette {
+.visual-toolbar.layer-mode-bpm #visualModifierPalette {
     display: none !important;
+}
+
+/* 僅於 Touch 圖層顯示 Touch 感應區群組按鈕 */
+.visual-toolbar:not(.layer-mode-touch) #visualTouchGroupBtn,
+.visual-toolbar:not(.layer-mode-touch) #visualTouchGroupPalette {
+    display: none;
+}
+
+/* 依圖層顯示對應音符類別（音符圖層僅顯示按鍵類，Touch 圖層僅顯示 Touch 類） */
+.visual-toolbar:not(.layer-mode-touch) #visualNotePalette [data-note-type="touch"],
+.visual-toolbar:not(.layer-mode-touch) #visualNotePalette [data-note-type="touchhold"],
+.visual-toolbar.layer-mode-touch #visualNotePalette [data-note-type="tap"],
+.visual-toolbar.layer-mode-touch #visualNotePalette [data-note-type="hold"],
+.visual-toolbar.layer-mode-touch #visualNotePalette [data-note-type="slide"] {
+    display: none;
+}
+
+/* 依圖層顯示對應效果項目（音符圖層隱藏煙火，Touch 圖層隱藏 EX） */
+.visual-toolbar:not(.layer-mode-touch) #visualModifierPalette [data-modifier-type="firework"],
+.visual-toolbar.layer-mode-touch #visualModifierPalette [data-modifier-type="ex"] {
+    display: none;
 }
 
 /* 子選單展開中的聚焦按鈕外觀 (通用模組) */

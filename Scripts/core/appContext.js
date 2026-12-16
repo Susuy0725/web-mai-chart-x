@@ -18,6 +18,7 @@ class AppContext {
             images: null,
             isInitComplete: false,
             isImagesLoaded: false,
+            isClearingAllData: false,
         };
     }
 

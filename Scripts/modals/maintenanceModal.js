@@ -836,6 +836,7 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     });
 
     // 建立彈窗
+    options.onReady?.();
     let modalInstance = null;
     let importExecuted = false;
     modalInstance = popupWindow({

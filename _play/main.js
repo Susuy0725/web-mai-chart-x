@@ -1,6 +1,6 @@
 import { idbGet, idbSet, idbGetProject, idbSetProject, projectList, migrateFromLegacy } from '../Scripts/indexDB.js';
 import { saveProjectFilesToIDB } from '../Scripts/features/fileHandler.js';
-import { normalizeAndMigrateSettings } from '../Scripts/core/settingsConfig.js';
+import { normalizeAndMigrateSettings, normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from '../Scripts/core/settingsConfig.js';
 import { applySyncedSettingsPatch, createSettingsSync } from '../Scripts/core/settingsSync.js';
 import { appContext } from '../Scripts/core/appContext.js';
 import { openSettingsModal } from '../Scripts/modals/settingsModal.js';
@@ -311,7 +311,12 @@ const playCapsules = document.getElementById("playCapsulesContainer");
 const timeDisplayCapsule = document.getElementById("timeDisplayCapsule");
 const speedDisplayCapsule = document.getElementById("speedDisplayCapsule");
 function updatePlayCapsules() {
-    playCapsules.hidden = settings.timeDisplayCapsule === false;
+    const mode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+    const showTime = mode === 'both' || mode === 'time';
+    const showSpeed = mode === 'both' || mode === 'speed';
+    playCapsules.hidden = !showTime && !showSpeed;
+    if (timeDisplayCapsule) timeDisplayCapsule.style.display = showTime ? '' : 'none';
+    if (speedDisplayCapsule) speedDisplayCapsule.style.display = showSpeed ? '' : 'none';
     const position = settings.timeDisplayCapsulePosition;
     playCapsules.dataset.position = position === 'left' || position === 'right' ? position : 'center';
 }
@@ -1829,7 +1834,7 @@ function draw() {
                     forcePerfect: settings.simplayPerfect ?? true,
                     randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
                     useButton: !(settings.simplayTouchFirst ?? false),
-                    virtualFinger: settings.simplayVirtualFinger ?? true,
+                    virtualFinger: isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger),
                     virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
                     unlockHoldLock,
                 });

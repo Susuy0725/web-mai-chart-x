@@ -77,38 +77,126 @@ function createSettingTooltipIcon(tooltipText) {
     infoBtn.setAttribute('role', 'button');
     infoBtn.setAttribute('tabindex', '0');
     infoBtn.setAttribute('aria-label', tooltipText);
-    infoBtn.title = tooltipText;
 
     const icon = document.createElement('span');
     icon.className = 'material-symbols-outlined popup-setting-info-icon';
     icon.setAttribute('translate', 'no');
     icon.textContent = 'info';
 
-    const bubble = document.createElement('span');
+    const bubble = document.createElement('div');
     bubble.className = 'popup-setting-info-tooltip';
     bubble.setAttribute('role', 'tooltip');
     bubble.textContent = tooltipText;
 
+    let isPinned = false;
+    let isHovered = false;
+    let isFocused = false;
+    let listenersBound = false;
+
+    const handleScrollOrResize = () => {
+        isPinned = false;
+        isHovered = false;
+        hideBubble();
+    };
+
+    const bindWindowListeners = () => {
+        if (listenersBound) return;
+        listenersBound = true;
+        window.addEventListener('scroll', handleScrollOrResize, { capture: true, passive: true });
+        window.addEventListener('resize', handleScrollOrResize, { passive: true });
+    };
+
+    const unbindWindowListeners = () => {
+        if (!listenersBound) return;
+        listenersBound = false;
+        window.removeEventListener('scroll', handleScrollOrResize, { capture: true });
+        window.removeEventListener('resize', handleScrollOrResize);
+    };
+
+    const hideBubble = () => {
+        bubble.classList.remove('is-visible');
+        bubble.remove();
+        infoBtn.classList.remove('open');
+        unbindWindowListeners();
+    };
+
+    const positionBubble = () => {
+        if (!bubble.isConnected) {
+            document.body.appendChild(bubble);
+        }
+        bubble.classList.add('is-visible');
+        const btnRect = infoBtn.getBoundingClientRect();
+        const tipRect = bubble.getBoundingClientRect();
+        const margin = 12;
+
+        let left = btnRect.left;
+        let top = btnRect.bottom + 6;
+        if (left + tipRect.width > window.innerWidth - margin) {
+            left = Math.max(margin, window.innerWidth - tipRect.width - margin);
+        }
+        if (left < margin) left = margin;
+        if (top + tipRect.height > window.innerHeight - margin && btnRect.top - tipRect.height - 6 >= margin) {
+            top = btnRect.top - tipRect.height - 6;
+        }
+        bubble.style.left = `${Math.round(left)}px`;
+        bubble.style.top = `${Math.round(top)}px`;
+    };
+
+    const syncVisibility = () => {
+        if (!infoBtn.isConnected) {
+            isPinned = false;
+            isHovered = false;
+            isFocused = false;
+            hideBubble();
+            return;
+        }
+        if (isPinned || isHovered || isFocused) {
+            infoBtn.classList.toggle('open', isPinned);
+            bindWindowListeners();
+            positionBubble();
+        } else {
+            hideBubble();
+        }
+    };
+
+    infoBtn.addEventListener('mouseenter', () => {
+        isHovered = true;
+        syncVisibility();
+    });
+    infoBtn.addEventListener('mouseleave', () => {
+        isHovered = false;
+        syncVisibility();
+    });
+    infoBtn.addEventListener('focus', () => {
+        isFocused = true;
+        syncVisibility();
+    });
+    infoBtn.addEventListener('blur', () => {
+        isFocused = false;
+        isPinned = false;
+        syncVisibility();
+    });
     infoBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        infoBtn.classList.toggle('open');
+        isPinned = !isPinned;
+        syncVisibility();
     });
     infoBtn.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             e.stopPropagation();
-            infoBtn.classList.toggle('open');
+            isPinned = !isPinned;
+            syncVisibility();
         } else if (e.key === 'Escape') {
-            infoBtn.classList.remove('open');
+            isPinned = false;
+            isHovered = false;
+            isFocused = false;
+            syncVisibility();
         }
-    });
-    infoBtn.addEventListener('blur', () => {
-        infoBtn.classList.remove('open');
     });
 
     infoBtn.appendChild(icon);
-    infoBtn.appendChild(bubble);
     return infoBtn;
 }
 

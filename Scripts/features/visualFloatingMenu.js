@@ -171,16 +171,19 @@ export function showFloatingMenu(note, screenPos, props, callbacks, options = {}
         if (!btn) return;
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
+            // 須於關閉選單前先取出回呼與音符，hideFloatingMenu 會將兩者清為 null
+            const cbs = currentCallbacks;
+            const targetNote = currentNote;
             if (closeBefore) hideFloatingMenu(false);
-            fn?.();
+            fn(cbs, targetNote);
         });
     };
 
-    bindAction('change-duration', () => currentCallbacks?.onChangeDuration?.());
-    bindAction('change-pattern', () => currentCallbacks?.onChangePattern?.());
-    bindAction('edit-touch-group', () => currentCallbacks?.onEditTouchGroup?.());
-    bindAction('copy-note', () => currentCallbacks?.onCopy?.(currentNote));
-    bindAction('delete-note', () => currentCallbacks?.onDelete?.(currentNote));
+    bindAction('change-duration', (cbs) => cbs?.onChangeDuration?.());
+    bindAction('change-pattern', (cbs) => cbs?.onChangePattern?.());
+    bindAction('edit-touch-group', (cbs) => cbs?.onEditTouchGroup?.());
+    bindAction('copy-note', (cbs, targetNote) => cbs?.onCopy?.(targetNote));
+    bindAction('delete-note', (cbs, targetNote) => cbs?.onDelete?.(targetNote));
 
     positionMenuAtPoint(menu, screenPos, 156, 110);
 }
@@ -348,8 +351,10 @@ export function showBoxFloatingMenu(boxRect, count, callbacks, options = {}) {
     if (durBtn) {
         durBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            // hideBoxFloatingMenu 會清空回呼，須先取出
+            const cbs = currentBoxCallbacks;
             hideBoxFloatingMenu();
-            currentBoxCallbacks?.onChangeDuration?.();
+            cbs?.onChangeDuration?.();
         });
     }
 

@@ -237,7 +237,7 @@
     -webkit-appearance: none;
     width: calc(100% - 16px);
     height: 10px;
-    background: linear-gradient(90deg, var(--timeline-color, #962d2d) 0%, var(--timeline-color, #962d2d) var(--timeline-progress, 0%), var(--timeline-color-background, #222) var(--timeline-progress, 0%), var(--timeline-color-background, #222) 100%);
+    background: linear-gradient(90deg, var(--accent-color, #4499ee) 0%, var(--accent-color, #4499ee) var(--timeline-progress, 0%), var(--timeline-color-background, #222) var(--timeline-progress, 0%), var(--timeline-color-background, #222) 100%);
     margin: 10px 8px;
     border-radius: 7px;
     border: none;
@@ -254,7 +254,7 @@
     -webkit-appearance: none;
     width: 16px;
     height: 16px;
-    background: var(--timeline-color, #962d2d);
+    background: var(--accent-color, #4499ee);
     border-radius: 10px;
     cursor: pointer;
     scale: 1;
@@ -266,7 +266,7 @@
     -webkit-appearance: none;
     width: 16px;
     height: 16px;
-    background: var(--timeline-color, #962d2d);
+    background: var(--accent-color, #4499ee);
     border-radius: 10px;
     cursor: pointer;
     scale: 1;

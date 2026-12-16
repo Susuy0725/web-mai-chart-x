@@ -1242,13 +1242,6 @@
       "confirmButton": "確認並繼續"
     }
   },
-  "rpc": {
-    "idleDetails": "正在對著白紙發呆",
-    "idleState": "閒置中",
-    "editingDetails": "正在編輯: {title}",
-    "difficultyState": "難度: {diff}",
-    "unknownDiff": "未知難度"
-  },
   "findReplace": {
     "findPlaceholder": "尋找內容...",
     "replacePlaceholder": "取代為...",

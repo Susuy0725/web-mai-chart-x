@@ -61,7 +61,6 @@ import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './render
 import { simaiDecode } from './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
 import { t, setLang, getLangSetting, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
-import { updateDiscordRPC } from '../rpc.js';
 import { audioManager } from './audioManager.js';
 import { majdataWs } from './majdataWs.js';
 import { openBgmEditor, openTapBpm } from './modals/bgmEditor.js';
@@ -2660,8 +2659,6 @@ function saveMaidataImmediate() {
         if (name) projectUpdateName(currentProjectId, name).catch(() => { });
     }
 
-    // 更新 Discord RPC 狀態
-    updateDiscordRPC(maidata, nowDifficulty);
     cachedChartSnapshot = null;
     eventBus.emit(EVENTS.MAIDATA_CHANGED, { ...maidata });
 
@@ -6670,9 +6667,6 @@ async function _init() {
         getRenderer: () => renderer,
         getVisualEditorRenderer: () => visualEditorRenderer,
         getPreviewRender: () => previewRender,
-        updateDiscordRPC,
-        getMaidata: () => maidata,
-        getNowDifficulty: () => nowDifficulty,
         setImages: (val) => {
             extensionOverrideRegistry.refreshImagesBase(val);
             images = val;

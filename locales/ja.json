@@ -1242,13 +1242,6 @@
       "confirmButton": "同意して続行"
     }
   },
-  "rpc": {
-    "idleDetails": "白紙を眺めています",
-    "idleState": "アイドル中",
-    "editingDetails": "編集中: {title}",
-    "difficultyState": "難易度: {diff}",
-    "unknownDiff": "不明"
-  },
   "findReplace": {
     "findPlaceholder": "検索文字列...",
     "replacePlaceholder": "置換文字列...",

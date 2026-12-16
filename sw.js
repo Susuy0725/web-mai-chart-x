@@ -132,7 +132,6 @@ const ASSETS = [
     './locales/zh-TW.json',
     './locales/zh-CN.json',
     './locales/ko.json',
-    './rpc.js',
     './_play/index.html',
     './_play/manifest.webmanifest',
     './_play/main.css',

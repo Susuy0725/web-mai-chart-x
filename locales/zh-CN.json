@@ -1242,13 +1242,6 @@
       "confirmButton": "确认并继续"
     }
   },
-  "rpc": {
-    "idleDetails": "正在对著白纸发呆",
-    "idleState": "闲置中",
-    "editingDetails": "正在编辑: {title}",
-    "difficultyState": "难度: {diff}",
-    "unknownDiff": "未知难度"
-  },
   "findReplace": {
     "findPlaceholder": "查找内容...",
     "replacePlaceholder": "替换为...",

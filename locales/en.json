@@ -1242,13 +1242,6 @@
       "confirmButton": "Confirm and Continue"
     }
   },
-  "rpc": {
-    "idleDetails": "Staring at a blank page",
-    "idleState": "Idle",
-    "editingDetails": "Editing: {title}",
-    "difficultyState": "Difficulty: {diff}",
-    "unknownDiff": "Unknown"
-  },
   "findReplace": {
     "findPlaceholder": "Find...",
     "replacePlaceholder": "Replace with...",

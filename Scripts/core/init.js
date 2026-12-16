@@ -393,7 +393,6 @@ async function finalizeInit(ctx, settings) {
 
     ctx.resize();
     ctx.setIsInitComplete(true);
-    ctx.updateDiscordRPC(ctx.getMaidata(), ctx.getNowDifficulty());
 
     if (typeof ctx.onInitFinished === 'function') {
         try {

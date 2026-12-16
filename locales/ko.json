@@ -1242,13 +1242,6 @@
       "confirmButton": "동의하고 계속하기"
     }
   },
-  "rpc": {
-    "idleDetails": "하얀 종이를 바라보며 멍하니 있는 중",
-    "idleState": "대기 중",
-    "editingDetails": "편집 중: {title}",
-    "difficultyState": "난이도: {diff}",
-    "unknownDiff": "알 수 없는 난이도"
-  },
   "findReplace": {
     "findPlaceholder": "찾을 내용...",
     "replacePlaceholder": "바꿀 내용...",

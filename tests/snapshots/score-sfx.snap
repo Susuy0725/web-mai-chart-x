@@ -1,0 +1,525 @@
+score 0	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 0 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 0 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 0 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 0 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 1	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 1 00	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 1 01	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 1 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 1 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 2	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 2 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4}]
+sfx 2 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4}]
+sfx 2 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 2 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 3	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 3 00	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 3 01	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 3 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 3 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 4	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 4 00	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 4 01	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 4 10	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+sfx 4 11	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+score 5	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 5 00	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 5 01	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 5 10	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+sfx 5 11	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+score 6	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 6 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 6 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 6 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 6 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 7	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 7 00	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 7 01	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 7 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 7 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 8	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 8 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 8 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 8 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 8 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 9	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 9 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 9 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 9 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 9 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 10	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 10 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 10 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 10 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 10 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 11	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 11 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 11 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 11 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 11 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 12	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 12 00	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 12 01	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 12 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 12 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 13	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 13 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4}]
+sfx 13 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4}]
+sfx 13 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 13 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 14	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 14 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 14 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 14 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 14 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 15	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 15 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 15 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 15 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 15 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 16	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 16 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 16 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 16 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 16 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 17	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 17 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":false,"volume":0.4}]
+sfx 17 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 17 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 17 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 18	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 18 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":false,"volume":0.4}]
+sfx 18 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 18 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 18 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 19	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 19 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"judge_break","time":1,"isMono":false,"volume":0.4}]
+sfx 19 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 19 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 19 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 20	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 20 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":false,"volume":0.4}]
+sfx 20 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 20 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 20 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 21	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 21 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":false,"volume":0.4}]
+sfx 21 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 21 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 21 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 22	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 22 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"judge_break","time":1,"isMono":false,"volume":0.4}]
+sfx 22 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 22 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 22 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 23	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 23 00	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 23 01	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 23 10	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+sfx 23 11	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+score 24	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 24 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":false,"volume":0.4}]
+sfx 24 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 24 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 24 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 25	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 25 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 25 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 25 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 25 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 26	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 26 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 26 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 26 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 26 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 27	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 27 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 27 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 27 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 27 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 28	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 28 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 28 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 28 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 28 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 29	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 29 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 29 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 29 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 29 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 30	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 30 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 30 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 30 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 30 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 31	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 31 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"hanabi","time":1,"isMono":true,"volume":0.6}]
+sfx 31 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"hanabi","time":1,"isMono":true,"volume":0.6}]
+sfx 31 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"hanabi","time":1,"isMono":true,"volume":0.6,"detune":0}]
+sfx 31 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"hanabi","time":1,"isMono":true,"volume":0.6,"detune":0}]
+score 32	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 32 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"hanabi","time":1,"isMono":true,"volume":0.6}]
+sfx 32 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"hanabi","time":1,"isMono":true,"volume":0.6}]
+sfx 32 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"hanabi","time":1,"isMono":true,"volume":0.6,"detune":0}]
+sfx 32 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"hanabi","time":1,"isMono":true,"volume":0.6,"detune":0}]
+score 33	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 33 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 33 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 33 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 33 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 34	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 34 00	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 34 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"hanabi","time":1,"isMono":true,"volume":0.6}]
+sfx 34 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+sfx 34 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"hanabi","time":1,"isMono":true,"volume":0.6,"detune":0}]
+score 35	{"scoreType":1,"normalMax":1000,"bonusMax":0}
+sfx 35 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 35 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 35 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 35 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 36	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 36 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 36 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 36 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 36 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 37	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 37 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"touch","time":1,"isMono":false,"volume":0.4}]
+sfx 37 01	[{"key":"answer","time":1,"isMono":false,"volume":1}]
+sfx 37 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"touch","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 37 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0}]
+score 38	{"scoreType":4,"normalMax":500,"bonusMax":0}
+sfx 38 00	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 38 01	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 38 10	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+sfx 38 11	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+score 39	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 39 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 39 01	[]
+sfx 39 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 39 11	[]
+score 40	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 40 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 40 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 40 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 40 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 41	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 41 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 41 01	[]
+sfx 41 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 41 11	[]
+score 42	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 42 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 42 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 42 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 42 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 43	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 43 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 43 01	[]
+sfx 43 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 43 11	[]
+score 44	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 44 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 44 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 44 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 44 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 45	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 45 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 45 01	[]
+sfx 45 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 45 11	[]
+score 46	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 46 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 46 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 46 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 46 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 47	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 47 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 47 01	[]
+sfx 47 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 47 11	[]
+score 48	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 48 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 48 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 48 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 48 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 49	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 49 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 49 01	[]
+sfx 49 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 49 11	[]
+score 50	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 50 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 50 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 50 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 50 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 51	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 51 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 51 01	[]
+sfx 51 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 51 11	[]
+score 52	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 52 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 52 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 52 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 52 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 53	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 53 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 53 01	[]
+sfx 53 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 53 11	[]
+score 54	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 54 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 54 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 54 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 54 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 55	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 55 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 55 01	[]
+sfx 55 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 55 11	[]
+score 56	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 56 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 56 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 56 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 56 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 57	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 57 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 57 01	[]
+sfx 57 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 57 11	[]
+score 58	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 58 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 58 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 58 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 58 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 59	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 59 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 59 01	[]
+sfx 59 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 59 11	[]
+score 60	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 60 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 60 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 60 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 60 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 61	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 61 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 61 01	[]
+sfx 61 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 61 11	[]
+score 62	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 62 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 62 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 62 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 62 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 63	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 63 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 63 01	[]
+sfx 63 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 63 11	[]
+score 64	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 64 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 64 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 64 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 64 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 65	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 65 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 65 01	[]
+sfx 65 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 65 11	[]
+score 66	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 66 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 66 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 66 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 66 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 67	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 67 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 67 01	[]
+sfx 67 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 67 11	[]
+score 68	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 68 00	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 68 01	[{"key":"break","time":1,"isMono":true,"volume":0.4},{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_break","time":1,"isMono":true,"volume":0.4}]
+sfx 68 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 68 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_break","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 69	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 69 00	[{"key":"break_slide_start","time":1,"isMono":false,"volume":0.4}]
+sfx 69 01	[{"key":"break_slide","time":1,"isMono":true,"volume":0.4},{"key":"judge_break_slide","time":1,"isMono":false,"volume":0.4}]
+sfx 69 10	[{"key":"break_slide_start","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 69 11	[{"key":"break_slide","time":1,"isMono":true,"volume":0.4,"detune":0},{"key":"judge_break_slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+score 70	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 70 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 70 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 70 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 70 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 71	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 71 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 71 01	[]
+sfx 71 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 71 11	[]
+score 72	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 72 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4}]
+sfx 72 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4}]
+sfx 72 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 72 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge_ex","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 73	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 73 00	[]
+sfx 73 01	[]
+sfx 73 10	[]
+sfx 73 11	[]
+score 74	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 74 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 74 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 74 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 74 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 75	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 75 00	[{"key":"break_slide_start","time":1,"isMono":false,"volume":0.4}]
+sfx 75 01	[{"key":"break_slide","time":1,"isMono":true,"volume":0.4},{"key":"judge_break_slide","time":1,"isMono":false,"volume":0.4}]
+sfx 75 10	[{"key":"break_slide_start","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 75 11	[{"key":"break_slide","time":1,"isMono":true,"volume":0.4,"detune":0},{"key":"judge_break_slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+score 76	{"scoreType":3,"normalMax":2500,"bonusMax":100}
+sfx 76 00	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 76 01	[{"key":"answer","time":1,"isMono":true,"volume":1}]
+sfx 76 10	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+sfx 76 11	[{"key":"answer","time":1,"isMono":true,"volume":1,"detune":0}]
+score 77	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 77 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 77 01	[]
+sfx 77 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 77 11	[]
+score 78	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 78 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 78 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 78 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 78 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 79	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 79 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 79 01	[]
+sfx 79 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 79 11	[]
+score 80	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 80 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 80 01	[]
+sfx 80 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 80 11	[]
+score 81	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 81 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 81 01	[]
+sfx 81 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 81 11	[]
+score 82	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 82 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 82 01	[]
+sfx 82 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 82 11	[]
+score 83	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 83 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 83 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 83 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 83 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 84	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 84 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 84 01	[]
+sfx 84 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 84 11	[]
+score 85	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 85 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 85 01	[]
+sfx 85 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 85 11	[]
+score 86	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 86 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 86 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 86 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 86 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 87	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 87 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 87 01	[]
+sfx 87 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 87 11	[]
+score 88	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 88 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 88 01	[]
+sfx 88 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 88 11	[]
+score 89	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 89 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 89 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 89 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 89 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 90	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 90 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 90 01	[]
+sfx 90 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 90 11	[]
+score 91	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 91 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 91 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 91 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 91 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 92	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 92 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 92 01	[]
+sfx 92 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 92 11	[]
+score 93	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 93 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 93 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 93 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 93 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 94	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 94 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 94 01	[]
+sfx 94 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 94 11	[]
+score 95	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 95 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 95 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 95 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 95 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 96	{"scoreType":2,"normalMax":1500,"bonusMax":0}
+sfx 96 00	[{"key":"slide","time":1,"isMono":false,"volume":0.4}]
+sfx 96 01	[]
+sfx 96 10	[{"key":"slide","time":1,"isMono":false,"volume":0.4,"detune":0}]
+sfx 96 11	[]
+score 97	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 97 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 97 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 97 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 97 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 98	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 98 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 98 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 98 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 98 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 99	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 99 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 99 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 99 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 99 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 100	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 100 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 100 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 100 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 100 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 101	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 101 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 101 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 101 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 101 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 102	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 102 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 102 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 102 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 102 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 103	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 103 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 103 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 103 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 103 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+score 104	{"scoreType":0,"normalMax":500,"bonusMax":0}
+sfx 104 00	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 104 01	[{"key":"answer","time":1,"isMono":false,"volume":1},{"key":"judge","time":1,"isMono":true,"volume":0.4}]
+sfx 104 10	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]
+sfx 104 11	[{"key":"answer","time":1,"isMono":false,"volume":1,"detune":0},{"key":"judge","time":1,"isMono":true,"volume":0.4,"detune":0}]

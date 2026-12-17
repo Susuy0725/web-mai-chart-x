@@ -8,6 +8,7 @@ import {
     easeOutQuad,
     easeInBack,
 } from './renderPrimitives.js';
+import { holdSkinKey, touchHoldBorderSkinKey } from '../notes/skinKeys.js';
 
 const HEATMAP_DEFAULT_BINS = 31;
 const HEATMAP_HALF_MS = 155;
@@ -218,7 +219,7 @@ export class SimaiRenderer extends BaseSimaiRenderer {
             state.isOn = true;
             state.holdJudge = s._headJudge || s.judgeResult || null;
         } else {
-            state.img = this.images[s.isMine ? (s.isBreak ? "hold_break_mine" : "hold_mine") : "hold_off"];
+            state.img = this.images[s.isMine ? holdSkinKey(true, s.isBreak) : 'hold_off'];
             state.isOn = false;
             state.holdJudge = null;
         }
@@ -264,9 +265,7 @@ export class SimaiRenderer extends BaseSimaiRenderer {
     resolveTouchHoldVisualState(s, noteT) {
         const isActiveVisual = noteT > -0.1 || !!s.isHolding;
         const state = this._tempTouchHoldState;
-        state.borderKey = s.isMine
-            ? (isActiveVisual ? "touchhold_border_mine" : "touchhold_off")
-            : (isActiveVisual ? (s.isBreak ? "touchhold_break_border" : "touchhold_border") : "touchhold_off");
+        state.borderKey = isActiveVisual ? touchHoldBorderSkinKey(s.isMine, s.isBreak) : 'touchhold_off';
         state.isOn = isActiveVisual && noteT <= -0.1;
         state.holdJudge = s._headJudge || s.judgeResult || null;
         return state;

@@ -24,6 +24,7 @@ import {
     memoizeBrightenedImage,
 } from './render/simaiRenderer.js';
 import { isHoldNote, isTouchNote, hasHoldDuration } from './notes/kinds.js';
+import { tapSkinKey, starSkinKey, holdSkinKey, slideSkinKey, touchSkinKey, touchPointSkinKey, touchHoldPieceSkinKeys } from './notes/skinKeys.js';
 
 export { isFlippedSlideJustKey };
 
@@ -880,7 +881,7 @@ export class SimaiVisualEditor {
         const { time: noteTime, pos, isBreak, isDouble, isMine } = s;
         const t = (noteTime - this.globalTime);
 
-        const rawImg = this.images[isMine ? (isBreak ? "tap_break_mine" : "tap_mine") : (isBreak ? "tap_break" : (isDouble ? "tap_each" : "tap"))];
+        const rawImg = this.images[tapSkinKey(isMine, isBreak, isDouble)];
         if (imgNotExists(rawImg)) return;
         const size = this.settings.noteBaseSize;
         const x = this._getNoteX(s);
@@ -909,11 +910,7 @@ export class SimaiVisualEditor {
         const t = (noteTime - this.globalTime);
 
         const isPink = Boolean(this.settings.pinkStars);
-        const rawImg = this.images[isMine ?
-            (isMultiple ? (isBreak ? "star_break_double_mine" : "star_mine_double") : (isBreak ? "star_break_mine" : "star_mine"))
-            : (isMultiple ? (isBreak ? "star_break_double" : (isDouble ? "star_each_double" : (isPink ? "star_pink_double" : "star_double")))
-                : (isBreak ? "star_break" : (isDouble ? "star_each" : (isPink ? "star_pink" : "star"))))
-        ];
+        const rawImg = this.images[starSkinKey(isMine, isBreak, isDouble, isMultiple, isPink)];
         if (imgNotExists(rawImg)) return;
         const size = this.settings.noteBaseSize;
         const x = this._getNoteX(s);
@@ -951,11 +948,11 @@ export class SimaiVisualEditor {
         if (holdDuration) {
             const imgs = [];
             for (let i = 0; i < 4; i++) {
-                const rawImg = this.images[isMine ? ("touchhold_" + i + "_mine") : (isBreak ? ("touchhold_break_" + i) : ("touchhold_" + i))];
+                const rawImg = this.images[touchHoldPieceSkinKeys(isMine, isBreak)[i]];
                 if (imgNotExists(rawImg)) return;
                 imgs.push(this._getVisualColoredSprite(rawImg, colorInfo));
             }
-            const rawPoint = this.images[isMine ? (isBreak ? "touch_break_point_mine" : "touch_point_mine") : (isBreak ? "touch_break_point" : (isDouble ? "touch_point_each" : "touch_point"))];
+            const rawPoint = this.images[touchPointSkinKey(isMine, isBreak, isDouble)];
             const touchPoint = this._getVisualColoredSprite(rawPoint, colorInfo);
 
             this.ctx.save();
@@ -1022,8 +1019,8 @@ export class SimaiVisualEditor {
             return;
         }
 
-        const rawImg = this.images[isMine ? (isBreak ? "touch_break_mine" : "touch_mine") : (isBreak ? "touch_break" : (isDouble ? "touch_each" : "touch"))];
-        const rawPoint = this.images[isMine ? (isBreak ? "touch_break_point_mine" : "touch_point_mine") : (isBreak ? "touch_break_point" : (isDouble ? "touch_point_each" : "touch_point"))];
+        const rawImg = this.images[touchSkinKey(isMine, isBreak, isDouble)];
+        const rawPoint = this.images[touchPointSkinKey(isMine, isBreak, isDouble)];
         if (imgNotExists(rawImg)) return;
         const img = this._getVisualColoredSprite(rawImg, colorInfo);
         const touchPoint = this._getVisualColoredSprite(rawPoint, colorInfo);
@@ -1055,7 +1052,7 @@ export class SimaiVisualEditor {
         const x = this._getNoteX(s);
         if (x === undefined) return;
 
-        const rawImg = this.images[isMine ? (isBreak ? "hold_break_mine" : "hold_mine") : (isBreak ? "hold_break" : (isDouble ? "hold_each" : "hold"))];
+        const rawImg = this.images[holdSkinKey(isMine, isBreak, isDouble)];
         if (imgNotExists(rawImg)) return;
 
         const colorInfo = this._resolveVisualColor(s);
@@ -1151,7 +1148,7 @@ export class SimaiVisualEditor {
     }
 
     drawSlide(s) {
-        const rawTarget = this.images[s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"))];
+        const rawTarget = this.images[slideSkinKey(s.isMine, s.isBreak, s.isDouble)];
         if (imgNotExists(rawTarget)) return;
 
         const { time: noteTime } = s;

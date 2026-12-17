@@ -25,6 +25,7 @@ import {
     createWorkCanvas,
 } from './renderPrimitives.js';
 import { DEFAULT_RENDER_SETTINGS, classifyRenderSettingsPatch } from './defaultRenderSettings.js';
+import { tapSkinKey, starSkinKey, holdSkinKey, holdEndSkinKey, slideSkinKey, wifiSkinPrefix, touchSkinKey, touchPointSkinKey, touchBorderSkinKey, touchHoldPieceSkinKeys, touchHoldBorderSkinKey } from '../notes/skinKeys.js';
 
 // Safari / WebKit 專屬優化與 Polyfill: ctx.setAlpha()
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.setAlpha) {
@@ -329,9 +330,6 @@ const EMPTY_PLAY_SCORE_RES = Object.freeze({
     tap: 0, hold: 0, slide: 0, touch: 0, break: 0, score: 0, breakScore: 0, invScore: 0
 });
 
-const TOUCHHOLD_KEYS_NORMAL = Object.freeze(['touchhold_0', 'touchhold_1', 'touchhold_2', 'touchhold_3']);
-const TOUCHHOLD_KEYS_BREAK = Object.freeze(['touchhold_break_0', 'touchhold_break_1', 'touchhold_break_2', 'touchhold_break_3']);
-const TOUCHHOLD_KEYS_MINE = Object.freeze(['touchhold_0_mine', 'touchhold_1_mine', 'touchhold_2_mine', 'touchhold_3_mine']);
 
 // 預先計算 standardTouchEffect 8 方向單位向量，避免每次打擊重複 Math.cos/sin
 const TOUCH_EFF_DIRS = Array.from({ length: 8 }, (_, i) => {
@@ -1132,67 +1130,33 @@ export class SimaiRenderer {
     }
 
     getTapImage(isMine, isBreak, isDouble) {
-        if (isMine) return this.images[isBreak ? "tap_break_mine" : "tap_mine"];
-        if (isBreak) return this.images["tap_break"];
-        if (isDouble) return this.images["tap_each"];
-        return this.images["tap"];
+        return this.images[tapSkinKey(isMine, isBreak, isDouble)];
     }
 
     getStarImage(isMine, isBreak, isDouble, isMultiple, forceblue = false) {
         const isPink = this.settings.pinkStars && !forceblue;
-        const imgKey = isMultiple ?
-            (isMine ? (isBreak ? "star_break_double_mine" : "star_mine_double") : (isBreak ? "star_break_double" : (isDouble ? "star_each_double" : (isPink ? "star_pink_double" : "star_double")))) :
-            (isMine ? (isBreak ? "star_break_mine" : "star_mine") : (isBreak ? "star_break" : (isDouble ? "star_each" : (isPink ? "star_pink" : "star"))));
-        return this.images[imgKey];
+        return this.images[starSkinKey(isMine, isBreak, isDouble, isMultiple, isPink)];
     }
 
     getHoldImage(isMine, isBreak, isDouble, isOn) {
-        const holdImgKey = isOn ?
-            (isMine ? (isBreak ? "hold_break_mine_on" : "hold_mine_on") : (isBreak ? "hold_break_on" : (isDouble ? "hold_each_on" : "hold_on"))) :
-            (isMine ? (isBreak ? "hold_break_mine" : "hold_mine") : (isBreak ? "hold_break" : (isDouble ? "hold_each" : "hold")));
-        return this.images[holdImgKey] || (isMine ? this.images[isBreak ? "hold_break_mine" : "hold_mine"] : null);
+        // 地雷缺少按住貼圖時沿用未按住的版本
+        return this.images[holdSkinKey(isMine, isBreak, isDouble, isOn)] || (isMine ? this.images[holdSkinKey(isMine, isBreak, isDouble)] : null);
     }
 
     getHoldEndImage(isMine, isBreak, isDouble) {
-        if (isMine) return this.images["Hold_Mine_End"];
-        if (isBreak) return this.images["Hold_Break_End"];
-        if (isDouble) return this.images["Hold_Each_End"];
-        return this.images["Hold_End"];
+        return this.images[holdEndSkinKey(isMine, isBreak, isDouble)];
     }
 
     getTouchBorderImages(isMine, isDouble, isBreak = false) {
         const key = isMine ? (isBreak ? "break_mine" : "mine") : (isBreak ? "break" : (isDouble ? "each" : "normal"));
         if (!this._touchBorderCache) this._touchBorderCache = {};
         if (!this._touchBorderCache[key]) {
-            if (isMine && isBreak) {
-                this._touchBorderCache[key] = {
-                    borderImg: this.images["touch_break_mine_border_2"],
-                    borderImg3: this.images["touch_break_mine_border_3"],
-                    touchPoint: this.images["touch_break_point_mine"],
-                    touchImg: this.images["touch_break_mine"]
-                };
-            } else if (isMine) {
-                this._touchBorderCache[key] = {
-                    borderImg: this.images["touch_border_2_mine"],
-                    borderImg3: this.images["touch_border_3_mine"],
-                    touchPoint: this.images["touch_point_mine"],
-                    touchImg: this.images["touch_mine"]
-                };
-            } else if (isBreak) {
-                this._touchBorderCache[key] = {
-                    borderImg: this.images["touch_break_border_2"],
-                    borderImg3: this.images["touch_break_border_3"],
-                    touchPoint: this.images["touch_break_point"],
-                    touchImg: this.images["touch_break"]
-                };
-            } else {
-                this._touchBorderCache[key] = {
-                    borderImg: this.images[isDouble ? "touch_border_2_each" : "touch_border_2"],
-                    borderImg3: this.images[isDouble ? "touch_border_3_each" : "touch_border_3"],
-                    touchPoint: this.images[isDouble ? "touch_point_each" : "touch_point"],
-                    touchImg: this.images[isDouble ? "touch_each" : "touch"]
-                };
-            }
+            this._touchBorderCache[key] = {
+                borderImg: this.images[touchBorderSkinKey(2, isMine, isBreak, isDouble)],
+                borderImg3: this.images[touchBorderSkinKey(3, isMine, isBreak, isDouble)],
+                touchPoint: this.images[touchPointSkinKey(isMine, isBreak, isDouble)],
+                touchImg: this.images[touchSkinKey(isMine, isBreak, isDouble)]
+            };
         }
         return this._touchBorderCache[key];
     }
@@ -5525,7 +5489,7 @@ export class SimaiRenderer {
     resolveTouchHoldVisualState(s, noteT) {
         const isOn = noteT <= -0.15; // 150ms
         const state = this._tempTouchHoldState;
-        state.borderKey = s.isMine ? "touchhold_border_mine" : (s.isBreak ? "touchhold_break_border" : "touchhold_border");
+        state.borderKey = touchHoldBorderSkinKey(s.isMine, s.isBreak);
         state.isOn = isOn;
         state.holdJudge = null;
         return state;
@@ -5599,7 +5563,7 @@ export class SimaiRenderer {
             const rawTouchBorder = this.images[borderKey];
             const touchBorder = colorInfo ? (this.getMemoizedColoredImage(rawTouchBorder, colorInfo.hex) || rawTouchBorder) : rawTouchBorder;
             const styledPoint = colorInfo ? (this.getMemoizedColoredImage(touchPoint, colorInfo.hex) || touchPoint) : touchPoint;
-            const thKeys = isMine ? TOUCHHOLD_KEYS_MINE : (isBreak ? TOUCHHOLD_KEYS_BREAK : TOUCHHOLD_KEYS_NORMAL);
+            const thKeys = touchHoldPieceSkinKeys(isMine, isBreak);
 
             const size = baseSize * 0.7;
             const a = this.touchTimeFunction(18 * (1 - Math.min(1, t)) / 1.5) * 1.6;
@@ -5821,8 +5785,8 @@ export class SimaiRenderer {
 
             const isWiFi = s.slideType === "w";
             const prefixOrKey = isWiFi
-                ? (isIllegalRed ? "wifi_" : (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_"))))
-                : (isIllegalRed ? "slide" : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"))));
+                ? (isIllegalRed ? "wifi_" : wifiSkinPrefix(s.isMine, s.isBreak, s.isDouble))
+                : (isIllegalRed ? "slide" : slideSkinKey(s.isMine, s.isBreak, s.isDouble));
 
             const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${isIllegalRed ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
             if (seenOpaqueTop.has(sKey)) {
@@ -5955,8 +5919,8 @@ export class SimaiRenderer {
 
         const size = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
         const isIllegalRed = s.isIllegal && this.settings.slideIllegalRed;
-        const prefix = isIllegalRed ? "wifi_" : (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_")));
-        const standardKey = isIllegalRed ? "slide" : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide")));
+        const prefix = isIllegalRed ? "wifi_" : wifiSkinPrefix(s.isMine, s.isBreak, s.isDouble);
+        const standardKey = isIllegalRed ? "slide" : slideSkinKey(s.isMine, s.isBreak, s.isDouble);
 
         const hs = hispeed ?? 1;
         const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);

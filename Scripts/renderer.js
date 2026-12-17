@@ -1173,6 +1173,16 @@ export class SimaiVisualEditor {
         const arrowCount = Math.floor((beatLen * this.zoom) / spacing);
         if (arrowCount <= 0) return;
 
+        // 僅繪製落在目前視口垂直範圍 [topY, bottomY] 內的箭頭，避免超長 Slide 在畫外重複繪製數千顆不可見箭頭
+        let iMin = 1;
+        let iMax = arrowCount;
+        if (Number.isFinite(this._lastTopY) && Number.isFinite(this._lastBottomY)) {
+            const margin = 12;
+            iMax = Math.min(arrowCount, Math.ceil((startY - (this._lastTopY - margin)) / spacing));
+            iMin = Math.max(1, Math.floor((startY - (this._lastBottomY + margin)) / spacing));
+            if (iMin > iMax) return;
+        }
+
         const fastImg = getFastSprite(img);
         if (!fastImg) return;
         const ctx = this.ctx;
@@ -1180,12 +1190,12 @@ export class SimaiVisualEditor {
         const activeAlpha = colorAlpha;
         const passedAlpha = this.passOpacity * colorAlpha;
 
-        // 單次 translate + rotate(PI/2) 後，沿局部 -X 軸連續繪製所有箭頭（零逐箭頭 save/restore）
+        // 單次 translate + rotate(PI/2) 後，沿局部 -X 軸連續繪製所有可見箭頭（零逐箭頭 save/restore）
         ctx.save();
         ctx.translate(x, startY);
         ctx.rotate(Math.PI * 0.5);
         let lastAlpha = -1;
-        for (let i = arrowCount; i > 0; i--) {
+        for (let i = iMax; i >= iMin; i--) {
             const alpha = (passT >= i / arrowCount) ? passedAlpha : activeAlpha;
             if (alpha !== lastAlpha) {
                 ctx.globalAlpha = alpha;

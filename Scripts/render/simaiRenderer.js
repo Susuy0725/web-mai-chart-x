@@ -133,7 +133,7 @@ function getPathGeomKey(p) {
         if (g.type === 'line') {
             k += `L${Math.round(g.start.x * 10)},${Math.round(g.start.y * 10)},${Math.round(g.end.x * 10)},${Math.round(g.end.y * 10)};`;
         } else {
-            k += `A${Math.round(g.cx * 10)},${Math.round(g.cy * 10)},${Math.round(g.r * 10)},${Math.round(g.startAngle * 1000)},${Math.round(g.endAngle * 1000)},${g.anticlockwise ? 1 : 0};`;
+            k += `A${Math.round(g.cx * 10)},${Math.round(g.cy * 10)},${Math.round(g.r * 10)},${Math.round(g.startAngle * 1000)},${Math.round(g.diff * 1000)};`;
         }
     }
     p._geomKey = k;
@@ -848,6 +848,15 @@ export class SimaiRenderer {
         this._frameTouchVisSet = new Set();
         this._frameSlideTrackVisSet = new Set();
         this._frameSlideStarVisSet = new Set();
+        this._slideTrackCachePixels = 0;
+        this._frameSlideTrackBakes = 0;
+        this._skipPerTrackBake = false;
+        this._staticSlideLayerCanvas = null;
+        this._staticSlideLayerCtx = null;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
+        this._staticSlideBatchScratch = [];
+        this._sharedArrowGeomCache = new Map();
     }
 
 
@@ -922,6 +931,12 @@ export class SimaiRenderer {
         this._introStrImgCache = null;
         this._uiCacheCanvas = null;
         this._uiCacheCtx = null;
+        this._staticSlideLayerCanvas = null;
+        this._staticSlideLayerCtx = null;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
+        this._staticSlideBatchScratch.length = 0;
+        this._sharedArrowGeomCache?.clear();
         this._dummyCtx = null;
         if (this.judgeEffects) this.judgeEffects.length = 0;
         if (this._judgeEffectPool) this._judgeEffectPool.length = 0;
@@ -940,6 +955,9 @@ export class SimaiRenderer {
         this._brightnessCache?.clear();
         this._colorCache?.clear();
         this._slideTrackCache?.clear();
+        this._slideTrackCachePixels = 0;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
         this._hanabiSparkleCache?.clear();
         this._hanabiColorBallFast = null;
@@ -1258,6 +1276,9 @@ export class SimaiRenderer {
         this._auxPanelStripBCtx = null;
         this._auxPanelParams = null;
         this._slideTrackCache?.clear();
+        this._slideTrackCachePixels = 0;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
         this._canvasWH = null;
         this._cachedDomOutline = null;
@@ -3104,19 +3125,16 @@ export class SimaiRenderer {
             const culledSlideStars = slideBucket?._culledStars;
 
             if (this.settings.showSlideTrack !== false) {
+                this._frameSlideTrackBakes = 0;
+                this._drawSlideTracksPass(slideBucket, isRenderingVideo);
+
                 if (slideBucket.length > 16 && !isRenderingVideo) {
-                    const trackSet = this._frameStaticSlideSet || (this._frameStaticSlideSet = new Set());
-                    trackSet.clear();
-                    this._activeStaticSlideSet = trackSet;
                     const starSet = this._frameStaticSlideStarSet || (this._frameStaticSlideStarSet = new Set());
                     starSet.clear();
                     this._activeStaticSlideStarSet = starSet;
                 } else {
-                    this._activeStaticSlideSet = null;
                     this._activeStaticSlideStarSet = null;
                 }
-                for (let i = 0; i < slideBucket.length; i++) this.drawSlideTrack(slideBucket[i]);
-                this._activeStaticSlideSet = null;
                 if (culledSlideStars && culledSlideStars.length > 0) {
                     for (let i = 0; i < culledSlideStars.length; i++) this.drawSlideStar(culledSlideStars[i]);
                 }
@@ -5709,6 +5727,230 @@ export class SimaiRenderer {
         return s.isMine ? 0 : Math.min(1, displaySlideProgress);
     }
 
+    _isSlideSpriteReady(prefixOrKey, isWiFi) {
+        if (!this.images) return false;
+        if (isWiFi) {
+            for (let i = 0; i <= 10; i++) {
+                const raw = this.images[prefixOrKey + i];
+                if (!raw || typeof raw === 'string' || raw.complete === false || raw.naturalWidth === 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        const raw = this.images[prefixOrKey];
+        return Boolean(raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0);
+    }
+
+    _drawSlideTracksPass(slideBucket, isRenderingVideo = false) {
+        if (!slideBucket || slideBucket.length === 0) return;
+        const len = slideBucket.length;
+
+        if (len <= 16 || isRenderingVideo) {
+            this._activeStaticSlideSet = null;
+            for (let i = 0; i < len; i++) this.drawSlideTrack(slideBucket[i]);
+            return;
+        }
+
+        // 由頂層往底層 (len - 1 -> 0) 掃描建立嚴格等價的遮蔽去重遮罩：
+        // 只有「較高圖層存在完全相同且 100% 不透明的靜態軌道」時，才略過較低圖層的重複繪製。
+        // 這樣保證頂層（較早）的 Mine／一般 Slide 永遠維持在正確圖層上方，絕不會因底層先去重而被夾在中間的其他 Slide 蓋過。
+        if (!this._slideSkipMask || this._slideSkipMask.length < len) {
+            this._slideSkipMask = new Uint8Array(Math.max(len, 512));
+        }
+        const skipMask = this._slideSkipMask;
+        skipMask.fill(0, 0, len);
+
+        const size = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
+        const spacing = 0.3963 * size;
+        const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
+        const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
+        const illegalRedSetting = !!this.settings.slideIllegalRed;
+        const seenOpaqueTop = this._frameStaticSlideSet || (this._frameStaticSlideSet = new Set());
+        seenOpaqueTop.clear();
+
+        const wPx = this.canvas ? this.canvas.width : 0;
+        const hPx = this.canvas ? this.canvas.height : 0;
+        let canComposite = Boolean(
+            this.canCreateOffscreenCanvas() &&
+            wPx > 0 && hPx > 0 && wPx <= 4096 && hPx <= 4096
+        );
+        const entries = this._staticSlideBatchScratch;
+        let entryCount = 0;
+
+        for (let i = len - 1; i >= 0; i--) {
+            const s = slideBucket[i];
+            const noteT = s.time - this.globalTime;
+            const slideDelay = s.slideDelay;
+            const slideDuration = s.slideDuration;
+
+            let displaySlideProgress = 0;
+            if (-noteT > slideDelay) {
+                displaySlideProgress = (-noteT - slideDelay) / slideDuration;
+            }
+            if (this.shouldSkipSlideTrack(s, noteT, displaySlideProgress)) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const colorInfo = s.color ? parseNoteColor(s.color) : null;
+            if (colorInfo && colorInfo.alpha <= 0) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const isTaped = -noteT > 0;
+            let baseAlpha = 1;
+            if (!isTaped) {
+                const hs = s.hispeed ?? 1;
+                const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
+                const t = 1 - this.timeFunction(noteT * speedMult);
+                baseAlpha = 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
+            }
+            const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
+            if (finalAlpha <= 0) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const trackProgress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
+            const isIllegalRed = s.isIllegal && illegalRedSetting;
+            const br = (isTaped && s.isBreak && !s.isMine && !isIllegalRed)
+                ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
+                : 0;
+
+            const isStaticOpaque = trackProgress <= 0 && br === 0 && finalAlpha >= 0.999 && (!colorInfo || colorInfo.alpha >= 1);
+            if (!isStaticOpaque) {
+                canComposite = false;
+                continue;
+            }
+
+            const p = s.path || generatePath(s.pos, s.slideEnd);
+            if (p.totalLength < 1e-4) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const isWiFi = s.slideType === "w";
+            const prefixOrKey = isWiFi
+                ? (isIllegalRed ? "wifi_" : (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_"))))
+                : (isIllegalRed ? "slide" : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"))));
+
+            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${isIllegalRed ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
+            if (seenOpaqueTop.has(sKey)) {
+                skipMask[i] = 1;
+                continue;
+            }
+            seenOpaqueTop.add(sKey);
+
+            if (canComposite) {
+                if (!this._isSlideSpriteReady(prefixOrKey, isWiFi)) {
+                    canComposite = false;
+                } else {
+                    let item = entries[entryCount];
+                    if (!item) {
+                        item = { p: null, prefixOrKey: '', isWiFi: false, isIllegalRed: false, colorInfo: null, sKey: '' };
+                        entries[entryCount] = item;
+                    }
+                    item.p = p;
+                    item.prefixOrKey = prefixOrKey;
+                    item.isWiFi = isWiFi;
+                    item.isIllegalRed = isIllegalRed;
+                    item.colorInfo = colorInfo;
+                    item.sKey = sKey;
+                    entryCount++;
+                }
+            }
+        }
+
+        // 整層靜態不透明 Slide 合成快取（按 entryCount - 1 -> 0 嚴格由底層往頂層繪製）
+        if (canComposite && entryCount >= 12) {
+            const ft = this._frameTransform;
+            let a, b, c, d, e, f;
+            if (ft && ft.active) {
+                a = ft.a; b = ft.b; c = ft.c; d = ft.d; e = ft.e; f = ft.f;
+            } else {
+                const m = this.ctx.getTransform();
+                a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
+            }
+
+            const meta = this._staticSlideLayerMeta;
+            const prevKeys = this._staticSlideLayerKeys;
+            let isHit = Boolean(
+                this._staticSlideLayerCanvas &&
+                meta &&
+                prevKeys &&
+                meta.wPx === wPx &&
+                meta.hPx === hPx &&
+                meta.a === a && meta.b === b && meta.c === c &&
+                meta.d === d && meta.e === e && meta.f === f &&
+                meta.size === size &&
+                prevKeys.length === entryCount
+            );
+            if (isHit) {
+                for (let k = 0; k < entryCount; k++) {
+                    if (prevKeys[k] !== entries[k].sKey) {
+                        isHit = false;
+                        break;
+                    }
+                }
+            }
+
+            if (!isHit) {
+                if (!this._staticSlideLayerCanvas || this._staticSlideLayerCanvas.width !== wPx || this._staticSlideLayerCanvas.height !== hPx) {
+                    this._staticSlideLayerCanvas = this.createOffscreenCanvas(wPx, hPx);
+                    this._staticSlideLayerCtx = this._staticSlideLayerCanvas ? this._staticSlideLayerCanvas.getContext('2d') : null;
+                }
+                const lctx = this._staticSlideLayerCtx;
+                if (this._staticSlideLayerCanvas && lctx) {
+                    lctx.setTransform(1, 0, 0, 1, 0, 0);
+                    lctx.clearRect(0, 0, wPx, hPx);
+                    lctx.setTransform(a, b, c, d, e, f);
+                    lctx.globalAlpha = 1;
+                    lctx.globalCompositeOperation = 'source-over';
+                    lctx.imageSmoothingEnabled = true;
+                    lctx.imageSmoothingQuality = this.getSmoothingQuality();
+
+                    const origCtx = this.ctx;
+                    this.ctx = lctx;
+                    this._skipPerTrackBake = true;
+                    try {
+                        for (let k = entryCount - 1; k >= 0; k--) {
+                            const it = entries[k];
+                            this.drawPathWithArrows(it.p, 0, it.prefixOrKey, it.isWiFi, 0, it.isIllegalRed, spacing, it.colorInfo);
+                        }
+                    } finally {
+                        this.ctx = origCtx;
+                        this._skipPerTrackBake = false;
+                    }
+
+                    this._staticSlideLayerMeta = { wPx, hPx, a, b, c, d, e, f, size };
+                    const nextKeys = prevKeys || [];
+                    nextKeys.length = entryCount;
+                    for (let k = 0; k < entryCount; k++) {
+                        nextKeys[k] = entries[k].sKey;
+                    }
+                    this._staticSlideLayerKeys = nextKeys;
+                    isHit = true;
+                }
+            }
+
+            if (isHit && this._staticSlideLayerCanvas) {
+                const ctx = this.ctx;
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.drawImage(this._staticSlideLayerCanvas, 0, 0);
+                ctx.setTransform(a, b, c, d, e, f);
+                return;
+            }
+        }
+
+        // 混合動態／漸顯／Break 閃爍幀：依 skipMask 跳過已被頂層完全遮蔽的重複項，嚴格維持由底層往頂層繪製
+        this._activeStaticSlideSet = null;
+        for (let i = 0; i < len; i++) {
+            if (!skipMask[i]) this.drawSlideTrack(slideBucket[i]);
+        }
+    }
+
     drawSlideTrack(s) {
         if (this.settings?.showSlideTrack === false) return;
         const { time: noteTime, pos, slideEnd, slideDelay, slideDuration, path, hispeed } = s;
@@ -6071,14 +6313,20 @@ export class SimaiRenderer {
     ensureArrowCache(recorder, typew, spacing = 4.36) {
         const key = typew ? '_wArrowCache' : '_stdArrowCache';
         const spacingKey = key + '_spacing';
-        const hideBySensorKey = key + '_hideBySensor';
-        const hideBySensor = this.shouldHideSlideArrowsBySensor();
         if (
             recorder[key] &&
-            Math.abs((recorder[spacingKey] ?? -1) - spacing) < 1e-5 &&
-            recorder[hideBySensorKey] === hideBySensor
+            Math.abs((recorder[spacingKey] ?? -1) - spacing) < 1e-5
         ) {
             return recorder[key];
+        }
+
+        const geomKey = getPathGeomKey(recorder);
+        const sharedKey = geomKey ? `${typew ? 1 : 0}|${Math.round(spacing * 100)}|${geomKey}` : null;
+        if (sharedKey && this._sharedArrowGeomCache && this._sharedArrowGeomCache.has(sharedKey)) {
+            const shared = this._sharedArrowGeomCache.get(sharedKey);
+            recorder[key] = shared;
+            recorder[spacingKey] = spacing;
+            return shared;
         }
 
         const totalLen = recorder.totalLength;
@@ -6104,8 +6352,8 @@ export class SimaiRenderer {
                 dh = 8.46;
             }
 
-            const sensorId = hideBySensor ? this.getTouchSensorIdAtPoint(pt.x, pt.y, true) : null;
-
+            // sensorId 延遲到滑動中 (starProgress > 0 && hideBySensor) 才按需計算，
+            // 避免靜態軌道與大量 Mine Slide 預先觸發數十萬次 isPointInPath
             arrows.push({
                 dist,
                 x: pt.x,
@@ -6116,13 +6364,19 @@ export class SimaiRenderer {
                 dw,
                 dh,
                 imgIndex,
-                sensorId
+                sensorId: undefined
             });
         }
 
         recorder[key] = arrows;
         recorder[spacingKey] = spacing;
-        recorder[hideBySensorKey] = hideBySensor;
+        if (sharedKey && this._sharedArrowGeomCache) {
+            if (this._sharedArrowGeomCache.size >= 2048) {
+                const oldest = this._sharedArrowGeomCache.keys().next().value;
+                this._sharedArrowGeomCache.delete(oldest);
+            }
+            this._sharedArrowGeomCache.set(sharedKey, arrows);
+        }
         return arrows;
     }
 
@@ -6143,12 +6397,14 @@ export class SimaiRenderer {
             let bestSensorId = null;
             for (let i = 0; i < arrows.length; i++) {
                 const arr = arrows[i];
-                if (arr.sensorId == null) continue;
                 const d = Math.abs(arr.dist - starDist);
-                if (d < bestDiff) {
-                    bestDiff = d;
-                    bestSensorId = arr.sensorId;
+                if (d > 8 || d >= bestDiff) continue;
+                if (arr.sensorId === undefined) {
+                    arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
                 }
+                if (arr.sensorId == null) continue;
+                bestDiff = d;
+                bestSensorId = arr.sensorId;
             }
             if (bestSensorId !== null && bestDiff <= 8) {
                 currentStarSensorId = bestSensorId;
@@ -6189,14 +6445,14 @@ export class SimaiRenderer {
         const lighterOp = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
 
         // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍與 <COLOR> 軌道）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
-        const canBakeStatic = starProgress <= 0 && !isIllegal && !this._isRenderingVideo
+        const canBakeStatic = !this._skipPerTrackBake && starProgress <= 0 && !isIllegal && !this._isRenderingVideo
             && arrows.length >= 4 && this.canCreateOffscreenCanvas();
         if (canBakeStatic) {
             const bakeP = this._p > 0 ? this._p : Math.hypot(a, b);
             if (bakeP > 0 && Number.isFinite(bakeP)) {
-                if (!recorder._trackCacheId) recorder._trackCacheId = _nextTrackCacheId++;
+                const geomId = getPathGeomKey(recorder) || (recorder._trackCacheId || (recorder._trackCacheId = _nextTrackCacheId++));
                 if (!this._slideTrackCache) this._slideTrackCache = new Map();
-                const bakeKey = `${recorder._trackCacheId}|${prefixOrKey}|${typew ? 1 : 0}|${customHex || ''}|${Math.round(size * 100)}|${Math.round(spacing * 100)}|${Math.round(bakeP * 10)}`;
+                const bakeKey = `${geomId}|${prefixOrKey}|${typew ? 1 : 0}|${customHex || ''}|${Math.round(size * 100)}|${Math.round(spacing * 100)}|${Math.round(bakeP * 10)}`;
                 let baked = this._slideTrackCache.get(bakeKey);
                 if (baked) {
                     this._slideTrackCache.delete(bakeKey);
@@ -6212,77 +6468,92 @@ export class SimaiRenderer {
                     return;
                 }
 
-                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-                for (let i = 0; i < arrows.length; i++) {
-                    const arr = arrows[i];
-                    const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
-                    if (arr.x - r < minX) minX = arr.x - r;
-                    if (arr.x + r > maxX) maxX = arr.x + r;
-                    if (arr.y - r < minY) minY = arr.y - r;
-                    if (arr.y + r > maxY) maxY = arr.y + r;
-                }
-                const pxW = Math.ceil((maxX - minX) * bakeP);
-                const pxH = Math.ceil((maxY - minY) * bakeP);
-                if (pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048) {
-                    const allImgsReady = typew
-                        ? arrows.every(arr => {
-                            const raw = this.images[prefixOrKey + arr.imgIndex];
-                            return raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0;
-                        })
-                        : (baseSingleImg && typeof baseSingleImg !== 'string' && baseSingleImg.complete !== false && baseSingleImg.naturalWidth !== 0);
+                // 每幀限制新烘焙軌道數量，避免大量漸顯 Slide 同時進場時單幀配置過多離屏畫布造成卡頓
+                if (this._frameSlideTrackBakes < 16) {
+                    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                    for (let i = 0; i < arrows.length; i++) {
+                        const arr = arrows[i];
+                        const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
+                        if (arr.x - r < minX) minX = arr.x - r;
+                        if (arr.x + r > maxX) maxX = arr.x + r;
+                        if (arr.y - r < minY) minY = arr.y - r;
+                        if (arr.y + r > maxY) maxY = arr.y + r;
+                    }
+                    const pxW = Math.ceil((maxX - minX) * bakeP);
+                    const pxH = Math.ceil((maxY - minY) * bakeP);
+                    const pxArea = pxW * pxH;
+                    if (pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048) {
+                        const allImgsReady = typew
+                            ? arrows.every(arr => {
+                                const raw = this.images[prefixOrKey + arr.imgIndex];
+                                return raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0;
+                            })
+                            : (baseSingleImg && typeof baseSingleImg !== 'string' && baseSingleImg.complete !== false && baseSingleImg.naturalWidth !== 0);
 
-                    if (allImgsReady) {
-                        const bakeCanvas = this.createOffscreenCanvas(pxW, pxH);
-                        const bctx = bakeCanvas ? bakeCanvas.getContext('2d') : null;
-                        if (bctx) {
-                            bctx.imageSmoothingEnabled = true;
-                            bctx.imageSmoothingQuality = this.getSmoothingQuality();
-                            let cachedSingle = !typew ? getFastSprite(baseSingleImg, this._createCanvas) : null;
-                            if (cachedSingle && customHex) {
-                                cachedSingle = getColoredImage(cachedSingle, colorInfo, this._createCanvas) || cachedSingle;
-                            }
-                            for (let i = 0; i < arrows.length; i++) {
-                                const arr = arrows[i];
-                                let img;
-                                if (typew) {
-                                    const raw = this.images[prefixOrKey + arr.imgIndex];
-                                    img = getFastSprite(raw, this._createCanvas);
-                                    if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
-                                } else {
-                                    img = cachedSingle;
+                        if (allImgsReady) {
+                            const bakeCanvas = this.createOffscreenCanvas(pxW, pxH);
+                            const bctx = bakeCanvas ? bakeCanvas.getContext('2d') : null;
+                            if (bctx) {
+                                this._frameSlideTrackBakes++;
+                                bctx.imageSmoothingEnabled = true;
+                                bctx.imageSmoothingQuality = this.getSmoothingQuality();
+                                let cachedSingle = !typew ? getFastSprite(baseSingleImg, this._createCanvas) : null;
+                                if (cachedSingle && customHex) {
+                                    cachedSingle = getColoredImage(cachedSingle, colorInfo, this._createCanvas) || cachedSingle;
                                 }
-                                if (!img || typeof img === 'string') continue;
-                                const cos = arr.cos;
-                                const sin = arr.sin;
-                                const dw = arr.dw * size;
-                                const dh = arr.dh * size;
-                                bctx.setTransform(
-                                    bakeP * cos,
-                                    bakeP * sin,
-                                    -bakeP * sin,
-                                    bakeP * cos,
-                                    (arr.x - minX) * bakeP,
-                                    (arr.y - minY) * bakeP
-                                );
-                                try {
-                                    bctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
-                                } catch (_) { }
-                            }
-                            if (this._slideTrackCache.size >= 96) {
-                                const oldestKey = this._slideTrackCache.keys().next().value;
-                                this._slideTrackCache.delete(oldestKey);
-                            }
-                            baked = { canvas: bakeCanvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP };
-                            this._slideTrackCache.set(bakeKey, baked);
-                            ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                            if (br > 0) {
-                                ctx.save();
-                                ctx.globalCompositeOperation = lighterOp;
-                                ctx.globalAlpha *= Math.min(1, br);
+                                for (let i = 0; i < arrows.length; i++) {
+                                    const arr = arrows[i];
+                                    let img;
+                                    if (typew) {
+                                        const raw = this.images[prefixOrKey + arr.imgIndex];
+                                        img = getFastSprite(raw, this._createCanvas);
+                                        if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
+                                    } else {
+                                        img = cachedSingle;
+                                    }
+                                    if (!img || typeof img === 'string') continue;
+                                    const cos = arr.cos;
+                                    const sin = arr.sin;
+                                    const dw = arr.dw * size;
+                                    const dh = arr.dh * size;
+                                    bctx.setTransform(
+                                        bakeP * cos,
+                                        bakeP * sin,
+                                        -bakeP * sin,
+                                        bakeP * cos,
+                                        (arr.x - minX) * bakeP,
+                                        (arr.y - minY) * bakeP
+                                    );
+                                    try {
+                                        bctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+                                    } catch (_) { }
+                                }
+                                const MAX_TRACK_CACHE_ENTRIES = 320;
+                                const MAX_TRACK_CACHE_PIXELS = 64 * 1024 * 1024;
+                                while (
+                                    this._slideTrackCache.size >= MAX_TRACK_CACHE_ENTRIES ||
+                                    (this._slideTrackCache.size > 0 && this._slideTrackCachePixels + pxArea > MAX_TRACK_CACHE_PIXELS)
+                                ) {
+                                    const oldestKey = this._slideTrackCache.keys().next().value;
+                                    const oldestVal = this._slideTrackCache.get(oldestKey);
+                                    this._slideTrackCache.delete(oldestKey);
+                                    if (oldestVal && oldestVal.pxArea) {
+                                        this._slideTrackCachePixels = Math.max(0, this._slideTrackCachePixels - oldestVal.pxArea);
+                                    }
+                                }
+                                baked = { canvas: bakeCanvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP, pxArea };
+                                this._slideTrackCache.set(bakeKey, baked);
+                                this._slideTrackCachePixels += pxArea;
                                 ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                                ctx.restore();
+                                if (br > 0) {
+                                    ctx.save();
+                                    ctx.globalCompositeOperation = lighterOp;
+                                    ctx.globalAlpha *= Math.min(1, br);
+                                    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                                    ctx.restore();
+                                }
+                                return;
                             }
-                            return;
                         }
                     }
                 }
@@ -6310,8 +6581,13 @@ export class SimaiRenderer {
                     if (!typew) break;
                     continue;
                 }
-                if (currentStarSensorId && (arr.dist - starDist <= 35) && arr.sensorId && arr.sensorId === currentStarSensorId) {
-                    continue;
+                if (currentStarSensorId && (arr.dist - starDist <= 35)) {
+                    if (arr.sensorId === undefined) {
+                        arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
+                    }
+                    if (arr.sensorId && arr.sensorId === currentStarSensorId) {
+                        continue;
+                    }
                 }
             }
 

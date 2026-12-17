@@ -135,6 +135,7 @@ export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockB
             const endEvents = audioManager.getSfxEventsForNote(note, endTargetT, {
                 isPlayMode: false,
                 startEffectPlayed: true,
+                holdEnd: true,
             });
             for (const ev of endEvents) {
                 pushDeduped(ev);

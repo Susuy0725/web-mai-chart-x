@@ -834,7 +834,7 @@ export class SimaiLogicControler {
                         const shouldPlayEndSound =
                             hasEndSfx(note, settings.playHoldEnd);
                         if (shouldPlayEndSound) {
-                            audioManager.queueSound(note, endTargetT);
+                            audioManager.queueSound(note, endTargetT, { holdEnd: true });
                         }
                         note._endEffectPlayed = true;
                     }
@@ -1066,7 +1066,7 @@ export class SimaiLogicControler {
                             const shouldPlayEndSound =
                                 hasEndSfx(note, settings.playHoldEnd);
                             if (shouldPlayEndSound) {
-                                audioManager.queueSound(note, endTargetT);
+                                audioManager.queueSound(note, endTargetT, { holdEnd: true });
                             }
                             note._endEffectPlayed = true;
                         }

@@ -1641,7 +1641,7 @@ export function createVisualNoteCallbacks(ctx) {
                     p.headFlags.clear();
                     p.trackFlags.clear();
                 } else {
-                    p.flags.clear();
+                    applyOverlayFlagToSet(p.flags, '', true);
                 }
             } else if (targetFlag) {
                 const flags = (p.type === 'slide')

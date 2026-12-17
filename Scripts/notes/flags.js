@@ -70,8 +70,8 @@ defineFlag({
     },
 });
 
-// 解析器也接受一般 Tap 使用 `$`，但視覺化編輯器目前只在滑星頭保留它
-defineFlag({ id: 'star', char: '$', field: 'isStar', slots: ['slideHead'] });
+// 一般 Tap 與滑星頭可用 `$`；Hold 與 Touch 不允許
+defineFlag({ id: 'star', char: '$', field: 'isStar', slots: ['tap', 'slideHead'] });
 defineFlag({ id: 'starless', char: '@', slots: ['slideHead'] });
 defineFlag({ id: 'noHead', char: '?', slots: ['slideHead'] });
 defineFlag({ id: 'hideHead', char: '!', slots: ['slideHead'] });

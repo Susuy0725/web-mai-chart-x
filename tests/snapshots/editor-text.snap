@@ -23,12 +23,12 @@ peel 6bm	{"type":"tap","pos":"6","isHold":false,"flags":["b","m"],"duration":"",
 rebuild 6bm	"6bm"
 highlight 6bm	"6<span class=\"hl-break\">b</span><span class=\"hl-mine\">m</span>"
 transform 7$	["8$","6$","6$","2$","7b$","7x$"]
-peel 7$	{"type":"tap","pos":"7","isHold":false,"flags":[],"duration":"","isTouch":false}
-rebuild 7$	"7"
+peel 7$	{"type":"tap","pos":"7","isHold":false,"flags":["$"],"duration":"","isTouch":false}
+rebuild 7$	"7$"
 highlight 7$	"7$"
 transform 8$b	["1$b","7$b","5$b","1$b","8$","8x$b"]
-peel 8$b	{"type":"tap","pos":"8","isHold":false,"flags":["b"],"duration":"","isTouch":false}
-rebuild 8$b	"8b"
+peel 8$b	{"type":"tap","pos":"8","isHold":false,"flags":["$","b"],"duration":"","isTouch":false}
+rebuild 8$b	"8b$"
 highlight 8$b	"8$<span class=\"hl-break\">b</span>"
 transform 12	["23","81","43","87","1b/2b","1x/2x"]
 peel 12	{"type":"tap","pos":"12","isHold":false,"flags":[],"duration":"","isTouch":false}

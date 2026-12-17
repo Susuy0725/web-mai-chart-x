@@ -1,5 +1,6 @@
-import { PathRecorder, noteRefPos, innerCirleBase, isObject } from './core/chartGeometry.js';
+import { PathRecorder, noteRefPos, isObject } from './core/chartGeometry.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
+import { getSlideShape, SLIDE_SYMBOL_SOURCE } from './notes/slideShapes.js';
 
 export let errs = [];
 export let errpos = [];
@@ -67,8 +68,8 @@ const REGEX_COMMENT = /\|\|.*$/gm;
 const REGEX_WHITESPACE = /\s+/g;
 const REGEX_POS_MATCH = /^\d+/;
 const REGEX_TOUCH_MATCH = /^([ABCDE])(\d+)|C/;
-const REGEX_SLIDE_SYMBOL = /((?:pp)|(?:qq)|[-<>^vpqszVw])/g;
-const REGEX_SLIDE_PATTERN = /((?:pp)|(?:qq)|[-<>^vpqszVw\*])\d*/g;
+const REGEX_SLIDE_SYMBOL = new RegExp(`(${SLIDE_SYMBOL_SOURCE})`, 'g');
+const REGEX_SLIDE_PATTERN = new RegExp(`(${SLIDE_SYMBOL_SOURCE}|\\*)\\d*`, 'g');
 const REGEX_BRACKET_CONTENT = /\[[^\]]*\]/g;
 const REGEX_SINGLE_BRACKET = /\[([^\[\]]*)\]/;
 const REGEX_VALID_FLAGS = /[bx\$fh@?!m]/g;
@@ -359,22 +360,6 @@ export function parseBeats(str, bpm, slide = false) {
     }
     return parseHoldTime(str, bpm);
 }
-// Pre-computed mathematical constants
-const PI = Math.PI;
-const HALF_PI = Math.PI * 0.5;
-const QUARTER_PI = Math.PI / 4;
-
-const R_INNER_38 = innerCirleBase * 0.38;
-const R_OUTER_42 = innerCirleBase * 0.42;
-const R_INNER_S_Z = innerCirleBase * 0.414;
-const R_CIR_CENTER = innerCirleBase * 0.456;
-const R_CIR_ARC_1 = innerCirleBase * 0.472;
-const R_CIR_ARC_2 = innerCirleBase * 0.466;
-
-// Pre-computed lookup factors for pp and qq slides
-const PP_C_FACTORS = [-0.3, -0.35, -0.2, 0, 0.02, 0, -0.15, -0.2];
-const QQ_C_FACTORS = [0.3, 0.35, 0.2, 0, -0.02, 0, 0.15, 0.2];
-
 const _slidePathCache = new Map();
 
 /**
@@ -407,146 +392,23 @@ function computeSlidePath(start, end, type, mid = null) {
     const r = new PathRecorder();
     const startInfo = noteRefPos[start - 1];
     const endInfo = noteRefPos[end - 1];
-    let illegal = false;
-    const c = (end - start + 8) % 8;
-    const e = start === end;
     const additional = {};
+    const shape = getSlideShape(type);
 
-    switch (type) {
-        case '-':
-            if (c === 1 || c === 7 || e) illegal = true;
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        case '^':
-            if (c === 4 || e) illegal = true;
-            if (e) {
-                r.moveTo(startInfo.x, startInfo.y);
-                break;
-            }
-            r.arc(0, 0, innerCirleBase, startInfo.rot - HALF_PI, endInfo.rot - HALF_PI, c > 4);
-            break;
-        case '>':
-            r.arc(0, 0, innerCirleBase, startInfo.rot - HALF_PI, endInfo.rot - HALF_PI, start >= 3 && start <= 6);
-            break;
-        case '<':
-            r.arc(0, 0, innerCirleBase, startInfo.rot - HALF_PI, endInfo.rot - HALF_PI, !(start >= 3 && start <= 6));
-            break;
-        case 'v':
-            if (c === 4 || e) illegal = true;
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineTo(0, 0);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        case 'V': {
-            const s = (start - mid + 8) % 8;
-            const m = (mid - end + 8) % 8;
-            if (
-                (s !== 2 && s !== 6) || e ||
-                mid === end || start === mid ||
-                (s === 2 && !(m >= 2 && m <= 5)) ||
-                (s === 6 && !(m >= 3 && m <= 6))
-            ) {
-                illegal = true;
-            }
-            const midInfo = noteRefPos[mid - 1];
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineTo(midInfo.x, midInfo.y);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        }
-        case 'q': {
-            const startAngle = startInfo.rot - PI * 0.12;
-            const endAngle = endInfo.rot + PI * 1.09;
-            const exitAngle = endInfo.rot + PI * 1.265;
-
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineToArc(0, 0, R_INNER_38, startAngle);
-            r.arc(0, 0, R_INNER_38 * 1.001, startAngle, endAngle, start < end && c >= 4);
-            r.lineToArc(0, 0, R_OUTER_42, exitAngle);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        }
-        case 'p': {
-            const startAngle = startInfo.rot + PI * 1.09;
-            const endAngle = endInfo.rot - PI * 0.12;
-            const exitAngle = endInfo.rot - PI * 0.26;
-
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineToArc(0, 0, R_INNER_38, startAngle);
-            r.arc(0, 0, R_INNER_38 * 1.001, startAngle, endAngle, !(end < start && (end - start + 8) % 8 <= 4));
-            r.lineToArc(0, 0, R_OUTER_42, exitAngle);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        }
-        case 'pp': {
-            const cir = {
-                x: Math.cos((start - 0.971) * QUARTER_PI) * R_CIR_CENTER,
-                y: Math.sin((start - 0.971) * QUARTER_PI) * R_CIR_CENTER,
-            };
-            const angleFactor = PP_C_FACTORS[c] || 0;
-            const anticlockwise = (end > start && (end - start + 8) % 8 >= 3) || (start > end && (end - start + 8) % 8 === 3);
-
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineToArc(cir.x, cir.y, R_CIR_ARC_1, startInfo.rot - PI);
-            r.arc(cir.x, cir.y, R_CIR_ARC_2, startInfo.rot - PI, endInfo.rot + PI * angleFactor, true, anticlockwise);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        }
-        case 'qq': {
-            const qc = (start - end + 8) % 8;
-            const cir = {
-                x: Math.cos((start - 4.028) * QUARTER_PI) * R_CIR_CENTER,
-                y: Math.sin((start - 4.028) * QUARTER_PI) * R_CIR_CENTER,
-            };
-            const angleFactor = QQ_C_FACTORS[qc] || 0;
-            const anticlockwise = (start > end && qc >= 3) || (end > start && qc === 3);
-
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineToArc(cir.x, cir.y, R_CIR_ARC_1, startInfo.rot);
-            r.arc(cir.x, cir.y, R_CIR_ARC_2, startInfo.rot, endInfo.rot + PI * (-1 + angleFactor), false, anticlockwise);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        }
-        case 's':
-            if (c !== 4 || e) illegal = true;
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineToArc(0, 0, R_INNER_S_Z, startInfo.rot - PI);
-            r.lineToArc(0, 0, R_INNER_S_Z, startInfo.rot - PI * 2);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        case 'z':
-            if (c !== 4 || e) illegal = true;
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineToArc(0, 0, R_INNER_S_Z, startInfo.rot - PI * 2);
-            r.lineToArc(0, 0, R_INNER_S_Z, startInfo.rot - PI);
-            r.lineTo(endInfo.x, endInfo.y);
-            break;
-        case 'w': {
-            if (c !== 4 || e) illegal = true;
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineTo(endInfo.x, endInfo.y);
-
-            const a = noteRefPos[(end - 2 + 8) % 8];
-            const b = noteRefPos[end % 8];
-            additional.w1 = new PathRecorder();
-            additional.w2 = new PathRecorder();
-
-            additional.w1.moveTo(startInfo.x, startInfo.y);
-            additional.w1.lineTo(a.x, a.y);
-
-            additional.w2.moveTo(startInfo.x, startInfo.y);
-            additional.w2.lineTo(b.x, b.y);
-            break;
-        }
-        default:
-            if (e) illegal = true;
-            r.moveTo(startInfo.x, startInfo.y);
-            r.lineTo(endInfo.x, endInfo.y);
-            pushWarning('decode.warning.notImplementedSlideType', { type }, `Not implemented slide type: "${type}", defaulting to straight line`);
-            illegal = true;
-            break;
+    if (!shape) {
+        r.moveTo(startInfo.x, startInfo.y);
+        r.lineTo(endInfo.x, endInfo.y);
+        pushWarning('decode.warning.notImplementedSlideType', { type }, `Not implemented slide type: "${type}", defaulting to straight line`);
+        return { path: r, additional, illegal: true };
     }
+
+    const illegal = !shape.isLegal(start, end, mid);
+    shape.buildPath(r, {
+        start, end, mid,
+        c: (end - start + 8) % 8,
+        isSameKey: start === end,
+        startInfo, endInfo, additional,
+    });
 
     return { path: r, additional, illegal };
 }

@@ -4,6 +4,7 @@
  */
 
 import { touchRefPos, noteRefPos } from '../core/chartGeometry.js';
+import { getSlideShape } from '../notes/slideShapes.js';
 
 export class SlideArea {
     constructor(areas, isLast = false, isSkippable = true) {
@@ -459,85 +460,9 @@ export function getSlideJudgeQueue(note, renderer = null) {
 
     const relEnd = ((end - head + 8) % 8) + 1; // 相對終點 (以 head 為 1)
 
-    switch (type) {
-        case '-': // 直線
-            if (relEnd >= 3 && relEnd <= 7) {
-                baseKey = `line${relEnd}`;
-            }
-            break;
-        case '^': { // 較近弧線
-            const c = (end - head + 8) % 8;
-            if (c <= 4) {
-                baseKey = `circle${relEnd}`;
-            } else {
-                // 逆時針走，鏡像對稱
-                const mirrorEnd = ((head - end + 8) % 8) + 1;
-                baseKey = `circle${mirrorEnd}`;
-                needMirror = true;
-            }
-            break;
-        }
-        case '>': {  // 順時針弧線
-            const isReversed = head >= 3 && head <= 6;
-            const mirrorEnd = isReversed ? ((head - end + 8) % 8) + 1 : relEnd;
-            baseKey = `circle${mirrorEnd}`;
-            needMirror = isReversed;
-            break;
-        }
-        case '<': { // 逆時針弧線
-            const isReversed = head >= 3 && head <= 6;
-            const mirrorEnd = !isReversed ? ((head - end + 8) % 8) + 1 : relEnd;
-            baseKey = `circle${mirrorEnd}`;
-            needMirror = !isReversed;
-            break;
-        }
-        case 'v': // 經中心 C 的 V 字折線
-            if (relEnd >= 1 && relEnd <= 8) {
-                baseKey = `v${relEnd}`;
-            }
-            break;
-        case 'V': // 經 mid 點的折線 (L 系列)
-            if (mid !== undefined && mid !== null) {
-                const relMid = ((mid - head + 8) % 8) + 1;
-                if (relMid === 7 && relEnd >= 2 && relEnd <= 5) {
-                    baseKey = `L${relEnd}`;
-                } else if (relMid === 3) {
-                    // 鏡像 L
-                    const mirrorRelEnd = ((head - end + 8) % 8) + 1;
-                    if (mirrorRelEnd >= 2 && mirrorRelEnd <= 5) {
-                        baseKey = `L${mirrorRelEnd}`;
-                        needMirror = true;
-                    }
-                }
-            }
-            break;
-        case 's': // S 形
-            baseKey = 's';
-            break;
-        case 'z': // Z 形 (S 鏡像)
-            baseKey = 's';
-            needMirror = true;
-            break;
-        case 'p':
-            baseKey = `pq${relEnd}`;
-            break;
-        case 'q': {
-            const mirrorEnd = ((head - end + 8) % 8) + 1;
-            baseKey = `pq${mirrorEnd}`;
-            needMirror = true;
-            break;
-        }
-        case 'pp': {
-            baseKey = `ppqq${relEnd}`;
-            break;
-        }
-        case 'qq': {
-            const mirrorEnd = ((head - end + 8) % 8) + 1;
-            baseKey = `ppqq${mirrorEnd}`;
-            needMirror = true;
-            break;
-        }
-        case 'w': {
+    const shape = getSlideShape(type);
+    if (shape) {
+        if (shape.isWifi) {
             const isChainChild = note && (note.firstSlide === false || !!note.prevSlide);
             const buildBranch = (template) => {
                 const queue = [];
@@ -571,6 +496,7 @@ export function getSlideJudgeQueue(note, renderer = null) {
             if (note) note._debugMeta = meta;
             return queue;
         }
+        ({ baseKey, needMirror } = shape.judge({ head, end, mid, relEnd }));
     }
 
     // 1. 若找到 MajdataPlay 標準預定義表格，使用標準表格並做旋轉與鏡像

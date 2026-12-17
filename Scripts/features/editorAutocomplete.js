@@ -1,5 +1,6 @@
 import { findHighlightDomPos } from './editorHighlightOverlay.js';
 import { t } from '../i18n.js';
+import { getSlideShape, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
 
 const VIEWPORT_MARGIN = 8;
 const MAX_VISIBLE_ITEMS = 8;
@@ -34,42 +35,11 @@ const SLIDE_BUTTONS = [1, 2, 3, 4, 5, 6, 7, 8];
  */
 export function getLegalSlideEnds(head, slideType, mid = null) {
     if (!Number.isInteger(head) || head < 1 || head > 8) return [];
-    switch (slideType) {
-        case '-':
-            return SLIDE_BUTTONS.filter((end) => {
-                const c = (end - head + 8) % 8;
-                return end !== head && c !== 1 && c !== 7;
-            });
-        case '^':
-        case 'v':
-            return SLIDE_BUTTONS.filter((end) => {
-                const c = (end - head + 8) % 8;
-                return end !== head && c !== 4;
-            });
-        case '>':
-        case '<':
-        case 'p':
-        case 'q':
-        case 'pp':
-        case 'qq':
-            return [...SLIDE_BUTTONS];
-        case 's':
-        case 'z':
-        case 'w':
-            return [((head - 1 + 4) % 8) + 1];
-        case 'V': {
-            if (!Number.isInteger(mid) || mid < 1 || mid > 8 || mid === head) return [];
-            const s = (head - mid + 8) % 8;
-            if (s !== 2 && s !== 6) return [];
-            return SLIDE_BUTTONS.filter((end) => {
-                if (end === head || end === mid) return false;
-                const m = (mid - end + 8) % 8;
-                return s === 2 ? (m >= 2 && m <= 5) : (m >= 3 && m <= 6);
-            });
-        }
-        default:
-            return [];
-    }
+    const shape = getSlideShape(slideType);
+    if (!shape) return [];
+    // V 字折線必須先有有效的中繼點
+    if (slideType === 'V' && (!Number.isInteger(mid) || mid < 1 || mid > 8)) return [];
+    return SLIDE_BUTTONS.filter((end) => shape.isLegal(head, end, mid));
 }
 
 /**
@@ -99,7 +69,7 @@ export function detectSlideContext(text, cursor) {
     const stripped = noteSeg.replace(/\[[^\[\]]*\]/g, (m) => ' '.repeat(m.length));
 
     // 先檢查是否為 `V` 折線已輸入中繼點（如 `1V3`）或剛輸入 Slide 符號（`1w`、`1-`、`1pp`、`1V` 等）
-    const slideTailMatch = stripped.match(/((?:pp)|(?:qq)|[-<>^vpqszVw])([1-8])?$/);
+    const slideTailMatch = stripped.match(new RegExp(`(${SLIDE_SYMBOL_SOURCE})([1-8])?$`));
     if (!slideTailMatch) return null;
 
     const slideType = slideTailMatch[1];

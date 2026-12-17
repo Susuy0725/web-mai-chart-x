@@ -1,5 +1,6 @@
 import { contantRotate, flipSelectedText, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
+import { getMirrorCharMap, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
 
 /**
  * 切換 Break (bk) 與 EX (ex) 音符旗標邏輯
@@ -7,7 +8,7 @@ import { t } from '../i18n.js';
 export function toggleNoteFlag(inputStr, flagType) {
     if (!inputStr) return inputStr;
 
-    const slideSymbolRegex = /(?:pp)|(?:qq)|[-<>^vpqszVw]/;
+    const slideSymbolRegex = new RegExp(SLIDE_SYMBOL_SOURCE);
 
     function toggleSinglePart(part) {
         let note = part.trim();
@@ -31,7 +32,7 @@ export function toggleNoteFlag(inputStr, flagType) {
         if (flagType === 'bk') {
             if (isSlide) {
                 const headHasB = /^\d+b|\*\d+b/.test(note);
-                const firstSlideMatch = note.match(/(?:pp)|(?:qq)|[-<>^vpqszVw]/);
+                const firstSlideMatch = note.match(slideSymbolRegex);
                 const slideBody = firstSlideMatch ? note.slice(firstSlideMatch.index) : '';
                 const endHasB = /b/.test(slideBody);
 
@@ -234,26 +235,14 @@ export function transformTokenVerticalFlip(text) {
     return flipSelectedText(text, VERTICAL_DE_MAP, (ch) => {
         const n = parseInt(ch, 10);
         return ((12 - n) % 8 + 1).toString();
-    }, {
-        p: 'q',
-        q: 'p',
-        s: 'z',
-        z: 's'
-    });
+    }, getMirrorCharMap('mirrorV'));
 }
 
 export function transformTokenHorizontalFlip(text) {
     return flipSelectedText(text, HORIZONTAL_DE_MAP, (ch) => {
         const n = parseInt(ch, 10);
         return ((8 - n) % 8 + 1).toString();
-    }, {
-        p: 'q',
-        q: 'p',
-        s: 'z',
-        z: 's',
-        '<': '>',
-        '>': '<'
-    });
+    }, getMirrorCharMap('mirrorH'));
 }
 
 /**

@@ -9,12 +9,8 @@
 import { popupWindow } from '../helper.js';
 import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
+import { getSlideShape, SLIDE_SYMBOLS, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
 import { t } from '../i18n.js';
-
-/**
- * 軌跡形狀符號清單 (純 simai 連接符，無多餘描述)
- */
-const SLIDE_PATTERNS = ['-', '>', '<', '^', 'v', 'p', 'q', 'pp', 'qq', 's', 'z', 'w', 'V'];
 
 /**
  * 判定給定起點、終點與形狀是否為 maimai 合法滑星軌跡
@@ -26,56 +22,17 @@ const SLIDE_PATTERNS = ['-', '>', '<', '^', 'v', 'p', 'q', 'pp', 'qq', 's', 'z',
  */
 export function isSlideLegal(start, end, type, mid = null) {
     if (!start || !end || start < 1 || start > 8 || end < 1 || end > 8) return false;
-    const c = (end - start + 8) % 8;
-    const e = (start === end);
 
-    switch (type) {
-        case '-':
-            // 直線：不可為相鄰鍵 (距離 1 或 7) 或自身
-            return !(c === 1 || c === 7 || e);
-        case '^':
-            // 折線：不可為對向鍵 (距離 4) 或自身
-            return !(c === 4 || e);
-        case '>':
-        case '<':
-            // 圓弧：允許同鍵 (繞圓 360 度一整圈回到自身鍵位)
-            return true;
-        case 'v':
-            // V 字形：不可為對向鍵 (距離 4) 或自身
-            return !(c === 4 || e);
-        case 's':
-        case 'z':
-        case 'w':
-            // S 形、反 S 形、扇形：必須為正對向鍵 (距離 4) 且不可為自身
-            return (c === 4 && !e);
-        case 'p':
-        case 'q':
-        case 'pp':
-        case 'qq':
-            // 大圓弧、雙圓弧：允許自身鍵 (繞圈回到原鍵)
-            return true;
-        case 'V': {
-            if (mid === null || mid === undefined) {
-                for (let testMid = 1; testMid <= 8; testMid++) {
-                    if (isSlideLegal(start, end, 'V', testMid)) return true;
-                }
-                return false;
-            }
-            const s = (start - mid + 8) % 8;
-            const m = (mid - end + 8) % 8;
-            if (
-                (s !== 2 && s !== 6) || e ||
-                mid === end || start === mid ||
-                (s === 2 && !(m >= 2 && m <= 5)) ||
-                (s === 6 && !(m >= 3 && m <= 6))
-            ) {
-                return false;
-            }
-            return true;
+    const shape = getSlideShape(type);
+    if (!shape) return true;
+    // V 字折線未指定中繼點時，只要任一中繼點可成立即視為合法
+    if (type === 'V' && (mid === null || mid === undefined)) {
+        for (let testMid = 1; testMid <= 8; testMid++) {
+            if (shape.isLegal(start, end, testMid)) return true;
         }
-        default:
-            return true;
+        return false;
     }
+    return shape.isLegal(start, end, mid);
 }
 
 /**
@@ -126,7 +83,7 @@ function findLegalEnd(start, type, fallback = 1, mid = null) {
  */
 function parseSegmentsFromResidue(residue, headLane) {
     const segments = [];
-    const REGEX_SEG = /((?:pp)|(?:qq)|[-<>^vpqszVw])(\d+)/g;
+    const REGEX_SEG = new RegExp(`(${SLIDE_SYMBOL_SOURCE})(\\d+)`, 'g');
     let match;
 
     while ((match = REGEX_SEG.exec(residue)) !== null) {
@@ -1410,7 +1367,7 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
                     <span>${t('slideEditorModal.shapeSelect')}</span>
                 </div>
                 <div class="sem-pattern-grid">
-                    ${SLIDE_PATTERNS.map(pat => {
+                    ${SLIDE_SYMBOLS.map(pat => {
                         const isSelected = (currentSeg.type === pat);
                         const isPatternDisabled = (pat === 'w' && segCount > 1);
                         const patTitle = isPatternDisabled ? t('slideEditorModal.wCannotChain') : pat;

@@ -6,6 +6,7 @@ import {
     transformTokenVerticalFlip,
     transformTokenHorizontalFlip
 } from './noteModifier.js';
+import { getSlideShape, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -42,7 +43,7 @@ export function splitAndExpandSegmentParts(segment) {
  * @param {Object} note
  * @returns {number}
  */
-const SLIDE_SYMBOL_REGEX = /((?:pp)|(?:qq)|[-<>^vpqszVw])/;
+const SLIDE_SYMBOL_REGEX = new RegExp(`(${SLIDE_SYMBOL_SOURCE})`);
 
 function extractBranchSlideSegments(branchStr, fallbackHead = NaN) {
     const withoutBracket = String(branchStr || '').replace(/\[[^\]]*\]/g, '');
@@ -124,7 +125,7 @@ export function findNotePartIndex(parts, note) {
         }
         if (!clean.startsWith(String(lane))) return false;
         const isHold = (note.type === 'hold' || Boolean(note.isHold));
-        const hasSlideChar = /[-<>^vpqszVw]|(?:pp)|(?:qq)/.test(clean);
+        const hasSlideChar = SLIDE_SYMBOL_REGEX.test(clean);
         const hasHoldChar = clean.includes('h');
         if (isSlide) return hasSlideChar;
         if (note.isStar) return hasSlideChar;
@@ -565,7 +566,7 @@ function findPasteDuplicateIndex(destParts, item) {
             return false;
         }
         if (!clean.startsWith(String(item.lane))) return false;
-        const hasSlideChar = /[-<>^vpqszVw]|(?:pp)|(?:qq)/.test(clean);
+        const hasSlideChar = SLIDE_SYMBOL_REGEX.test(clean);
         const hasHoldChar = clean.includes('h');
         if (itemType === 'slide') {
             if (!hasSlideChar) return false;
@@ -734,36 +735,17 @@ function mapNoteLaneByTransform(laneVal, touchPos, kind, direction = 1) {
 }
 
 function mapSlideTypeByTransform(slideType, origHeadPos, newHeadPos, kind) {
-    if (!slideType) return slideType;
-    if (kind === 'flipV') {
-        if (slideType === 'p') return 'q';
-        if (slideType === 'q') return 'p';
-        if (slideType === 'pp') return 'qq';
-        if (slideType === 'qq') return 'pp';
-        if (slideType === 's') return 'z';
-        if (slideType === 'z') return 's';
-        return slideType;
-    }
-    if (kind === 'flipH') {
-        if (slideType === 'p') return 'q';
-        if (slideType === 'q') return 'p';
-        if (slideType === 'pp') return 'qq';
-        if (slideType === 'qq') return 'pp';
-        if (slideType === 's') return 'z';
-        if (slideType === 'z') return 's';
-        if (slideType === '<') return '>';
-        if (slideType === '>') return '<';
-        return slideType;
-    }
-    if (kind === 'rotate' && (slideType === '<' || slideType === '>')) {
+    const shape = getSlideShape(slideType);
+    if (!shape) return slideType;
+    if (kind === 'flipV') return shape.mirrorV;
+    if (kind === 'flipH') return shape.mirrorH;
+    if (kind === 'rotate' && shape.rotateSwap) {
         const oldN = parseInt(origHeadPos, 10);
         const newN = parseInt(newHeadPos, 10);
         if (!Number.isNaN(oldN) && !Number.isNaN(newN)) {
             const oldFlip = oldN >= 3 && oldN <= 6;
             const newFlip = newN >= 3 && newN <= 6;
-            if (oldFlip !== newFlip) {
-                return slideType === '<' ? '>' : '<';
-            }
+            if (oldFlip !== newFlip) return shape.rotateSwap;
         }
     }
     return slideType;
@@ -907,7 +889,7 @@ export function formatSegmentTags(segment, updates = {}) {
  * 輔助判斷音符變換邏輯
  */
 export function getNextNoteClean(clean, L) {
-    const slide = clean.match(/((?:pp)|(?:qq)|[-<>^vpqszVw])/g);
+    const slide = clean.match(new RegExp(SLIDE_SYMBOL_REGEX.source, 'g'));
     const hold = clean.includes('h');
     const touch = clean.match(/^([ABCDE])(\d+)|C/);
 
@@ -929,8 +911,7 @@ export function peelNoteStructure(clean) {
     const withoutBracket = clean.replace(/\[[^\]]*\]/g, '');
 
     // 2. 判斷是否為 Slide
-    const REGEX_SLIDE_SYM = /((?:pp)|(?:qq)|[-<>^vpqszVw])/;
-    const slideMatch = withoutBracket.match(REGEX_SLIDE_SYM);
+    const slideMatch = withoutBracket.match(SLIDE_SYMBOL_REGEX);
 
     if (slideMatch) {
         const slideIndex = slideMatch.index;
@@ -1320,9 +1301,8 @@ export function createVisualNoteCallbacks(ctx) {
             const leadingTags = origPart.substring(0, origPart.length - origClean.length);
 
             // 辨識原有音符種類
-            const REGEX_SLIDE_SYM = /(?:pp)|(?:qq)|[-<>^vpqszVw]/;
             let origType = 'tap';
-            if (REGEX_SLIDE_SYM.test(origClean)) {
+            if (SLIDE_SYMBOL_REGEX.test(origClean)) {
                 origType = 'slide';
             } else if (/^[A-E]\d|C/i.test(origClean)) {
                 origType = origClean.includes('h') ? 'touchhold' : 'touch';
@@ -1909,7 +1889,7 @@ export function createVisualNoteCallbacks(ctx) {
         const bracketMatch = targetBranch.match(/\[([^\]]*)\]/);
         const duration = bracketMatch ? bracketMatch[1] : null;
 
-        const slideMatch = targetBranch.match(/((?:pp)|(?:qq)|[-<>^vpqszVw])/);
+        const slideMatch = targetBranch.match(SLIDE_SYMBOL_REGEX);
         const slidePattern = slideMatch ? slideMatch[1] : null;
 
         const isSlide = !!slideMatch || note.type === 'slide' || !!note.slideType;
@@ -1983,9 +1963,8 @@ export function createVisualNoteCallbacks(ctx) {
             }
 
             if (slidePattern !== undefined && slidePattern !== null) {
-                const REGEX_SLIDE_SYM = /((?:pp)|(?:qq)|[-<>^vpqszVw])/;
-                if (REGEX_SLIDE_SYM.test(branchToken)) {
-                    branchToken = branchToken.replace(REGEX_SLIDE_SYM, slidePattern);
+                if (SLIDE_SYMBOL_REGEX.test(branchToken)) {
+                    branchToken = branchToken.replace(SLIDE_SYMBOL_REGEX, slidePattern);
                 }
             }
         }

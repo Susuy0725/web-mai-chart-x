@@ -47,6 +47,7 @@ import {
     visualNoteRefPos,
     isObject
 } from "./core/chartGeometry.js";
+import { SLIDE_SYMBOL_HTML_SOURCE } from "./notes/slideShapes.js";
 export {
     scaleBase,
     innerCirleBase,
@@ -309,7 +310,11 @@ export function applySyntaxColors(syntaxColors = {}) {
     });
 }
 
-const COMBINED_HIGHLIGHT_REGEX = /(\|\*[\s\S]*?\*\||\|\|.*$)|((?:&lt;[A-Za-z][^&]*?&gt;)|(?:pp)|(?:qq)|(?:&amp;)|[-^vpqszVw]|(?:&lt;)|(?:&gt;))|(\([^()]*\))|(\{[^{}]*\})|(\[[^[\]]*\])|(\,)|(h)|(f)|(b)|(x)|(m)|(([ABCDE])(\d+)|C|C(d+))/gm;
+const COMBINED_HIGHLIGHT_REGEX = new RegExp([
+    /(\|\*[\s\S]*?\*\||\|\|.*$)/.source,
+    `((?:&lt;[A-Za-z][^&]*?&gt;)|${SLIDE_SYMBOL_HTML_SOURCE})`,
+    /(\([^()]*\))|(\{[^{}]*\})|(\[[^[\]]*\])|(\,)|(h)|(f)|(b)|(x)|(m)|(([ABCDE])(\d+)|C|C(d+))/.source,
+].join('|'), 'gm');
 
 export function escapeHighlightHtml(value) {
     return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

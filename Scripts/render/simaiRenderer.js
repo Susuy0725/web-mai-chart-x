@@ -4,6 +4,7 @@ import {
     noteRefPos,
     touchRefPos,
 } from '../core/chartGeometry.js';
+import { getSlideShape } from '../notes/slideShapes.js';
 import { parseCanvasAspectRatio } from '../core/panelLayout.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
@@ -2247,21 +2248,8 @@ export class SimaiRenderer {
     getSlideOffset(eff, flip, cruv) {
         const slideType = eff.slideType;
         const ps = (eff.startPos - eff.endPos + 8) % 8;
-        switch (slideType) {
-            case 'w': {
-                if (flip) return { x: -60, y: -7 };
-                return { x: -61, y: 3 };
-            }
-            case '-': {
-                if (ps == 3 || ps == 5) return { x: -1, y: -0.5 };
-                return { x: 3, y: -0.5 };
-            }
-            case 'pp':
-            case 'qq':
-                return { x: 3, y: -0.5 };
-            default:
-                return { x: 0, y: 0, rot: 0 };
-        }
+        const shape = getSlideShape(slideType);
+        return shape ? shape.judgeEffectOffset(ps, flip) : { x: 0, y: 0, rot: 0 };
     }
 
     simpleHitEffect(noteT, judge = null, x = 0, y = 0, isBatch = false) {

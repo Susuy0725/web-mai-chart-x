@@ -740,6 +740,8 @@ function mapSlideTypeByTransform(slideType, origHeadPos, newHeadPos, kind) {
         if (slideType === 'q') return 'p';
         if (slideType === 'pp') return 'qq';
         if (slideType === 'qq') return 'pp';
+        if (slideType === 's') return 'z';
+        if (slideType === 'z') return 's';
         return slideType;
     }
     if (kind === 'flipH') {

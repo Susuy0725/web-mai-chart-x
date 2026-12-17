@@ -3095,10 +3095,10 @@
 
     select.difficulty-select option[data-has-data="true"]::after {
         content: "";
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
+        width: 8px;
+        height: 8px;
         flex-shrink: 0;
-        background-color: var(--accent-color, #4499ee);
+        /* 以漸層繪製圓點：非整數縮放比例下，小尺寸的 border-radius 會因像素貼齊而變形 */
+        background: radial-gradient(circle closest-side, var(--accent-color, #4499ee) calc(100% - 0.5px), transparent);
     }
 }

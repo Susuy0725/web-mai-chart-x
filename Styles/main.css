@@ -716,7 +716,6 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     touch-action: pan-x;
     user-select: none;
     -webkit-user-select: none;
-    box-shadow: 0px 1px 4px #00000040;
 }
 
 #topUtilityBtns::-webkit-scrollbar {
@@ -874,6 +873,9 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 
 .utilityButton input[type="number"] {
     width: 50px;
+    min-width: 0;
+    /* 固定寬度，避免工具列空間不足時各輸入框被彈性排版壓成不同大小 */
+    flex: 0 0 50px;
     margin-left: 5px;
     background: transparent;
     border: none;

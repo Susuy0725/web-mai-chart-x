@@ -2,6 +2,17 @@
 
 本檔案將記錄Web mai Chart X 的可記錄變更
 
+## [2026.12.17 (1)]
+
+### Changed
+- 調整UI
+
+### Fixed
+- 修正滑星渲染問題
+
+### Removed
+- 移除對Discord RPC的支援
+
 ## [2026.12.16 (2)]
 
 ### Added

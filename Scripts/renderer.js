@@ -8,7 +8,6 @@ import {
 import { renderOverlayRegistry } from './core/renderOverlayRegistry.js';
 import { getSpectrogramChunkTiles } from './core/audioSpectrogram.js';
 import {
-    imgNotExists,
     drawImgAtcenter,
     exColor,
     clamp,
@@ -24,7 +23,7 @@ import {
     memoizeBrightenedImage,
 } from './render/simaiRenderer.js';
 import { isHoldNote, isTouchNote, hasHoldDuration } from './notes/kinds.js';
-import { tapSkinKey, starSkinKey, holdSkinKey, slideSkinKey, touchSkinKey, touchPointSkinKey, touchHoldPieceSkinKeys } from './notes/skinKeys.js';
+import { drawEditorTap, drawEditorStar, drawEditorTouch, drawEditorHold, drawEditorSlide } from './render/notes/editorNotes.js';
 
 export { isFlippedSlideJustKey };
 
@@ -878,213 +877,19 @@ export class SimaiVisualEditor {
     }
 
     drawTap(s) {
-        const { time: noteTime, pos, isBreak, isDouble, isMine } = s;
-        const t = (noteTime - this.globalTime);
-
-        const rawImg = this.images[tapSkinKey(isMine, isBreak, isDouble)];
-        if (imgNotExists(rawImg)) return;
-        const size = this.settings.noteBaseSize;
-        const x = this._getNoteX(s);
-        if (x === undefined) return;
-        const y = this.timeToY(noteTime);
-
-        const colorInfo = this._resolveVisualColor(s);
-        const img = this._getVisualColoredSprite(rawImg, colorInfo);
-        const alpha = this._getVisualNoteAlpha(t <= 0, colorInfo);
-        if (alpha !== 1) {
-            this.ctx.globalAlpha = alpha;
-        }
-        this.drawImgAtcenter(img, size, x, y);
-        if (s.isEx && !isMine) {
-            this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.exColor[isBreak ? "break" : (isDouble ? "double" : "tap")];
-            const ex = this.getMemoizedTintedImage("tap_ex", 0.6, this._tempColorConfig);
-            this.drawImgAtcenter(ex, size, x, y);
-        }
-        if (alpha !== 1) {
-            this.ctx.globalAlpha = 1;
-        }
+        drawEditorTap(this, s);
     }
 
     drawStar(s) {
-        const { time: noteTime, pos, isBreak, isDouble, isMultiple, isMine } = s;
-        const t = (noteTime - this.globalTime);
-
-        const isPink = Boolean(this.settings.pinkStars);
-        const rawImg = this.images[starSkinKey(isMine, isBreak, isDouble, isMultiple, isPink)];
-        if (imgNotExists(rawImg)) return;
-        const size = this.settings.noteBaseSize;
-        const x = this._getNoteX(s);
-        if (x === undefined) return;
-        const y = this.timeToY(noteTime);
-
-        const colorInfo = this._resolveVisualColor(s);
-        const img = this._getVisualColoredSprite(rawImg, colorInfo);
-        const alpha = this._getVisualNoteAlpha(t <= 0, colorInfo);
-        if (alpha !== 1) {
-            this.ctx.globalAlpha = alpha;
-        }
-        this.drawImgAtcenter(img, size, x, y);
-        if (s.isEx && !isMine) {
-            this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.exColor[isBreak ? "break" : (isDouble ? "double" : "star")];
-            const ex = this.getMemoizedTintedImage(isMultiple ? "star_ex_double" : "star_ex", 0.4, this._tempColorConfig);
-            this.drawImgAtcenter(ex, size * 0.95, x, y);
-        }
-        if (alpha !== 1) {
-            this.ctx.globalAlpha = 1;
-        }
+        drawEditorStar(this, s);
     }
 
     drawTouch(s) {
-        let { time: noteTime, isBreak, isDouble, isMine, holdDuration } = s;
-        if (this.draggingHold) {
-            const holdEntry = this.draggingHold.holdTargetsMap?.get(s);
-            if (holdEntry) holdDuration = holdEntry.currentDuration;
-            else if (this.draggingHold.note === s) holdDuration = this.draggingHold.currentDuration;
-        }
-        const t = (noteTime - this.globalTime);
-        const touchX = this._getNoteX(s) ?? 0;
-        const colorInfo = this._resolveVisualColor(s);
-
-        if (holdDuration) {
-            const imgs = [];
-            for (let i = 0; i < 4; i++) {
-                const rawImg = this.images[touchHoldPieceSkinKeys(isMine, isBreak)[i]];
-                if (imgNotExists(rawImg)) return;
-                imgs.push(this._getVisualColoredSprite(rawImg, colorInfo));
-            }
-            const rawPoint = this.images[touchPointSkinKey(isMine, isBreak, isDouble)];
-            const touchPoint = this._getVisualColoredSprite(rawPoint, colorInfo);
-
-            this.ctx.save();
-
-            const size = this.settings.noteBaseSize * 0.6;
-            const startY = this.timeToY(noteTime);
-            const endY = this.timeToY(noteTime + holdDuration);
-
-            this.ctx.translate(touchX, startY);
-            this.ctx.lineWidth = size * 0.6;
-            let hp = (endY - startY) / 4;
-
-            if (colorInfo) {
-                this.ctx.globalAlpha = 0.6 * Math.max(0.15, colorInfo.alpha);
-                this.ctx.globalCompositeOperation = "source-over";
-                this.ctx.strokeStyle = colorInfo.hex;
-                this.ctx.beginPath();
-                this.ctx.moveTo(0, 0);
-                this.ctx.lineTo(0, hp * 4);
-                this.ctx.stroke();
-            } else if (isMine) {
-                this.ctx.globalAlpha = 0.6;
-                this.ctx.globalCompositeOperation = "source-over";
-                this.ctx.strokeStyle = "#737373";
-                this.ctx.beginPath();
-                this.ctx.moveTo(0, 0);
-                this.ctx.lineTo(0, hp * 4);
-                this.ctx.closePath();
-                this.ctx.stroke();
-            } else {
-                this.ctx.globalAlpha = 0.4;
-                this.ctx.globalCompositeOperation = "lighter";
-                for (let i = 0; i < 4; i++) {
-                    this.ctx.beginPath();
-                    this.ctx.moveTo(0, hp * i);
-                    this.ctx.lineTo(0, hp * (i + 1));
-                    this.ctx.closePath();
-                    switch (i) {
-                        case 0:
-                            this.ctx.strokeStyle = "#EC4402";
-                            break;
-                        case 1:
-                            this.ctx.strokeStyle = "#F6EE01";
-                            break;
-                        case 2:
-                            this.ctx.strokeStyle = "#0CA163";
-                            break;
-                        case 3:
-                            this.ctx.strokeStyle = "#0197F5";
-                            break;
-                    }
-                    this.ctx.stroke();
-                }
-            }
-            this.ctx.globalCompositeOperation = "source-over";
-            this.ctx.globalAlpha = this._getVisualNoteAlpha(t <= 0, colorInfo);
-            this.ctx.rotate(Math.PI * -0.75);
-            for (let i = 0; i < 4; i++) {
-                this.ctx.drawImage(imgs[i], -size * 1.365 * 0.5, 0, size * 1.365, size);
-                this.ctx.rotate(Math.PI / 2);
-            }
-            this.drawImgAtcenter(touchPoint, size * 0.4);
-            this.ctx.restore();
-            return;
-        }
-
-        const rawImg = this.images[touchSkinKey(isMine, isBreak, isDouble)];
-        const rawPoint = this.images[touchPointSkinKey(isMine, isBreak, isDouble)];
-        if (imgNotExists(rawImg)) return;
-        const img = this._getVisualColoredSprite(rawImg, colorInfo);
-        const touchPoint = this._getVisualColoredSprite(rawPoint, colorInfo);
-
-        this.ctx.save();
-
-        const size = this.settings.noteBaseSize * 0.6;
-        const a = 1.5;
-
-        this.ctx.translate(touchX, this.timeToY(noteTime));
-        this.ctx.globalAlpha = this._getVisualNoteAlpha(t <= 0, colorInfo);
-        for (let i = 0; i < 4; i++) {
-            this.ctx.drawImage(img, -size * 1.365 * 0.5, size * 0.15 * (a - 1.5), size * 1.365, size);
-            this.ctx.rotate(Math.PI / 2);
-        }
-        this.drawImgAtcenter(touchPoint, size * 0.4);
-
-        this.ctx.restore();
+        drawEditorTouch(this, s);
     }
 
     drawHold(s) {
-        let { time: noteTime, pos, isBreak, isDouble, isMine, holdDuration } = s;
-        if (this.draggingHold) {
-            const holdEntry = this.draggingHold.holdTargetsMap?.get(s);
-            if (holdEntry) holdDuration = holdEntry.currentDuration;
-            else if (this.draggingHold.note === s) holdDuration = this.draggingHold.currentDuration;
-        }
-        const t = (noteTime - this.globalTime);
-        const x = this._getNoteX(s);
-        if (x === undefined) return;
-
-        const rawImg = this.images[holdSkinKey(isMine, isBreak, isDouble)];
-        if (imgNotExists(rawImg)) return;
-
-        const colorInfo = this._resolveVisualColor(s);
-        const img = this._getVisualColoredSprite(rawImg, colorInfo);
-
-        const size = this.settings.noteBaseSize;
-        const startY = this.timeToY(noteTime);
-        const beatDur = Math.max(0, this.timeToBeatPos(noteTime + holdDuration) - this.timeToBeatPos(noteTime));
-        const sizeOffset = beatDur * 0.0555 * this.zoom;
-
-        const ctx = this.ctx;
-        ctx.save();
-        ctx.translate(x, startY);
-        ctx.rotate(Math.PI);
-        ctx.globalAlpha = this._getVisualNoteAlpha(t <= -holdDuration, colorInfo);
-
-        const halfW = -size * 0.5;
-        const s164 = size * 1.64;
-        ctx.drawImage(img, 0, 0, 122, 55, halfW, -s164 * 0.35, size, s164 * 0.275);
-        ctx.drawImage(img, 0, 55, 122, 90, halfW, -s164 * 0.0785, size, s164 * (0.17 + sizeOffset));
-        ctx.drawImage(img, 0, 145, 122, 55, halfW, s164 * (0.09 + sizeOffset), size, s164 * 0.275);
-
-        if (s.isEx && !isMine) {
-            this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : (isBreak ? this.exColor.break : (isDouble ? this.exColor.double : this.exColor.tap));
-            const ex = getFastSprite(this.getMemoizedTintedImage("hold_ex", 0.6, this._tempColorConfig));
-            if (ex) {
-                ctx.drawImage(ex, 0, 0, 122, 55, halfW, -s164 * 0.35, size, s164 * 0.275);
-                ctx.drawImage(ex, 0, 55, 122, 90, halfW, -s164 * 0.0785, size, s164 * (0.17 + sizeOffset));
-                ctx.drawImage(ex, 0, 145, 122, 55, halfW, s164 * (0.09 + sizeOffset), size, s164 * 0.275);
-            }
-        }
-        ctx.restore();
+        drawEditorHold(this, s);
     }
 
     drawSlideChainLinks(slides) {
@@ -1148,22 +953,7 @@ export class SimaiVisualEditor {
     }
 
     drawSlide(s) {
-        const rawTarget = this.images[slideSkinKey(s.isMine, s.isBreak, s.isDouble)];
-        if (imgNotExists(rawTarget)) return;
-
-        const { time: noteTime } = s;
-        const span = this._getNoteSpanTimes(s);
-        const slideDelay = span.delay;
-        const slideDuration = span.duration;
-        const t = noteTime - this.globalTime;
-        const startY = this.timeToY(noteTime + slideDelay);
-        const beatLen = Math.max(0, this.timeToBeatPos(noteTime + slideDelay + slideDuration) - this.timeToBeatPos(noteTime + slideDelay));
-
-        const targetX = this._getNoteX(s);
-        if (targetX === undefined) return;
-        const colorInfo = this._resolveVisualColor(s);
-        const target = this._getVisualColoredSprite(rawTarget, colorInfo);
-        this.drawPathWithArrows(target, targetX, startY, beatLen, -(t + slideDelay) / slideDuration, undefined, colorInfo);
+        drawEditorSlide(this, s);
     }
 
     drawPathWithArrows(img, x, startY, beatLen, passT, config = { spacing: 4.36 }, colorInfo = null) {

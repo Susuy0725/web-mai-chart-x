@@ -124,6 +124,7 @@ const ASSETS = [
     './Scripts/notes/kinds.js',
     './Scripts/notes/sfxRules.js',
     './Scripts/notes/skinKeys.js',
+    './Scripts/render/notes/editorNotes.js',
     './Scripts/engine/noteJudge/windows.js',
     './Scripts/engine/noteJudge/profiles.js',
     './Scripts/indexDB.js',

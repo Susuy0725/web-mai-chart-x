@@ -2450,7 +2450,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         }
     }
 
-    cullSlideBucket(buckets.slide, maxSlideCount);
+    cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
 
     return {
         playCombo,

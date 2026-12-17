@@ -566,7 +566,7 @@ export async function videoRender(audioManager, canvas, renderer, {
 
                         if (startT >= start && startT <= end) {
                             note._startEffectPlayed = false;
-                            // 標準匯出固定採編輯器規則，避免沿用遊玩模擬留下的 Play 模式而漏掉 Hold 起手音
+                            // 標準匯出固定採編輯器規則，避免遊玩模擬開啟時沿用 Play 模式而漏掉 Hold 起手音
                             const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0), { isPlayMode: false });
                             if (!(note.type === "slide" && !note.firstSlide)) {
                                 for (const ev of evs) {

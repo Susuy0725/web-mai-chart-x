@@ -120,6 +120,8 @@ const ASSETS = [
     './Scripts/decode.js',
     './Scripts/notes/slideShapes.js',
     './Scripts/notes/flags.js',
+    './Scripts/notes/createNote.js',
+    './Scripts/notes/kinds.js',
     './Scripts/indexDB.js',
     './Scripts/jszip.min.js',
     './Scripts/mediabunny.cjs',

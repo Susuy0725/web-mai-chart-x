@@ -15,6 +15,7 @@ import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
 import { SimplayVideoSession, createSimplayAudioRecorder } from './simplayRenderEngine.js';
 import { t as i18n } from '../i18n.js';
+import { isTouchHold } from '../notes/kinds.js';
 
 async function resampleAudioBuffer(audioBuffer, targetSampleRate = 44100) {
     if (audioBuffer.sampleRate === targetSampleRate) {
@@ -600,7 +601,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                             }
                             note._endEffectPlayed = true;
                         }
-                        if (note.type === 'touch' && note.holdDuration > 0) {
+                        if (isTouchHold(note)) {
                             if (startT < end && endT > start) {
                                 longSoundEvents.push({ key: 'touchHold_riser', startSec: startT, endSec: endT });
                             }

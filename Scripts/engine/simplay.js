@@ -1,5 +1,6 @@
 import { noteRefPos, touchRefPos } from '../core/chartGeometry.js';
 import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
+import { isHoldNote } from '../notes/kinds.js';
 
 /**
  * 確保 note 的判定隊列 (judgeQueues) 已正確建立
@@ -227,12 +228,12 @@ export class SimulatedPlayController {
         const processNote = (note) => {
             const noteT = note.time - globalTime;
             const noteType = note.type;
-            const isHoldNote = (note.isHold || noteType === 'hold' || (note.holdDuration !== undefined && note.holdDuration > 0));
+            const isHeld = isHoldNote(note);
             const slideDelay = note.slideDelay ?? 0;
             const slideDuration = note.slideDuration ?? 0;
 
             // 1. Tap / Star / 普通 Touch：在擊中時刻產生感應器輸入並觸發判定
-            if (!isHoldNote && (noteType === 'tap' || noteType === 'touch')) {
+            if (!isHeld && (noteType === 'tap' || noteType === 'touch')) {
                 const isTouch = (noteType === 'touch');
                 const isOuterOccupied = !isTouch && ((holdingOuterMask & (1 << note.pos)) !== 0);
                 const noteUseButton = isTouch ? false : (isOuterOccupied ? pickOuterInputButton(note.pos, useButton) : useButton);
@@ -273,7 +274,7 @@ export class SimulatedPlayController {
             }
 
             // 2. Hold & TouchHold：在到達時刻觸發判定，並在長按期間持續產生感應器輸入
-            if (isHoldNote) {
+            if (isHeld) {
                 const isTouch = (noteType === 'touch');
                 if (!note.triggered) {
                     note._simplayUseButton = isTouch ? false : pickOuterInputButton(note.pos, useButton);
@@ -624,12 +625,12 @@ export class SimulatedPlayController {
             }
 
             const noteType = note.type;
-            const isHoldNote = (note.isHold || noteType === 'hold' || (note.holdDuration !== undefined && note.holdDuration > 0));
+            const isHeld = isHoldNote(note);
             const slideDelay = note.slideDelay ?? 0;
             const slideDuration = note.slideDuration ?? 0;
             const touchHoldEnd = (note.lastSlide || !note.nextSlide) ? 0.08 : 0.02;
             const slideSpanExt = (!forcePerfect && noteType === 'slide') ? 0.8 : 0.1;
-            const maxActiveSpan = isHoldNote
+            const maxActiveSpan = isHeld
                 ? Math.max(note.holdDuration ?? 0, touchDur) + 0.1
                 : (noteType === 'slide' ? (slideDelay + slideDuration + touchHoldEnd + slideSpanExt) : (touchDur + 0.1));
 
@@ -641,7 +642,7 @@ export class SimulatedPlayController {
                     this._scanCursor = i + 1;
                     continue;
                 }
-                if (isHoldNote && noteT < -0.5) {
+                if (isHeld && noteT < -0.5) {
                     if (!this._activeHoldSet.has(note)) {
                         this._activeHoldSet.add(note);
                         this._activeHolds.push(note);

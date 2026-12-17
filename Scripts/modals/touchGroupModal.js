@@ -11,6 +11,7 @@ import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { getFlag, sortFlags } from '../notes/flags.js';
 import { t } from '../i18n.js';
+import { isTouchNote } from '../notes/kinds.js';
 
 // maimai 所有 33 個 Touch 感應區清單
 export const ALL_TOUCH_POSITIONS = [
@@ -683,7 +684,7 @@ export function openTouchGroupModal({
             console.warn('Decode touch group error:', e);
         }
 
-        const touchBucket = decoded?.notes?.filter(n => n.type === 'touch' || Boolean(n.touchPos)) || [];
+        const touchBucket = decoded?.notes?.filter(isTouchNote) || [];
         const firstNoteTime = touchBucket[0]?.time ?? 0.5;
         // 將 globalTime 校準至判定前夕 0.08 秒，使四枚箭頭精確聚焦於中心點，避免 noteT <= 0 觸發隱藏
         const previewTime = firstNoteTime - 0.08;

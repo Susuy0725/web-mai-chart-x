@@ -3,6 +3,7 @@ import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementM
 import { touchRefPos } from '../core/chartGeometry.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import { getSlideJudgeQueue } from './slidetables.js';
+import { isHoldNote, isTouchHold } from '../notes/kinds.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
 export const OFFSET_HEATMAP_BINS = 31;
@@ -264,7 +265,7 @@ export function linkTouchGroups(notes) {
         const n = notes[i];
         if (n.type !== 'touch') continue;
         n.touchGroup = null;
-        if (n.isMine || n.isHold || (n.holdDuration && n.holdDuration > 0)) continue;
+        if (n.isMine || isHoldNote(n)) continue;
         const timeKey = Math.round(n.time * 1000);
         if (!timeBuckets.has(timeKey)) {
             timeBuckets.set(timeKey, []);
@@ -491,7 +492,7 @@ export function resolveTouchGroup(group, lastResult, triggerSourceNote = null, {
                     const posInfo = touchRefPos[remainNote.touchPos]
                         ? touchRefPos[remainNote.touchPos][remainNote.touchPos === "C" ? 0 : remainNote.pos - 1]
                         : { x: 0, y: 0 };
-                    if (remainNote.holdDuration > 0 || remainNote.isHold) {
+                    if (isHoldNote(remainNote)) {
                         renderer.queueHitEffect?.(null, 0, remainNote.judgeResult, posInfo.x, posInfo.y);
                     } else {
                         renderer.queueTouchEffect?.(0, remainNote.judgeResult, posInfo.x, posInfo.y);
@@ -502,7 +503,7 @@ export function resolveTouchGroup(group, lastResult, triggerSourceNote = null, {
                     audioManager?.queueSoundSingle?.('hanabi', audioNow);
                 }
 
-                if (remainNote.holdDuration > 0 || remainNote.isHold) {
+                if (isHoldNote(remainNote)) {
                     remainNote._holdPressed = true;
                     remainNote.isHolding = true;
                     remainNote._headJudge = { ...remainNote.judgeResult };
@@ -865,7 +866,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
         const skipT = (note.holdDuration ?? 0) + (note.slideDuration ?? 0) + (note.slideDelay ?? 0) + (note.cullSkipExtend ?? 0);
         const startTargetT = note.time + (note.slideDelay ?? 0);
         const endTargetT = note.time + skipT;
-        const isHoldNote = (note.type === 'hold' || note.isHold || (note.type === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
+        const isHeld = isHoldNote(note);
         note._simplayUseButton = undefined;
 
         if (note.type === 'slide') {
@@ -930,7 +931,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note.triggeredTime = note.time;
                 }
             }
-        } else if (isHoldNote) {
+        } else if (isHeld) {
             if (endTargetT < targetGlobalTime) {
                 if (forceResetPast || (!note.holdFinish && !note.judgeResult)) {
                     note.triggered = true;
@@ -1052,7 +1053,7 @@ export function isPosOccupiedByHolding(note, activeHoldNotes, nowTime = 0) {
         if (isTouch) {
             if (other.type === 'touch' && getNoteTouchSensor(other) === noteSensor) return true;
         } else {
-            const otherIsHold = (other.type !== 'touch') && (other.holdDuration > 0 || other.isHold || other.type === 'hold');
+            const otherIsHold = (other.type !== 'touch') && isHoldNote(other);
             if (otherIsHold && other.pos === note.pos) return true;
         }
     }
@@ -1157,7 +1158,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         if (noteT > 0.65) break;
 
         const isTouch = (note.type === 'touch');
-        const isHoldNoteType = (note.holdDuration > 0 || note.isHold || note.type === 'hold');
+        const isHoldNoteType = isHoldNote(note);
         const laneKey = getFrontmostLaneKey(note);
         const lateWin = isTouch ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
 
@@ -1261,7 +1262,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
             _triggerUsedBatchSlots.add(slotKey);
             usedSensorsThisFrame.add(slotKey);
 
-            const isHoldNote = (hn.holdDuration > 0 || hn.isHold || hn.type === 'hold');
+            const isHeld = isHoldNote(hn);
 
             hn.triggered = true;
             hn.triggeredTime = globalTime;
@@ -1270,7 +1271,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
                 hn._mineTouched = true;
                 hn._headJudge = evalRes;
                 hn.judgeResult = evalRes;
-                if (isHoldNote) {
+                if (isHeld) {
                     hn.isHolding = false;
                     hn.holdFinish = true;
                     hn._holdPressed = true;
@@ -1281,7 +1282,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
                     }
                 }
                 emitJudgeFx(hn, evalRes);
-            } else if (isHoldNote) {
+            } else if (isHeld) {
                 hn._holdPressed = true;
                 hn.isHolding = true;
                 hn._headJudge = evalRes;
@@ -1385,7 +1386,7 @@ export function finishSlideNote(note) {
 
 export function isNoteFinishedForPlayState(note, globalTime) {
     const noteType = note.type;
-    const isHold = (note.holdDuration > 0 || note.isHold || noteType === 'hold');
+    const isHold = isHoldNote(note);
     if (noteType === 'slide') {
         const slideDelay = note.slideDelay ?? 0;
         const slideDuration = note.slideDuration ?? 0;
@@ -1519,7 +1520,7 @@ export function updateManualPlayState({
 
         const noteT = note.time - globalTime;
         const noteType = note.type;
-        const isHold = (note.holdDuration > 0 || note.isHold || noteType === 'hold');
+        const isHold = isHoldNote(note);
 
         if (isHold) {
             let isSensorPressed = false;
@@ -2006,7 +2007,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         if (note._settledCommitted) return false;
         const noteT = note.time - scoreNow;
         const noteType = note.type;
-        const isHold = (noteType === 'hold' || note.isHold || (noteType === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
+        const isHold = isHoldNote(note);
         const holdDuration = note.holdDuration ?? 0;
         const slideDelay = note.slideDelay ?? 0;
         const slideDuration = note.slideDuration ?? 0;
@@ -2329,7 +2330,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         const touchSpeedCoeff = noteHispeed === 1 ? baseTouchSpeedCoeff : calcPiecewiseSpeed(settings.touchSpeed * noteHispeed);
 
         if (playing && !timeControlSliding && audioManager) {
-            if (noteType === "touch" && note.holdDuration > 0) {
+            if (isTouchHold(note)) {
                 const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
                 const noteId = note._riserId || (note._riserId = 'riser_' + note.pos + '_' + note.time);
                 const isHolding = isInsideHold && note.isHolding;
@@ -2352,7 +2353,7 @@ export function evaluatePlayFrameScoreAndBuckets({
                 note._answerSoundPlayed = true;
             }
 
-            const isHoldNoteObj = (note.holdDuration > 0 || note.isHold || noteType === 'hold');
+            const isHoldNoteObj = isHoldNote(note);
             if (isHoldNoteObj && !note.isMine && (note.holdDuration ?? 0) > 0) {
                 const holdEndTargetT = note.time + (note.holdDuration ?? 0);
                 const holdEndDiffT = holdEndTargetT - audioNow;
@@ -2381,7 +2382,7 @@ export function evaluatePlayFrameScoreAndBuckets({
             const lookAhead = 0.1;
             const startTargetT = note.time + (note.slideDelay ?? 0);
             const endTargetT = note.time + skipT;
-            const isHoldNoteObj = (note.holdDuration > 0 || note.isHold || noteType === 'hold');
+            const isHoldNoteObj = isHoldNote(note);
             if (note.time - audioNow > lookAhead) {
                 note._answerSoundPlayed = false;
             }

@@ -1,5 +1,6 @@
 import { getNoteBaseScores, resolvePlayScoreTotals, calcAchievement } from './noteScore.js';
 import { buildBpmTimeline, beatWindowToTimeRange } from './chartGeometry.js';
+import { isTouchHold } from '../notes/kinds.js';
 
 function binarySearchLowerBound(arr, val) {
     let low = 0, high = arr.length;
@@ -800,7 +801,7 @@ export class SimaiLogicControler {
             const endNoteT = endTargetT - globalTime;
 
             if (playing && !timeControlSliding) {
-                if (noteType === "touch" && note.holdDuration > 0) {
+                if (isTouchHold(note)) {
                     const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
                     const noteId = `riser_${note.pos}_${note.time}`;
                     if (isInsideHold && !note._riserActive) {
@@ -1032,7 +1033,7 @@ export class SimaiLogicControler {
 
                 if (playing && !timeControlSliding) {
                     // Riser 邏輯
-                    if (noteType === "touch" && note.holdDuration > 0) {
+                    if (isTouchHold(note)) {
                         const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
                         const noteId = `riser_${note.pos}_${note.time}`;
                         if (isInsideHold && !note._riserActive) {

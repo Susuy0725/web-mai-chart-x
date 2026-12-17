@@ -2,6 +2,7 @@ import { PathRecorder, noteRefPos, isObject } from './core/chartGeometry.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
 import { getSlideShape, SLIDE_SYMBOL_SOURCE } from './notes/slideShapes.js';
 import { getFlags, flagCharClass } from './notes/flags.js';
+import { createNote } from './notes/createNote.js';
 
 export let errs = [];
 export let errpos = [];
@@ -763,7 +764,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 pushWarning('decode.warning.invalidNotePosition', { note: s }, `Invalid note position: "${s}"`, { errpos: noteCommaIndex });
                 continue;
             }
-            commaNotes.push({
+            commaNotes.push(createNote({
                 pos: p1,
                 props: eventProps.length > 0 ? eventProps : null,
                 hispeed: eventHispeed !== null ? eventHispeed : hispeed,
@@ -771,7 +772,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 color: eventColor !== null ? eventColor : null,
                 isDouble: true, time, type: 'tap', index: noteCommaIndex,
                 isBreak: false, isHold: false, isMine: false, isEx: false
-            }, {
+            }), createNote({
                 pos: p2,
                 props: eventProps.length > 0 ? eventProps : null,
                 hispeed: eventHispeed !== null ? eventHispeed : hispeed,
@@ -779,7 +780,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 color: eventColor !== null ? eventColor : null,
                 isDouble: true, time, type: 'tap', index: noteCommaIndex,
                 isBreak: false, isHold: false, isMine: false, isEx: false
-            });
+            }));
             tapCounts += 2;
             if (time > maxEndTime) maxEndTime = time;
             continue;
@@ -843,7 +844,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 tapCounts++;
             }
 
-            const noteObj = {
+            const noteObj = createNote({
                 pos,
                 props: eventProps.length > 0 ? eventProps : null,
                 hispeed: eventHispeed !== null ? eventHispeed : hispeed,
@@ -858,7 +859,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 isHold: false,
                 isMine: false,
                 isEx: false
-            };
+            });
 
             // Check Flags
             if (!noteStr.includes('h') && !slideMatch && (noteStr.includes('[') || noteStr.includes(']'))) {
@@ -1156,7 +1157,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                         }
                         cullSkipSum += segmentDuration;
 
-                        const slideNoteObj = {
+                        const slideNoteObj = createNote({
                             type: 'slide',
                             index: noteObj.index,
                             props: noteObj.props,
@@ -1188,7 +1189,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             cullSkipExtend: d - cullSkipSum,
                             endTangent: seg.path.endTangent(),
                             ...trackFields,
-                        };
+                        });
                         chainGroup.push(slideNoteObj);
                         commaNotes.push(slideNoteObj);
 

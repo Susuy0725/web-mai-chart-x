@@ -23,6 +23,7 @@ import {
     memoizeTintedImage,
     memoizeBrightenedImage,
 } from './render/simaiRenderer.js';
+import { isHoldNote, isTouchNote, hasHoldDuration } from './notes/kinds.js';
 
 export { isFlippedSlideJustKey };
 
@@ -458,7 +459,7 @@ export class SimaiVisualEditor {
     }
 
     _getNoteSpanTimes(note, baseTime = note?.time) {
-        const isHold = (note?.type === 'hold' || (note?.holdDuration && note.holdDuration > 0));
+        const isHold = isHoldNote(note);
         const isSlide = (note?.type === 'slide');
         const drag = this.draggingHold;
         const holdEntry = drag?.holdTargetsMap?.get(note);
@@ -497,7 +498,7 @@ export class SimaiVisualEditor {
     }
 
     _isTouchNote(note) {
-        return Boolean(note && (note.type === 'touch' || note.touchPos));
+        return isTouchNote(note);
     }
 
     _getPlayheadYRatio() {
@@ -2871,7 +2872,7 @@ export class SimaiVisualEditor {
             this.editMode !== 'modifier' &&
             clickedNote &&
             (
-                ((clickedNote.type === 'hold' || clickedNote.type === 'slide' || (clickedNote.type === 'touch' && clickedNote.holdDuration !== undefined && clickedNote.holdDuration !== null)) && clickedNote.hitPart === 'tail') ||
+                ((clickedNote.type === 'slide' || hasHoldDuration(clickedNote)) && clickedNote.hitPart === 'tail') ||
                 (clickedNote.type === 'slide' && clickedNote.hitPart === 'delay')
             )
         ) {
@@ -2903,7 +2904,7 @@ export class SimaiVisualEditor {
             let holdTargetsMap = null;
             if (!isSlide) {
                 const selectedHolds = this.selectedNotes.has(clickedNote)
-                    ? Array.from(this.selectedNotes).filter(n => n && (n.type === 'hold' || (n.type === 'touch' && n.holdDuration !== undefined && n.holdDuration !== null)))
+                    ? Array.from(this.selectedNotes).filter(hasHoldDuration)
                     : [clickedNote];
                 const targets = selectedHolds.length > 0 ? selectedHolds : [clickedNote];
                 holdTargetsMap = new Map();
@@ -4191,7 +4192,7 @@ export class SimaiVisualEditor {
         } else {
             const hoveredNote = this._hitTestNote(this.mouseX, this.mouseY);
             if (hoveredNote && (
-                ((hoveredNote.type === 'hold' || hoveredNote.type === 'slide' || (hoveredNote.type === 'touch' && hoveredNote.holdDuration !== undefined && hoveredNote.holdDuration !== null)) && hoveredNote.hitPart === 'tail') ||
+                ((hoveredNote.type === 'slide' || hasHoldDuration(hoveredNote)) && hoveredNote.hitPart === 'tail') ||
                 (hoveredNote.type === 'slide' && hoveredNote.hitPart === 'delay')
             )) {
                 this.canvas.style.cursor = 'ns-resize';

@@ -8,6 +8,7 @@ import {
 } from './noteModifier.js';
 import { getSlideShape, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
 import { getFlag, getFlags, getModifierChar, sortFlags, flagCharClass } from '../notes/flags.js';
+import { isHoldNote, isTouchNote } from '../notes/kinds.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -107,7 +108,7 @@ export function findSlideStarBranchIndex(cleanToken, note) {
 export function findNotePartIndex(parts, note) {
     if (!Array.isArray(parts) || !note) return -1;
     const lane = note.pos;
-    const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+    const isTouch = isTouchNote(note);
 
     const isSlide = (note.type === 'slide' || Boolean(note.isSlide));
     if (isSlide && !isTouch && (note.slideEnd !== undefined || note.slideType !== undefined)) {
@@ -128,7 +129,7 @@ export function findNotePartIndex(parts, note) {
             return /^[A-E]\d|C/i.test(clean);
         }
         if (!clean.startsWith(String(lane))) return false;
-        const isHold = (note.type === 'hold' || Boolean(note.isHold));
+        const isHold = isHoldNote(note);
         const hasSlideChar = SLIDE_SYMBOL_REGEX.test(clean);
         const hasHoldChar = clean.includes('h');
         if (isSlide) return hasSlideChar;
@@ -271,7 +272,7 @@ export function moveNotesInSimai({
         const cleanToken = stripLeadingTags(parts[partIndex]);
         if (!cleanToken) continue;
 
-        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const isTouch = isTouchNote(note);
         const parsedTouchTarget = isTouch ? parseTouchLaneToken(m.targetLane) : null;
         const origLane = isTouch ? 'T' : note.pos;
         const targetLane = isTouch
@@ -490,7 +491,7 @@ export function copyNotesFromSimai({ rawData, dataIndexToTime, notes, defaultBpm
         const cleanToken = stripLeadingTags(parts[partIndex]);
         if (!cleanToken) continue;
 
-        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const isTouch = isTouchNote(note);
         const stateStart = states[commaIndex]?.startTime;
         const itemTime = (typeof note.time === 'number' && Number.isFinite(note.time))
             ? note.time
@@ -1534,7 +1535,7 @@ export function createVisualNoteCallbacks(ctx) {
             const commaIndex = note.index;
             if (commaIndex === undefined || commaIndex === null) continue;
             const lane = note.pos;
-            const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+            const isTouch = isTouchNote(note);
             if (!lane && !isTouch) continue;
 
             const segment = rawData[commaIndex] ? rawData[commaIndex].trim() : "";
@@ -1574,7 +1575,7 @@ export function createVisualNoteCallbacks(ctx) {
             const commaIndex = note.index;
             if (commaIndex === undefined || commaIndex === null) continue;
             const lane = note.pos;
-            const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+            const isTouch = isTouchNote(note);
             if (!lane && !isTouch) continue;
 
             const rawSeg = rawData[commaIndex] || '';
@@ -1678,7 +1679,7 @@ export function createVisualNoteCallbacks(ctx) {
         const commaIndex = note.index;
         if (commaIndex === undefined || commaIndex === null) return;
         const lane = note.pos;
-        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const isTouch = isTouchNote(note);
         if (!lane && !isTouch) return;
 
         const rawData = getRawData();
@@ -1842,7 +1843,7 @@ export function createVisualNoteCallbacks(ctx) {
         const commaIndex = note?.index;
         if (commaIndex === undefined || commaIndex === null) return null;
         const lane = note.pos;
-        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const isTouch = isTouchNote(note);
         if (!lane && !isTouch) return null;
 
         const rawData = getRawData();
@@ -1868,7 +1869,7 @@ export function createVisualNoteCallbacks(ctx) {
 
         const isSlide = !!slideMatch || note.type === 'slide' || !!note.slideType;
         const isHold = targetBranch.includes('h') || !!note.isHold || !!note.isTouchHold;
-        const isTouchNote = note.type === 'touch' || Boolean(note.touchPos) || /^[A-E]\d|C/i.test(clean);
+        const isTouchTarget = isTouchNote(note) || /^[A-E]\d|C/i.test(clean);
 
         return {
             part: targetBranch,
@@ -1876,7 +1877,7 @@ export function createVisualNoteCallbacks(ctx) {
             slidePattern,
             isSlide,
             isHold,
-            isTouch: isTouchNote,
+            isTouch: isTouchTarget,
             hitPart: note.hitPart || (note.type === 'slide' ? 'track' : 'head')
         };
     };
@@ -1885,7 +1886,7 @@ export function createVisualNoteCallbacks(ctx) {
         const commaIndex = note?.index;
         if (commaIndex === undefined || commaIndex === null) return null;
         const lane = note.pos;
-        const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
+        const isTouch = isTouchNote(note);
         if (!lane && !isTouch) return null;
 
         const rawSeg = rawData[commaIndex] || '';

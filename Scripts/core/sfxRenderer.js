@@ -4,6 +4,7 @@
  * 預先收集譜面音符與節拍器（若啟用）的所有 SFX 觸發事件，
  * 混音輸出為單一 AudioBuffer 供播放引擎進行樣本級同步播放，取代即時 rAF 排程。
  */
+import { isTouchHold } from '../notes/kinds.js';
 
 const DEFAULT_MAX_RENDER_DURATION_SEC = 1800; // 安全上限：最長 30 分鐘，避免編譜輸入錯誤數字導致 OOM
 
@@ -141,7 +142,7 @@ export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockB
             }
         }
 
-        if (note.type === 'touch' && note.holdDuration > 0 && Number.isFinite(note.holdDuration)) {
+        if (isTouchHold(note) && Number.isFinite(note.holdDuration)) {
             longSoundEvents.push({
                 key: 'touchHold_riser',
                 startSec: note.time,

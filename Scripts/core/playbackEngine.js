@@ -6,6 +6,7 @@
 
 import { eventBus, EVENTS } from './eventBus.js';
 import { debounce } from '../helper.js';
+import { isTouchHold } from '../notes/kinds.js';
 
 const VIDEO_MIN_SEEK_INTERVAL = 0.8; // 背景影片最短 seek 間隔（秒）
 const VIDEO_SEEK_THRESHOLD = 0.3;    // 背景影片時間差超過此值才 seek（秒）
@@ -545,7 +546,7 @@ export class PlaybackEngine {
             n._startEffectPlayed = (startT <= globalTime);
             n._endEffectPlayed = (endT <= globalTime);
             if (n._riserActive) {
-                const isInsideHold = (n.type === 'touch' && n.holdDuration > 0 && n.time <= globalTime && (globalTime - n.time) < n.holdDuration);
+                const isInsideHold = (isTouchHold(n) && n.time <= globalTime && (globalTime - n.time) < n.holdDuration);
                 if (!isInsideHold) {
                     this.audioManager?.stopLongSound(`riser_${n.pos}_${n.time}`);
                     n._riserActive = false;

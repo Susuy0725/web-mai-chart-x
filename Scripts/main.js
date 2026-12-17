@@ -75,6 +75,7 @@ import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
 import { openSubdivisionModal } from './modals/subdivisionModal.js';
 import { handleFormatDocument, formatDocument, formatSimai } from './features/formatter.js';
+import { hasHoldDuration } from './notes/kinds.js';
 export { toggleNoteFlag };
 
 majdataWs.setToastHandler(simpleToast);
@@ -3625,7 +3626,7 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
     const buildSelectionActionCallbacks = (notesArg) => {
         const list = Array.isArray(notesArg) ? notesArg : [];
         const canEditDuration = list.length > 0 && list.every(n => (
-            n && (n.type === 'hold' || n.type === 'slide' || (n.type === 'touch' && n.holdDuration !== undefined && n.holdDuration !== null))
+            n && (n.type === 'slide' || hasHoldDuration(n))
         ));
         const callbacks = {
             onCopy: () => {

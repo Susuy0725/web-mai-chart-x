@@ -43,6 +43,7 @@ import {
     computeSimplaySettingsSignature,
     syncSimplayScrubState,
 } from '../Scripts/engine/judgeEngine.js';
+import { isHoldNote } from '../Scripts/notes/kinds.js';
 
 disableNavigationGestures();
 try { applyThemeFromBackup(); } catch (_) { }
@@ -1514,7 +1515,7 @@ function updateComputerPlayState({ globalTime, notes, renderer, playing, timeCon
 
         const noteT = note.time - globalTime;
         const noteType = note.type;
-        const isHold = (noteType === 'hold' || note.isHold || (noteType === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
+        const isHold = isHoldNote(note);
         const holdDuration = note.holdDuration ?? 0;
         const slideDelay = note.slideDelay ?? 0;
         const slideDuration = note.slideDuration ?? 0;

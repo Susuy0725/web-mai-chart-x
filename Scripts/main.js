@@ -6,6 +6,7 @@ import { openNoteDurationModal } from './modals/noteDurationModal.js';
 import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
 import { VisualSubMenu } from './features/visualSubMenu.js';
+import { buildModifierPalette, getModifierItemDefinitions, syncModifierIcons, isModifierAllowed } from './features/modifierPalette.js';
 import { settingsConfig, defaultSettings, normalizeTimeDisplayCapsuleMode } from './core/settingsConfig.js';
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
@@ -70,6 +71,7 @@ import { checkAndHandleDriveOpenWith } from './services/driveOpenWith.js';
 import { openRecordVideoModal } from './modals/recordVideoModal.js';
 import { initFindReplace, openFindBar, closeFindBar, clampFindBarPosition } from './features/findReplace.js';
 import { initEditorAutocomplete } from './features/editorAutocomplete.js';
+import { getToolbarFlags } from './notes/flags.js';
 import { toggleNoteFlag, handleToggleBkEx, applySelectedRotation, applyVerticalFlip, applyHorizontalFlip } from './features/noteModifier.js';
 import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
@@ -259,6 +261,7 @@ const visualZoomOutBtn = document.getElementById('visualZoomOutBtn');
 const visualModifierBtn = document.getElementById('visualModifierBtn');
 const visualModifierPaletteEl = document.getElementById('visualModifierPalette');
 const currentModifierIcon = document.getElementById('currentModifierIcon');
+buildModifierPalette(visualModifierPaletteEl);
 const modifierPaletteItems = document.querySelectorAll('#visualModifierPalette .palette-item');
 const visualDivisionGroupEl = document.getElementById('visualDivisionGroup');
 const visualDivisionBtn = document.getElementById('visualDivisionBtn');
@@ -1230,15 +1233,12 @@ function getModifierIconUrl(modType) {
             ? (touchCompositeIconUrls.touch_mine || './Skin/Shared/TouchSkins/touch_mine.png')
             : './Skin/Default/TapSkins/tap_mine.png';
     }
-    return '';
+    return getToolbarFlags().find((flag) => flag.modifierId === modType)?.toolbar.icon || '';
 }
 
 function syncModifierPaletteIcons() {
     if (!visualModifierPaletteEl) return;
-    const breakImg = visualModifierPaletteEl.querySelector('[data-modifier-type="break"] img');
-    if (breakImg) breakImg.src = getModifierIconUrl('break');
-    const mineImg = visualModifierPaletteEl.querySelector('[data-modifier-type="mine"] img');
-    if (mineImg) mineImg.src = getModifierIconUrl('mine');
+    syncModifierIcons(visualModifierPaletteEl, getModifierIconUrl);
 }
 
 let touchMineIconRetryTimer = null;
@@ -1350,10 +1350,7 @@ const modifierSubMenu = new VisualSubMenu({
     },
     itemDefinitions: {
         none: { render: () => '<span class="material-symbols-outlined mod-block-icon" translate="no" style="font-size: 20px;">block</span>' },
-        ex: { render: () => '<span class="modifier-text-btn" translate="no">EX</span>' },
-        break: { render: () => `<img src="${getModifierIconUrl('break')}" alt="Break" style="width: 20px; height: 20px; object-fit: contain;">` },
-        mine: { render: () => `<img src="${getModifierIconUrl('mine')}" alt="${t('visualToolbar.modMine')}" style="width: 20px; height: 20px; object-fit: contain;">` },
-        firework: { render: () => '<span class="modifier-text-btn" translate="no">FW</span>' }
+        ...getModifierItemDefinitions(getModifierIconUrl)
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
@@ -1551,9 +1548,7 @@ const setVisualLayerUI = (mode, showNotice = false) => {
             visualEditorRenderer?.cancelHoldPlacement?.();
         }
         noteTypeSubMenu?.close();
-        if (isTouchView && settings.visualSelectedModifier === 'ex') {
-            settings.visualSelectedModifier = 'none';
-        } else if (!isTouchView && settings.visualSelectedModifier === 'firework') {
+        if (!isModifierAllowed(settings.visualSelectedModifier, isTouchView)) {
             settings.visualSelectedModifier = 'none';
         }
         modifierSubMenu?.close();

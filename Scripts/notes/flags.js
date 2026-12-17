@@ -14,6 +14,8 @@
  *  - decodeStrip         解析器通用處理：'always' 一律套用；'nonSlide' 僅非滑星（滑星另由分段邏輯處理）
  *  - positionWarning     滑星段落旗標寫在段首時的警告
  *  - scoreCategory       帶有本旗標時覆蓋音符原本的計分類別
+ *  - toolbar             視覺化編輯器修飾選單按鈕：order 排列順序、labelKey 語系鍵、title 預設提示文字、
+ *                        text 或 icon 擇一作為圖示、label 固定名稱（不翻譯）、layer 限定圖層 'note' | 'touch'
  */
 
 const flags = new Map();
@@ -30,6 +32,7 @@ function defineFlag(definition) {
         decodeStrip: null,
         positionWarning: null,
         scoreCategory: null,
+        toolbar: null,
         ...definition,
     });
     flags.set(flag.char, flag);
@@ -40,6 +43,7 @@ defineFlag({
     slots: ['tap', 'hold', 'touch', 'slideHead', 'slideTrack'],
     modifierId: 'break', highlightClass: 'hl-break',
     scoreCategory: 'BREAK',
+    toolbar: { order: 2, labelKey: 'visualToolbar.modBreak', title: 'Break', label: 'Break', icon: './Skin/Default/TapSkins/tap_break.png' },
     panelExcludes: ['m'],
     positionWarning: {
         code: 'decode.warning.breakFlagPosition',
@@ -52,6 +56,7 @@ defineFlag({
     slots: ['tap', 'hold', 'touch', 'slideHead'],
     modifierId: 'ex', highlightClass: 'hl-ex',
     excludes: ['m'], panelExcludes: ['m'],
+    toolbar: { order: 1, labelKey: 'visualToolbar.modEx', title: 'EX', label: 'EX', text: 'EX', layer: 'note' },
     decodeStrip: 'always',
 });
 
@@ -59,6 +64,7 @@ defineFlag({
     id: 'hanabi', char: 'f', field: 'isHanabi', order: 3,
     slots: ['touch'],
     modifierId: 'firework', highlightClass: 'hl-hanabi',
+    toolbar: { order: 4, labelKey: 'visualToolbar.modFirework', title: '煙火', text: 'FW', layer: 'touch' },
 });
 
 defineFlag({
@@ -66,6 +72,7 @@ defineFlag({
     slots: ['tap', 'hold', 'touch', 'slideHead', 'slideTrack'],
     modifierId: 'mine', highlightClass: 'hl-mine',
     excludes: ['x'], panelExcludes: ['b', 'x'],
+    toolbar: { order: 3, labelKey: 'visualToolbar.modMine', title: '地雷', icon: './Skin/Default/TapSkins/tap_mine.png' },
     decodeStrip: 'nonSlide',
     positionWarning: {
         code: 'decode.warning.mineFlagPosition',
@@ -88,6 +95,25 @@ export function getFlag(char) {
 /** 依排列順序取得旗標；可限定出現位置 */
 export function getFlags(slot = null) {
     return slot ? allFlags.filter((flag) => flag.slots.includes(slot)) : allFlags;
+}
+
+const toolbarFlags = Object.freeze(allFlags.filter((flag) => flag.toolbar).sort((a, b) => a.toolbar.order - b.toolbar.order));
+
+/** 出現在修飾選單的旗標，依選單順序 */
+export function getToolbarFlags() {
+    return toolbarFlags;
+}
+
+/** 只能用在 Touch 音符 */
+export function isTouchOnlyFlag(char) {
+    const slots = flags.get(char)?.slots;
+    return Boolean(slots && slots.length === 1 && slots[0] === 'touch');
+}
+
+/** 滑星上只能加在星星頭，不能加在軌跡 */
+export function isHeadOnlyFlag(char) {
+    const slots = flags.get(char)?.slots;
+    return Boolean(slots && slots.includes('slideHead') && !slots.includes('slideTrack'));
 }
 
 /** 修飾選單值對應的旗標字元；沒有對應時回傳空字串 */

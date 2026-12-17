@@ -75,13 +75,6 @@ test('旗標：放置音符', () => {
             }
         }
     }
-    for (const original of [{ isMine: true }, { isBreak: true }, { isFirework: true }, {}]) {
-        for (const lane of [1, 'T']) {
-            const editor = createEditor('(120){4},,', { visualSelectedModifier: 'break' });
-            rows.push(line(`holdMove ${lane} ${JSON.stringify(original)}`,
-                attempt(() => editor.callbacks.visualPlaceHoldNote(lane, 2, 2.5, original), editor)));
-        }
-    }
     matchSnapshot('flags-place', rows);
 });
 

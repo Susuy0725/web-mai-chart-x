@@ -2565,8 +2565,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 /* 依圖層顯示對應效果項目（音符圖層隱藏煙火，Touch 圖層隱藏 EX） */
-.visual-toolbar:not(.layer-mode-touch) #visualModifierPalette [data-modifier-type="firework"],
-.visual-toolbar.layer-mode-touch #visualModifierPalette [data-modifier-type="ex"] {
+.visual-toolbar:not(.layer-mode-touch) #visualModifierPalette [data-layer-only="touch"],
+.visual-toolbar.layer-mode-touch #visualModifierPalette [data-layer-only="note"] {
     display: none;
 }
 

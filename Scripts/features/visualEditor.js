@@ -7,7 +7,7 @@ import {
     transformTokenHorizontalFlip
 } from './noteModifier.js';
 import { getSlideShape, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
-import { getFlag, getFlags, getModifierChar, sortFlags, flagCharClass } from '../notes/flags.js';
+import { getFlag, getFlags, getModifierChar, isTouchOnlyFlag, isHeadOnlyFlag, sortFlags, flagCharClass } from '../notes/flags.js';
 import { isHoldNote, isTouchNote } from '../notes/kinds.js';
 
 /**
@@ -967,6 +967,15 @@ export function peelNoteStructure(clean) {
     };
 }
 
+/** 各工具放置新音符時的預設內容 */
+function buildDefaultNote(type, lane, touchPrefix) {
+    if (type === 'slide') return [`${lane}-${((lane + 3) % 8) + 1}[4:1]`, 'Slide'];
+    if (type === 'touch') return [String(touchPrefix), 'Touch'];
+    if (type === 'touchhold') return [`${touchPrefix}h[4:1]`, 'TouchHold'];
+    if (type === 'hold') return [`${lane}h[4:1]`, 'Hold'];
+    return [String(lane), 'Tap'];
+}
+
 function applyOverlayFlagToSet(flags, targetFlag, clearAll = false) {
     if (!flags) return;
     if (clearAll) {
@@ -1273,13 +1282,7 @@ export function createVisualNoteCallbacks(ctx) {
             return clean.startsWith(String(lane));
         });
 
-        const selectedModifier = 'none';
         const effectiveType = selectedType === 'break' ? 'tap' : selectedType;
-
-        const modChar = (selectedModifier === 'ex') ? 'x' :
-            (selectedModifier === 'break') ? 'b' :
-                (selectedModifier === 'mine') ? 'm' :
-                    (selectedModifier === 'firework') ? 'f' : '';
 
         // 已存在音符時：同種類不更動，不同種類就地替換
         if (existingIndex !== -1) {
@@ -1299,54 +1302,17 @@ export function createVisualNoteCallbacks(ctx) {
                 origType = 'tap';
             }
 
-            // 1. 拿著相同種類音符點擊：套用或移除效果（none 清空效果；break/ex/mine/firework 疊加至現有音符，保留原有時長與軌道）
+            // 1. 拿著相同種類音符點擊：清除效果，保留原有時長與軌道
             if (origType === effectiveType) {
-                const modFlag = getModifierChar(selectedModifier);
-                if (modFlag === 'f' && !(origType === 'touch' || origType === 'touchhold')) {
-                    simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
-                    return;
-                }
-
                 const hasStarBranches = (origType === 'slide' && origClean.includes('*'));
                 const branches = hasStarBranches ? origClean.split('*') : [origClean];
-                const peeledBranches = branches.map(branch => {
+                const updatedBranches = branches.map(branch => {
                     const peeled = peelNoteStructure(branch);
-                    let targetSet = peeled.flags;
                     if (peeled.type === 'slide') {
-                        if (modFlag === 'x') {
-                            targetSet = peeled.headFlags;
-                        } else if (modFlag === 'b' || modFlag === 'm') {
-                            const useHead = (peeled.headFlags.has('b') || peeled.headFlags.has('m')) && peeled.trackFlags.size === 0;
-                            targetSet = useHead ? peeled.headFlags : peeled.trackFlags;
-                        } else {
-                            targetSet = null;
-                        }
-                    }
-                    return { peeled, targetSet };
-                });
-
-                const shouldRemoveSingleMod = Boolean(
-                    selectedModifier !== 'none' &&
-                    modFlag &&
-                    peeledBranches.every(({ targetSet }) => targetSet && targetSet.has(modFlag))
-                );
-
-                const updatedBranches = peeledBranches.map(({ peeled, targetSet }) => {
-                    if (peeled.type === 'slide') {
-                        if (selectedModifier === 'none') {
-                            applyOverlayFlagToSet(peeled.headFlags, '', true);
-                            applyOverlayFlagToSet(peeled.trackFlags, '', true);
-                        } else if (shouldRemoveSingleMod) {
-                            targetSet?.delete(modFlag);
-                        } else {
-                            applyOverlayFlagToSet(targetSet, modFlag, false);
-                        }
-                    } else if (selectedModifier === 'none') {
-                        applyOverlayFlagToSet(peeled.flags, '', true);
-                    } else if (shouldRemoveSingleMod) {
-                        peeled.flags.delete(modFlag);
+                        applyOverlayFlagToSet(peeled.headFlags, '', true);
+                        applyOverlayFlagToSet(peeled.trackFlags, '', true);
                     } else {
-                        applyOverlayFlagToSet(peeled.flags, modFlag, false);
+                        applyOverlayFlagToSet(peeled.flags, '', true);
                     }
                     return rebuildPeeledNote(peeled);
                 });
@@ -1363,34 +1329,7 @@ export function createVisualNoteCallbacks(ctx) {
             }
 
             // 2. 拿著不同種類音符點擊：執行就地替換，使用預設值（不繼承舊時長與旗標）
-            let newNoteStr = String(lane);
-            let newLabel = 'Tap';
-
-            if (effectiveType === 'slide') {
-                const endLane = ((lane + 3) % 8) + 1;
-                const headMod = (selectedModifier === 'firework') ? '' : modChar;
-                newNoteStr = `${lane}${headMod}-${endLane}[4:1]`;
-                newLabel = 'Slide';
-            } else if (effectiveType === 'touch') {
-                const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-                newNoteStr = `${touchPrefix}${touchMod}`;
-                newLabel = 'Touch';
-            } else if (effectiveType === 'touchhold') {
-                const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-                newNoteStr = `${touchPrefix}h${touchMod}[4:1]`;
-                newLabel = 'TouchHold';
-            } else if (effectiveType === 'hold') {
-                let holdTag = 'h';
-                if (selectedModifier === 'break') holdTag = 'bh';
-                else if (selectedModifier === 'ex') holdTag = 'hx';
-                else if (selectedModifier === 'mine') holdTag = 'hm';
-                newNoteStr = `${lane}${holdTag}[4:1]`;
-                newLabel = 'Hold';
-            } else {
-                const tapMod = (selectedModifier === 'firework') ? '' : modChar;
-                newNoteStr = `${lane}${tapMod}`;
-                newLabel = 'Tap';
-            }
+            const [newNoteStr] = buildDefaultNote(effectiveType, lane, touchPrefix);
 
             parts[existingIndex] = leadingTags + newNoteStr;
             rawData[closestIndex] = leadingWs + parts.join('/');
@@ -1400,33 +1339,7 @@ export function createVisualNoteCallbacks(ctx) {
 
         const cleanNotePart = stripLeadingTags(segment);
 
-        let noteString = String(lane);
-        let noteLabel = 'Tap';
-
-        if (effectiveType === 'slide') {
-            const endLane = ((lane + 3) % 8) + 1;
-            const headMod = (selectedModifier === 'firework') ? '' : modChar;
-            noteString = `${lane}${headMod}-${endLane}[4:1]`;
-            noteLabel = 'Slide';
-        } else if (effectiveType === 'touch') {
-            const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-            noteString = `${touchPrefix}${touchMod}`;
-            noteLabel = 'Touch';
-        } else if (effectiveType === 'touchhold') {
-            const touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-            noteString = `${touchPrefix}h${touchMod}[4:1]`;
-            noteLabel = 'TouchHold';
-        } else if (effectiveType === 'hold') {
-            let holdTag = 'h';
-            if (selectedModifier === 'break') holdTag = 'bh';
-            else if (selectedModifier === 'ex') holdTag = 'hx';
-            else if (selectedModifier === 'mine') holdTag = 'hm';
-            noteString = `${lane}${holdTag}[4:1]`;
-            noteLabel = 'Hold';
-        } else {
-            const tapMod = (selectedModifier === 'firework') ? '' : modChar;
-            noteString = `${lane}${tapMod}`;
-        }
+        const [noteString] = buildDefaultNote(effectiveType, lane, touchPrefix);
 
         let newSegment = "";
         if (cleanNotePart === "") {
@@ -1439,7 +1352,7 @@ export function createVisualNoteCallbacks(ctx) {
         commitRawDataWithDivisionCleanup(rawData);
     };
 
-    const visualPlaceHoldNote = (lane, clickTime, durationTime, originalNote = null) => {
+    const visualPlaceHoldNote = (lane, clickTime, durationTime) => {
         const snappedTime = quantizeTime(clickTime);
         if (snappedTime === null || snappedTime === undefined) return;
 
@@ -1454,7 +1367,6 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const settings = getSettings();
-        const selectedModifier = 'none';
         const gridDiv = settings.gridDivision || 4;
         const tickPeriod = (240 / currentBpm) / gridDiv;
 
@@ -1463,31 +1375,8 @@ export function createVisualNoteCallbacks(ctx) {
         const isTouchLane = (lane === 'T' || lane === 9 || Boolean(parsedTouchLane));
         const lanePrefix = isTouchLane ? (parsedTouchLane ? parsedTouchLane.prefix : 'C') : String(lane);
 
-        let noteStr = '';
-        if (isTouchLane) {
-            let touchMod = (selectedModifier === 'mine') ? 'm' : (selectedModifier === 'firework') ? 'f' : (selectedModifier === 'break') ? 'b' : '';
-            if (originalNote) {
-                touchMod = originalNote.isMine ? 'm' : (originalNote.isBreak ? 'b' : (originalNote.isFirework ? 'f' : ''));
-            }
-            noteStr = numTicks === 0 ? `${lanePrefix}h${touchMod}` : `${lanePrefix}h${touchMod}[${gridDiv}:${numTicks}]`;
-        } else {
-            let holdTag = 'h';
-            if (selectedModifier === 'break') holdTag = 'bh';
-            else if (selectedModifier === 'ex') holdTag = 'hx';
-            else if (selectedModifier === 'mine') holdTag = 'hm';
-
-            noteStr = numTicks === 0 ? `${lanePrefix}${holdTag}` : `${lanePrefix}${holdTag}[${gridDiv}:${numTicks}]`;
-
-            if (originalNote) {
-                if (originalNote.isBreak) {
-                    noteStr = numTicks === 0 ? `${lanePrefix}bh` : `${lanePrefix}bh[${gridDiv}:${numTicks}]`;
-                } else if (originalNote.isMine) {
-                    noteStr = numTicks === 0 ? `${lanePrefix}hm` : `${lanePrefix}hm[${gridDiv}:${numTicks}]`;
-                } else if (originalNote.isEx) {
-                    noteStr = numTicks === 0 ? `${lanePrefix}hx` : `${lanePrefix}hx[${gridDiv}:${numTicks}]`;
-                }
-            }
-        }
+        const holdTag = `${lanePrefix}h`;
+        const noteStr = numTicks === 0 ? holdTag : `${holdTag}[${gridDiv}:${numTicks}]`;
 
         const rawData = getRawData();
         const rawSegment = rawData[closestIndex] || "";
@@ -1601,11 +1490,11 @@ export function createVisualNoteCallbacks(ctx) {
             const peeled = peelNoteStructure(branches[targetBranchIdx]);
 
             // 相容性判定
-            if (targetFlag === 'f' && !peeled.isTouch) continue;
+            if (isTouchOnlyFlag(targetFlag) && !peeled.isTouch) continue;
             if (peeled.type === 'slide') {
                 const isExplicitHead = (note.hitPart === 'head');
-                const applyToHead = (targetFlag === 'x') || (isExplicitHead && targetFlag !== '');
-                if (targetFlag === 'x' && note.hitPart === 'track') continue;
+                const applyToHead = isHeadOnlyFlag(targetFlag) || (isExplicitHead && targetFlag !== '');
+                if (isHeadOnlyFlag(targetFlag) && note.hitPart === 'track') continue;
                 items.push({ note, commaIndex, partIndex, targetBranchIdx, peeled, slideTarget: applyToHead ? 'head' : 'track' });
             } else {
                 items.push({ note, commaIndex, partIndex, targetBranchIdx, peeled, slideTarget: null });
@@ -1613,16 +1502,14 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         if (items.length === 0) {
-            if (targetFlag === 'f') {
+            if (isTouchOnlyFlag(targetFlag)) {
                 simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
             }
             return 0;
         }
 
-        const modLabel = targetMod === 'ex' ? 'EX'
-            : (targetMod === 'break' ? 'Break'
-                : (targetMod === 'mine' ? t('visualToolbar.modMine')
-                    : (targetMod === 'firework' ? t('visualToolbar.modFirework') : '')));
+        const toolbar = getFlag(targetFlag)?.toolbar;
+        const modLabel = toolbar ? (toolbar.label ?? t(toolbar.labelKey)) : '';
 
         let shouldRemove = false;
         if (targetMod !== 'none' && targetFlag) {
@@ -1771,7 +1658,7 @@ export function createVisualNoteCallbacks(ctx) {
                 const targetFlag = getModifierChar(selectedModifier);
 
                 // 相容性防呆校驗 (參考 decode.js)
-                if (targetFlag === 'f' && !peeled.isTouch) {
+                if (isTouchOnlyFlag(targetFlag) && !peeled.isTouch) {
                     simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
                     return;
                 }
@@ -1780,12 +1667,12 @@ export function createVisualNoteCallbacks(ctx) {
                     const isTrackClick = (note.hitPart === 'track' || note.hitPart === 'tail' || note.hitPart === 'delay')
                         || (note.type === 'slide' && note.hitPart !== 'head');
                     if (isTrackClick) {
-                        // 點擊軌跡：支援 b 與 m
-                        if (targetFlag === 'x') {
+                        // 點擊軌跡：只接受可寫在軌跡上的旗標
+                        if (isHeadOnlyFlag(targetFlag)) {
                             simpleToast({ content: t('visualEditor.slideNoEx'), type: 'warning', timeout: 1500 });
                             return;
                         }
-                        if (targetFlag === 'f') {
+                        if (!getFlag(targetFlag).slots.includes('slideTrack')) {
                             simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
                             return;
                         }
@@ -1798,8 +1685,8 @@ export function createVisualNoteCallbacks(ctx) {
                             applyOverlayFlagToSet(peeled.trackFlags, targetFlag, false);
                         }
                     } else {
-                        // 點擊星星頭：支援 b, x, m (b 與 m/x 共存)
-                        if (targetFlag === 'f') {
+                        // 點擊星星頭
+                        if (!getFlag(targetFlag).slots.includes('slideHead')) {
                             simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
                             return;
                         }

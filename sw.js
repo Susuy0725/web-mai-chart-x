@@ -54,6 +54,7 @@ const ASSETS = [
     './Scripts/features/visualEditor.js',
     './Scripts/features/visualFloatingMenu.js',
     './Scripts/features/visualSubMenu.js',
+    './Scripts/features/modifierPalette.js',
     './Scripts/features/fileHandler.js',
     './Scripts/features/extensionMenu.js',
     './Scripts/features/extensionPopover.js',

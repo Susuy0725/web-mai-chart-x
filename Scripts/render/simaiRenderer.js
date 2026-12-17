@@ -3101,6 +3101,7 @@ export class SimaiRenderer {
             if (hasOverlayReg) this._runFrameOverlay('afterMiddleDisplay', w, h, globalTime, isRenderingVideo);
 
             const slideBucket = buckets.slide;
+            const culledSlideStars = slideBucket?._culledStars;
 
             if (this.settings.showSlideTrack !== false) {
                 if (slideBucket.length > 16 && !isRenderingVideo) {
@@ -3116,12 +3117,18 @@ export class SimaiRenderer {
                 }
                 for (let i = 0; i < slideBucket.length; i++) this.drawSlideTrack(slideBucket[i]);
                 this._activeStaticSlideSet = null;
+                if (culledSlideStars && culledSlideStars.length > 0) {
+                    for (let i = 0; i < culledSlideStars.length; i++) this.drawSlideStar(culledSlideStars[i]);
+                }
                 for (let i = 0; i < slideBucket.length; i++) this.drawSlideStar(slideBucket[i]);
                 this._activeStaticSlideStarSet = null;
             }
 
             // Slide 判定特效獨立通道：先蒐集已完成 Slide 的判定，再置於 Tap/Hold 與導引弧後方繪製（含暫停拖曳時間軸）
             this.prepareSlideJudgeEffects(slideBucket);
+            if (culledSlideStars && culledSlideStars.length > 0) {
+                this.prepareSlideJudgeEffects(culledSlideStars);
+            }
             this.drawJudgeEffects(null, 'slide');
 
             if (buckets.tapnhold && buckets.tapnhold.length > 0) {

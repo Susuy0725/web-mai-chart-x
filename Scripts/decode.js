@@ -1,6 +1,7 @@
 import { PathRecorder, noteRefPos, isObject } from './core/chartGeometry.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
 import { getSlideShape, SLIDE_SYMBOL_SOURCE } from './notes/slideShapes.js';
+import { getFlags, flagCharClass } from './notes/flags.js';
 
 export let errs = [];
 export let errpos = [];
@@ -72,7 +73,10 @@ const REGEX_SLIDE_SYMBOL = new RegExp(`(${SLIDE_SYMBOL_SOURCE})`, 'g');
 const REGEX_SLIDE_PATTERN = new RegExp(`(${SLIDE_SYMBOL_SOURCE}|\\*)\\d*`, 'g');
 const REGEX_BRACKET_CONTENT = /\[[^\]]*\]/g;
 const REGEX_SINGLE_BRACKET = /\[([^\[\]]*)\]/;
-const REGEX_VALID_FLAGS = /[bx\$fh@?!m]/g;
+const REGEX_VALID_FLAGS = new RegExp(`[${flagCharClass(null, 'h')}]`, 'g');
+const STRIP_FLAGS = getFlags().filter((flag) => flag.decodeStrip);
+const SLIDE_HEAD_STRIP_FLAGS = getFlags('slideHead').filter((flag) => flag.decodeStrip === 'nonSlide');
+const SLIDE_TRACK_FLAGS = getFlags('slideTrack');
 const REGEX_POS_TOUCH_PREFIX = /^([ABCDE]\d+|C|\d+)/;
 
 /**
@@ -873,9 +877,10 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 noteStr = noteStr.replace(/b/g, '');
             }
 
-            if (noteStr.includes('m') && !slideMatch) {
-                noteObj.isMine = true;
-                noteStr = noteStr.replace(/m/g, '');
+            for (const { char, field, decodeStrip } of STRIP_FLAGS) {
+                if (!noteStr.includes(char) || (slideMatch && decodeStrip === 'nonSlide')) continue;
+                noteObj[field] = true;
+                noteStr = noteStr.replaceAll(char, '');
             }
 
             if (noteStr.includes('$')) {
@@ -890,11 +895,6 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 }
                 noteObj.isStar = true;
                 noteStr = noteStr.replace(/\$/g, '');
-            }
-
-            if (noteStr.includes('x')) {
-                noteObj.isEx = true;
-                noteStr = noteStr.replace(/x/g, '');
             }
 
             if (noteStr.includes('f')) {
@@ -1035,9 +1035,10 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                         breakCounts++;
                         tapCounts--;
                     }
-                    if (p[0].includes('m')) {
-                        noteObj.isMine = true;
-                        p[0] = p[0].replace(/m/g, '');
+                    for (const { char, field } of SLIDE_HEAD_STRIP_FLAGS) {
+                        if (!p[0].includes(char)) continue;
+                        noteObj[field] = true;
+                        p[0] = p[0].replaceAll(char, '');
                     }
                     if (p[0].includes('@')) {
                         noteObj.isStar = false;
@@ -1064,23 +1065,19 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                         p[0] = p[0].replace(/!/g, '');
                     }
 
-                    const isSlideBreak = p.some(part => part && part.includes('b'));
-                    const isSlideMine = p.some(part => part && part.includes('m'));
-
-                    if (isSlideBreak) {
+                    const trackFields = {};
+                    for (const { char, field } of SLIDE_TRACK_FLAGS) {
+                        trackFields[field] = p.some(part => part && part.includes(char));
+                    }
+                    for (const { char, field, positionWarning } of SLIDE_TRACK_FLAGS) {
+                        if (!trackFields[field]) continue;
                         for (let j = 0; j < p.length; j++) {
                             if (!p[j]) continue;
-                            if (p[j].startsWith('b')) pushWarning('decode.warning.breakFlagPosition', {}, "Not recommended to write break flag 'b' here; place it at the end of the slide segment", { errpos: noteCommaIndex });
-                            p[j] = p[j].replace(/b/g, '');
+                            if (p[j].startsWith(char)) pushWarning(positionWarning.code, {}, positionWarning.message, { errpos: noteCommaIndex });
+                            p[j] = p[j].replaceAll(char, '');
                         }
                     }
-                    if (isSlideMine) {
-                        for (let j = 0; j < p.length; j++) {
-                            if (!p[j]) continue;
-                            if (p[j].startsWith('m')) pushWarning('decode.warning.mineFlagPosition', {}, "Not recommended to write mine flag 'm' here; place it at the end of the slide segment", { errpos: noteCommaIndex });
-                            p[j] = p[j].replace(/m/g, '');
-                        }
-                    }
+                    const isSlideBreak = trackFields.isBreak;
 
                     let d = 0, dlay = 0;
                     let timeError = false;
@@ -1177,7 +1174,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             isDouble: sameTimeSlide || doubleSlide,
                             isBreak: isSlideBreak,
                             isHold: false,
-                            isMine: isSlideMine,
+                            isMine: trackFields.isMine,
                             isEx: false,
                             slideEnd: seg.end,
                             slideMid: seg.mid,
@@ -1190,6 +1187,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             isIllegal: seg.illegal,
                             cullSkipExtend: d - cullSkipSum,
                             endTangent: seg.path.endTangent(),
+                            ...trackFields,
                         };
                         chainGroup.push(slideNoteObj);
                         commaNotes.push(slideNoteObj);

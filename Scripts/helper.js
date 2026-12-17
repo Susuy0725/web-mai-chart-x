@@ -48,6 +48,7 @@ import {
     isObject
 } from "./core/chartGeometry.js";
 import { SLIDE_SYMBOL_HTML_SOURCE } from "./notes/slideShapes.js";
+import { getFlag, getFlags } from "./notes/flags.js";
 export {
     scaleBase,
     innerCirleBase,
@@ -310,10 +311,12 @@ export function applySyntaxColors(syntaxColors = {}) {
     });
 }
 
+const HIGHLIGHT_FLAG_CHARS = getFlags().filter((flag) => flag.highlightClass).map((flag) => flag.char).join('');
+
 const COMBINED_HIGHLIGHT_REGEX = new RegExp([
     /(\|\*[\s\S]*?\*\||\|\|.*$)/.source,
     `((?:&lt;[A-Za-z][^&]*?&gt;)|${SLIDE_SYMBOL_HTML_SOURCE})`,
-    /(\([^()]*\))|(\{[^{}]*\})|(\[[^[\]]*\])|(\,)|(h)|(f)|(b)|(x)|(m)|(([ABCDE])(\d+)|C|C(d+))/.source,
+    /(\([^()]*\))|(\{[^{}]*\})|(\[[^[\]]*\])|(\,)|(h)/.source + `|([${HIGHLIGHT_FLAG_CHARS}])|` + /(([ABCDE])(\d+)|C|C(d+))/.source,
 ].join('|'), 'gm');
 
 export function escapeHighlightHtml(value) {
@@ -419,7 +422,7 @@ export function normalizeDiagnosticRanges(textLength, pos) {
 function highlightCodeSegment(segment) {
     if (!segment) return '';
     const escaped = escapeHighlightHtml(segment);
-    return escaped.replace(COMBINED_HIGHLIGHT_REGEX, (match, comment, slide, bpm, split, time, comm, hold, f, bk, ex, mine, touch) => {
+    return escaped.replace(COMBINED_HIGHLIGHT_REGEX, (match, comment, slide, bpm, split, time, comm, hold, flag, touch) => {
         if (comment) return `<span class="hl-comment">${comment}</span>`;
         if (slide) {
             if (slide === '&amp;') return '&amp;';
@@ -433,10 +436,7 @@ function highlightCodeSegment(segment) {
         if (split) return `<span class="hl-split">${split}</span>`;
         if (time) return `<span class="hl-time">${time}</span>`;
         if (hold) return `<span class="hl-hold">${hold}</span>`;
-        if (bk) return `<span class="hl-break">${bk}</span>`;
-        if (ex) return `<span class="hl-ex">${ex}</span>`;
-        if (mine) return `<span class="hl-mine">${mine}</span>`;
-        if (f) return `<span class="hl-hanabi">${f}</span>`;
+        if (flag) return `<span class="${getFlag(flag).highlightClass}">${flag}</span>`;
         if (comm) return `<span class="hl-comma">${comm}</span>`;
         return match;
     });

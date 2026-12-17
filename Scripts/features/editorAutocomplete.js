@@ -1,6 +1,7 @@
 import { findHighlightDomPos } from './editorHighlightOverlay.js';
 import { t } from '../i18n.js';
 import { getSlideShape, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
+import { flagCharClass } from '../notes/flags.js';
 
 const VIEWPORT_MARGIN = 8;
 const MAX_VISIBLE_ITEMS = 8;
@@ -85,12 +86,12 @@ export function detectSlideContext(text, cursor) {
     // 否則起點為符號前最後一個位置數字（略過修飾符與 `[...]` 空白佔位）。
     let head = NaN;
     if (beforeSymbol.endsWith('*')) {
-        const firstHeadMatch = stripped.match(/^(?:[bx$fh@?!m]*?)([1-8])/);
+        const firstHeadMatch = stripped.match(new RegExp(`^(?:[${flagCharClass(null, 'h')}]*?)([1-8])`));
         if (firstHeadMatch) {
             head = parseInt(firstHeadMatch[1], 10);
         }
     } else {
-        const cleanedBefore = beforeSymbol.replace(/[\sbx$fh@?!m]+$/g, '');
+        const cleanedBefore = beforeSymbol.replace(new RegExp(`[\\s${flagCharClass(null, 'h')}]+$`, 'g'), '');
         const headMatch = cleanedBefore.match(/([1-8])$/);
         if (headMatch) {
             // 排除 Touch 區域前綴（例如 `A1-`、`B2>` 等非 Tap/Star 起點）

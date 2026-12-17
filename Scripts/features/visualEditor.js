@@ -7,6 +7,7 @@ import {
     transformTokenHorizontalFlip
 } from './noteModifier.js';
 import { getSlideShape, SLIDE_SYMBOL_SOURCE } from '../notes/slideShapes.js';
+import { getFlag, getFlags, getModifierChar, sortFlags, flagCharClass } from '../notes/flags.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -44,6 +45,9 @@ export function splitAndExpandSegmentParts(segment) {
  * @returns {number}
  */
 const SLIDE_SYMBOL_REGEX = new RegExp(`(${SLIDE_SYMBOL_SOURCE})`);
+// 滑星段落中不影響鍵位判讀的字元
+const SEGMENT_FLAG_REGEX = new RegExp(`[${flagCharClass('slideHead', 'h')}]`, 'g');
+const flagsIn = (text, slot) => new Set(text.match(new RegExp(`[${flagCharClass(slot)}]`, 'g')) || []);
 
 function extractBranchSlideSegments(branchStr, fallbackHead = NaN) {
     const withoutBracket = String(branchStr || '').replace(/\[[^\]]*\]/g, '');
@@ -52,15 +56,15 @@ function extractBranchSlideSegments(branchStr, fallbackHead = NaN) {
 
     const tokens = withoutBracket.split(SLIDE_SYMBOL_REGEX).filter((_, idx) => idx % 2 === 0);
     const symbols = withoutBracket.match(new RegExp(SLIDE_SYMBOL_REGEX.source, 'g')) || [];
-    const headRaw = tokens[0].replace(/[bxm$@?!h]/g, '').trim();
+    const headRaw = tokens[0].replace(SEGMENT_FLAG_REGEX, '').trim();
     const firstHead = headRaw ? parseInt(headRaw.slice(-1), 10) : fallbackHead;
 
     const segments = [];
     for (let j = 0; j < symbols.length; j++) {
         const type = symbols[j];
-        const prevClean = tokens[j] ? tokens[j].replace(/[bxm$@?!h]/g, '').trim() : '';
+        const prevClean = tokens[j] ? tokens[j].replace(SEGMENT_FLAG_REGEX, '').trim() : '';
         const head = j === 0 ? firstHead : (prevClean ? parseInt(prevClean.slice(-1), 10) : NaN);
-        const nextClean = tokens[j + 1] ? tokens[j + 1].replace(/[bxm$@?!h]/g, '').trim() : '';
+        const nextClean = tokens[j + 1] ? tokens[j + 1].replace(SEGMENT_FLAG_REGEX, '').trim() : '';
         if (!nextClean) continue;
         const end = parseInt(nextClean.slice(-1), 10);
         const mid = nextClean.length > 1 ? parseInt(nextClean.slice(-2, -1), 10) : undefined;
@@ -841,18 +845,6 @@ export function transformNotesInSimai({ rawData, notes, kind, direction = 1 }) {
 }
 
 /**
- * 依標準順序排列 Touch 音符旗標字串
- * @param {Iterable<string>} flags
- * @returns {string}
- */
-function formatTouchFlags(flags) {
-    const order = { b: 1, x: 2, f: 3, m: 4 };
-    return Array.from(flags || [])
-        .sort((a, b) => (order[a] || 9) - (order[b] || 9))
-        .join('');
-}
-
-/**
  * 組合段落的前綴標籤，嚴格保證 () 永遠在 {} 前面，即 (BPM){SPLIT}REMAINDER
  * @param {string} segment 原始段落文字
  * @param {Object} updates { bpm?: number|string, split?: number|string }
@@ -921,10 +913,10 @@ export function peelNoteStructure(clean) {
         const headLaneMatch = headPart.match(/^\d+/);
         const headLane = headLaneMatch ? headLaneMatch[0] : '';
         const headFlagsRaw = headPart.slice(headLane.length);
-        const headFlags = new Set(headFlagsRaw.match(/[bxm$@?!]/g) || []);
+        const headFlags = flagsIn(headFlagsRaw, 'slideHead');
 
-        const trackFlags = new Set(trackPart.match(/[bm]/g) || []);
-        const cleanTrack = trackPart.replace(/[bm]/g, '');
+        const trackFlags = flagsIn(trackPart, 'slideTrack');
+        const cleanTrack = trackPart.replace(new RegExp(`[${flagCharClass('slideTrack')}]`, 'g'), '');
 
         return {
             type: 'slide',
@@ -944,7 +936,7 @@ export function peelNoteStructure(clean) {
         const rest = withoutBracket.slice(touchPos.length);
         const isHold = rest.includes('h');
         const flagsRaw = rest.replace(/h/g, '');
-        const flags = new Set(flagsRaw.match(/[bmfx]/g) || []);
+        const flags = flagsIn(flagsRaw, 'touch');
 
         return {
             type: isHold ? 'touchhold' : 'touch',
@@ -962,7 +954,7 @@ export function peelNoteStructure(clean) {
     const rest = withoutBracket.slice(lane.length);
     const isHold = rest.includes('h');
     const flagsRaw = rest.replace(/h/g, '');
-    const flags = new Set(flagsRaw.match(/[bxm]/g) || []);
+    const flags = flagsIn(flagsRaw, isHold ? 'hold' : 'tap');
 
     return {
         type: isHold ? 'hold' : 'tap',
@@ -974,22 +966,16 @@ export function peelNoteStructure(clean) {
     };
 }
 
-function sortModifierFlags(flags, order = { b: 1, x: 2, f: 3, m: 4 }) {
-    return Array.from(flags || []).sort((a, b) => (order[a] || 9) - (order[b] || 9)).join('');
-}
-
 function applyOverlayFlagToSet(flags, targetFlag, clearAll = false) {
     if (!flags) return;
     if (clearAll) {
-        flags.delete('b');
-        flags.delete('x');
-        flags.delete('m');
-        flags.delete('f');
+        for (const flag of getFlags()) {
+            if (flag.modifierId) flags.delete(flag.char);
+        }
         return;
     }
     if (!targetFlag) return;
-    if (targetFlag === 'x') flags.delete('m');
-    if (targetFlag === 'm') flags.delete('x');
+    for (const excluded of getFlag(targetFlag)?.excludes || []) flags.delete(excluded);
     flags.add(targetFlag);
 }
 
@@ -999,19 +985,19 @@ function applyOverlayFlagToSet(flags, targetFlag, clearAll = false) {
  */
 export function rebuildPeeledNote(peeled) {
     if (peeled.type === 'slide') {
-        const headFlagsStr = sortModifierFlags(peeled.headFlags, { b: 1, x: 2, m: 3 });
-        const trackFlagsStr = sortModifierFlags(peeled.trackFlags, { b: 1, m: 2 });
+        const headFlagsStr = sortFlags(peeled.headFlags);
+        const trackFlagsStr = sortFlags(peeled.trackFlags);
         return `${peeled.headLane}${headFlagsStr}${peeled.trackPart}${trackFlagsStr}${peeled.duration}`;
     }
 
     if (peeled.isTouch) {
-        const flagsStr = formatTouchFlags(peeled.flags);
+        const flagsStr = sortFlags(peeled.flags);
         const holdStr = peeled.isHold ? 'h' : '';
         const durStr = peeled.isHold ? (peeled.duration ? (peeled.duration.startsWith('[') ? peeled.duration : `[${peeled.duration}]`) : '[4:1]') : '';
         return `${peeled.pos}${holdStr}${durStr}${flagsStr}`;
     }
 
-    const flagsStr = sortModifierFlags(peeled.flags, { b: 1, x: 2, m: 3 });
+    const flagsStr = sortFlags(peeled.flags);
     const holdStr = peeled.isHold ? 'h' : '';
     return `${peeled.pos}${flagsStr}${holdStr}${peeled.duration}`;
 }
@@ -1314,10 +1300,7 @@ export function createVisualNoteCallbacks(ctx) {
 
             // 1. 拿著相同種類音符點擊：套用或移除效果（none 清空效果；break/ex/mine/firework 疊加至現有音符，保留原有時長與軌道）
             if (origType === effectiveType) {
-                const modFlag = selectedModifier === 'ex' ? 'x'
-                    : (selectedModifier === 'break' ? 'b'
-                        : (selectedModifier === 'mine' ? 'm'
-                            : (selectedModifier === 'firework' ? 'f' : '')));
+                const modFlag = getModifierChar(selectedModifier);
                 if (modFlag === 'f' && !(origType === 'touch' || origType === 'touchhold')) {
                     simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
                     return;
@@ -1580,10 +1563,7 @@ export function createVisualNoteCallbacks(ctx) {
         if (list.length === 0) return 0;
 
         const targetMod = modType || 'none';
-        const targetFlag = targetMod === 'ex' ? 'x'
-            : (targetMod === 'break' ? 'b'
-                : (targetMod === 'mine' ? 'm'
-                    : (targetMod === 'firework' ? 'f' : '')));
+        const targetFlag = getModifierChar(targetMod);
 
         const rawData = getRawData();
         const items = [];
@@ -1732,10 +1712,7 @@ export function createVisualNoteCallbacks(ctx) {
                     parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
                 }
             } else {
-                const targetFlag = selectedModifier === 'ex' ? 'x' :
-                                   selectedModifier === 'break' ? 'b' :
-                                   selectedModifier === 'mine' ? 'm' :
-                                   selectedModifier === 'firework' ? 'f' : '';
+                const targetFlag = getModifierChar(selectedModifier);
                 if (!targetFlag) return;
 
                 // 同時間所有 Touch 皆已具備該旗標時才全面移除，否則統一套用
@@ -1790,10 +1767,7 @@ export function createVisualNoteCallbacks(ctx) {
                 }
             } else {
                 // 2. 具體旗標操作
-                const targetFlag = selectedModifier === 'ex' ? 'x' :
-                    selectedModifier === 'break' ? 'b' :
-                        selectedModifier === 'mine' ? 'm' :
-                            selectedModifier === 'firework' ? 'f' : '';
+                const targetFlag = getModifierChar(selectedModifier);
 
                 // 相容性防呆校驗 (參考 decode.js)
                 if (targetFlag === 'f' && !peeled.isTouch) {

@@ -9,6 +9,7 @@
 import { popupWindow } from '../helper.js';
 import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
+import { getFlag, sortFlags } from '../notes/flags.js';
 import { t } from '../i18n.js';
 
 // maimai 所有 33 個 Touch 感應區清單
@@ -547,11 +548,7 @@ function buildHoldDurationString(state) {
  */
 export function buildSingleTouchString(item) {
     if (!item || !item.pos) return '';
-    const flagsArr = Array.from(item.flags || []);
-    // 依序排列 flag
-    const flagOrder = { b: 1, x: 2, f: 3, m: 4 };
-    flagsArr.sort((a, b) => (flagOrder[a] || 9) - (flagOrder[b] || 9));
-    const flagsStr = flagsArr.join('');
+    const flagsStr = sortFlags(item.flags);
 
     if (item.isHold) {
         const dur = item.duration ? item.duration.replace(/[\[\]]/g, '') : '4:1';
@@ -1035,12 +1032,7 @@ export function openTouchGroupModal({
                 if (flags.has(flag)) {
                     flags.delete(flag);
                 } else {
-                    if (flag === 'm') {
-                        flags.delete('b');
-                        flags.delete('x');
-                    } else if (flag === 'b' || flag === 'x') {
-                        flags.delete('m');
-                    }
+                    for (const excluded of getFlag(flag)?.panelExcludes || []) flags.delete(excluded);
                     flags.add(flag);
                 }
                 renderUI();

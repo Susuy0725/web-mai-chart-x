@@ -30,17 +30,38 @@ export function getSlideTrackKey(s) {
     return `${s.pos}_${s.slideType}_${s.slideMid ?? ''}_${s.slideEnd}`;
 }
 
+function getSlideVisualTrackKey(s) {
+    const flags = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (s.isIllegal ? 8 : 0);
+    return `${s.pos}_${s.slideType}_${s.slideMid ?? ''}_${s.slideEnd}_${flags}_${s.color || ''}`;
+}
+
+function isSlideStarActiveAt(s, globalTime) {
+    const start = s.time + (s.slideDelay ?? 0);
+    const end = start + (s.slideDuration ?? 0);
+    if (globalTime >= start && globalTime < end) return true;
+    if (!s.hideHead && globalTime >= s.time && globalTime < start) return true;
+    if (s.lastSlide && !s.slideFinish && globalTime >= start) return true;
+    return false;
+}
+
 /**
  * 依據 maxSlideCount 進行智慧型 Slide 剔除：
  * 1. 未超出上限時全部保留。
- * 2. 超出上限時，優先保留每條幾何軌道最早出現的一筆（讓重複軌道讓位給新軌道），
- *    若不同軌道數仍未滿 maxSlideCount，再用剩餘名額依時間由早到晚補回重複項。
- * 3. 最終維持降序（時間靠後在前先畫、靠前在後蓋於頂層）的渲染順序。
+ * 2. 超出上限時，維持嚴格由早到晚且與 globalTime 無關的軌道保留順序：
+ *    - 第一輪優先保留每條不同外觀與幾何軌道的最早出現項。
+ *    - 第二輪由早到晚補滿剩餘名額，確保 Mine Slide 等軌道在播放期間完全不會因剔除變動而閃爍、跳層或突然消失。
+ * 3. 若提供 globalTime，將「被剔除但當下正顯示星頭或待結算尾段 (`lastSlide`)」的分段單獨收集至
+ *    `slideBucket._culledStars`，供渲染器僅繪製星頭與結算判定，不額外繪製軌道。
+ * 4. 最終維持降序（時間靠後在前先畫、靠前在後蓋於頂層）的渲染順序。
  * @param {Array<Object>} slideBucket
  * @param {number} maxSlideCount
+ * @param {number|null} [globalTime=null]
  */
-export function cullSlideBucket(slideBucket, maxSlideCount) {
+export function cullSlideBucket(slideBucket, maxSlideCount, globalTime = null) {
     if (!Array.isArray(slideBucket)) return;
+    if (slideBucket._culledStars) {
+        slideBucket._culledStars.length = 0;
+    }
     const limit = Math.max(0, Math.floor(maxSlideCount ?? 500));
     const len = slideBucket.length;
     if (len <= limit) return;
@@ -56,9 +77,9 @@ export function cullSlideBucket(slideBucket, maxSlideCount) {
     const seenTracks = new Set();
     let kept = 0;
 
-    // 第一輪：由早到晚（陣列尾端 -> 開頭）優先保留每條幾何軌道的第一個出現項
+    // 第一輪：由早到晚（陣列尾端 -> 開頭）優先保留每條不同外觀與幾何軌道的最早出現項
     for (let i = len - 1; i >= 0; i--) {
-        const key = getSlideTrackKey(slideBucket[i]);
+        const key = getSlideVisualTrackKey(slideBucket[i]);
         if (!seenTracks.has(key)) {
             seenTracks.add(key);
             keepFlags[i] = 1;
@@ -67,7 +88,7 @@ export function cullSlideBucket(slideBucket, maxSlideCount) {
         }
     }
 
-    // 第二輪：若不同軌道數量尚不足 maxSlideCount，依時間由早到晚補入先前略過的重複項
+    // 第二輪：若名額尚有剩餘，維持由早到晚依序補回重複項
     if (kept < limit) {
         for (let i = len - 1; i >= 0; i--) {
             if (!keepFlags[i]) {
@@ -78,11 +99,18 @@ export function cullSlideBucket(slideBucket, maxSlideCount) {
         }
     }
 
-    // 原地壓縮，保留降序繪製順序
+    // 原地壓縮保留軌跡，並把被剔除但當下活躍星頭／尾段收集到 _culledStars（僅畫星頭不畫軌跡）
+    const hasTime = typeof globalTime === 'number' && Number.isFinite(globalTime);
+    const culledStars = hasTime
+        ? (slideBucket._culledStars || (slideBucket._culledStars = []))
+        : null;
     let writeIdx = 0;
     for (let i = 0; i < len; i++) {
+        const s = slideBucket[i];
         if (keepFlags[i]) {
-            slideBucket[writeIdx++] = slideBucket[i];
+            slideBucket[writeIdx++] = s;
+        } else if (culledStars && isSlideStarActiveAt(s, globalTime)) {
+            culledStars.push(s);
         }
     }
     slideBucket.length = writeIdx;
@@ -714,7 +742,7 @@ export class SimaiLogicControler {
             }
         }
 
-        cullSlideBucket(buckets.slide, maxSlideCount);
+        cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
 
         this._visualBuckets.tags = decodedTags || [];
 
@@ -1099,7 +1127,7 @@ export class SimaiLogicControler {
             }
         }
 
-        cullSlideBucket(buckets.slide, maxSlideCount);
+        cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
 
         const tagsLength = decodedTags.length;
         for (let i = 0; i < tagsLength; i++) {

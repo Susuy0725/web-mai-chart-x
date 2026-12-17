@@ -3,7 +3,7 @@
  * Reference: TeamMajdata/MajdataPlay (Assets/Scripts/Scenes/Game/Misc/Notes/Slide/SlideTables.cs, SlideArea.cs)
  */
 
-import { touchRefPos, noteRefPos } from '../Scripts/core/chartGeometry.js';
+import { touchRefPos, noteRefPos } from '../core/chartGeometry.js';
 
 export class SlideArea {
     constructor(areas, isLast = false, isSkippable = true) {

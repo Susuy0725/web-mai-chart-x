@@ -1,4 +1,4 @@
-import { noteRefPos, touchRefPos } from '../Scripts/core/chartGeometry.js';
+import { noteRefPos, touchRefPos } from '../core/chartGeometry.js';
 import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
 
 /**

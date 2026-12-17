@@ -554,10 +554,6 @@ export async function openExportSelectionModal() {
         maxWidth: 720,
         buttons: [
             {
-                text: t('popup.maintenance.cancel'),
-                onClick: (ctx) => ctx.close()
-            },
-            {
                 text: settingsCount > 0
                     ? t('popup.maintenance.confirmExport', { count: projects.length })
                     : t('popup.maintenance.confirmExportNoSettings', { count: projects.length }),
@@ -595,10 +591,7 @@ export async function openExportSelectionModal() {
     });
 
     // 綁定確認按鈕參照
-    const buttons = document.querySelectorAll('.popup-button');
-    if (buttons.length >= 2) {
-        confirmBtnRef = buttons[buttons.length - 1];
-    }
+    confirmBtnRef = modalInstance?.elements?.buttons?.querySelector('.popup-button') || null;
 }
 
 /**
@@ -836,6 +829,7 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     });
 
     // 建立彈窗
+    options.onReady?.();
     let modalInstance = null;
     let importExecuted = false;
     modalInstance = popupWindow({
@@ -849,12 +843,6 @@ export async function openImportSelectionModal(zipFile, options = {}) {
             }
         },
         buttons: [
-            {
-                text: t('popup.maintenance.cancel'),
-                onClick: (ctx) => {
-                    ctx.close();
-                }
-            },
             {
                 text: hasSettings
                     ? t('popup.maintenance.confirmImport', { count: projects.length })
@@ -906,8 +894,5 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     });
 
     // 綁定確認按鈕參照
-    const buttons = document.querySelectorAll('.popup-button');
-    if (buttons.length >= 2) {
-        confirmBtnRef = buttons[buttons.length - 1];
-    }
+    confirmBtnRef = modalInstance?.elements?.buttons?.querySelector('.popup-button') || null;
 }

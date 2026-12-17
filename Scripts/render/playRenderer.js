@@ -1,13 +1,13 @@
-import { SimaiRenderer as BaseSimaiRenderer } from '../Scripts/render/simaiRenderer.js';
+import { SimaiRenderer as BaseSimaiRenderer } from './simaiRenderer.js';
 import {
     scaleBase,
     innerCirleBase,
-} from '../Scripts/core/chartGeometry.js';
+} from '../core/chartGeometry.js';
 import {
     getTouchPaths,
     easeOutQuad,
     easeInBack,
-} from '../Scripts/render/renderPrimitives.js';
+} from './renderPrimitives.js';
 
 const HEATMAP_DEFAULT_BINS = 31;
 const HEATMAP_HALF_MS = 155;

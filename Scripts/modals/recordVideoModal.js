@@ -14,7 +14,7 @@ import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
-import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
+import { SimaiRenderer as PlaySimaiRenderer } from '../render/playRenderer.js';
 import { t } from '../i18n.js';
 
 /**
@@ -140,7 +140,7 @@ export async function openRecordVideoModal({
 
     const previewTitle = document.createElement('span');
     previewTitle.className = 'record-video-preview-title';
-    previewTitle.innerHTML = `<span class="material-symbols-outlined" translate="no">videocam</span><span>${t('popup.recordVideo.previewTitle')}</span>`;
+    previewTitle.textContent = t('popup.recordVideo.previewTitle');
 
     const previewHeaderRight = document.createElement('div');
     previewHeaderRight.className = 'record-video-preview-actions';
@@ -148,14 +148,7 @@ export async function openRecordVideoModal({
     const previewTimeBadge = document.createElement('span');
     previewTimeBadge.className = 'record-video-time-badge';
 
-    const headerSettingsBtn = document.createElement('button');
-    headerSettingsBtn.type = 'button';
-    headerSettingsBtn.className = 'popup-setting-sub-reset-btn record-video-header-btn';
-    headerSettingsBtn.title = t('menu.settings') || '設定';
-    headerSettingsBtn.innerHTML = `<span class="material-symbols-outlined" translate="no">settings</span><span>${t('menu.settings') || '設定'}</span>`;
-    headerSettingsBtn.addEventListener('click', openSettings);
-
-    previewHeaderRight.append(previewTimeBadge, headerSettingsBtn);
+    previewHeaderRight.append(previewTimeBadge);
     previewHeader.append(previewTitle, previewHeaderRight);
 
     const previewViewport = document.createElement('div');
@@ -910,8 +903,9 @@ export async function openRecordVideoModal({
     // ==========================================
     // 8. 組裝彈窗容器
     // ==========================================
-    container.append(
-        previewCard,
+    const scrollBody = document.createElement('div');
+    scrollBody.className = 'record-video-scroll-body';
+    scrollBody.append(
         timeWrapper,
         videoSectionTitle,
         renderModeField.wrapper,
@@ -937,6 +931,8 @@ export async function openRecordVideoModal({
         sfxVolField.wrapper
     );
 
+    container.append(previewCard, scrollBody);
+
     const onContainerEnter = () => {
         requestPreviewUpdate();
     };
@@ -946,6 +942,8 @@ export async function openRecordVideoModal({
         title: t('popup.recordVideo.title'),
         customContent: container,
         width: '440px',
+        height: 'min(760px, 88dvh)',
+        maxHeight: '88dvh',
         onClose: () => {
             isModalClosed = true;
             stopPreviewPlay();

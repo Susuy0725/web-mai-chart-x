@@ -111,6 +111,10 @@ const ASSETS = [
     './Scripts/render/simaiRenderer.js',
     './Scripts/render/chartPlayer.js',
     './Scripts/render/index.js',
+    './Scripts/render/playRenderer.js',
+    './Scripts/engine/judgeEngine.js',
+    './Scripts/engine/simplay.js',
+    './Scripts/engine/slidetables.js',
     './Scripts/renderer.js',
     './Scripts/helper.js',
     './Scripts/decode.js',
@@ -139,7 +143,6 @@ const ASSETS = [
     './locales/zh-TW.json',
     './locales/zh-CN.json',
     './locales/ko.json',
-    './rpc.js',
     './_play/index.html',
     './_play/manifest.webmanifest',
     './_play/main.css',
@@ -151,12 +154,8 @@ const ASSETS = [
     './_play/Styles/chartInfo.css',
     './_play/main.js',
     './_play/fullscreenHelper.js',
-    './_play/judgeEngine.js',
     './_play/settingsConfig.js',
-    './_play/simplay.js',
-    './_play/renderer.js',
     './_play/slideDebug.js',
-    './_play/slidetables.js',
 ];
 
 const ASSET_HASHES_KEY = './__sw_asset_hashes__.json';

@@ -1,6 +1,6 @@
 import { simpleToast, popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
-import { resolveOrCreateCommaAtTime, cleanupSimaiDivisions } from './autoDivision.js';
+import { resolveOrCreateCommaAtTime, cleanupSimaiDivisions, scanCommaStates } from './autoDivision.js';
 import {
     transformTokenRotate,
     transformTokenVerticalFlip,
@@ -379,17 +379,77 @@ export function moveNotesInSimai({
     };
 }
 
+function timeToBeatsFromStates(states, targetTime, defaultBpm = 60) {
+    const safeBpm = (Number.isFinite(defaultBpm) && defaultBpm > 0) ? defaultBpm : 60;
+    const tVal = Number(targetTime) || 0;
+    if (!Array.isArray(states) || states.length === 0) {
+        return tVal * (safeBpm / 60);
+    }
+    const firstStart = states[0].startTime;
+    if (tVal <= firstStart) {
+        const bpm0 = (Number.isFinite(states[0].enterBpm) && states[0].enterBpm > 0)
+            ? states[0].enterBpm
+            : ((Number.isFinite(states[0].exitBpm) && states[0].exitBpm > 0) ? states[0].exitBpm : safeBpm);
+        return (tVal - firstStart) * (bpm0 / 60);
+    }
+    let accBeats = 0;
+    for (let i = 0; i < states.length; i++) {
+        const st = states[i];
+        const blockStart = st.startTime;
+        const blockEnd = (i + 1 < states.length) ? states[i + 1].startTime : (st.startTime + st.duration);
+        const bpm = (Number.isFinite(st.exitBpm) && st.exitBpm > 0) ? st.exitBpm : safeBpm;
+        if (tVal <= blockEnd || i === states.length - 1) {
+            return accBeats + Math.max(0, tVal - blockStart) * (bpm / 60);
+        }
+        accBeats += Math.max(0, blockEnd - blockStart) * (bpm / 60);
+    }
+    return accBeats;
+}
+
+function beatsToTimeFromStates(states, targetBeat, defaultBpm = 60) {
+    const safeBpm = (Number.isFinite(defaultBpm) && defaultBpm > 0) ? defaultBpm : 60;
+    const bVal = Number(targetBeat) || 0;
+    if (!Array.isArray(states) || states.length === 0) {
+        return Math.max(0, bVal * (60 / safeBpm));
+    }
+    if (bVal <= 0) {
+        const bpm0 = (Number.isFinite(states[0].enterBpm) && states[0].enterBpm > 0)
+            ? states[0].enterBpm
+            : ((Number.isFinite(states[0].exitBpm) && states[0].exitBpm > 0) ? states[0].exitBpm : safeBpm);
+        return Math.max(0, states[0].startTime + bVal * (60 / bpm0));
+    }
+    let accBeats = 0;
+    for (let i = 0; i < states.length; i++) {
+        const st = states[i];
+        const blockStart = st.startTime;
+        const blockEnd = (i + 1 < states.length) ? states[i + 1].startTime : (st.startTime + st.duration);
+        const bpm = (Number.isFinite(st.exitBpm) && st.exitBpm > 0) ? st.exitBpm : safeBpm;
+        const segBeats = Math.max(0, blockEnd - blockStart) * (bpm / 60);
+        if (bVal <= accBeats + segBeats + 1e-9 || i === states.length - 1) {
+            return Math.max(0, blockStart + (bVal - accBeats) * (60 / bpm));
+        }
+        accBeats += segBeats;
+    }
+    return Math.max(0, states[states.length - 1].startTime);
+}
+
+function beatOffsetToTimeFromStates(states, anchorTime, deltaBeats, defaultBpm = 60) {
+    const anchorBeat = timeToBeatsFromStates(states, anchorTime, defaultBpm);
+    return beatsToTimeFromStates(states, anchorBeat + (Number(deltaBeats) || 0), defaultBpm);
+}
+
 /**
- * 從 rawData / dataIndexToTime 擷取指定音符集合的剪貼簿資料（依相對時間偏移保存）
+ * 從 rawData / dataIndexToTime 擷取指定音符集合的剪貼簿資料（依相對拍數與時間偏移保存）
  */
-export function copyNotesFromSimai({ rawData, dataIndexToTime, notes }) {
+export function copyNotesFromSimai({ rawData, dataIndexToTime, notes, defaultBpm = 60 }) {
     const raw = Array.isArray(rawData) ? rawData : [];
     const times = Array.isArray(dataIndexToTime) ? dataIndexToTime : [];
     const list = Array.isArray(notes) ? notes : (notes instanceof Set ? Array.from(notes) : (notes ? [notes] : []));
-    if (list.length === 0) return { items: [], count: 0, minTime: 0 };
+    if (list.length === 0) return { items: [], count: 0, minTime: 0, minBeat: 0 };
 
+    const states = scanCommaStates(raw, times, defaultBpm);
     const rawItems = [];
-    const seenKeys = new Set();
+    const seenKeyToItem = new Map();
 
     for (const note of list) {
         if (!note) continue;
@@ -403,61 +463,163 @@ export function copyNotesFromSimai({ rawData, dataIndexToTime, notes }) {
         const partIndex = findNotePartIndex(parts, note);
         if (partIndex === -1) continue;
 
+        const noteMeta = {
+            pos: note.pos,
+            touchPos: note.touchPos || null,
+            type: note.type,
+            hitPart: note.hitPart,
+            slideEnd: note.slideEnd,
+            slideMid: note.slideMid,
+            slideType: note.slideType,
+            slideDelay: note.slideDelay,
+            chainIndex: note.chainIndex
+        };
+
         const dedupeKey = `${commaIndex}:${partIndex}`;
-        if (seenKeys.has(dedupeKey)) continue;
-        seenKeys.add(dedupeKey);
+        const existingItem = seenKeyToItem.get(dedupeKey);
+        if (existingItem) {
+            existingItem.origNoteMetas.push(noteMeta);
+            continue;
+        }
 
         const cleanToken = stripLeadingTags(parts[partIndex]);
         if (!cleanToken) continue;
 
         const isTouch = (note.type === 'touch' || Boolean(note.touchPos));
-        const itemTime = (typeof times[commaIndex] === 'number' && Number.isFinite(times[commaIndex]))
-            ? times[commaIndex]
-            : (Number(note.time) || 0);
+        const stateStart = states[commaIndex]?.startTime;
+        const itemTime = (typeof note.time === 'number' && Number.isFinite(note.time))
+            ? note.time
+            : ((typeof stateStart === 'number' && Number.isFinite(stateStart))
+                ? stateStart
+                : ((typeof times[commaIndex] === 'number' && Number.isFinite(times[commaIndex])) ? times[commaIndex] : 0));
+        const itemBeat = timeToBeatsFromStates(states, itemTime, defaultBpm);
 
-        rawItems.push({
+        const itemObj = {
             time: itemTime,
+            beat: itemBeat,
             isTouch,
             origPos: note.pos,
             lane: isTouch ? 'T' : note.pos,
             touchPos: note.touchPos || null,
             type: note.type,
             cleanToken,
-            origNoteMeta: {
-                pos: note.pos,
-                touchPos: note.touchPos || null,
-                type: note.type,
-                hitPart: note.hitPart,
-                slideEnd: note.slideEnd,
-                slideMid: note.slideMid,
-                slideType: note.slideType,
-                slideDelay: note.slideDelay,
-                chainIndex: note.chainIndex
-            }
-        });
+            origNoteMeta: noteMeta,
+            origNoteMetas: [noteMeta]
+        };
+        seenKeyToItem.set(dedupeKey, itemObj);
+        rawItems.push(itemObj);
     }
 
     if (rawItems.length === 0) {
-        return { items: [], count: 0, minTime: 0 };
+        return { items: [], count: 0, minTime: 0, minBeat: 0 };
     }
 
     const minTime = Math.min(...rawItems.map(item => item.time));
+    const minBeat = Math.min(...rawItems.map(item => item.beat));
     const items = rawItems
         .map(item => ({
             ...item,
-            deltaTime: Math.max(0, item.time - minTime)
+            deltaTime: Math.max(0, item.time - minTime),
+            deltaBeats: Math.max(0, item.beat - minBeat)
         }))
-        .sort((a, b) => a.deltaTime - b.deltaTime);
+        .sort((a, b) => a.deltaBeats - b.deltaBeats);
 
     return {
         items,
         count: items.length,
-        minTime
+        minTime,
+        minBeat
+    };
+}
+
+function groupClipboardItemsByBeat(clipboardItems) {
+    const groups = [];
+    for (const item of clipboardItems) {
+        if (!item?.cleanToken) continue;
+        const useBeats = Number.isFinite(item.deltaBeats);
+        const offsetVal = useBeats ? item.deltaBeats : (Number(item.deltaTime) || 0);
+        const last = groups[groups.length - 1];
+        if (last && last.useBeats === useBeats && Math.abs((useBeats ? last.deltaBeats : last.deltaTime) - offsetVal) <= 1e-5) {
+            last.items.push(item);
+        } else {
+            groups.push({
+                useBeats,
+                deltaBeats: useBeats ? offsetVal : 0,
+                deltaTime: useBeats ? (Number(item.deltaTime) || 0) : offsetVal,
+                items: [item]
+            });
+        }
+    }
+    return groups;
+}
+
+function findPasteDuplicateIndex(destParts, item) {
+    const meta0 = item.origNoteMeta || {};
+    const itemType = meta0.type || item.type || 'tap';
+    return destParts.findIndex(p => {
+        const clean = stripLeadingTags(p);
+        if (!clean) return false;
+        if (item.isTouch) {
+            if (item.touchPos === 'C') return clean.startsWith('C');
+            if (item.touchPos && item.origPos) return clean.startsWith(item.touchPos + item.origPos);
+            return false;
+        }
+        if (!clean.startsWith(String(item.lane))) return false;
+        const hasSlideChar = /[-<>^vpqszVw]|(?:pp)|(?:qq)/.test(clean);
+        const hasHoldChar = clean.includes('h');
+        if (itemType === 'slide') {
+            if (!hasSlideChar) return false;
+            if (meta0.slideEnd !== undefined || meta0.slideType !== undefined) {
+                const headMatch = clean.match(/^(\d+)/);
+                const fallbackHead = headMatch ? parseInt(headMatch[1], 10) : item.lane;
+                return clean.split('*').some(b => doesBranchMatchSlideNote(b, fallbackHead, {
+                    pos: meta0.pos ?? item.origPos ?? item.lane,
+                    slideType: meta0.slideType,
+                    slideEnd: meta0.slideEnd,
+                    slideMid: meta0.slideMid
+                }));
+            }
+            return true;
+        }
+        if (itemType === 'hold') return hasHoldChar && !hasSlideChar;
+        return !hasSlideChar && !hasHoldChar;
+    });
+}
+
+function mergeItemsIntoSegment(rawSeg, items) {
+    const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
+    const segment = rawSeg.trim();
+    if (segment.startsWith('||')) {
+        return { skipped: true, segment: rawSeg };
+    }
+
+    let destParts = splitAndExpandSegmentParts(segment);
+    let hasNotes = stripLeadingTags(segment) !== '';
+
+    for (const item of items) {
+        if (!hasNotes) {
+            destParts = [`${segment}${item.cleanToken}`];
+            hasNotes = true;
+            continue;
+        }
+        const dupIdx = findPasteDuplicateIndex(destParts, item);
+        if (dupIdx !== -1) {
+            const clean = stripLeadingTags(destParts[dupIdx]);
+            const leadingTags = destParts[dupIdx].substring(0, destParts[dupIdx].length - clean.length);
+            destParts[dupIdx] = leadingTags + item.cleanToken;
+        } else {
+            destParts.push(item.cleanToken);
+        }
+    }
+
+    return {
+        skipped: false,
+        segment: leadingWs + destParts.join('/')
     };
 }
 
 /**
- * 將剪貼簿中的音符貼上至 anchorTime（依各音符相對 deltaTime 與當前網格對齊插入）
+ * 將剪貼簿中的音符貼上至 anchorTime（以拍點分組、單次掃描規劃目標時間、逐拍批次合併寫入）
  */
 export function pasteNotesInSimai({
     rawData,
@@ -471,26 +633,33 @@ export function pasteNotesInSimai({
     let raw = Array.isArray(rawData) ? [...rawData] : [];
     let times = Array.isArray(dataIndexToTime) ? [...dataIndexToTime] : [];
     if (!Array.isArray(clipboardItems) || clipboardItems.length === 0) {
-        return { rawData: raw, dataIndexToTime: times, pastedTargets: [] };
+        return { rawData: raw, dataIndexToTime: times, pastedTargets: [], skippedCount: 0 };
     }
 
     const rawAnchor = Math.max(0, Number(anchorTime) || 0);
     const snappedAnchor = (typeof quantizeTime === 'function')
         ? (quantizeTime(rawAnchor) ?? rawAnchor)
         : rawAnchor;
+    const initStates = scanCommaStates(raw, times, defaultBpm);
+    const effectiveAnchor = (initStates.length > 0 && snappedAnchor < initStates[0].startTime)
+        ? initStates[0].startTime
+        : snappedAnchor;
+
+    const groups = groupClipboardItemsByBeat(clipboardItems).map(group => ({
+        ...group,
+        targetTime: group.useBeats
+            ? beatOffsetToTimeFromStates(initStates, effectiveAnchor, group.deltaBeats, defaultBpm)
+            : Math.max(0, effectiveAnchor + group.deltaTime)
+    }));
 
     const pastedTargets = [];
-    for (const item of clipboardItems) {
-        if (!item?.cleanToken) continue;
-        const rawTargetTime = Math.max(0, snappedAnchor + (Number(item.deltaTime) || 0));
-        const snappedTime = (typeof quantizeTime === 'function')
-            ? (quantizeTime(rawTargetTime) ?? rawTargetTime)
-            : rawTargetTime;
+    let skippedCount = 0;
 
+    for (const group of groups) {
         const loc = resolveOrCreateCommaAtTime({
             rawData: raw,
             dataIndexToTime: times,
-            targetTime: snappedTime,
+            targetTime: group.targetTime,
             gridDivision,
             defaultBpm
         });
@@ -499,56 +668,48 @@ export function pasteNotesInSimai({
         const destIdx = loc.index;
         if (destIdx === null || destIdx === undefined) continue;
 
-        const rawSeg = raw[destIdx] || '';
-        const leadingWs = (rawSeg.match(/^(\s*)/) || ['', ''])[1];
-        const segment = rawSeg.trim();
-        if (segment.startsWith('||')) continue;
-
-        const destParts = splitAndExpandSegmentParts(segment);
-        const dupIdx = destParts.findIndex(p => {
-            const clean = stripLeadingTags(p);
-            if (item.isTouch) {
-                if (item.touchPos === 'C') return clean.startsWith('C');
-                if (item.touchPos && item.origPos) return clean.startsWith(item.touchPos + item.origPos);
-                return false;
-            }
-            return clean.startsWith(String(item.lane));
-        });
-
-        if (dupIdx !== -1) {
-            const clean = stripLeadingTags(destParts[dupIdx]);
-            const leadingTags = destParts[dupIdx].substring(0, destParts[dupIdx].length - clean.length);
-            destParts[dupIdx] = leadingTags + item.cleanToken;
-            raw[destIdx] = leadingWs + destParts.join('/');
-        } else {
-            const cleanNotePart = stripLeadingTags(segment);
-            raw[destIdx] = leadingWs + (cleanNotePart === '' ? `${segment}${item.cleanToken}` : `${segment}/${item.cleanToken}`);
+        const merged = mergeItemsIntoSegment(raw[destIdx] || '', group.items);
+        if (merged.skipped) {
+            skippedCount += group.items.length;
+            continue;
         }
+        raw[destIdx] = merged.segment;
 
-        const meta = item.origNoteMeta || {};
-        pastedTargets.push({
-            time: snappedTime,
-            pos: meta.pos ?? item.origPos ?? item.lane,
-            touchPos: item.touchPos || null,
-            type: meta.type || item.type || 'tap',
-            hitPart: meta.hitPart,
-            slideEnd: meta.slideEnd,
-            slideMid: meta.slideMid,
-            slideType: meta.slideType,
-            slideDelay: meta.slideDelay,
-            chainIndex: meta.chainIndex
-        });
+        const actualTime = (typeof times[destIdx] === 'number' && Number.isFinite(times[destIdx]))
+            ? times[destIdx]
+            : group.targetTime;
+        for (const item of group.items) {
+            const meta0 = item.origNoteMeta || {};
+            const metas = Array.isArray(item.origNoteMetas) && item.origNoteMetas.length > 0
+                ? item.origNoteMetas
+                : [meta0];
+            for (const meta of metas) {
+                pastedTargets.push({
+                    time: actualTime,
+                    pos: meta.pos ?? item.origPos ?? item.lane,
+                    touchPos: item.touchPos || null,
+                    type: meta.type || item.type || 'tap',
+                    hitPart: meta.hitPart,
+                    slideEnd: meta.slideEnd,
+                    slideMid: meta.slideMid,
+                    slideType: meta.slideType,
+                    slideDelay: meta.slideDelay,
+                    chainIndex: meta.chainIndex
+                });
+            }
+        }
     }
 
     if (pastedTargets.length === 0) {
-        return { rawData: raw, dataIndexToTime: times, pastedTargets: [] };
+        return { rawData: raw, dataIndexToTime: times, pastedTargets: [], skippedCount };
     }
 
     const finalRes = cleanupSimaiDivisions(raw, times, defaultBpm);
     return {
         rawData: finalRes.rawData,
         dataIndexToTime: finalRes.dataIndexToTime || times,
-        pastedTargets
+        pastedTargets,
+        skippedCount
     };
 }
 
@@ -579,6 +740,8 @@ function mapSlideTypeByTransform(slideType, origHeadPos, newHeadPos, kind) {
         if (slideType === 'q') return 'p';
         if (slideType === 'pp') return 'qq';
         if (slideType === 'qq') return 'pp';
+        if (slideType === 's') return 'z';
+        if (slideType === 'z') return 's';
         return slideType;
     }
     if (kind === 'flipH') {
@@ -1128,7 +1291,6 @@ export function createVisualNoteCallbacks(ctx) {
                     raw[closestIndex] = formatSegmentTags(curSegment, { bpm: bpmVal });
                     const newContent = raw.join(',');
                     updateEditorAndSave(newContent);
-                    simpleToast({ content: t('visualEditor.bpmSetSuccess', { bpm: bpmVal }), type: 'success', timeout: 1000 });
                 }
             });
             return;
@@ -1143,7 +1305,7 @@ export function createVisualNoteCallbacks(ctx) {
             return clean.startsWith(String(lane));
         });
 
-        const selectedModifier = settings?.visualSelectedModifier || 'none';
+        const selectedModifier = 'none';
         const effectiveType = selectedType === 'break' ? 'tap' : selectedType;
 
         const modChar = (selectedModifier === 'ex') ? 'x' :
@@ -1269,9 +1431,6 @@ export function createVisualNoteCallbacks(ctx) {
             parts[existingIndex] = leadingTags + newNoteStr;
             rawData[closestIndex] = leadingWs + parts.join('/');
             commitRawDataWithDivisionCleanup(rawData);
-
-            const laneLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
-            //simpleToast({ content: t('visualEditor.noteReplaced', { lane: laneLabel, note: newLabel }), type: 'info', timeout: 1000 });
             return;
         }
 
@@ -1314,13 +1473,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         rawData[closestIndex] = leadingWs + newSegment;
         commitRawDataWithDivisionCleanup(rawData);
-
-        const modName = (selectedModifier === 'ex') ? 'EX ' :
-            (selectedModifier === 'break') ? 'Break ' :
-                (selectedModifier === 'mine') ? `${t('visualToolbar.modMine')} ` :
-                    (selectedModifier === 'firework') ? `${t('visualToolbar.modFirework')} ` : '';
-        const targetLabel = isTouchLane ? t('visualEditor.touchLane') : t('visualEditor.laneLabel', { lane });
-        //simpleToast({ content: t('visualEditor.notePlaced', { lane: targetLabel, note: `${modName}${noteLabel}` }), type: 'success', timeout: 1000 });
     };
 
     const visualPlaceHoldNote = (lane, clickTime, durationTime, originalNote = null) => {
@@ -1338,7 +1490,7 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const settings = getSettings();
-        const selectedModifier = settings?.visualSelectedModifier || 'none';
+        const selectedModifier = 'none';
         const gridDiv = settings.gridDivision || 4;
         const tickPeriod = (240 / currentBpm) / gridDiv;
 
@@ -1405,8 +1557,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         rawData[closestIndex] = leadingWs + parts.join('/');
         commitRawDataWithDivisionCleanup(rawData);
-
-        simpleToast({ content: t('visualEditor.holdSetSuccess', { lane: lanePrefix, division: gridDiv, ticks: numTicks }), type: 'success', timeout: 1000 });
     };
 
     const visualDeleteNote = (noteOrNotes) => {
@@ -1440,14 +1590,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         if (deletedCount > 0) {
             commitRawDataWithDivisionCleanup(rawData);
-            if (deletedCount === 1) {
-                const firstNote = list[0];
-                const isTouch = (firstNote?.type === 'touch' || Boolean(firstNote?.touchPos));
-                const label = isTouch ? t('visualToolbar.noteTouch') : t('visualEditor.laneLabel', { lane: firstNote?.pos || '' });
-                simpleToast({ content: t('visualEditor.noteDeleted', { lane: label }), type: 'info', timeout: 1000 });
-            } else {
-                simpleToast({ content: t('visualEditor.notesDeleted', { count: deletedCount }), type: 'info', timeout: 1000 });
-            }
         }
     };
 
@@ -1569,14 +1711,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         updateEditorAndSave(rawData.join(','));
 
-        if (targetMod === 'none') {
-            simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
-        } else if (shouldRemove) {
-            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
-        } else {
-            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
-        }
-
         return items.length;
     };
 
@@ -1617,17 +1751,12 @@ export function createVisualNoteCallbacks(ctx) {
                     item.peeled.flags.clear();
                     parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
                 }
-                simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
             } else {
                 const targetFlag = selectedModifier === 'ex' ? 'x' :
                                    selectedModifier === 'break' ? 'b' :
                                    selectedModifier === 'mine' ? 'm' :
                                    selectedModifier === 'firework' ? 'f' : '';
                 if (!targetFlag) return;
-                const modLabel = selectedModifier === 'ex' ? 'EX' :
-                                 selectedModifier === 'break' ? 'Break' :
-                                 selectedModifier === 'mine' ? t('visualToolbar.modMine') :
-                                 selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
 
                 // 同時間所有 Touch 皆已具備該旗標時才全面移除，否則統一套用
                 const allHaveFlag = touchItems.every(item => item.peeled.flags.has(targetFlag));
@@ -1638,12 +1767,6 @@ export function createVisualNoteCallbacks(ctx) {
                         applyOverlayFlagToSet(item.peeled.flags, targetFlag, false);
                     }
                     parts[item.index] = item.prefix + rebuildPeeledNote(item.peeled);
-                }
-
-                if (allHaveFlag) {
-                    simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
-                } else {
-                    simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
                 }
             }
 
@@ -1679,14 +1802,11 @@ export function createVisualNoteCallbacks(ctx) {
                         || (note.type === 'slide' && note.hitPart !== 'head');
                     if (isTrackClick) {
                         peeled.trackFlags.clear();
-                        simpleToast({ content: t('visualEditor.clearSlideModifier'), type: 'info', timeout: 1000 });
                     } else {
                         peeled.headFlags.clear();
-                        simpleToast({ content: t('visualEditor.clearStarModifier'), type: 'info', timeout: 1000 });
                     }
                 } else {
                     peeled.flags.clear();
-                    simpleToast({ content: t('visualEditor.clearAllModifiers'), type: 'info', timeout: 1000 });
                 }
             } else {
                 // 2. 具體旗標操作
@@ -1694,10 +1814,6 @@ export function createVisualNoteCallbacks(ctx) {
                     selectedModifier === 'break' ? 'b' :
                         selectedModifier === 'mine' ? 'm' :
                             selectedModifier === 'firework' ? 'f' : '';
-                const modLabel = selectedModifier === 'ex' ? 'EX' :
-                    selectedModifier === 'break' ? 'Break' :
-                        selectedModifier === 'mine' ? t('visualToolbar.modMine') :
-                            selectedModifier === 'firework' ? t('visualToolbar.modFirework') : '';
 
                 // 相容性防呆校驗 (參考 decode.js)
                 if (targetFlag === 'f' && !peeled.isTouch) {
@@ -1722,11 +1838,9 @@ export function createVisualNoteCallbacks(ctx) {
                         if (peeled.trackFlags.has(targetFlag)) {
                             // 已存在 -> 剝除 (Toggle off)
                             peeled.trackFlags.delete(targetFlag);
-                            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetTrack'), mod: modLabel }), type: 'info', timeout: 1000 });
                         } else {
                             // 不存在 -> 疊加 (b 與 m 可共存)
                             applyOverlayFlagToSet(peeled.trackFlags, targetFlag, false);
-                            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetTrack'), mod: modLabel }), type: 'success', timeout: 1000 });
                         }
                     } else {
                         // 點擊星星頭：支援 b, x, m (b 與 m/x 共存)
@@ -1738,11 +1852,9 @@ export function createVisualNoteCallbacks(ctx) {
                         if (peeled.headFlags.has(targetFlag)) {
                             // 已存在 -> 剝除 (Toggle off)
                             peeled.headFlags.delete(targetFlag);
-                            simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetStarHead'), mod: modLabel }), type: 'info', timeout: 1000 });
                         } else {
                             // 不存在 -> 疊加
                             applyOverlayFlagToSet(peeled.headFlags, targetFlag, false);
-                            simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetStarHead'), mod: modLabel }), type: 'success', timeout: 1000 });
                         }
                     }
                 } else {
@@ -1750,11 +1862,9 @@ export function createVisualNoteCallbacks(ctx) {
                     if (peeled.flags.has(targetFlag)) {
                         // 已存在 -> 剝除 (Toggle off)
                         peeled.flags.delete(targetFlag);
-                        simpleToast({ content: t('visualEditor.modRemoved', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'info', timeout: 1000 });
                     } else {
                         // 不存在 -> 疊加 (b 與 m 可共存)
                         applyOverlayFlagToSet(peeled.flags, targetFlag, false);
-                        simpleToast({ content: t('visualEditor.modApplied', { target: t('visualEditor.targetNote'), mod: modLabel }), type: 'success', timeout: 1000 });
                     }
                 }
             }
@@ -1763,7 +1873,6 @@ export function createVisualNoteCallbacks(ctx) {
             nextClean = hasStarBranches ? branches.join('*') : branches[0];
         } else {
             nextClean = getNextNoteClean(clean, lane);
-            simpleToast({ content: t('visualEditor.noteTypeChanged', { note: nextClean }), type: 'success', timeout: 1000 });
         }
 
         const newPart = prefix + nextClean;
@@ -1901,7 +2010,6 @@ export function createVisualNoteCallbacks(ctx) {
 
         const newContent = rawData.join(',');
         updateEditorAndSave(newContent);
-        simpleToast({ content: t('visualEditor.noteUpdated', { note: nextClean }), type: 'success', timeout: 1000 });
     };
 
     const visualUpdateNotesDuration = (notesOrEntries, fixedDurationStr = null) => {
@@ -1912,7 +2020,6 @@ export function createVisualNoteCallbacks(ctx) {
         const settings = getSettings();
         const gridDiv = settings?.gridDivision || 4;
         let updatedCount = 0;
-        let lastClean = '';
 
         for (const entry of list) {
             const note = entry?.note || entry;
@@ -1929,17 +2036,11 @@ export function createVisualNoteCallbacks(ctx) {
             const nextClean = applyNotePropertyInRawData(rawData, note, { duration: durationStr });
             if (nextClean) {
                 updatedCount++;
-                lastClean = nextClean;
             }
         }
 
         if (updatedCount > 0) {
             updateEditorAndSave(rawData.join(','));
-            if (updatedCount === 1) {
-                simpleToast({ content: t('visualEditor.noteUpdated', { note: lastClean }), type: 'success', timeout: 1000 });
-            } else {
-                simpleToast({ content: t('visualEditor.notesUpdatedCount', { count: updatedCount }) || `已更新 ${updatedCount} 個音符時長`, type: 'success', timeout: 1000 });
-            }
         }
     };
 
@@ -2053,7 +2154,6 @@ export function createVisualNoteCallbacks(ctx) {
                 let curSegment = raw[closestIndex] ? raw[closestIndex].trim() : "";
                 raw[closestIndex] = formatSegmentTags(curSegment, { bpm: bpmVal });
                 updateEditorAndSave(raw.join(','));
-                simpleToast({ content: t('visualEditor.bpmSetSuccess', { bpm: bpmVal }), type: 'success', timeout: 1000 });
             };
 
             // 放置或編輯時皆彈窗詢問該點要設定的 BPM 數值
@@ -2079,7 +2179,6 @@ export function createVisualNoteCallbacks(ctx) {
                 let curSegment = raw[closestIndex] ? raw[closestIndex].trim() : "";
                 raw[closestIndex] = formatSegmentTags(curSegment, { split: divVal });
                 updateEditorAndSave(raw.join(','));
-                simpleToast({ content: t('visualEditor.divisionSetSuccess', { division: divVal }), type: 'success', timeout: 1000 });
             };
 
             // 放置或編輯時皆彈窗詢問該點要放置的時值
@@ -2125,12 +2224,10 @@ export function createVisualNoteCallbacks(ctx) {
             segment = segment.replace(/\([0-9]+(?:\.[0-9]+)?\)/, '');
             rawData[targetIdx] = segment;
             updateEditorAndSave(rawData.join(','));
-            simpleToast({ content: t('visualEditor.bpmDeleted') || '已刪除 BPM 標籤', type: 'success', timeout: 1000 });
         } else if (tag.type === 'split') {
             segment = segment.replace(/\{[^\}]+\}/, '');
             rawData[targetIdx] = segment;
             updateEditorAndSave(rawData.join(','));
-            simpleToast({ content: t('visualEditor.divisionDeleted') || '已刪除時值標籤', type: 'success', timeout: 1000 });
         }
     };
 
@@ -2201,12 +2298,16 @@ export function createVisualNoteCallbacks(ctx) {
         return copyNotesFromSimai({
             rawData: getRawData(),
             dataIndexToTime: getDataIndexToTime(),
-            notes: noteOrNotes
+            notes: noteOrNotes,
+            defaultBpm: getClockBpm() || 60
         });
     };
 
-    const visualPasteNotes = ({ clipboardItems, anchorTime, onBeforeCommit }) => {
-        if (!Array.isArray(clipboardItems) || clipboardItems.length === 0) return [];
+    const visualPasteNotes = ({ clipboardItems, anchorTime, onBeforeCommit, onResult }) => {
+        if (!Array.isArray(clipboardItems) || clipboardItems.length === 0) {
+            onResult?.({ pastedTargets: [], skippedCount: 0 });
+            return [];
+        }
         const settings = getSettings();
         const res = pasteNotesInSimai({
             rawData: getRawData(),
@@ -2227,6 +2328,7 @@ export function createVisualNoteCallbacks(ctx) {
             }
             updateEditorAndSave(res.rawData.join(','));
         }
+        onResult?.({ pastedTargets: res.pastedTargets, skippedCount: res.skippedCount || 0 });
         return res.pastedTargets;
     };
 
@@ -2242,7 +2344,7 @@ export function createVisualNoteCallbacks(ctx) {
                 onBeforeCommit(res.transformedTargets);
             }
             setRawData(res.rawData);
-            updateEditorAndSave(res.rawData.join(','));
+            updateEditorAndSave(res.rawData.join(','), { sync: true });
         }
         return res;
     };

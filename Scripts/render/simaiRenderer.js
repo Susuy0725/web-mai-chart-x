@@ -5,10 +5,14 @@ import {
     touchRefPos,
 } from '../core/chartGeometry.js';
 import { parseCanvasAspectRatio } from '../core/panelLayout.js';
+import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
     imgNotExists,
+    parseNoteColor,
+    getColoredImage,
     getTintedImage,
     getBrightenedImage,
+    getTintedAndBrightenedImage,
     generatePath,
     getTouchPaths,
     wSlideRatio,
@@ -19,7 +23,7 @@ import {
     easeInBack,
     createWorkCanvas,
 } from './renderPrimitives.js';
-import { DEFAULT_RENDER_SETTINGS } from './defaultRenderSettings.js';
+import { DEFAULT_RENDER_SETTINGS, classifyRenderSettingsPatch } from './defaultRenderSettings.js';
 
 // Safari / WebKit 專屬優化與 Polyfill: ctx.setAlpha()
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.setAlpha) {
@@ -55,6 +59,93 @@ const _customImgIds = new WeakMap();
 let _nextCustomImgId = 1;
 let _nextTrackCacheId = 1;
 const _fastSpriteCache = new WeakMap();
+const _trimmedSpriteCache = new WeakMap();
+const _mipPyramidCache = new WeakMap();
+
+const NOTE_REF_COS = Float64Array.from(noteRefPos, p => Math.cos(p.rot));
+const NOTE_REF_SIN = Float64Array.from(noteRefPos, p => Math.sin(p.rot));
+const EACH_LINE_COS = Float64Array.from({ length: 8 }, (_, i) => Math.cos(i * (Math.PI / 4)));
+const EACH_LINE_SIN = Float64Array.from({ length: 8 }, (_, i) => Math.sin(i * (Math.PI / 4)));
+const EACH_LINE_START_ANGLES = Float64Array.from({ length: 8 }, (_, i) => (i - 1.5) * (Math.PI / 4));
+const DEFAULT_EACH_LINE_COLOR = '#fdfd33';
+const DEFAULT_EACH_LINE_WIDTH_RATIO = 5 / 479.5;
+const DEFAULT_EACH_LINE_SRC_RE = /(?:^|\/)Skin\/Shared\/NoteGuideSkins\/EachLine[1-4]\.png(?:$|[?#])/i;
+
+/**
+ * 針對大型貼圖（>= 256px，例如 1080×1080 Arc 或高解析自訂皮膚）建立 2× 逐層降採樣 Mipmap 金字塔，
+ * 避免 HTML5 Canvas2D 在每幀對 600+ 顆音符執行 >4× 單步降採樣造成 GPU 填充率與著色器瓶頸。
+ */
+function getMipSprite(src, targetPx, createCanvas = null, minRatio = 0.92) {
+    if (!src || !Number.isFinite(targetPx) || targetPx <= 0) return src;
+    const w = src.width || src.naturalWidth || 0;
+    const h = src.height || src.naturalHeight || 0;
+    const maxDim = w > h ? w : h;
+    if (maxDim < 256 || targetPx >= maxDim * 0.55) return src;
+
+    let levels = _mipPyramidCache.get(src);
+    if (!levels) {
+        levels = [src];
+        let prev = src;
+        let pw = w;
+        let ph = h;
+        // 最多生成 3 層（1/2, 1/4, 1/8），每層皆 >= 96px 確保畫質銳利無鋸齒
+        for (let lv = 0; lv < 3; lv++) {
+            const nw = Math.max(1, pw >> 1);
+            const nh = Math.max(1, ph >> 1);
+            if (Math.max(nw, nh) < 96) break;
+            const c = createWorkCanvas(nw, nh, createCanvas);
+            const cctx = c ? c.getContext('2d') : null;
+            if (!c || !cctx) break;
+            cctx.imageSmoothingEnabled = true;
+            cctx.imageSmoothingQuality = 'high';
+            cctx.drawImage(prev, 0, 0, nw, nh);
+            levels.push(c);
+            prev = c;
+            pw = nw;
+            ph = nh;
+        }
+        _mipPyramidCache.set(src, levels);
+    }
+
+    // 選擇不小於 targetPx * minRatio 的最小層級，維持清晰度同時將紋理取樣量降低 4×~64×
+    const threshold = targetPx * minRatio;
+    let chosen = levels[0];
+    for (let i = 1; i < levels.length; i++) {
+        const cand = levels[i];
+        const candDim = Math.max(cand.width || 0, cand.height || 0);
+        if (candDim >= threshold) {
+            chosen = cand;
+        } else {
+            break;
+        }
+    }
+    return chosen;
+}
+
+function getPathGeomKey(p) {
+    if (!p) return '';
+    if (p._geomKey) return p._geomKey;
+    const segs = p.segments;
+    if (!segs || segs.length === 0) return '';
+    let k = '';
+    for (let i = 0; i < segs.length; i++) {
+        const g = segs[i];
+        if (g.type === 'line') {
+            k += `L${Math.round(g.start.x * 10)},${Math.round(g.start.y * 10)},${Math.round(g.end.x * 10)},${Math.round(g.end.y * 10)};`;
+        } else {
+            k += `A${Math.round(g.cx * 10)},${Math.round(g.cy * 10)},${Math.round(g.r * 10)},${Math.round(g.startAngle * 1000)},${Math.round(g.diff * 1000)};`;
+        }
+    }
+    p._geomKey = k;
+    return k;
+}
+
+function isDefaultEachLineImage(img) {
+    if (!img) return false;
+    const src = img.currentSrc || img.src || '';
+    if (!src) return true;
+    return DEFAULT_EACH_LINE_SRC_RE.test(src);
+}
 
 /**
  * 將已載入完成的瀏覽器 HTMLImageElement 預先解碼至同尺寸離屏 Canvas，
@@ -83,6 +174,84 @@ export function getFastSprite(img, createCanvas = null) {
         return canvas;
     } catch (_) {
         return img;
+    }
+}
+
+/**
+ * 針對大型含大量透明留白的貼圖（如 1080×1080 Arc、980×980 EachLine1~3）自動計算非透明邊界並裁切快取，
+ * 將每顆音符引導弧的 GPU 像素填充面積縮小約 5~15 倍且視覺 100% 一致。
+ */
+function getTrimmedSprite(img, createCanvas = null) {
+    if (!img) return null;
+    const fast = getFastSprite(img, createCanvas);
+    if (!fast || typeof fast === 'string') return null;
+
+    if (_trimmedSpriteCache.has(fast)) {
+        return _trimmedSpriteCache.get(fast);
+    }
+
+    const w = fast.width || fast.naturalWidth || 0;
+    const h = fast.height || fast.naturalHeight || 0;
+    if (w < 256 || h < 256 || typeof fast.getContext !== 'function') {
+        _trimmedSpriteCache.set(fast, null);
+        return null;
+    }
+
+    try {
+        const ctx = fast.getContext('2d');
+        if (!ctx || typeof ctx.getImageData !== 'function') {
+            _trimmedSpriteCache.set(fast, null);
+            return null;
+        }
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        // 以 2px 步進粗掃描邊界並擴充 2px 安全餘量，1080×1080 僅耗時 < 1ms（每張貼圖僅執行一次）
+        for (let y = 0; y < h; y += 2) {
+            const rowOff = y * w * 4;
+            for (let x = 0; x < w; x += 2) {
+                if (data[rowOff + x * 4 + 3] > 2) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) {
+            _trimmedSpriteCache.set(fast, null);
+            return null;
+        }
+        minX = Math.max(0, minX - 2);
+        minY = Math.max(0, minY - 2);
+        maxX = Math.min(w - 1, maxX + 2);
+        maxY = Math.min(h - 1, maxY + 2);
+        const trimW = maxX - minX + 1;
+        const trimH = maxY - minY + 1;
+        // 若不透明面積佔比已 >= 72%，不額外裁切
+        if (trimW * trimH >= w * h * 0.72) {
+            _trimmedSpriteCache.set(fast, null);
+            return null;
+        }
+        const trimmed = createWorkCanvas(trimW, trimH, createCanvas);
+        const tctx = trimmed ? trimmed.getContext('2d') : null;
+        if (!trimmed || !tctx) {
+            _trimmedSpriteCache.set(fast, null);
+            return null;
+        }
+        tctx.drawImage(fast, minX, minY, trimW, trimH, 0, 0, trimW, trimH);
+        const entry = {
+            canvas: trimmed,
+            rx: minX / w,
+            ry: minY / h,
+            rw: trimW / w,
+            rh: trimH / h,
+            aspect: h / w,
+        };
+        _trimmedSpriteCache.set(fast, entry);
+        return entry;
+    } catch (_) {
+        _trimmedSpriteCache.set(fast, null);
+        return null;
     }
 }
 
@@ -139,11 +308,46 @@ export function memoizeBrightenedImage(images, cache, imgKeyOrImg, brightness = 
     if (!img) return null;
 
     const safeBrightness = Number.isFinite(brightness) ? Math.max(0, brightness) : 1;
-    const snappedBrightness = Math.round(safeBrightness * 20) / 20;
-    if (snappedBrightness === 1) return img;
+    const snappedBrightness = Math.round(safeBrightness * 10) / 10;
+    if (snappedBrightness === 1) return getFastSprite(img, createCanvas);
 
-    const cacheKey = `${imgKey}_${snappedBrightness.toFixed(2)}`;
-    return getOrSetMemoizedImage(cache, cacheKey, () => getBrightenedImage(img, snappedBrightness, createCanvas));
+    const cacheKey = `${imgKey}_${snappedBrightness.toFixed(1)}`;
+    return getOrSetMemoizedImage(cache, cacheKey, () => getBrightenedImage(getFastSprite(img, createCanvas), snappedBrightness, createCanvas));
+}
+
+export function memoizeColoredImage(images, cache, imgKeyOrImg, colorHex, createCanvas = null) {
+    const { imgKey, img } = resolveImageInput(images, imgKeyOrImg);
+    if (!img || !colorHex) return img ? getFastSprite(img, createCanvas) : null;
+
+    const cacheKey = `${imgKey}_${colorHex}`;
+    return getOrSetMemoizedImage(cache, cacheKey, () => getColoredImage(getFastSprite(img, createCanvas), colorHex, createCanvas));
+}
+
+const EMPTY_NOTE_QUANTITY = Object.freeze({ tap: 0, hold: 0, slide: 0, touch: 0, break: 0 });
+const EMPTY_PLAY_SCORE_RES = Object.freeze({
+    tap: 0, hold: 0, slide: 0, touch: 0, break: 0, score: 0, breakScore: 0, invScore: 0
+});
+
+const TOUCHHOLD_KEYS_NORMAL = Object.freeze(['touchhold_0', 'touchhold_1', 'touchhold_2', 'touchhold_3']);
+const TOUCHHOLD_KEYS_BREAK = Object.freeze(['touchhold_break_0', 'touchhold_break_1', 'touchhold_break_2', 'touchhold_break_3']);
+const TOUCHHOLD_KEYS_MINE = Object.freeze(['touchhold_0_mine', 'touchhold_1_mine', 'touchhold_2_mine', 'touchhold_3_mine']);
+
+// 預先計算 standardTouchEffect 8 方向單位向量，避免每次打擊重複 Math.cos/sin
+const TOUCH_EFF_DIRS = Array.from({ length: 8 }, (_, i) => {
+    const angle = i * (Math.PI * 0.25) - Math.PI / 8;
+    return Object.freeze({ angle, cos: Math.cos(angle), sin: Math.sin(angle) });
+});
+
+function touchEffScaleFn(t) {
+    const t2 = t * t;
+    return -51.33921 * t2 * t2 + 108.11218 * t2 * t - 76.98365 * t2 + 19.39951 * t + 1.6458;
+}
+function touchEffDistFn(t) {
+    return -0.283214 * t * t + 0.466786 * t + 0.362308;
+}
+function touchEffSmallScaleFn(t) {
+    if (t <= 0.56993) return 1.2;
+    return -6.63929 * t * t + 7.56786 * t - 0.95;
 }
 
 const RICH_HANABI_COLOR_DATA = RICH_HANABI_COLOR_MAP.map(color => {
@@ -364,6 +568,7 @@ const HANABI_SPARKLES = (() => {
             ? clamp(list[list.length - 1].maxDist + (rand() - 0.5) * 5.0, 12, 42)
             : 14 + rand() * 24;
         list.push({
+            angle,
             cosA: Math.cos(angle),
             sinA: Math.sin(angle),
             minDist: 2 + rand() * 5,
@@ -555,8 +760,14 @@ export class SimaiRenderer {
 
         this._tintCache = new Map();
         this._brightnessCache = new Map();
+        this._colorCache = new Map();
+        this._touchOrbCache = new Map();
         this._slideTrackCache = new Map();
         this._middleGlyphCache = new Map();
+        this._auxPanelStripA = null;
+        this._auxPanelStripACtx = null;
+        this._auxPanelStripB = null;
+        this._auxPanelStripBCtx = null;
 
         // EX 顏色定義 (shared)
         this.exColor = exColor;
@@ -608,8 +819,17 @@ export class SimaiRenderer {
         this._hitPosMap = new Int16Array(9).fill(-1);
         this._holdPosMap = new Int16Array(9).fill(-1);
 
-        // 打擊判定文字特效佇列 (Judge Text / Break Effect Queue)
+        // 打擊判定文字特效佇列 (Judge Text / Break Effect Queue) 與物件池
         this.judgeEffects = [];
+        this._judgeEffectPool = [];
+
+        // drawFrame Overlay 重用物件，避免每幀閉包與指標配置
+        this._overlayMetrics = { unitPx: 1, stageRect: { x: 0, y: 0, width: 0, height: 0 } };
+        this._overlayContext = {
+            ctx: null, width: 0, height: 0, scale: 1, scaleBase,
+            unitPx: 1, stageRect: null, globalTime: 0,
+            isPlaying: false, isRenderingVideo: false, target: 'main', phase: ''
+        };
 
         // EachLine / TapHold / Frame Transform 重用物件池，避免每幀配置陣列與 DOMMatrix
         this._eachPosBuf = new Int8Array(8);
@@ -623,6 +843,20 @@ export class SimaiRenderer {
         this._eachLineItemCount = 0;
         this._frameTransform = { active: false, a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
         this._currentFrameBreakBrightness = 1;
+        this._frameTapVisSet = new Set();
+        this._frameArcVisSet = new Set();
+        this._frameTouchVisSet = new Set();
+        this._frameSlideTrackVisSet = new Set();
+        this._frameSlideStarVisSet = new Set();
+        this._slideTrackCachePixels = 0;
+        this._frameSlideTrackBakes = 0;
+        this._skipPerTrackBake = false;
+        this._staticSlideLayerCanvas = null;
+        this._staticSlideLayerCtx = null;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
+        this._staticSlideBatchScratch = [];
+        this._sharedArrowGeomCache = new Map();
     }
 
 
@@ -686,6 +920,8 @@ export class SimaiRenderer {
         this.invalidateCaches();
         this._tintCache?.clear();
         this._brightnessCache?.clear();
+        this._colorCache?.clear();
+        this._touchOrbCache?.clear();
         this._hanabiSparkleCache?.clear();
         this._sensorPointCache?.clear();
         if (this._introBlobImgCache?._url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
@@ -695,8 +931,15 @@ export class SimaiRenderer {
         this._introStrImgCache = null;
         this._uiCacheCanvas = null;
         this._uiCacheCtx = null;
+        this._staticSlideLayerCanvas = null;
+        this._staticSlideLayerCtx = null;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
+        this._staticSlideBatchScratch.length = 0;
+        this._sharedArrowGeomCache?.clear();
         this._dummyCtx = null;
         if (this.judgeEffects) this.judgeEffects.length = 0;
+        if (this._judgeEffectPool) this._judgeEffectPool.length = 0;
         if (this._hitEffectQueue) this._hitEffectQueue.length = 0;
         this._hitEffectCount = 0;
     }
@@ -710,7 +953,11 @@ export class SimaiRenderer {
         this._touchBorderCache = null;
         this._tintCache?.clear();
         this._brightnessCache?.clear();
+        this._colorCache?.clear();
         this._slideTrackCache?.clear();
+        this._slideTrackCachePixels = 0;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
         this._hanabiSparkleCache?.clear();
         this._hanabiColorBallFast = null;
@@ -734,12 +981,48 @@ export class SimaiRenderer {
     }
 
     /**
-     * 取得調整亮度後的快取圖片，採用 0.05 粒度量化 Key 避免動畫期間重複重繪
+     * 取得調整亮度後的快取圖片，採用 0.10 粒度量化 Key 避免動畫期間重複重繪
      * @param {string|HTMLImageElement|HTMLCanvasElement|OffscreenCanvas} imgKeyOrImg
      * @param {number} [brightness=1] 亮度倍率 (0 = 全黑, 1 = 原圖, > 1 = 提亮)
      */
     getMemoizedBrightnessImage(imgKeyOrImg, brightness = 1) {
         return memoizeBrightenedImage(this.images, this._brightnessCache, imgKeyOrImg, brightness, this._createCanvas);
+    }
+
+    /**
+     * 取得套用 <COLOR> 屬性換色後的快取圖片
+     */
+    getMemoizedColoredImage(imgKeyOrImg, colorHex) {
+        return memoizeColoredImage(this.images, this._colorCache, imgKeyOrImg, colorHex, this._createCanvas);
+    }
+
+    /**
+     * 取得 Break 音符（單層融合染色 + 提亮）或自訂 <COLOR> 音符的最終快速精靈（零配置參數版）
+     */
+    _resolveStyledSpriteFast(img, isBreak = false, isMine = false, breakTint = 0, brightness = 1, colorInfo = null) {
+        if (!img) return null;
+        let out = getFastSprite(img, this._createCanvas);
+        if (colorInfo) {
+            out = getColoredImage(out, colorInfo, this._createCanvas) || out;
+            if (brightness !== 1) {
+                out = getBrightenedImage(out, brightness, this._createCanvas) || out;
+            }
+            return out;
+        }
+        if (isBreak && !isMine && (breakTint > 0 || brightness !== 1)) {
+            return getTintedAndBrightenedImage(out, breakTint, '#fff8a6', brightness, this._createCanvas) || out;
+        }
+        if (brightness !== 1) {
+            return getBrightenedImage(out, brightness, this._createCanvas) || out;
+        }
+        return out;
+    }
+
+    /**
+     * 取得 Break 音符（單層融合染色 + 提亮）或自訂 <COLOR> 音符的最終快速精靈
+     */
+    resolveStyledSprite(img, { isBreak = false, isMine = false, breakTint = 0, brightness = 1, colorInfo = null } = {}) {
+        return this._resolveStyledSpriteFast(img, isBreak, isMine, breakTint, brightness, colorInfo);
     }
 
     // --- 圖片與皮膚樣式分離選擇器 (Image Selection Helpers) ---
@@ -849,11 +1132,7 @@ export class SimaiRenderer {
 
     getTapImage(isMine, isBreak, isDouble) {
         if (isMine) return this.images[isBreak ? "tap_break_mine" : "tap_mine"];
-        if (isBreak) {
-            this._tempColorConfig.colorCode = "#fff8a6";
-            const br = this.getBreakTint(isBreak, isMine);
-            return this.getMemoizedTintedImage("tap_break", br, this._tempColorConfig);
-        }
+        if (isBreak) return this.images["tap_break"];
         if (isDouble) return this.images["tap_each"];
         return this.images["tap"];
     }
@@ -863,12 +1142,6 @@ export class SimaiRenderer {
         const imgKey = isMultiple ?
             (isMine ? (isBreak ? "star_break_double_mine" : "star_mine_double") : (isBreak ? "star_break_double" : (isDouble ? "star_each_double" : (isPink ? "star_pink_double" : "star_double")))) :
             (isMine ? (isBreak ? "star_break_mine" : "star_mine") : (isBreak ? "star_break" : (isDouble ? "star_each" : (isPink ? "star_pink" : "star"))));
-
-        if (isBreak && !isMine) {
-            this._tempColorConfig.colorCode = "#fff8a6";
-            const br = this.getBreakTint(isBreak, isMine);
-            return this.getMemoizedTintedImage(imgKey, br, this._tempColorConfig);
-        }
         return this.images[imgKey];
     }
 
@@ -876,12 +1149,6 @@ export class SimaiRenderer {
         const holdImgKey = isOn ?
             (isMine ? (isBreak ? "hold_break_mine_on" : "hold_mine_on") : (isBreak ? "hold_break_on" : (isDouble ? "hold_each_on" : "hold_on"))) :
             (isMine ? (isBreak ? "hold_break_mine" : "hold_mine") : (isBreak ? "hold_break" : (isDouble ? "hold_each" : "hold")));
-
-        if (isBreak && !isMine) {
-            this._tempColorConfig.colorCode = "#fff8a6";
-            const br = this.getBreakTint(isBreak, isMine);
-            return this.getMemoizedTintedImage(holdImgKey, br, this._tempColorConfig);
-        }
         return this.images[holdImgKey] || (isMine ? this.images[isBreak ? "hold_break_mine" : "hold_mine"] : null);
     }
 
@@ -1003,17 +1270,112 @@ export class SimaiRenderer {
         this._sensorCacheParams = null;
         this._middleDisplayCanvas = null;
         this._auxPanelCanvas = null;
+        this._auxPanelStripA = null;
+        this._auxPanelStripACtx = null;
+        this._auxPanelStripB = null;
+        this._auxPanelStripBCtx = null;
         this._auxPanelParams = null;
         this._slideTrackCache?.clear();
+        this._slideTrackCachePixels = 0;
+        this._staticSlideLayerMeta = null;
+        this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
         this._canvasWH = null;
         this._cachedDomOutline = null;
+    }
+
+    /**
+     * 套用局部渲染設定更新並自動維護內部指標、平滑品質與離屏快取。
+     * @param {Object} [patch={}]
+     * @returns {{
+     *   changedKeys: string[],
+     *   renderKeys: string[],
+     *   hasRenderChange: boolean,
+     *   needsResize: boolean,
+     *   needsSkinReload: boolean,
+     *   needsRedraw: boolean,
+     * }}
+     */
+    updateSettings(patch = {}) {
+        if (!patch || typeof patch !== 'object') {
+            return {
+                changedKeys: [],
+                renderKeys: [],
+                hasRenderChange: false,
+                needsResize: false,
+                needsSkinReload: false,
+                needsRedraw: false,
+            };
+        }
+
+        if (!this.settings || typeof this.settings !== 'object') {
+            this.settings = { ...DEFAULT_RENDER_SETTINGS };
+        }
+
+        for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined) continue;
+            this.settings[key] = value;
+        }
+
+        const effects = classifyRenderSettingsPatch(patch);
+        if (effects.needsMetrics) {
+            this.updateCanvasMetrics();
+        }
+        if (effects.needsSmoothingQuality && this.ctx) {
+            this.ctx.imageSmoothingQuality = this.getSmoothingQuality();
+        }
+        if (effects.needsInvalidateCaches) {
+            this.invalidateCaches();
+        }
+
+        return {
+            changedKeys: effects.changedKeys,
+            renderKeys: effects.renderKeys,
+            hasRenderChange: effects.hasRenderChange,
+            needsResize: effects.needsResize,
+            needsSkinReload: effects.needsSkinReload,
+            needsRedraw: effects.needsRedraw,
+        };
     }
 
     // --- 核心工具函式 ---
 
     drawImgAtcenter(img, size, offsetX = 0, offsetY = 0, imgWidthMul = 1, imgHeightMul = 1) {
         return drawImgAtcenter(this.ctx, getFastSprite(img, this._createCanvas), size, offsetX, offsetY, imgWidthMul, imgHeightMul);
+    }
+
+    /**
+     * 使用自動裁切透明留白 + 依螢幕像素挑選 Mipmap 的緊湊貼圖置中繪製（專供大型 Arc / EachLine 使用）
+     */
+    drawTrimmedImgAtcenter(img, size, offsetX = 0, offsetY = 0, colorInfo = null) {
+        if (!img || size <= 0) return;
+        const pxScale = this._p > 0 ? this._p : 6;
+        const mipRatio = this._isRenderingVideo ? 0.92 : 0.70;
+        const trimmed = getTrimmedSprite(img, this._createCanvas);
+        if (trimmed) {
+            const fullW = size;
+            const fullH = size * trimmed.aspect;
+            const drawW = trimmed.rw * fullW;
+            const drawH = trimmed.rh * fullH;
+            const mipBase = getMipSprite(trimmed.canvas, Math.max(drawW, drawH) * pxScale, this._createCanvas, mipRatio);
+            const drawSrc = colorInfo
+                ? (getColoredImage(mipBase, colorInfo, this._createCanvas) || mipBase)
+                : mipBase;
+            this.ctx.drawImage(
+                drawSrc,
+                offsetX - fullW * 0.5 + trimmed.rx * fullW,
+                offsetY - fullH * 0.5 + trimmed.ry * fullH,
+                drawW,
+                drawH
+            );
+            return;
+        }
+        const fast = getFastSprite(img, this._createCanvas);
+        const mipBase = getMipSprite(fast, size * pxScale, this._createCanvas, mipRatio);
+        const finalImg = colorInfo
+            ? (getColoredImage(mipBase, colorInfo, this._createCanvas) || mipBase)
+            : mipBase;
+        drawImgAtcenter(this.ctx, finalImg, size, offsetX, offsetY);
     }
 
     timeFunction(x) {
@@ -1073,7 +1435,7 @@ export class SimaiRenderer {
      */
     drawVirtualFingers(virtualFingers) {
         if (
-            !this.settings?.simplayVirtualFinger ||
+            !isSimplayVirtualFingerEnabled(this.settings?.simplayVirtualFinger) ||
             this.settings?.simplayShowVirtualFinger === false ||
             !Array.isArray(virtualFingers) ||
             virtualFingers.length === 0
@@ -1494,6 +1856,9 @@ export class SimaiRenderer {
             target.endPos = endPos;
             target.rawContent = rawContent;
             target.wPaths = wPaths;
+            // 清除快取標記，於首次繪製或設定變動時解析並快取
+            target._cacheVer = -1;
+            target._cacheImages = null;
         };
 
         // --- 同位置去重 (Deduplication) 機制：確保 Slide 與 Tap 互不干擾，且不同 Slide 各自獨立繪製 ---
@@ -1542,12 +1907,20 @@ export class SimaiRenderer {
             return;
         }
 
-        const newEffect = {};
+        const newEffect = (this._judgeEffectPool && this._judgeEffectPool.length > 0)
+            ? this._judgeEffectPool.pop()
+            : {};
         applyEffectFields(newEffect);
         this.judgeEffects.push(newEffect);
 
         if (this.judgeEffects.length > 25) {
-            this.judgeEffects.shift();
+            const evicted = this.judgeEffects.shift();
+            if (evicted && this._judgeEffectPool && this._judgeEffectPool.length < 32) {
+                evicted.note = null;
+                evicted.wPaths = null;
+                evicted._cacheImages = null;
+                this._judgeEffectPool.push(evicted);
+            }
         }
     }
 
@@ -1562,7 +1935,17 @@ export class SimaiRenderer {
     }
 
     clearJudgeEffects() {
-        if (this.judgeEffects) {
+        if (this.judgeEffects && this.judgeEffects.length > 0) {
+            const pool = this._judgeEffectPool;
+            if (pool) {
+                for (let i = 0; i < this.judgeEffects.length && pool.length < 32; i++) {
+                    const eff = this.judgeEffects[i];
+                    eff.note = null;
+                    eff.wPaths = null;
+                    eff._cacheImages = null;
+                    pool.push(eff);
+                }
+            }
             this.judgeEffects.length = 0;
         }
     }
@@ -1677,26 +2060,34 @@ export class SimaiRenderer {
      */
     drawJudgeEffects(currentTime = null, filterMode = 'all') {
         if (!this.shouldDrawJudgeEffects()) return;
+        const effects = this.judgeEffects;
+        const len = effects.length;
+        if (len === 0) return;
+
         const now = (currentTime !== null && currentTime !== undefined) ? currentTime : this.globalTime;
         const ctx = this.ctx;
         const images = this.images;
+        const showCPBit = this.settings.showCriticalPerfect !== false ? 1 : 0;
+        const showBreakCPBit = this.settings.showBreakCriticalPerfect !== false ? 2 : 0;
+        const cacheVer = showCPBit | showBreakCPBit;
+        const showFastLateSetting = this.settings.showFastLate !== false;
+        const hasSlideBreakOverlay = typeof this.drawSlideJustBreakOverlay === 'function';
         let ctxSaved = false;
+        let hasExpired = false;
 
-        for (let i = this.judgeEffects.length - 1; i >= 0; i--) {
-            const eff = this.judgeEffects[i];
+        for (let i = len - 1; i >= 0; i--) {
+            const eff = effects[i];
             const elapsed = now - eff.startTime;
             const isSlide = eff.noteType === 'slide';
-            const isWifiEff = eff.isWifi;
-            // 若時間已超過持續時間，或使用者大幅快退 (超過 0.2 秒)，移除該特效
+            // 若時間已超過持續時間，或使用者大幅快退 (超過 0.2 秒)，標記待回收
             if (elapsed > eff.duration || elapsed < -0.2) {
-                this.judgeEffects.splice(i, 1);
+                eff._expired = true;
+                hasExpired = true;
                 continue;
             }
             if (filterMode === 'slide' && !isSlide) continue;
             if (filterMode === 'nonSlide' && isSlide) continue;
-            if (elapsed < 0) {
-                continue; // 尚未到達觸發時間
-            }
+            if (elapsed < 0) continue; // 尚未到達觸發時間
 
             if (!ctxSaved) {
                 ctx.save();
@@ -1705,102 +2096,125 @@ export class SimaiRenderer {
                 ctxSaved = true;
             }
 
-            // 先解析圖片 Key，再決定位置偏移與旋轉角度（避免 Slide 專屬圖缺圖退回一般判定文字時被 endTangent 轉歪）
-            const slideJustKey = this.getSlideJustImageKey(eff, images);
-            let imgKey = null;
-            let isBreakFlashing = false;
-            let isSlideJust = false;
+            // 每個特效只解析一次圖片 Key、方向翻轉、座標偏移與旋轉角，消除每幀重複正則與物件配置
+            if (eff._cacheVer !== cacheVer || eff._cacheImages !== images) {
+                const slideJustKey = this.getSlideJustImageKey(eff, images);
+                let imgKey = null;
+                let isBreakFlashing = false;
+                let isSlideJust = false;
 
-            if (slideJustKey && images && images[slideJustKey] && !imgNotExists(images[slideJustKey])) {
-                imgKey = slideJustKey;
-                isSlideJust = true;
-                if (eff.isBreak && eff.grade === 'CRITICAL_PERFECT') {
-                    isBreakFlashing = false;
+                if (slideJustKey && images && images[slideJustKey] && !imgNotExists(images[slideJustKey])) {
+                    imgKey = slideJustKey;
+                    isSlideJust = true;
+                    if (eff.isBreak && eff.grade === 'CRITICAL_PERFECT') {
+                        isBreakFlashing = false;
+                    }
+                } else {
+                    const resolved = this.resolveJudgeTextImageKey(eff);
+                    imgKey = resolved.imgKey;
+                    isBreakFlashing = resolved.isBreakFlashing;
                 }
-            } else {
-                const resolved = this.resolveJudgeTextImageKey(eff);
-                imgKey = resolved.imgKey;
-                isBreakFlashing = resolved.isBreakFlashing;
+
+                const distOffset = isSlideJust ? 0 : -8;
+                const angle = (eff.x === 0 && eff.y === 0) ? 0 : Math.atan2(eff.y, eff.x);
+                const curX = eff.x + (eff.x === 0 && eff.y === 0 ? 0 : Math.cos(angle) * distOffset);
+                const curY = eff.y + (eff.x === 0 && eff.y === 0 ? -distOffset : Math.sin(angle) * distOffset);
+                const fallbackSlideRot = noteRefPos[(eff.endPos || 1) - 1]?.rot ?? 0;
+                const rot = (isSlide && !isSlideJust)
+                    ? fallbackSlideRot
+                    : (Number.isFinite(eff.rot) ? eff.rot : fallbackSlideRot);
+
+                const rawImg = (images && imgKey) ? images[imgKey] : null;
+                const hasValidImg = !!(rawImg && !imgNotExists(rawImg));
+                let judgeWidth = 20.0;
+                let judgeHeight = judgeWidth * (82 / 223);
+                if (isSlideJust && hasValidImg) {
+                    judgeWidth = (eff.isWifi ? 37.0 : 24.0) * 1.65;
+                    judgeHeight = judgeWidth * (rawImg.naturalHeight / rawImg.naturalWidth);
+                }
+
+                const slideFlip = isSlideJust && isFlippedSlideJustKey(imgKey);
+                const isCurvSlide = isSlideJust && !!(imgKey && imgKey.includes('curv'));
+                const strSlideOffset = isSlideJust ? this.getSlideOffset(eff, slideFlip, isCurvSlide) : null;
+                const slideDrawX = isSlideJust
+                    ? (!slideFlip * -judgeWidth + (slideFlip - 0.5) * (strSlideOffset ? strSlideOffset.x : 0))
+                    : -judgeWidth * 0.5;
+                const slideDrawY = -judgeHeight * 0.5 + (isSlideJust ? ((isCurvSlide ? -2.7 : 2) + (strSlideOffset ? strSlideOffset.y : 0)) : 0);
+                const slideExtraRot = isSlideJust
+                    ? Math.PI * (eff.isWifi * 0.5 + slideFlip + isCurvSlide * (slideFlip ? 0.15 : -0.145))
+                    : 0;
+
+                eff._cacheVer = cacheVer;
+                eff._cacheImages = images;
+                eff._imgKey = imgKey;
+                eff._isSlideJust = isSlideJust;
+                eff._isBreakFlashing = isBreakFlashing;
+                eff._curX = curX;
+                eff._curY = curY;
+                eff._rot = rot;
+                eff._judgeW = judgeWidth;
+                eff._judgeH = judgeHeight;
+                eff._slideDrawX = slideDrawX;
+                eff._slideDrawY = slideDrawY;
+                eff._slideExtraRot = slideExtraRot;
             }
+
+            const isSlideJust = eff._isSlideJust;
+            const isBreakFlashing = eff._isBreakFlashing;
+            const imgKey = eff._imgKey;
+            const judgeWidth = eff._judgeW;
+            const judgeHeight = eff._judgeH;
 
             const progress = elapsed / eff.duration;
             const alpha = Math.max(0,
                 ((progress < 0.375 && isSlide) ?
-                    ((progress / 0.375)) :
+                    (progress / 0.375) :
                     ((1 - progress) < 0.375 ?
                         1 - (progress - 0.625) / 0.375 : 1.0)));
-            const distOffset = isSlideJust ? 0 : -8;
-            const angle = Math.atan2(eff.y, eff.x);
-            const curX = eff.x + (eff.x === 0 && eff.y === 0 ? 0 : Math.cos(angle) * distOffset);
-            const curY = eff.y + (eff.x === 0 && eff.y === 0 ? -distOffset : Math.sin(angle) * distOffset);
-            const fallbackSlideRot = noteRefPos[(eff.endPos || 1) - 1]?.rot ?? 0;
-            const rot = (isSlide && !isSlideJust)
-                ? fallbackSlideRot
-                : (Number.isFinite(eff.rot) ? eff.rot : fallbackSlideRot);
+
+            const rawImg = (images && imgKey) ? images[imgKey] : null;
+            const hasValidImg = !!(rawImg && !imgNotExists(rawImg));
 
             ctx.save();
             ctx.globalAlpha = alpha;
-            ctx.translate(curX, curY);
-            ctx.rotate(rot);
+            ctx.translate(eff._curX, eff._curY);
+            ctx.rotate(eff._rot);
 
             // 擊中彈出縮放效果 (前 0.07 秒內從 1.25 縮至 1.0)
-            const popScale = (progress < 0.375 && !isSlideJust) ? (1.25 - 0.25 * (progress / 0.375)) : 1.0;
-            ctx.scale(popScale, popScale);
-
-            const img = (images && imgKey) ? images[imgKey] : null;
-            const hasValidImg = img && !imgNotExists(img);
-
-            let judgeWidth = 20.0;
-            let judgeHeight = judgeWidth * (82 / 223); // 約 7.35
-
-            if (isSlideJust && hasValidImg) {
-                // Slide 專屬素材尺寸依 MajdataPlay 規範：WiFi 寬度約 32，Curv / Str 寬度約 24
-                judgeWidth = (isWifiEff ? 37.0 : 24.0) * 1.65;
-                judgeHeight = judgeWidth * (img.naturalHeight / img.naturalWidth);
+            if (progress < 0.375 && !isSlideJust) {
+                const popScale = 1.25 - 0.25 * (progress / 0.375);
+                ctx.scale(popScale, popScale);
             }
 
             if (hasValidImg) {
                 if (isBreakFlashing && !isSlideJust) {
-                    // Break 文字/JUST 閃爍動畫：以 globalTime 驅動高頻閃爍 (約每 0.034 秒切換一次)
-                    const normalImg = images ? images[this.settings.showCriticalPerfect !== false ? 'judge_text_normal' : 'judge_text_perfect'] : null;
+                    const normalImg = images ? images[showCPBit ? 'judge_text_normal' : 'judge_text_perfect'] : null;
                     const isFlash = Math.floor(elapsed / 0.03) % 3 === 0;
-
-                    ctx.save();
-                    if (isFlash) {
-                        ctx.drawImage(img, -judgeWidth / 2, -judgeHeight / 2, judgeWidth, judgeHeight);
-                    } else {
-                        const altImg = (!isSlideJust && normalImg && !imgNotExists(normalImg)) ? normalImg : img;
-                        ctx.drawImage(altImg, -judgeWidth / 2, -judgeHeight / 2, judgeWidth, judgeHeight);
-                    }
-                    ctx.restore();
+                    const chosenImg = isFlash
+                        ? rawImg
+                        : ((normalImg && !imgNotExists(normalImg)) ? normalImg : rawImg);
+                    ctx.drawImage(getFastSprite(chosenImg, this._createCanvas), -judgeWidth * 0.5, -judgeHeight * 0.5, judgeWidth, judgeHeight);
                 } else {
-                    // 僅比對方向段落 (_l / _d)，避免 _late_ 誤觸 _l 導致右側或上側 LATE 圖片被翻轉 180°
-                    const slideFlip = isSlideJust && isFlippedSlideJustKey(imgKey);
-                    const isCruvSlide = isSlideJust && !!(imgKey && imgKey.includes('curv'));
-                    const strSlideOffset = isSlideJust ? this.getSlideOffset(eff, slideFlip, isCruvSlide) : { x: 0, y: 0 };
-                    const slideDrawX = isSlideJust ? (!slideFlip * -judgeWidth + (slideFlip - 0.5) * strSlideOffset.x) : -judgeWidth / 2;
-                    const slideDrawY = -judgeHeight / 2 + isSlideJust * ((isCruvSlide ? -2.7 : 2) + strSlideOffset.y);
-                    ctx.save();
-                    ctx.rotate(isSlideJust ? Math.PI * (isWifiEff * 0.5 + slideFlip + isCruvSlide * (slideFlip ? 0.15 : -0.145)) : 0);
-                    ctx.drawImage(img, slideDrawX, slideDrawY, judgeWidth, judgeHeight);
-                    if (isSlideJust && typeof this.drawSlideJustBreakOverlay === 'function') {
-                        this.drawSlideJustBreakOverlay(ctx, eff, img, slideDrawX, slideDrawY, judgeWidth, judgeHeight, elapsed);
+                    const slideExtraRot = eff._slideExtraRot;
+                    if (slideExtraRot !== 0) ctx.rotate(slideExtraRot);
+                    const fastImg = getFastSprite(rawImg, this._createCanvas);
+                    ctx.drawImage(fastImg, eff._slideDrawX, eff._slideDrawY, judgeWidth, judgeHeight);
+                    if (isSlideJust && hasSlideBreakOverlay) {
+                        this.drawSlideJustBreakOverlay(ctx, eff, fastImg, eff._slideDrawX, eff._slideDrawY, judgeWidth, judgeHeight, elapsed);
                     }
-                    ctx.restore();
+                    if (slideExtraRot !== 0) ctx.rotate(-slideExtraRot);
                 }
             }
 
             // 渲染 FAST / LATE 副標籤
-            // 注意：MISS 以及 Slide 專屬 JUST 圖片 (如 just_curv_l_fast_gr，本身已印有 FAST/LATE) 均不繪製副標籤
-            const showFastLate = !isSlideJust && (eff.grade !== 'MISS') && (this.settings.showFastLate !== false) && !!eff.subGrade;
-            if (showFastLate) {
+            if (!isSlideJust && (eff.grade !== 'MISS') && showFastLateSetting && eff.subGrade) {
                 const subKey = eff.subGrade === 'FAST' ? 'fast' : 'late';
                 const subImg = (images && images[subKey]) ? images[subKey] : null;
                 if (subImg && !imgNotExists(subImg)) {
-                    const subWidth = 4.8 * 4;
-                    const subHeight = subWidth * (82 / 223); // 約 1.76
-                    const subY = (judgeHeight / 2) + 0.6;
-                    ctx.drawImage(subImg, -subWidth / 2, subY - subHeight / 2, subWidth, subHeight);
+                    const subWidth = 19.2;
+                    const subHeight = subWidth * (82 / 223);
+                    const subY = (judgeHeight * 0.5) + 0.6;
+                    ctx.drawImage(getFastSprite(subImg, this._createCanvas), -subWidth * 0.5, subY - subHeight * 0.5, subWidth, subHeight);
                 }
             }
 
@@ -1808,6 +2222,25 @@ export class SimaiRenderer {
         }
         if (ctxSaved) {
             ctx.restore();
+        }
+
+        // 單次線性壓縮移除過期特效並回收至物件池，消除每幀 splice 陣列搬移
+        if (hasExpired) {
+            const pool = this._judgeEffectPool;
+            let writeIdx = 0;
+            for (let i = 0; i < effects.length; i++) {
+                const eff = effects[i];
+                if (eff._expired) {
+                    eff._expired = false;
+                    eff.note = null;
+                    eff.wPaths = null;
+                    eff._cacheImages = null;
+                    if (pool && pool.length < 32) pool.push(eff);
+                } else {
+                    effects[writeIdx++] = eff;
+                }
+            }
+            effects.length = writeIdx;
         }
     }
 
@@ -1956,8 +2389,46 @@ export class SimaiRenderer {
         ctx.restore();
     }
 
+    _getTouchOrbCanvas(colorHex, rgb) {
+        let cache = this._touchOrbCache;
+        if (!cache) {
+            cache = new Map();
+            this._touchOrbCache = cache;
+        }
+        let canvas = cache.get(colorHex);
+        if (canvas !== undefined) return canvas;
+
+        if (!this.canCreateOffscreenCanvas()) {
+            cache.set(colorHex, null);
+            return null;
+        }
+        const sz = 64;
+        const half = sz * 0.5;
+        canvas = createWorkCanvas(sz, sz, this._createCanvas);
+        const octx = canvas ? canvas.getContext('2d') : null;
+        if (!canvas || !octx) {
+            cache.set(colorHex, null);
+            return null;
+        }
+        const rimR = Math.min(255, Math.round(rgb.r + (255 - rgb.r) * 0.28));
+        const rimG = Math.min(255, Math.round(rgb.g + (255 - rgb.g) * 0.28));
+        const rimB = Math.min(255, Math.round(rgb.b + (255 - rgb.b) * 0.28));
+        const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, `rgba(${rimR}, ${rimG}, ${rimB}, 0)`);
+        grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 1)`);
+        octx.fillStyle = grad;
+        octx.beginPath();
+        octx.arc(half, half, half, 0, TWO_PI);
+        octx.fill();
+        if (cache.size >= 32) {
+            cache.delete(cache.keys().next().value);
+        }
+        cache.set(colorHex, canvas);
+        return canvas;
+    }
+
     /**
-     * 繪製 Touch 單點打擊特效（中心光球 + 外環 8 星空心／實心交替 + 內環 4 小空心星）
+     * 繪製 Touch 單點打擊特效（中心光球 + 外環 8 星空心／實心交替 + 內環 8 小四角星）
      */
     standardTouchEffect(noteT, judge = null, x = 0, y = 0, rot = 0, isBatch = false) {
         if (!Number.isFinite(noteT)) return;
@@ -1978,39 +2449,33 @@ export class SimaiRenderer {
             ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
         }
         ctx.translate(safeX, safeY);
-        ctx.rotate(rot);
+        if (rot !== 0) ctx.rotate(rot);
 
-        function scaleFunction(t) {
-            return -51.33921 * Math.pow(t, 4) + 108.11218 * Math.pow(t, 3) - 76.98365 * Math.pow(t, 2) + 19.39951 * t + 1.6458;
-        }
-        function distanceFunction(t) {
-            return -0.283214 * Math.pow(t, 2) + 0.466786 * t + 0.362308;
-        }
-        function scaleSmallFunction(t) {
-            if (t <= 0.56993) return 1.2;
-            else return -6.63929 * Math.pow(t, 2) + 7.56786 * t - 0.95;
-        }
-
-        // 1. 中心發光光球（0.00 ~ 0.36 迅速擴散並淡出）
+        // 1. 中心發光光球（使用快取光球貼圖取代每幀 createRadialGradient）
         if (p < 0.36) {
             const orbU = p / 0.36;
             const orbEase = 1 - Math.pow(1 - orbU, 2.2);
             const orbRadius = Math.max(1.0, nb * (0.14 + 0.35 * orbEase));
-            const orbAlpha = 1 * Math.pow(1 - orbU, 1.2);
+            const orbAlpha = Math.pow(1 - orbU, 1.2);
 
             if (orbAlpha > 0.01) {
-                const rimR = Math.min(255, Math.round(rgb.r + (255 - rgb.r) * 0.28));
-                const rimG = Math.min(255, Math.round(rgb.g + (255 - rgb.g) * 0.28));
-                const rimB = Math.min(255, Math.round(rgb.b + (255 - rgb.b) * 0.28));
-                const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, orbRadius);
-                grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 1)`);
-                grad.addColorStop(0, `rgba(${rimR}, ${rimG}, ${rimB}, 0)`);
-
                 ctx.globalAlpha = orbAlpha;
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.arc(0, 0, orbRadius, 0, TWO_PI);
-                ctx.fill();
+                const orbCanvas = this._getTouchOrbCanvas(colorHex, rgb);
+                if (orbCanvas) {
+                    const orbDiam = orbRadius * 2;
+                    ctx.drawImage(orbCanvas, -orbRadius, -orbRadius, orbDiam, orbDiam);
+                } else {
+                    const rimR = Math.min(255, Math.round(rgb.r + (255 - rgb.r) * 0.28));
+                    const rimG = Math.min(255, Math.round(rgb.g + (255 - rgb.g) * 0.28));
+                    const rimB = Math.min(255, Math.round(rgb.b + (255 - rgb.b) * 0.28));
+                    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, orbRadius);
+                    grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 1)`);
+                    grad.addColorStop(0, `rgba(${rimR}, ${rimG}, ${rimB}, 0)`);
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, orbRadius, 0, TWO_PI);
+                    ctx.fill();
+                }
             }
         }
 
@@ -2019,42 +2484,66 @@ export class SimaiRenderer {
 
         const hollowKey = !imgNotExists(this.images?.TouchEffparts_01) ? 'TouchEffparts_01' : null;
         const solidKey = !imgNotExists(this.images?.TouchEffparts_02) ? 'TouchEffparts_02' : null;
-        const hollowImg = hollowKey ? this.getMemoizedTintedImage(hollowKey, 0.95, colorHex) : null;
-        const solidImg = solidKey ? this.getMemoizedTintedImage(solidKey, 0.95, colorHex) : null;
+        const hollowImg = hollowKey ? getFastSprite(this.getMemoizedTintedImage(hollowKey, 0.95, colorHex), this._createCanvas) : null;
+        const solidImg = solidKey ? getFastSprite(this.getMemoizedTintedImage(solidKey, 0.95, colorHex), this._createCanvas) : null;
 
-        const drawTouchStar = (starImg, isHollow, sx, sy, starSize, rot) => {
-            if (starSize <= 0.5) return;
-            if (starImg && !imgNotExists(starImg)) {
-                ctx.save();
-                ctx.translate(sx, sy);
-                ctx.rotate(rot);
-                this.drawImgAtcenter(starImg, starSize, 0, 0);
-                ctx.restore();
-            }
-        };
-
-        // 2. 外環 8 顆空心／實心交替四角星
-        const outerDist = nb * distanceFunction(p);
+        const outerDist = nb * touchEffDistFn(p);
         const innerDist = nb * 0.3;
-        const size = scaleFunction(p) * nbScale;
-        const sizesmall = scaleSmallFunction(p) * nbScale * 1.5;
+        const size = touchEffScaleFn(p) * nbScale;
+        const sizeSmall = touchEffSmallScaleFn(p) * nbScale * 1.5;
 
-        ctx.globalAlpha = 1;
-        for (let i = 0; i < 8; i++) {
-            const angle = i * (Math.PI * 0.25) - Math.PI / 8;
-            const sx = Math.cos(angle) * outerDist;
-            const sy = Math.sin(angle) * outerDist;
-            const isHollow = (i & 1) === 1;
-            drawTouchStar(isHollow ? hollowImg : solidImg, isHollow, sx, sy, size, angle - rot);
+        // 計算當前原點在畫布基底變換下的矩陣，直接以 setTransform 畫完 16 顆星（零巢狀 save/restore）
+        const ft = this._frameTransform;
+        let ba, bb, bc, bd, be, bf;
+        if (ft && ft.active) {
+            const cosR = Math.cos(rot);
+            const sinR = Math.sin(rot);
+            ba = ft.a * cosR + ft.c * sinR;
+            bb = ft.b * cosR + ft.d * sinR;
+            bc = ft.c * cosR - ft.a * sinR;
+            bd = ft.d * cosR - ft.b * sinR;
+            be = ft.a * safeX + ft.c * safeY + ft.e;
+            bf = ft.b * safeX + ft.d * safeY + ft.f;
+        } else {
+            const m = ctx.getTransform();
+            ba = m.a; bb = m.b; bc = m.c; bd = m.d; be = m.e; bf = m.f;
         }
 
-        // 3. 內環 4 顆小型空心四角星（中後段於內側浮現並擴散）
-        for (let i = 0; i < 8; i++) {
-            const angle = i * (Math.PI * 0.25) - Math.PI / 8;
-            const sx = Math.cos(angle) * innerDist;
-            const sy = Math.sin(angle) * innerDist;
-            const isHollow = (i & 1) === 0;
-            drawTouchStar(isHollow ? hollowImg : solidImg, isHollow, sx, sy, sizesmall, angle - rot);
+        ctx.globalAlpha = 1;
+        const cosNegRot = Math.cos(-rot);
+        const sinNegRot = Math.sin(-rot);
+
+        // 2. 外環 8 顆空心／實心交替四角星 + 3. 內環 8 顆小型四角星
+        if (size > 0.5 || sizeSmall > 0.5) {
+            for (let i = 0; i < 8; i++) {
+                const dir = TOUCH_EFF_DIRS[i];
+                // 角度 (dir.angle - rot) 的 cos / sin
+                const cA = dir.cos * cosNegRot - dir.sin * sinNegRot;
+                const sA = dir.sin * cosNegRot + dir.cos * sinNegRot;
+                const ma = ba * cA + bc * sA;
+                const mb = bb * cA + bd * sA;
+                const mc = bc * cA - ba * sA;
+                const md = bd * cA - bb * sA;
+
+                if (size > 0.5) {
+                    const starImg = ((i & 1) === 1) ? hollowImg : solidImg;
+                    if (starImg && !imgNotExists(starImg)) {
+                        const sx = dir.cos * outerDist;
+                        const sy = dir.sin * outerDist;
+                        ctx.setTransform(ma, mb, mc, md, ba * sx + bc * sy + be, bb * sx + bd * sy + bf);
+                        drawImgAtcenter(ctx, starImg, size, 0, 0);
+                    }
+                }
+                if (sizeSmall > 0.5) {
+                    const smallImg = ((i & 1) === 0) ? hollowImg : solidImg;
+                    if (smallImg && !imgNotExists(smallImg)) {
+                        const sx = dir.cos * innerDist;
+                        const sy = dir.sin * innerDist;
+                        ctx.setTransform(ma, mb, mc, md, ba * sx + bc * sy + be, bb * sx + bd * sy + bf);
+                        drawImgAtcenter(ctx, smallImg, sizeSmall, 0, 0);
+                    }
+                }
+            }
         }
 
         ctx.restore();
@@ -2176,7 +2665,7 @@ export class SimaiRenderer {
                 HANABI_SECTOR_COLOR_IDX[sIdx] = (((sIdx - colorStep) % 5) + 5) % 5;
             }
 
-            const wheelCanvas = (p1 <= 0.01 && rayRadius >= 52.99) ? getHanabiWheelCanvas(this._createCanvas) : null;
+            const wheelCanvas = (p1 <= 0.01) ? getHanabiWheelCanvas(this._createCanvas) : null;
             if (wheelCanvas) {
                 const wheelRot = (tOffset + colorStep / 15) * TWO_PI;
                 ctx.save();
@@ -2284,8 +2773,8 @@ export class SimaiRenderer {
                         const dx = bucket[k];
                         const dy = bucket[k + 1];
                         const ds = bucket[k + 2];
-                        ctx.moveTo(dx + ds, dy);
-                        ctx.arc(dx, dy, ds, 0, TWO_PI);
+                        const d2 = ds * 2;
+                        ctx.rect(dx - ds, dy - ds, d2, d2);
                     }
                     ctx.fill();
                 }
@@ -2488,6 +2977,38 @@ export class SimaiRenderer {
 
     // --- 渲染流程 ---
 
+    _runFrameOverlay(phase, w, h, globalTime, isRenderingVideo) {
+        if (!this._overlayRegistry || !this._overlayRegistry.hasOverlays('main', phase, isRenderingVideo)) return false;
+        const minDim = Math.min(w, h);
+        const unitPx = (minDim > 0 && this.scale > 0) ? (minDim / scaleBase * this.scale) : 1;
+        const targetRatio = 16 / 9;
+        const stageRect = this._overlayMetrics.stageRect;
+        if (h > 0 && w / h > targetRatio) {
+            stageRect.x = (w - h * targetRatio) * 0.5;
+            stageRect.y = 0;
+            stageRect.width = h * targetRatio;
+            stageRect.height = h;
+        } else {
+            stageRect.x = 0;
+            stageRect.y = 0;
+            stageRect.width = w;
+            stageRect.height = h;
+        }
+        const oc = this._overlayContext;
+        oc.ctx = this.ctx;
+        oc.width = w;
+        oc.height = h;
+        oc.scale = this.scale;
+        oc.unitPx = unitPx;
+        oc.stageRect = stageRect;
+        oc.globalTime = globalTime;
+        oc.isPlaying = this.isPlaying;
+        oc.isRenderingVideo = isRenderingVideo;
+        oc.phase = phase;
+        this._overlayRegistry.run('main', phase, oc);
+        return true;
+    }
+
     drawFrame(state) {
         const { ctx } = this;
         const {
@@ -2501,22 +3022,8 @@ export class SimaiRenderer {
             playCombo,
             playScore,
             playScoreMinus,
-            noteQuantity = {
-                tap: 0,
-                hold: 0,
-                slide: 0,
-                touch: 0,
-                break: 0
-            },
-            playScoreRes = {
-                tap: 0,
-                hold: 0,
-                slide: 0,
-                touch: 0,
-                break: 0,
-                score: 0,
-                breakScore: 0, invScore: 0
-            },
+            noteQuantity = EMPTY_NOTE_QUANTITY,
+            playScoreRes = EMPTY_PLAY_SCORE_RES,
             nowIndex,
             isPlaying,
             playing,
@@ -2555,7 +3062,7 @@ export class SimaiRenderer {
             const isActive = n.holdDuration ? (-t <= n.holdDuration) : (t > 0);
             if (isActive) {
                 const zoneKey = TOUCH_GROUP_TO_INDEX[n.touchPos] + (n.touchPos === 'C' ? 0 : n.pos - 1);
-                this._zoneCounts[zoneKey]++;
+                this._zoneCounts[zoneKey] += (n._renderDupCount || 1);
             }
         }
         this.drawnBorders.fill(0);
@@ -2571,42 +3078,13 @@ export class SimaiRenderer {
         const { _hw: hw, _hh: hh, canvas: { width: w, height: h } } = this;
 
         const isRenderingVideo = Boolean(this._isRenderingVideo);
-        let overlayMetrics = null;
-        const getOverlayMetrics = () => {
-            if (overlayMetrics) return overlayMetrics;
-            const minDim = Math.min(w, h);
-            const unitPx = (minDim > 0 && this.scale > 0) ? (minDim / scaleBase * this.scale) : 1;
-            const targetRatio = 16 / 9;
-            const stageRect = (h > 0 && w / h > targetRatio)
-                ? Object.freeze({ x: (w - h * targetRatio) * 0.5, y: 0, width: h * targetRatio, height: h })
-                : Object.freeze({ x: 0, y: 0, width: w, height: h });
-            overlayMetrics = { unitPx, stageRect };
-            return overlayMetrics;
-        };
-        const runOverlay = (phase) => {
-            if (!this._overlayRegistry || !this._overlayRegistry.hasOverlays('main', phase, isRenderingVideo)) return;
-            const { unitPx, stageRect } = getOverlayMetrics();
-            this._overlayRegistry.run('main', phase, {
-                ctx,
-                width: w,
-                height: h,
-                scale: this.scale,
-                scaleBase,
-                unitPx,
-                stageRect,
-                globalTime,
-                isPlaying: this.isPlaying,
-                isRenderingVideo,
-                target: 'main',
-                phase
-            });
-        };
+        const hasOverlayReg = Boolean(this._overlayRegistry);
 
         // 2. 清除畫面 (座標系已經 transform 過的話，注意清除範圍)
         if (!state.skipClear) {
             ctx.clearRect(-hw, -hh, w, h);
         }
-        runOverlay('afterClear');
+        const ranAfterClear = hasOverlayReg && this._runFrameOverlay('afterClear', w, h, globalTime, isRenderingVideo);
 
         // 3. 煙火特效置於判定線 (Outline)、感應器與音符後方
         if (this.shouldDrawHanabiEffects()) {
@@ -2619,11 +3097,11 @@ export class SimaiRenderer {
         if (this.settings?.showOutline !== false) {
             this.drawOutline();
         }
-        runOverlay('beforeNotes');
+        const ranBeforeNotes = hasOverlayReg && this._runFrameOverlay('beforeNotes', w, h, globalTime, isRenderingVideo);
 
-        // 快取本幀基底變換矩陣，避免內層各音符與箭頭重複呼叫 ctx.getTransform() 配置 DOMMatrix
+        // 快取本幀基底變換矩陣：未執行外部 overlay 時直接使用已知 _p/_cx/_cy，避免每幀 getTransform() 配置 DOMMatrix
         const ft = this._frameTransform;
-        if (typeof ctx.getTransform === 'function') {
+        if ((ranAfterClear || ranBeforeNotes || state.skipClear) && typeof ctx.getTransform === 'function') {
             const m = ctx.getTransform();
             ft.a = m.a; ft.b = m.b; ft.c = m.c; ft.d = m.d; ft.e = m.e; ft.f = m.f;
         } else {
@@ -2637,21 +3115,38 @@ export class SimaiRenderer {
             if (showSensor || showSensorText || hasSensorHighlight) {
                 this.drawSensors(showSensor, showSensorText, activeSensors);
             }
-            runOverlay('afterSensors');
+            if (hasOverlayReg) this._runFrameOverlay('afterSensors', w, h, globalTime, isRenderingVideo);
 
             // 分數與 Combo 建議改為「動態繪製」而非「快取繪製」，因為變動頻率太高
             this.drawMiddleDisplay();
-            runOverlay('afterMiddleDisplay');
+            if (hasOverlayReg) this._runFrameOverlay('afterMiddleDisplay', w, h, globalTime, isRenderingVideo);
 
             const slideBucket = buckets.slide;
+            const culledSlideStars = slideBucket?._culledStars;
 
             if (this.settings.showSlideTrack !== false) {
-                for (let i = 0; i < slideBucket.length; i++) this.drawSlideTrack(slideBucket[i]);
+                this._frameSlideTrackBakes = 0;
+                this._drawSlideTracksPass(slideBucket, isRenderingVideo);
+
+                if (slideBucket.length > 16 && !isRenderingVideo) {
+                    const starSet = this._frameStaticSlideStarSet || (this._frameStaticSlideStarSet = new Set());
+                    starSet.clear();
+                    this._activeStaticSlideStarSet = starSet;
+                } else {
+                    this._activeStaticSlideStarSet = null;
+                }
+                if (culledSlideStars && culledSlideStars.length > 0) {
+                    for (let i = 0; i < culledSlideStars.length; i++) this.drawSlideStar(culledSlideStars[i]);
+                }
                 for (let i = 0; i < slideBucket.length; i++) this.drawSlideStar(slideBucket[i]);
+                this._activeStaticSlideStarSet = null;
             }
 
             // Slide 判定特效獨立通道：先蒐集已完成 Slide 的判定，再置於 Tap/Hold 與導引弧後方繪製（含暫停拖曳時間軸）
             this.prepareSlideJudgeEffects(slideBucket);
+            if (culledSlideStars && culledSlideStars.length > 0) {
+                this.prepareSlideJudgeEffects(culledSlideStars);
+            }
             this.drawJudgeEffects(null, 'slide');
 
             if (buckets.tapnhold && buckets.tapnhold.length > 0) {
@@ -2663,23 +3158,30 @@ export class SimaiRenderer {
             }
             const touchBucket = buckets.touch;
             if (this.settings.showTouch !== false) {
+                if (touchBucket.length > 16) {
+                    this._frameTouchVisSet.clear();
+                    this._activeTouchVisSet = this._frameTouchVisSet;
+                } else {
+                    this._activeTouchVisSet = null;
+                }
                 for (let i = 0; i < touchBucket.length; i++) this.drawTouch(touchBucket[i]);
+                this._activeTouchVisSet = null;
             }
-            runOverlay('afterNoteObjects');
+            if (hasOverlayReg) this._runFrameOverlay('afterNoteObjects', w, h, globalTime, isRenderingVideo);
 
             // 獨立分離的打擊特效層與一般音符判定特效層 (Hit Effects & Non-Slide Judge Pass)
             this.drawHitEffects();
             this.drawJudgeEffects(null, 'nonSlide');
-            runOverlay('afterEffects');
+            if (hasOverlayReg) this._runFrameOverlay('afterEffects', w, h, globalTime, isRenderingVideo);
 
             if (this.settings.showBorder !== false) this.drawStaticBackground();
-            runOverlay('afterBorder');
+            if (hasOverlayReg) this._runFrameOverlay('afterBorder', w, h, globalTime, isRenderingVideo);
 
             this.drawVirtualFingers(virtualFingers);
 
             if (this.settings.renderSurroundingAuxiliaryText) this.drawAuxiliaryText(dt, globalTime, auxNoteQuantity ?? noteQuantity, playScoreRes, auxPlayCombo ?? playCombo, auxPlayScore ?? playScore);
             if (this.settings.showUI) this.drawUI(dt, globalTime);
-            runOverlay('afterNotes');
+            if (hasOverlayReg) this._runFrameOverlay('afterNotes', w, h, globalTime, isRenderingVideo);
         } finally {
             ft.active = false;
         }
@@ -3560,6 +4062,8 @@ export class SimaiRenderer {
             const uctx = this._uiCacheCtx;
             if (uctx) {
                 uctx.clearRect(0, 0, 200, 110);
+                uctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+                uctx.fillRect(0, 0, 200, 110);
                 uctx.font = "14px mono, monospace";
                 uctx.fillStyle = "rgba(255, 255, 255, 0.85)";
                 uctx.textAlign = textAlign;
@@ -3732,7 +4236,7 @@ export class SimaiRenderer {
         if (canUsePanelCache) {
             const p = Math.min(wPx, hPx) / scaleBase * this.scale;
             const ap = this._auxPanelParams;
-            const panelDirty = !this._auxPanelCanvas || !ap ||
+            const panelDirty = (!this._auxPanelStripA && !this._auxPanelStripB) || !ap ||
                 ap.w !== wPx || ap.h !== hPx || ap.scale !== this.scale ||
                 ap.vertical !== vertical || ap.layW !== w || ap.layH !== h ||
                 ap.playCombo !== playCombo || ap.allRes !== allRes ||
@@ -3744,25 +4248,57 @@ export class SimaiRenderer {
                 ap.rBrk !== playScoreRes.break;
 
             if (panelDirty) {
-                if (!this._auxPanelCanvas) {
-                    this._auxPanelCanvas = this.createLayerCanvas(wPx, hPx);
-                    this._auxPanelCtx = this._auxPanelCanvas ? this._auxPanelCanvas.getContext('2d') : null;
-                }
-                if (this._auxPanelCanvas.width !== wPx || this._auxPanelCanvas.height !== hPx) {
-                    this._auxPanelCanvas.width = wPx;
-                    this._auxPanelCanvas.height = hPx;
-                }
-                const pctx = this._auxPanelCtx;
-                if (pctx) {
-                    pctx.setTransform(1, 0, 0, 1, 0, 0);
-                    pctx.clearRect(0, 0, wPx, hPx);
-                    pctx.save();
-                    pctx.setTransform(p, 0, 0, p, wPx / 2, hPx / 2);
-                    drawStaticPanelTo(pctx);
-                    pctx.restore();
+                // 僅快取實際含文字的兩條邊緣區域（橫向：左／右條帶；直向：上／下條帶），避免每幀全螢幕透明 Overdraw
+                let ax = 0, ay = 0, aw = 0, ah = 0;
+                let bx = 0, by = 0, bw = 0, bh = 0;
+                if (vertical) {
+                    const bottom = Math.min(radius + 3, h / 2 - 23);
+                    const topEnd = Math.max(0, Math.min(hPx, Math.ceil(hPx * 0.5 + (top + 18) * p)));
+                    const botStart = Math.max(topEnd, Math.min(hPx, Math.floor(hPx * 0.5 + (bottom - 2) * p)));
+                    ax = 0; ay = 0; aw = wPx; ah = topEnd;
+                    bx = 0; by = botStart; bw = wPx; bh = hPx - botStart;
                 } else {
-                    this._auxPanelCanvas = null;
+                    const leftEnd = Math.max(0, Math.min(wPx, Math.ceil(wPx * 0.5 - (scaleBase * 0.5) * p)));
+                    const rightStart = Math.max(leftEnd, Math.min(wPx, Math.floor(wPx * 0.5 + (scaleBase * 0.5) * p)));
+                    ax = 0; ay = 0; aw = leftEnd; ah = hPx;
+                    bx = rightStart; by = 0; bw = wPx - rightStart; bh = hPx;
                 }
+
+                const renderStrip = (slotName, sx, sy, sw, sh) => {
+                    const canvasKey = `_auxPanelStrip${slotName}`;
+                    const ctxKey = `_auxPanelStrip${slotName}Ctx`;
+                    if (sw <= 0 || sh <= 0) {
+                        this[canvasKey] = null;
+                        this[ctxKey] = null;
+                        return null;
+                    }
+                    if (!this[canvasKey]) {
+                        this[canvasKey] = this.createLayerCanvas(sw, sh);
+                        this[ctxKey] = this[canvasKey] ? this[canvasKey].getContext('2d') : null;
+                    }
+                    const sc = this[canvasKey];
+                    const sctx = this[ctxKey];
+                    if (!sc || !sctx) {
+                        this[canvasKey] = null;
+                        this[ctxKey] = null;
+                        return null;
+                    }
+                    if (sc.width !== sw || sc.height !== sh) {
+                        sc.width = sw;
+                        sc.height = sh;
+                    }
+                    sctx.setTransform(1, 0, 0, 1, 0, 0);
+                    sctx.clearRect(0, 0, sw, sh);
+                    sctx.save();
+                    sctx.setTransform(p, 0, 0, p, wPx * 0.5 - sx, hPx * 0.5 - sy);
+                    drawStaticPanelTo(sctx);
+                    sctx.restore();
+                    return { x: sx, y: sy, w: sw, h: sh };
+                };
+
+                const rectA = renderStrip('A', ax, ay, aw, ah);
+                const rectB = renderStrip('B', bx, by, bw, bh);
+
                 this._auxPanelParams = {
                     w: wPx, h: hPx, scale: this.scale,
                     vertical, layW: w, layH: h,
@@ -3772,11 +4308,17 @@ export class SimaiRenderer {
                     scoreInt,
                     rTap: playScoreRes.tap, rHold: playScoreRes.hold,
                     rSlide: playScoreRes.slide, rTouch: playScoreRes.touch, rBrk: playScoreRes.break,
+                    rectA, rectB,
                 };
             }
-            if (this._auxPanelCanvas && this._auxPanelCanvas.width > 0 && this._auxPanelCanvas.height > 0) {
+
+            const curAp = this._auxPanelParams;
+            const hasA = !!(this._auxPanelStripA && curAp?.rectA);
+            const hasB = !!(this._auxPanelStripB && curAp?.rectB);
+            if (hasA || hasB) {
                 ctx.setTransform(1, 0, 0, 1, 0, 0);
-                ctx.drawImage(this._auxPanelCanvas, 0, 0);
+                if (hasA) ctx.drawImage(this._auxPanelStripA, curAp.rectA.x, curAp.rectA.y);
+                if (hasB) ctx.drawImage(this._auxPanelStripB, curAp.rectB.x, curAp.rectB.y);
             } else {
                 drawStaticPanelTo(ctx);
             }
@@ -3893,7 +4435,7 @@ export class SimaiRenderer {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = this.getSmoothingQuality();
         const size = scaleBase * 0.905;
-        ctx.drawImage(img, -size * 0.5, -size * 0.5, size, size);
+        ctx.drawImage(getFastSprite(img, this._createCanvas), -size * 0.5, -size * 0.5, size, size);
         ctx.restore();
     }
 
@@ -4395,11 +4937,25 @@ export class SimaiRenderer {
         };
 
         const items = this._tapHoldRenderItems;
+        const noteCount = notes.length;
+        const enableDedup = noteCount > 16;
+        const tapVisSet = enableDedup ? this._frameTapVisSet : null;
+        if (tapVisSet) tapVisSet.clear();
+        // 高密度極端譜面（如 830 BPM {240}/{69420}）在即時預覽下自適應放寬次像素重合量化粒度，避免百顆完全重疊的音符重複繪製；離線匯出影片維持最高精度
+        const tapQuant = (!this._isRenderingVideo && noteCount > 600)
+            ? 90
+            : ((!this._isRenderingVideo && noteCount > 180)
+                ? 140
+                : ((!this._isRenderingVideo && noteCount > 64) ? 200 : 400));
+        const isBaseTapHandler = this.handleTapOrStarCompletedOrTriggered === SimaiRenderer.prototype.handleTapOrStarCompletedOrTriggered;
+        let completedTapMask = 0;
+
         for (let i = 0; i < notes.length; i++) {
             const s = notes[i];
             const isHold = s.type === "hold";
             const noteT = s.time - globalTime;
-            const posInfo = noteRefPos[s.pos - 1];
+            const posIdx = s.pos - 1;
+            const posInfo = noteRefPos[posIdx];
 
             if (isHold) {
                 if (this.handleHoldCompletedOrTriggered(s, noteT, posInfo, drawHitEffect)) {
@@ -4419,6 +4975,30 @@ export class SimaiRenderer {
                 const holdState = this.resolveHoldVisualState(s, noteT);
                 if (!holdState.img) continue;
 
+                const colorInfo = s.color ? parseNoteColor(s.color) : null;
+                if (colorInfo && colorInfo.alpha <= 0) {
+                    if (drawHitEffect && holdState.isOn) {
+                        this.queueHoldEffect(s.pos, noteT, holdState.holdJudge, posInfo.x * displayT, posInfo.y * displayT);
+                    }
+                    continue;
+                }
+
+                // 高密度重疊去重：不透明且像素座標、縮放與外觀一致的 Hold 只保留最前層繪製
+                // 注意：t < md 區間 displayT 皆固定在 md，必須將 currentScale 納入 key，避免後方尚未長大的音符誤把前方正在放大出現的音符消去
+                if (tapVisSet && (!colorInfo || colorInfo.alpha >= 1)) {
+                    const styleBits = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (s.isEx ? 8 : 0) | (holdState.isOn ? 16 : 0);
+                    const scaleKey = currentScale < 1 ? Math.round(currentScale * 60) : 60;
+                    const dedupKey = `h|${s.pos}|${Math.round(displayT * tapQuant)}|${scaleKey}|${Math.round(t1 * tapQuant)}|${styleBits}|${colorInfo ? colorInfo.hex : ''}`;
+                    if (tapVisSet.has(dedupKey)) {
+                        if (drawHitEffect && holdState.isOn) {
+                            this.queueHoldEffect(s.pos, noteT, holdState.holdJudge, posInfo.x * displayT, posInfo.y * displayT);
+                        }
+                        pushEachLineForGroup(s, displayT, currentScale);
+                        continue;
+                    }
+                    tapVisSet.add(dedupKey);
+                }
+
                 const idx = this._tapHoldRenderItemCount++;
                 let item = items[idx];
                 if (!item) {
@@ -4428,6 +5008,7 @@ export class SimaiRenderer {
                 item.s = s;
                 item.isHold = true;
                 item.noteT = noteT;
+                item.posIdx = posIdx;
                 item.posInfo = posInfo;
                 item.displayT = displayT;
                 item.currentScale = currentScale;
@@ -4437,16 +5018,48 @@ export class SimaiRenderer {
                 item.img = holdState.img;
                 item.isOn = holdState.isOn;
                 item.holdJudge = holdState.holdJudge;
+                item.colorInfo = colorInfo;
                 item.arcimg = this.getArcImage(s.isMine, s.isBreak, s.isDouble, false);
                 item.endimg = this.getHoldEndImage(s.isMine, s.isBreak, s.isDouble);
                 pushEachLineForGroup(s, displayT, currentScale);
             } else {
+                // 非遊玩模式下，同軌道已處理過更新的已完成 Tap/Star 時，後續更舊的已完成項直接跳過，避免千次重複呼叫 queueHit/spawnJudge
+                if (isBaseTapHandler && noteT <= 0) {
+                    const bit = 1 << posIdx;
+                    if (completedTapMask & bit) {
+                        continue;
+                    }
+                    completedTapMask |= bit;
+                    this.handleTapOrStarCompletedOrTriggered(s, noteT, posInfo, drawHitEffect);
+                    continue;
+                }
                 if (this.handleTapOrStarCompletedOrTriggered(s, noteT, posInfo, drawHitEffect)) {
+                    continue;
+                }
+
+                const colorInfo = s.color ? parseNoteColor(s.color) : null;
+                if (colorInfo && colorInfo.alpha <= 0) {
                     continue;
                 }
 
                 const tr = this.getNoteTransform(noteT, s.hispeed, s.size);
                 const isStar = !!s.isStar;
+
+                // 高密度重疊去重：不透明且次像素重合與縮放一致的 Tap / Star 跳過被完全遮蔽的重複繪製
+                // 注意：t < md 區間 displayT 皆固定在 md，必須將 currentScale 納入 key，避免後方極小音符誤把前方正在放大浮現的音符消去而造成「突然出現」
+                if (tapVisSet && (!colorInfo || colorInfo.alpha >= 1)) {
+                    const styleBits = (isStar ? 1 : 0) | (s.isMultiple ? 2 : 0) | (s.isMine ? 4 : 0) | (s.isBreak ? 8 : 0) | (s.isDouble ? 16 : 0) | (s.isEx ? 32 : 0);
+                    const starDurKey = (isStar && s.slideDuration > 0) ? Math.round(s.slideDuration * 100) : 0;
+                    const szKey = (tr.scaleX === 1 && tr.scaleY === 1) ? '' : `${Math.round(tr.scaleX * 100)}x${Math.round(tr.scaleY * 100)}`;
+                    const scaleKey = tr.currentScale < 1 ? Math.round(tr.currentScale * 60) : 60;
+                    const dedupKey = `t|${s.pos}|${Math.round(tr.displayT * tapQuant)}|${scaleKey}|${styleBits}|${starDurKey}|${szKey}|${colorInfo ? colorInfo.hex : ''}`;
+                    if (tapVisSet.has(dedupKey)) {
+                        pushEachLineForGroup(s, tr.displayT, tr.currentScale);
+                        continue;
+                    }
+                    tapVisSet.add(dedupKey);
+                }
+
                 const idx = this._tapHoldRenderItemCount++;
                 let item = items[idx];
                 if (!item) {
@@ -4456,6 +5069,7 @@ export class SimaiRenderer {
                 item.s = s;
                 item.isHold = false;
                 item.noteT = noteT;
+                item.posIdx = posIdx;
                 item.posInfo = posInfo;
                 item.displayT = tr.displayT;
                 item.currentScale = tr.currentScale;
@@ -4463,6 +5077,7 @@ export class SimaiRenderer {
                 item.scaleX = tr.scaleX;
                 item.scaleY = tr.scaleY;
                 item.isStar = isStar;
+                item.colorInfo = colorInfo;
                 item.arcimg = this.getArcImage(s.isMine, s.isBreak, s.isDouble, isStar);
                 pushEachLineForGroup(s, tr.displayT, tr.currentScale);
             }
@@ -4494,44 +5109,197 @@ export class SimaiRenderer {
         }
 
         let lastAlpha = 1;
-        // Pass 1: 先繪製所有 Arc（依設定決定是否顯示引導線）
+        let transformDirty = false;
+        const burstLowSmooth = !this._isRenderingVideo && count > 64;
+        const prevQuality = burstLowSmooth ? ctx.imageSmoothingQuality : null;
+        if (burstLowSmooth && prevQuality !== 'low') {
+            ctx.imageSmoothingQuality = 'low';
+        }
+
+        // Pass 1: 先繪製所有 Arc（採用自動裁切 + Mipmap 緊湊貼圖 + 單次 setTransform）
         if (showNoteArc) {
+            const arcVisSet = count > 16 ? this._frameArcVisSet : null;
+            if (arcVisSet) arcVisSet.clear();
+            const arcQuant = (!this._isRenderingVideo && count > 240)
+                ? 60
+                : ((!this._isRenderingVideo && count > 160)
+                    ? 100
+                    : ((!this._isRenderingVideo && count > 64) ? 140 : 400));
             for (let i = 0; i < count; i++) {
                 const item = items[i];
                 const arcimg = item.arcimg;
                 if (!arcimg) continue;
 
-                const currentScale = item.currentScale;
-                if (currentScale !== lastAlpha) {
-                    ctx.globalAlpha = currentScale;
-                    lastAlpha = currentScale;
+                const colorInfo = item.colorInfo;
+                const targetAlpha = colorInfo ? (item.currentScale * colorInfo.alpha) : item.currentScale;
+                if (targetAlpha <= 0) continue;
+
+                if (arcVisSet && (!colorInfo || colorInfo.alpha >= 1)) {
+                    const s = item.s;
+                    const arcBits = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (item.isStar ? 8 : 0);
+                    const scaleKey = item.currentScale < 1 ? Math.round(item.currentScale * 40) : 40;
+                    const arcKey = `${item.posIdx}|${Math.round(item.displayT * arcQuant)}|${scaleKey}|${arcBits}|${colorInfo ? colorInfo.hex : ''}`;
+                    if (arcVisSet.has(arcKey)) continue;
+                    arcVisSet.add(arcKey);
                 }
-                ctx.rotate(item.posInfo.rot);
-                this.drawImgAtcenter(arcimg, item.displayT * innerCirleBase * 2.25);
-                ctx.setTransform(a, b, c, d, e, f);
+
+                if (targetAlpha !== lastAlpha) {
+                    ctx.globalAlpha = targetAlpha;
+                    lastAlpha = targetAlpha;
+                }
+                const cos = NOTE_REF_COS[item.posIdx];
+                const sin = NOTE_REF_SIN[item.posIdx];
+                ctx.setTransform(a * cos + c * sin, b * cos + d * sin, c * cos - a * sin, d * cos - b * sin, e, f);
+                transformDirty = true;
+                this.drawTrimmedImgAtcenter(arcimg, item.displayT * innerCirleBase * 2.25, 0, 0, colorInfo);
             }
         }
 
         // Pass 2: 再繪製所有 EachLine，確保全部 EachLine 位於所有 Arc 之上、Tap/Hold 之下
-        if (showTapHold) {
+        if (showTapHold && eachCount > 0) {
             const eachItems = this._eachLineItems;
-            for (let i = 0; i < eachCount; i++) {
-                const eItem = eachItems[i];
-                const currentScale = eItem.currentScale;
-                if (currentScale !== lastAlpha) {
-                    ctx.globalAlpha = currentScale;
-                    lastAlpha = currentScale;
+            const eachVisSet = eachCount > 12 ? (this._frameEachVisSet || (this._frameEachVisSet = new Set())) : null;
+            if (eachVisSet) eachVisSet.clear();
+            const eachQuant = (!this._isRenderingVideo && eachCount > 24) ? 120 : 300;
+            const useVectorEach = isDefaultEachLineImage(eachItems[0]?.img);
+
+            if (useVectorEach) {
+                // 預設 EachLine1~4.png 為純黃色細圓弧（980×980 內含 99% 透明區域），改以向量批次 stroke 消除數千萬像素過度繪製
+                if (transformDirty) {
+                    ctx.setTransform(a, b, c, d, e, f);
+                    transformDirty = false;
                 }
-                const rotAngle = (eItem.steps === 4) ? 0 : ((eItem.startPos - 1) * (Math.PI / 4));
-                if (rotAngle !== 0) ctx.rotate(rotAngle);
-                // EachLine1~4.png 為 980x980 紋理且圓環半徑約 479.5px，以 980/479.5 倍縮放對齊 innerCirleBase
-                this.drawImgAtcenter(eItem.img, eItem.displayT * innerCirleBase * (980 / 479.5));
-                ctx.setTransform(a, b, c, d, e, f);
+                const tiers = this._eachVectorTiers || (this._eachVectorTiers = [[], [], []]);
+                tiers[0].length = 0;
+                tiers[1].length = 0;
+                tiers[2].length = 0;
+                const fading = this._eachVectorFading || (this._eachVectorFading = []);
+                fading.length = 0;
+
+                const fadingMap = this._eachFadingBestMap || (this._eachFadingBestMap = new Map());
+                fadingMap.clear();
+
+                for (let i = 0; i < eachCount; i++) {
+                    const eItem = eachItems[i];
+                    if (eItem.currentScale <= 0) continue;
+                    if (eItem.currentScale < 0.999) {
+                        // 全部浮現中的 EachLine 皆位於內圈 md 同半徑，同 (steps, startPos) 僅保留最大透明度項，避免 20+ 層重疊 stroke
+                        const fKey = (eItem.steps << 4) | (eItem.steps === 4 ? 0 : eItem.startPos);
+                        const prev = fadingMap.get(fKey);
+                        if (!prev || eItem.currentScale > prev.currentScale) {
+                            fadingMap.set(fKey, eItem);
+                        }
+                        continue;
+                    }
+                    if (eachVisSet) {
+                        const key = `${eItem.steps}|${eItem.steps === 4 ? 0 : eItem.startPos}|${Math.round(eItem.displayT * eachQuant)}`;
+                        if (eachVisSet.has(key)) continue;
+                        eachVisSet.add(key);
+                    }
+                    const r = eItem.displayT * innerCirleBase;
+                    if (r < 20) tiers[0].push(eItem);
+                    else if (r < 34) tiers[1].push(eItem);
+                    else tiers[2].push(eItem);
+                }
+                if (fadingMap.size > 0) {
+                    fadingMap.forEach((v) => fading.push(v));
+                }
+
+                const prevStroke = ctx.strokeStyle;
+                const prevLineWidth = ctx.lineWidth;
+                const prevLineCap = ctx.lineCap;
+                ctx.strokeStyle = DEFAULT_EACH_LINE_COLOR;
+                ctx.lineCap = 'butt';
+
+                const addEachArcToPath = (eItem) => {
+                    const r = eItem.displayT * innerCirleBase;
+                    if (eItem.steps === 4) {
+                        ctx.moveTo(r, 0);
+                        ctx.arc(0, 0, r, 0, TWO_PI);
+                    } else {
+                        const startAngle = EACH_LINE_START_ANGLES[(eItem.startPos - 1) & 7];
+                        const endAngle = startAngle + eItem.steps * (Math.PI / 4);
+                        ctx.moveTo(Math.cos(startAngle) * r, Math.sin(startAngle) * r);
+                        ctx.arc(0, 0, r, startAngle, endAngle);
+                    }
+                };
+
+                // 先繪製半透明浮現中的 EachLine（位於內圈起點）
+                for (let i = 0; i < fading.length; i++) {
+                    const eItem = fading[i];
+                    if (eItem.currentScale !== lastAlpha) {
+                        ctx.globalAlpha = eItem.currentScale;
+                        lastAlpha = eItem.currentScale;
+                    }
+                    const r = eItem.displayT * innerCirleBase;
+                    ctx.lineWidth = r * DEFAULT_EACH_LINE_WIDTH_RATIO;
+                    ctx.beginPath();
+                    addEachArcToPath(eItem);
+                    ctx.stroke();
+                }
+
+                // 再以 3 個線寬分層批次繪製全部不透明 EachLine（50+ 環合併為最多 3 次 stroke）
+                const tierLineWidths = [
+                    15 * DEFAULT_EACH_LINE_WIDTH_RATIO,
+                    27 * DEFAULT_EACH_LINE_WIDTH_RATIO,
+                    40 * DEFAULT_EACH_LINE_WIDTH_RATIO,
+                ];
+                for (let tIdx = 0; tIdx < 3; tIdx++) {
+                    const list = tiers[tIdx];
+                    if (list.length === 0) continue;
+                    if (lastAlpha !== 1) {
+                        ctx.globalAlpha = 1;
+                        lastAlpha = 1;
+                    }
+                    ctx.lineWidth = tierLineWidths[tIdx];
+                    ctx.beginPath();
+                    for (let i = 0; i < list.length; i++) {
+                        addEachArcToPath(list[i]);
+                    }
+                    ctx.stroke();
+                    list.length = 0;
+                }
+                fading.length = 0;
+
+                ctx.strokeStyle = prevStroke;
+                ctx.lineWidth = prevLineWidth;
+                ctx.lineCap = prevLineCap;
+            } else {
+                for (let i = 0; i < eachCount; i++) {
+                    const eItem = eachItems[i];
+                    if (eachVisSet) {
+                        const key = `${eItem.steps}|${eItem.steps === 4 ? 0 : eItem.startPos}|${Math.round(eItem.displayT * eachQuant)}|${Math.round(eItem.currentScale * 20)}`;
+                        if (eachVisSet.has(key)) continue;
+                        eachVisSet.add(key);
+                    }
+                    const currentScale = eItem.currentScale;
+                    if (currentScale !== lastAlpha) {
+                        ctx.globalAlpha = currentScale;
+                        lastAlpha = currentScale;
+                    }
+                    if (eItem.steps === 4) {
+                        ctx.setTransform(a, b, c, d, e, f);
+                    } else {
+                        const idx = (eItem.startPos - 1) & 7;
+                        const cos = EACH_LINE_COS[idx];
+                        const sin = EACH_LINE_SIN[idx];
+                        ctx.setTransform(a * cos + c * sin, b * cos + d * sin, c * cos - a * sin, d * cos - b * sin, e, f);
+                    }
+                    transformDirty = true;
+                    // EachLine1~4.png 為 980x980 紋理且圓環半徑約 479.5px，以 980/479.5 倍縮放對齊 innerCirleBase
+                    this.drawTrimmedImgAtcenter(eItem.img, eItem.displayT * innerCirleBase * (980 / 479.5));
+                }
             }
         }
 
+        if (transformDirty) {
+            ctx.setTransform(a, b, c, d, e, f);
+        }
         if (lastAlpha !== 1) {
             ctx.globalAlpha = 1;
+        }
+        if (burstLowSmooth && prevQuality && prevQuality !== 'low') {
+            ctx.imageSmoothingQuality = prevQuality;
         }
     }
 
@@ -4551,6 +5319,9 @@ export class SimaiRenderer {
         const drawHitEffect = this.shouldDrawHitEffects();
         const rotateStars = this.settings.rotateStars;
         const pinkStars = this.settings.pinkStars;
+        const frameBreakTint = this._currentFrameBreakTint !== undefined
+            ? this._currentFrameBreakTint
+            : Math.pow(Math.sin(globalTime * -6), 2) * 0.7;
         const frameBreakBri = this._currentFrameBreakBrightness !== undefined
             ? this._currentFrameBreakBrightness
             : (1 + (1 + Math.sin(globalTime * Math.PI * 4)) * 0.25);
@@ -4564,6 +5335,19 @@ export class SimaiRenderer {
             a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
         }
 
+        let lastAlpha = 1;
+        const holdOffImg = this.images?.hold_off;
+        const pxScale = this._p > 0 ? this._p : 6;
+        const burstLowSmooth = !this._isRenderingVideo && count > 64;
+        const prevQuality = burstLowSmooth ? ctx.imageSmoothingQuality : null;
+        if (burstLowSmooth && prevQuality !== 'low') {
+            ctx.imageSmoothingQuality = 'low';
+        }
+        // 本幀 Break Tap / Star 精靈快取（同幀內所有同類型 Break 音符共用相同 tint 與 brightness，避免 600 次重複查表）
+        const frameBreakMap = count > 8 ? (this._frameBreakSpriteMap || (this._frameBreakSpriteMap = new Map())) : null;
+        if (frameBreakMap) frameBreakMap.clear();
+        const createCanvas = this._createCanvas;
+
         for (let i = 0; i < count; i++) {
             const item = items[i];
             const s = item.s;
@@ -4571,32 +5355,59 @@ export class SimaiRenderer {
             const posInfo = item.posInfo;
             const displayT = item.displayT;
             const size = item.size;
+            const colorInfo = item.colorInfo;
+            const noteAlpha = colorInfo ? colorInfo.alpha : 1;
+
+            if (noteAlpha !== lastAlpha) {
+                ctx.globalAlpha = noteAlpha;
+                lastAlpha = noteAlpha;
+            }
 
             if (item.isHold) {
                 const { t1, sizeOffset, img, isOn, holdJudge, endimg } = item;
-                const breakAddon = (s.isBreak && !s.isMine && noteT > 0) ? (frameBreakBri - 1) : 0;
+                const isHoldOff = img === holdOffImg;
+                const breakAddon = (s.isBreak && !s.isMine && !isHoldOff && noteT > 0) ? (frameBreakBri - 1) : 0;
                 const onAddon = isOn ? (0.25 * (1 + Math.sin((-0.15 - noteT) * 8 * Math.PI - 0.5 * Math.PI))) : 0;
-                const bri = breakAddon + onAddon;
-                const brImg = bri > 0 ? getBrightenedImage(img, 1 + bri) : img;
+                const bri = 1 + breakAddon + onAddon;
+                const breakTint = (s.isBreak && !s.isMine && !isHoldOff) ? frameBreakTint : 0;
+                const brImg = this._resolveStyledSpriteFast(
+                    img,
+                    s.isBreak && !isHoldOff,
+                    s.isMine,
+                    breakTint,
+                    bri,
+                    colorInfo
+                );
 
                 // Hold 尾端
                 if (t1 > md && endimg) {
-                    ctx.translate(posInfo.x * t1, posInfo.y * t1);
-                    this.drawImgAtcenter(endimg, size * 0.65);
-                    ctx.setTransform(a, b, c, d, e, f);
+                    const styledEnd = colorInfo
+                        ? (this.getMemoizedColoredImage(endimg, colorInfo.hex) || endimg)
+                        : getFastSprite(endimg, createCanvas);
+                    const ex = posInfo.x * t1;
+                    const ey = posInfo.y * t1;
+                    ctx.setTransform(a, b, c, d, a * ex + c * ey + e, b * ex + d * ey + f);
+                    drawImgAtcenter(ctx, styledEnd, size * 0.65);
                 }
 
-                // Hold 本體
-                ctx.translate(posInfo.x * displayT, posInfo.y * displayT);
-                ctx.rotate(posInfo.rot);
+                // Hold 本體（單次 setTransform，消除 translate + rotate + reset）
+                const hx = posInfo.x * displayT;
+                const hy = posInfo.y * displayT;
+                const hCos = NOTE_REF_COS[item.posIdx];
+                const hSin = NOTE_REF_SIN[item.posIdx];
+                ctx.setTransform(
+                    a * hCos + c * hSin, b * hCos + d * hSin,
+                    c * hCos - a * hSin, d * hCos - b * hSin,
+                    a * hx + c * hy + e, b * hx + d * hy + f
+                );
 
                 ctx.drawImage(brImg, 0, 0, 122, 55, -size * 0.5, -size * 1.64 * 0.35, size, size * 1.64 * 0.275);
                 ctx.drawImage(brImg, 0, 55, 122, 90, -size * 0.5, -size * 1.64 * 0.0785, size, size * 1.64 * (0.18 + sizeOffset));
                 ctx.drawImage(brImg, 0, 145, 122, 55, -size * 0.5, size * 1.64 * (0.09 + sizeOffset), size, size * 1.64 * 0.275);
 
                 if (s.isEx) {
-                    this._tempColorConfig.colorCode = this.getEXColor(s.isBreak, s.isDouble, "tap");
-                    const ex = this.getMemoizedTintedImage("hold_ex", 0.6, this._tempColorConfig);
+                    this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.getEXColor(s.isBreak, s.isDouble, "tap");
+                    const ex = getFastSprite(this.getMemoizedTintedImage("hold_ex", 0.6, this._tempColorConfig), createCanvas);
                     if (ex) {
                         ctx.drawImage(ex, 0, 0, 122, 55, -size * 0.5, -size * 1.64 * 0.35, size, size * 1.64 * 0.275);
                         ctx.drawImage(ex, 0, 55, 122, 90, -size * 0.5, -size * 1.64 * 0.0785, size, size * 1.64 * (0.17 + sizeOffset));
@@ -4605,45 +5416,73 @@ export class SimaiRenderer {
                 }
 
                 if (drawHitEffect && isOn) {
-                    this.queueHoldEffect(s.pos, noteT, holdJudge, posInfo.x * displayT, posInfo.y * displayT);
+                    this.queueHoldEffect(s.pos, noteT, holdJudge, hx, hy);
                 }
-
-                ctx.setTransform(a, b, c, d, e, f);
             } else {
                 const { scaleX, scaleY, isStar } = item;
                 const img = isStar
                     ? this.getStarImage(s.isMine, s.isBreak, s.isDouble, s.isMultiple)
                     : this.getTapImage(s.isMine, s.isBreak, s.isDouble);
-                const brimg = (s.isBreak && !s.isMine) ? getBrightenedImage(img, frameBreakBri) : img;
-
-                // Tap / Star 本體
-                ctx.translate(posInfo.x * displayT, posInfo.y * displayT);
-
-                let rot = posInfo.rot;
-                if (isStar && rotateStars) {
-                    let speed = 0;
-                    if (s.slideDuration && s.slideDuration > 0) {
-                        speed = clamp(1.5 / s.slideDuration, 0.5, 6);
+                let brimg;
+                if (!colorInfo && s.isBreak && !s.isMine && frameBreakMap) {
+                    brimg = frameBreakMap.get(img);
+                    if (!brimg) {
+                        brimg = this._resolveStyledSpriteFast(img, true, false, frameBreakTint, frameBreakBri, null);
+                        if (brimg) frameBreakMap.set(img, brimg);
                     }
-                    rot += globalTime * 2 * Math.PI * speed;
+                } else if (!colorInfo && (!s.isBreak || s.isMine)) {
+                    brimg = getFastSprite(img, createCanvas);
+                } else {
+                    brimg = this._resolveStyledSpriteFast(
+                        img,
+                        s.isBreak,
+                        s.isMine,
+                        (s.isBreak && !s.isMine) ? frameBreakTint : 0,
+                        (s.isBreak && !s.isMine) ? frameBreakBri : 1,
+                        colorInfo
+                    );
                 }
-                ctx.rotate(rot);
-                this.drawImgAtcenter(brimg, size, 0, 0, scaleX, scaleY);
+                const drawImg = getMipSprite(brimg, size * Math.max(scaleX, scaleY) * pxScale, createCanvas);
+
+                // Tap / Star 本體（單次 setTransform，消除逐音符 translate + rotate + reset）
+                const tx = posInfo.x * displayT;
+                const ty = posInfo.y * displayT;
+                let cos, sin;
+                if (isStar && rotateStars && s.slideDuration && s.slideDuration > 0) {
+                    const speed = clamp(1.5 / s.slideDuration, 0.5, 6);
+                    const rot = posInfo.rot + globalTime * TWO_PI * speed;
+                    cos = Math.cos(rot);
+                    sin = Math.sin(rot);
+                } else {
+                    cos = NOTE_REF_COS[item.posIdx];
+                    sin = NOTE_REF_SIN[item.posIdx];
+                }
+                ctx.setTransform(
+                    a * cos + c * sin, b * cos + d * sin,
+                    c * cos - a * sin, d * cos - b * sin,
+                    a * tx + c * ty + e, b * tx + d * ty + f
+                );
+                drawImgAtcenter(ctx, drawImg, size, 0, 0, scaleX, scaleY);
 
                 if (s.isEx) {
                     const exType = isStar ? "star" : "tap";
-                    this._tempColorConfig.colorCode = this.getEXColor(s.isBreak, s.isDouble, exType, isStar ? pinkStars : false);
+                    this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.getEXColor(s.isBreak, s.isDouble, exType, isStar ? pinkStars : false);
                     const exKey = isStar
                         ? (s.isMultiple ? "star_ex_double" : "star_ex")
                         : "tap_ex";
-                    const exImg = this.getMemoizedTintedImage(exKey, 0.6, this._tempColorConfig);
+                    const exImg = getFastSprite(this.getMemoizedTintedImage(exKey, 0.6, this._tempColorConfig), createCanvas);
                     if (exImg) {
-                        this.drawImgAtcenter(exImg, size, 0, 0, scaleX, scaleY);
+                        drawImgAtcenter(ctx, exImg, size, 0, 0, scaleX, scaleY);
                     }
                 }
-
-                ctx.setTransform(a, b, c, d, e, f);
             }
+        }
+        ctx.setTransform(a, b, c, d, e, f);
+        if (lastAlpha !== 1) {
+            ctx.globalAlpha = 1;
+        }
+        if (burstLowSmooth && prevQuality && prevQuality !== 'low') {
+            ctx.imageSmoothingQuality = prevQuality;
         }
     }
 
@@ -4740,6 +5579,9 @@ export class SimaiRenderer {
 
         const { borderImg, borderImg3, touchPoint, touchImg } = this.getTouchBorderImages(isMine, isDouble, isBreak);
         const baseSize = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
+        const colorInfo = s.color ? parseNoteColor(s.color) : null;
+        const colorAlpha = colorInfo ? colorInfo.alpha : 1;
+        const touchVisSet = this._activeTouchVisSet;
 
         if (holdDuration) {
             if (this.handleTouchHoldCompletedOrTriggered(s, noteT, posInfo)) {
@@ -4747,42 +5589,74 @@ export class SimaiRenderer {
             }
 
             const { borderKey, isOn, holdJudge } = this.resolveTouchHoldVisualState(s, noteT);
-            const touchBorder = this.images[borderKey];
+            if (colorAlpha <= 0) {
+                if (this.shouldDrawHitEffects() && isOn) {
+                    this.queueHoldEffect(null, noteT, holdJudge, posInfo.x, posInfo.y);
+                }
+                return;
+            }
+
+            const holdP = Math.max(0, Math.min(1, -noteT / holdDuration));
+            if (touchVisSet && colorAlpha >= 1) {
+                const thDedupKey = `th|${zoneKey}|${Math.round(t * 200)}|${Math.round(holdP * 200)}|${borderKey}|${isMine ? 1 : 0}|${isBreak ? 2 : 0}|${isDouble ? 4 : 0}|${colorInfo ? colorInfo.hex : ''}`;
+                if (touchVisSet.has(thDedupKey)) {
+                    if (this.shouldDrawHitEffects() && isOn) {
+                        this.queueHoldEffect(null, noteT, holdJudge, posInfo.x, posInfo.y);
+                    }
+                    return;
+                }
+                touchVisSet.add(thDedupKey);
+            }
+
+            const rawTouchBorder = this.images[borderKey];
+            const touchBorder = colorInfo ? (this.getMemoizedColoredImage(rawTouchBorder, colorInfo.hex) || rawTouchBorder) : rawTouchBorder;
+            const styledPoint = colorInfo ? (this.getMemoizedColoredImage(touchPoint, colorInfo.hex) || touchPoint) : touchPoint;
+            const thKeys = isMine ? TOUCHHOLD_KEYS_MINE : (isBreak ? TOUCHHOLD_KEYS_BREAK : TOUCHHOLD_KEYS_NORMAL);
 
             const size = baseSize * 0.7;
-            const holdP = Math.max(0, Math.min(1, -noteT / holdDuration));
             const a = this.touchTimeFunction(18 * (1 - Math.min(1, t)) / 1.5) * 1.6;
             const thBri = (isBreak && !isMine && noteT > 0)
                 ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness : (1 + (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25)))
                 : 1;
 
-            this.ctx.save();
-            this.ctx.translate(posInfo.x, posInfo.y);
-            this.ctx.save();
-            this.ctx.beginPath();
-            this.ctx.moveTo(0, 0);
-            this.ctx.arc(0, 0, size * 1.3, -Math.PI * 0.5, Math.PI * holdP * 2 - Math.PI * 0.5);
-            this.ctx.closePath();
-            this.ctx.clip();
-            this.drawImgAtcenter(touchBorder, size * 2.6);
-            this.ctx.restore();
-
-            this.ctx.globalAlpha = Math.max(0, 1 - (1 - Math.min(1, t)) * 0.5);
-            this.ctx.rotate(Math.PI * -0.75);
-            for (let i = 0; i < 4; i++) {
-                const thKey = isMine ? ("touchhold_" + i + "_mine") : (isBreak ? ("touchhold_break_" + i) : ("touchhold_" + i));
-                const thImg = thBri !== 1 ? getBrightenedImage(this.images[thKey], thBri, this._createCanvas) : this.images[thKey];
-                this.ctx.drawImage(thImg, -size * 1.365 * 0.5, size * 0.15 * (a - 1.5), size * 1.365, size);
-                this.ctx.rotate(Math.PI / 2);
+            const ctx = this.ctx;
+            ctx.save();
+            ctx.translate(posInfo.x, posInfo.y);
+            if (colorAlpha !== 1) ctx.globalAlpha = colorAlpha;
+            if (holdP > 0) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, size * 1.3, -Math.PI * 0.5, Math.PI * holdP * 2 - Math.PI * 0.5);
+                ctx.closePath();
+                ctx.clip();
+                this.drawImgAtcenter(touchBorder, size * 2.6);
+                ctx.restore();
             }
-            this.ctx.globalAlpha = 1;
-            this.drawImgAtcenter(touchPoint, size * 0.4);
-            this.ctx.restore();
+
+            ctx.globalAlpha = Math.max(0, 1 - (1 - Math.min(1, t)) * 0.5) * colorAlpha;
+            ctx.rotate(Math.PI * -0.75);
+            const petalW = size * 1.365;
+            const petalX = -petalW * 0.5;
+            const petalY = size * 0.15 * (a - 1.5);
+            for (let i = 0; i < 4; i++) {
+                const baseImg = this.images[thKeys[i]];
+                if (baseImg) {
+                    const thImg = this.resolveStyledSprite(baseImg, {
+                        isBreak: false,
+                        isMine,
+                        brightness: thBri,
+                        colorInfo,
+                    });
+                    ctx.drawImage(thImg, petalX, petalY, petalW, size);
+                }
+                ctx.rotate(Math.PI * 0.5);
+            }
+            ctx.globalAlpha = colorAlpha;
+            this.drawImgAtcenter(styledPoint, size * 0.4);
+            ctx.restore();
 
             if (this.shouldDrawHitEffects()) {
-                /*if (this.shouldQueueTouchHoldHeadHitEffect(s, noteT)) {
-                    this.queueHitEffect(null, noteT, s.judgeResult || s, posInfo.x, posInfo.y);
-                }*/
                 if (isOn) this.queueHoldEffect(null, noteT, holdJudge, posInfo.x, posInfo.y);
             }
             return;
@@ -4791,33 +5665,57 @@ export class SimaiRenderer {
         if (this.handleTouchTapCompletedOrTriggered(s, noteT, posInfo)) {
             return;
         }
+        if (colorAlpha <= 0) {
+            return;
+        }
 
-        const touchDrawImg = (isBreak && !isMine)
-            ? getBrightenedImage(touchImg, this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness : (1 + (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25), this._createCanvas)
-            : touchImg;
+        if (touchVisSet && colorAlpha >= 1) {
+            const tDedupKey = `t|${zoneKey}|${Math.round(t * 200)}|${isMine ? 1 : 0}|${isBreak ? 2 : 0}|${isDouble ? 4 : 0}|${colorInfo ? colorInfo.hex : ''}`;
+            if (touchVisSet.has(tDedupKey)) {
+                return;
+            }
+            touchVisSet.add(tDedupKey);
+        }
 
-        this.ctx.save();
+        const touchBri = (isBreak && !isMine)
+            ? (this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness : (1 + (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
+            : 1;
+        const touchDrawImg = this.resolveStyledSprite(touchImg, {
+            isBreak: false,
+            isMine,
+            brightness: touchBri,
+            colorInfo,
+        });
+        const styledPoint = colorInfo ? (this.getMemoizedColoredImage(touchPoint, colorInfo.hex) || touchPoint) : touchPoint;
+
+        const ctx = this.ctx;
+        ctx.save();
         const size = baseSize * 0.7;
         const a = this.touchTimeFunction(18 * Math.max(1 - t, 0) / 1.5) * 1.6;
-        this.ctx.translate(posInfo.x, posInfo.y);
-        this.ctx.globalAlpha = 1;
+        ctx.translate(posInfo.x, posInfo.y);
+        ctx.globalAlpha = colorAlpha;
 
         if (count >= 2 && this.drawnBorders[zoneKey] === 0) {
             this.drawnBorders[zoneKey] = 1;
-            this.drawImgAtcenter(borderImg, size * 2.65);
+            const styledBorder = colorInfo ? (this.getMemoizedColoredImage(borderImg, colorInfo.hex) || borderImg) : borderImg;
+            this.drawImgAtcenter(styledBorder, size * 2.65);
             if (count > 2) {
-                this.drawImgAtcenter(borderImg3, size * 2.65);
+                const styledBorder3 = colorInfo ? (this.getMemoizedColoredImage(borderImg3, colorInfo.hex) || borderImg3) : borderImg3;
+                this.drawImgAtcenter(styledBorder3, size * 2.65);
             }
         }
-        this.ctx.globalAlpha = Math.max(0, 1 - (1 - t) * 0.5);
+        ctx.globalAlpha = Math.max(0, 1 - (1 - t) * 0.5) * colorAlpha;
+        const petalW = size * 1.365;
+        const petalX = -petalW * 0.5;
+        const petalY = size * 0.15 * (a - 1.5);
         for (let i = 0; i < 4; i++) {
-            this.ctx.drawImage(touchDrawImg, -size * 1.365 * 0.5, size * 0.15 * (a - 1.5), size * 1.365, size);
-            this.ctx.rotate(Math.PI * 0.5);
+            ctx.drawImage(touchDrawImg, petalX, petalY, petalW, size);
+            ctx.rotate(Math.PI * 0.5);
         }
-        this.ctx.globalAlpha = 1;
-        this.drawImgAtcenter(touchPoint, size * 0.4);
+        ctx.globalAlpha = colorAlpha;
+        this.drawImgAtcenter(styledPoint, size * 0.4);
         this.drawTouchExtraOverlay(s, noteT, size);
-        this.ctx.restore();
+        ctx.restore();
     }
 
     shouldSkipSlideTrack(s, noteT, displaySlideProgress) {
@@ -4827,6 +5725,230 @@ export class SimaiRenderer {
 
     getSlideTrackProgress(s, noteT, displaySlideProgress) {
         return s.isMine ? 0 : Math.min(1, displaySlideProgress);
+    }
+
+    _isSlideSpriteReady(prefixOrKey, isWiFi) {
+        if (!this.images) return false;
+        if (isWiFi) {
+            for (let i = 0; i <= 10; i++) {
+                const raw = this.images[prefixOrKey + i];
+                if (!raw || typeof raw === 'string' || raw.complete === false || raw.naturalWidth === 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        const raw = this.images[prefixOrKey];
+        return Boolean(raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0);
+    }
+
+    _drawSlideTracksPass(slideBucket, isRenderingVideo = false) {
+        if (!slideBucket || slideBucket.length === 0) return;
+        const len = slideBucket.length;
+
+        if (len <= 16 || isRenderingVideo) {
+            this._activeStaticSlideSet = null;
+            for (let i = 0; i < len; i++) this.drawSlideTrack(slideBucket[i]);
+            return;
+        }
+
+        // 由頂層往底層 (len - 1 -> 0) 掃描建立嚴格等價的遮蔽去重遮罩：
+        // 只有「較高圖層存在完全相同且 100% 不透明的靜態軌道」時，才略過較低圖層的重複繪製。
+        // 這樣保證頂層（較早）的 Mine／一般 Slide 永遠維持在正確圖層上方，絕不會因底層先去重而被夾在中間的其他 Slide 蓋過。
+        if (!this._slideSkipMask || this._slideSkipMask.length < len) {
+            this._slideSkipMask = new Uint8Array(Math.max(len, 512));
+        }
+        const skipMask = this._slideSkipMask;
+        skipMask.fill(0, 0, len);
+
+        const size = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
+        const spacing = 0.3963 * size;
+        const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
+        const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
+        const illegalRedSetting = !!this.settings.slideIllegalRed;
+        const seenOpaqueTop = this._frameStaticSlideSet || (this._frameStaticSlideSet = new Set());
+        seenOpaqueTop.clear();
+
+        const wPx = this.canvas ? this.canvas.width : 0;
+        const hPx = this.canvas ? this.canvas.height : 0;
+        let canComposite = Boolean(
+            this.canCreateOffscreenCanvas() &&
+            wPx > 0 && hPx > 0 && wPx <= 4096 && hPx <= 4096
+        );
+        const entries = this._staticSlideBatchScratch;
+        let entryCount = 0;
+
+        for (let i = len - 1; i >= 0; i--) {
+            const s = slideBucket[i];
+            const noteT = s.time - this.globalTime;
+            const slideDelay = s.slideDelay;
+            const slideDuration = s.slideDuration;
+
+            let displaySlideProgress = 0;
+            if (-noteT > slideDelay) {
+                displaySlideProgress = (-noteT - slideDelay) / slideDuration;
+            }
+            if (this.shouldSkipSlideTrack(s, noteT, displaySlideProgress)) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const colorInfo = s.color ? parseNoteColor(s.color) : null;
+            if (colorInfo && colorInfo.alpha <= 0) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const isTaped = -noteT > 0;
+            let baseAlpha = 1;
+            if (!isTaped) {
+                const hs = s.hispeed ?? 1;
+                const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
+                const t = 1 - this.timeFunction(noteT * speedMult);
+                baseAlpha = 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
+            }
+            const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
+            if (finalAlpha <= 0) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const trackProgress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
+            const isIllegalRed = s.isIllegal && illegalRedSetting;
+            const br = (isTaped && s.isBreak && !s.isMine && !isIllegalRed)
+                ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
+                : 0;
+
+            const isStaticOpaque = trackProgress <= 0 && br === 0 && finalAlpha >= 0.999 && (!colorInfo || colorInfo.alpha >= 1);
+            if (!isStaticOpaque) {
+                canComposite = false;
+                continue;
+            }
+
+            const p = s.path || generatePath(s.pos, s.slideEnd);
+            if (p.totalLength < 1e-4) {
+                skipMask[i] = 1;
+                continue;
+            }
+
+            const isWiFi = s.slideType === "w";
+            const prefixOrKey = isWiFi
+                ? (isIllegalRed ? "wifi_" : (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_"))))
+                : (isIllegalRed ? "slide" : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"))));
+
+            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${isIllegalRed ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
+            if (seenOpaqueTop.has(sKey)) {
+                skipMask[i] = 1;
+                continue;
+            }
+            seenOpaqueTop.add(sKey);
+
+            if (canComposite) {
+                if (!this._isSlideSpriteReady(prefixOrKey, isWiFi)) {
+                    canComposite = false;
+                } else {
+                    let item = entries[entryCount];
+                    if (!item) {
+                        item = { p: null, prefixOrKey: '', isWiFi: false, isIllegalRed: false, colorInfo: null, sKey: '' };
+                        entries[entryCount] = item;
+                    }
+                    item.p = p;
+                    item.prefixOrKey = prefixOrKey;
+                    item.isWiFi = isWiFi;
+                    item.isIllegalRed = isIllegalRed;
+                    item.colorInfo = colorInfo;
+                    item.sKey = sKey;
+                    entryCount++;
+                }
+            }
+        }
+
+        // 整層靜態不透明 Slide 合成快取（按 entryCount - 1 -> 0 嚴格由底層往頂層繪製）
+        if (canComposite && entryCount >= 12) {
+            const ft = this._frameTransform;
+            let a, b, c, d, e, f;
+            if (ft && ft.active) {
+                a = ft.a; b = ft.b; c = ft.c; d = ft.d; e = ft.e; f = ft.f;
+            } else {
+                const m = this.ctx.getTransform();
+                a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
+            }
+
+            const meta = this._staticSlideLayerMeta;
+            const prevKeys = this._staticSlideLayerKeys;
+            let isHit = Boolean(
+                this._staticSlideLayerCanvas &&
+                meta &&
+                prevKeys &&
+                meta.wPx === wPx &&
+                meta.hPx === hPx &&
+                meta.a === a && meta.b === b && meta.c === c &&
+                meta.d === d && meta.e === e && meta.f === f &&
+                meta.size === size &&
+                prevKeys.length === entryCount
+            );
+            if (isHit) {
+                for (let k = 0; k < entryCount; k++) {
+                    if (prevKeys[k] !== entries[k].sKey) {
+                        isHit = false;
+                        break;
+                    }
+                }
+            }
+
+            if (!isHit) {
+                if (!this._staticSlideLayerCanvas || this._staticSlideLayerCanvas.width !== wPx || this._staticSlideLayerCanvas.height !== hPx) {
+                    this._staticSlideLayerCanvas = this.createOffscreenCanvas(wPx, hPx);
+                    this._staticSlideLayerCtx = this._staticSlideLayerCanvas ? this._staticSlideLayerCanvas.getContext('2d') : null;
+                }
+                const lctx = this._staticSlideLayerCtx;
+                if (this._staticSlideLayerCanvas && lctx) {
+                    lctx.setTransform(1, 0, 0, 1, 0, 0);
+                    lctx.clearRect(0, 0, wPx, hPx);
+                    lctx.setTransform(a, b, c, d, e, f);
+                    lctx.globalAlpha = 1;
+                    lctx.globalCompositeOperation = 'source-over';
+                    lctx.imageSmoothingEnabled = true;
+                    lctx.imageSmoothingQuality = this.getSmoothingQuality();
+
+                    const origCtx = this.ctx;
+                    this.ctx = lctx;
+                    this._skipPerTrackBake = true;
+                    try {
+                        for (let k = entryCount - 1; k >= 0; k--) {
+                            const it = entries[k];
+                            this.drawPathWithArrows(it.p, 0, it.prefixOrKey, it.isWiFi, 0, it.isIllegalRed, spacing, it.colorInfo);
+                        }
+                    } finally {
+                        this.ctx = origCtx;
+                        this._skipPerTrackBake = false;
+                    }
+
+                    this._staticSlideLayerMeta = { wPx, hPx, a, b, c, d, e, f, size };
+                    const nextKeys = prevKeys || [];
+                    nextKeys.length = entryCount;
+                    for (let k = 0; k < entryCount; k++) {
+                        nextKeys[k] = entries[k].sKey;
+                    }
+                    this._staticSlideLayerKeys = nextKeys;
+                    isHit = true;
+                }
+            }
+
+            if (isHit && this._staticSlideLayerCanvas) {
+                const ctx = this.ctx;
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.drawImage(this._staticSlideLayerCanvas, 0, 0);
+                ctx.setTransform(a, b, c, d, e, f);
+                return;
+            }
+        }
+
+        // 混合動態／漸顯／Break 閃爍幀：依 skipMask 跳過已被頂層完全遮蔽的重複項，嚴格維持由底層往頂層繪製
+        this._activeStaticSlideSet = null;
+        for (let i = 0; i < len; i++) {
+            if (!skipMask[i]) this.drawSlideTrack(slideBucket[i]);
+        }
     }
 
     drawSlideTrack(s) {
@@ -4856,18 +5978,34 @@ export class SimaiRenderer {
 
         const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
         const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
-        this.ctx.save();
+        const colorInfo = s.color ? parseNoteColor(s.color) : null;
+        if (colorInfo && colorInfo.alpha <= 0) return;
+
         const isTaped = -noteT > 0;
-        this.ctx.globalAlpha = isTaped ? 1 : 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
+        const baseAlpha = isTaped ? 1 : 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
+        const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
+        if (finalAlpha <= 0) return;
 
         const isWiFi = s.slideType === "w";
         const prefixOrKey = isWiFi ? prefix : standardKey;
         const trackProgress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
+
+        // 極密堆疊循環 Slide 去重（如 7>7*... 數十條完全重合的未啟動靜態軌跡）：僅在同幀超過 16 條 Slide 時啟用
+        if (this._activeStaticSlideSet && trackProgress <= 0 && finalAlpha >= 0.99 && (!colorInfo || colorInfo.alpha >= 1)) {
+            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${isIllegalRed ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
+            if (this._activeStaticSlideSet.has(sKey)) {
+                return;
+            }
+            this._activeStaticSlideSet.add(sKey);
+        }
+
         const br = (isTaped && s.isBreak && !s.isMine && !isIllegalRed)
             ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
             : 0;
-        this.drawPathWithArrows(p, trackProgress, prefixOrKey, isWiFi, br, isIllegalRed, 0.3963 * size);
-        this.ctx.restore();
+        const prevAlpha = this.ctx.globalAlpha;
+        if (finalAlpha !== prevAlpha) this.ctx.globalAlpha = finalAlpha;
+        this.drawPathWithArrows(p, trackProgress, prefixOrKey, isWiFi, br, isIllegalRed, 0.3963 * size, colorInfo);
+        if (this.ctx.globalAlpha !== prevAlpha) this.ctx.globalAlpha = prevAlpha;
     }
 
     prepareSlideJudgeEffects(slideBucket) {
@@ -4912,12 +6050,36 @@ export class SimaiRenderer {
 
         const sz = Math.min(1, 1 - (noteT + slideDelay) / slideDelay);
         if (noteT <= 0 && (!s.hideHead || sz >= 1) && (displaySlideProgress < 1 || (s.lastSlide && !s.slideFinish))) {
+            const colorInfo = s.color ? parseNoteColor(s.color) : null;
+            if (colorInfo && colorInfo.alpha <= 0) return;
+
             const { x, y, rot } = p.getPointAt(Math.min(1, displaySlideProgress));
-            this.ctx.save();
-            this.ctx.globalAlpha = slideDelay < 1e-4 ? 1 : sz;
-            const starImg = this.getStarImage(s.isMine, s.isBreak, s.isDouble, false, true);
-            const starSize = (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize) * sz * 1.45;
+            const baseAlpha = slideDelay < 1e-4 ? 1 : sz;
+            const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
+            if (finalAlpha <= 0) return;
+
             const isWiFi = s.slideType === "w";
+            const starSize = (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize) * sz * 1.45;
+            if (this._activeStaticSlideStarSet && !isWiFi && displaySlideProgress <= 0 && finalAlpha >= 0.99 && (!colorInfo || colorInfo.alpha >= 1)) {
+                const stBits = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0);
+                const starKey = `${Math.round(x * 4)}|${Math.round(y * 4)}|${Math.round(starSize * 4)}|${stBits}|${colorInfo ? colorInfo.hex : ''}`;
+                if (this._activeStaticSlideStarSet.has(starKey)) {
+                    return;
+                }
+                this._activeStaticSlideStarSet.add(starKey);
+            }
+
+            this.ctx.save();
+            this.ctx.globalAlpha = finalAlpha;
+            const rawStarImg = this.getStarImage(s.isMine, s.isBreak, s.isDouble, false, true);
+            const starImg = this._resolveStyledSpriteFast(
+                rawStarImg,
+                s.isBreak,
+                s.isMine,
+                (s.isBreak && !s.isMine) ? this.getBreakTint(s.isBreak, s.isMine) : 0,
+                1,
+                colorInfo
+            );
 
             if (isWiFi && wPaths) {
                 const ft = this._frameTransform;
@@ -5151,14 +6313,20 @@ export class SimaiRenderer {
     ensureArrowCache(recorder, typew, spacing = 4.36) {
         const key = typew ? '_wArrowCache' : '_stdArrowCache';
         const spacingKey = key + '_spacing';
-        const hideBySensorKey = key + '_hideBySensor';
-        const hideBySensor = this.shouldHideSlideArrowsBySensor();
         if (
             recorder[key] &&
-            Math.abs((recorder[spacingKey] ?? -1) - spacing) < 1e-5 &&
-            recorder[hideBySensorKey] === hideBySensor
+            Math.abs((recorder[spacingKey] ?? -1) - spacing) < 1e-5
         ) {
             return recorder[key];
+        }
+
+        const geomKey = getPathGeomKey(recorder);
+        const sharedKey = geomKey ? `${typew ? 1 : 0}|${Math.round(spacing * 100)}|${geomKey}` : null;
+        if (sharedKey && this._sharedArrowGeomCache && this._sharedArrowGeomCache.has(sharedKey)) {
+            const shared = this._sharedArrowGeomCache.get(sharedKey);
+            recorder[key] = shared;
+            recorder[spacingKey] = spacing;
+            return shared;
         }
 
         const totalLen = recorder.totalLength;
@@ -5184,8 +6352,8 @@ export class SimaiRenderer {
                 dh = 8.46;
             }
 
-            const sensorId = hideBySensor ? this.getTouchSensorIdAtPoint(pt.x, pt.y, true) : null;
-
+            // sensorId 延遲到滑動中 (starProgress > 0 && hideBySensor) 才按需計算，
+            // 避免靜態軌道與大量 Mine Slide 預先觸發數十萬次 isPointInPath
             arrows.push({
                 dist,
                 x: pt.x,
@@ -5196,17 +6364,23 @@ export class SimaiRenderer {
                 dw,
                 dh,
                 imgIndex,
-                sensorId
+                sensorId: undefined
             });
         }
 
         recorder[key] = arrows;
         recorder[spacingKey] = spacing;
-        recorder[hideBySensorKey] = hideBySensor;
+        if (sharedKey && this._sharedArrowGeomCache) {
+            if (this._sharedArrowGeomCache.size >= 2048) {
+                const oldest = this._sharedArrowGeomCache.keys().next().value;
+                this._sharedArrowGeomCache.delete(oldest);
+            }
+            this._sharedArrowGeomCache.set(sharedKey, arrows);
+        }
         return arrows;
     }
 
-    drawPathWithArrows(recorder, starProgress, prefixOrKey, typew, br, isIllegal, spacing = 4.36) {
+    drawPathWithArrows(recorder, starProgress, prefixOrKey, typew, br, isIllegal, spacing = 4.36, colorInfo = null) {
         if (starProgress >= 1) return;
 
         const arrows = this.ensureArrowCache(recorder, typew, spacing);
@@ -5223,12 +6397,14 @@ export class SimaiRenderer {
             let bestSensorId = null;
             for (let i = 0; i < arrows.length; i++) {
                 const arr = arrows[i];
-                if (arr.sensorId == null) continue;
                 const d = Math.abs(arr.dist - starDist);
-                if (d < bestDiff) {
-                    bestDiff = d;
-                    bestSensorId = arr.sensorId;
+                if (d > 8 || d >= bestDiff) continue;
+                if (arr.sensorId === undefined) {
+                    arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
                 }
+                if (arr.sensorId == null) continue;
+                bestDiff = d;
+                bestSensorId = arr.sensorId;
             }
             if (bestSensorId !== null && bestDiff <= 8) {
                 currentStarSensorId = bestSensorId;
@@ -5241,6 +6417,7 @@ export class SimaiRenderer {
         const opacity = isIllegal ? 1 : br;
         const colorCode = isIllegal ? "#ff3838" : "#fff8a6";
         const isTinted = isIllegal;
+        const customHex = (!isIllegal && colorInfo) ? colorInfo.hex : null;
 
         let baseSingleImg = null;
         let singleImg = null;
@@ -5265,16 +6442,17 @@ export class SimaiRenderer {
         }
 
         const ctx = this.ctx;
+        const lighterOp = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
 
-        // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍期間）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
-        const canBakeStatic = starProgress <= 0 && !isIllegal && !this._isRenderingVideo
+        // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍與 <COLOR> 軌道）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
+        const canBakeStatic = !this._skipPerTrackBake && starProgress <= 0 && !isIllegal && !this._isRenderingVideo
             && arrows.length >= 4 && this.canCreateOffscreenCanvas();
         if (canBakeStatic) {
             const bakeP = this._p > 0 ? this._p : Math.hypot(a, b);
             if (bakeP > 0 && Number.isFinite(bakeP)) {
-                if (!recorder._trackCacheId) recorder._trackCacheId = _nextTrackCacheId++;
+                const geomId = getPathGeomKey(recorder) || (recorder._trackCacheId || (recorder._trackCacheId = _nextTrackCacheId++));
                 if (!this._slideTrackCache) this._slideTrackCache = new Map();
-                const bakeKey = `${recorder._trackCacheId}|${prefixOrKey}|${typew ? 1 : 0}|${Math.round(size * 100)}|${Math.round(spacing * 100)}|${Math.round(bakeP * 10)}`;
+                const bakeKey = `${geomId}|${prefixOrKey}|${typew ? 1 : 0}|${customHex || ''}|${Math.round(size * 100)}|${Math.round(spacing * 100)}|${Math.round(bakeP * 10)}`;
                 let baked = this._slideTrackCache.get(bakeKey);
                 if (baked) {
                     this._slideTrackCache.delete(bakeKey);
@@ -5282,7 +6460,7 @@ export class SimaiRenderer {
                     ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
                     if (br > 0) {
                         ctx.save();
-                        ctx.globalCompositeOperation = 'lighter';
+                        ctx.globalCompositeOperation = lighterOp;
                         ctx.globalAlpha *= Math.min(1, br);
                         ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
                         ctx.restore();
@@ -5290,76 +6468,104 @@ export class SimaiRenderer {
                     return;
                 }
 
-                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-                for (let i = 0; i < arrows.length; i++) {
-                    const arr = arrows[i];
-                    const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
-                    if (arr.x - r < minX) minX = arr.x - r;
-                    if (arr.x + r > maxX) maxX = arr.x + r;
-                    if (arr.y - r < minY) minY = arr.y - r;
-                    if (arr.y + r > maxY) maxY = arr.y + r;
-                }
-                const pxW = Math.ceil((maxX - minX) * bakeP);
-                const pxH = Math.ceil((maxY - minY) * bakeP);
-                if (pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048) {
-                    const allImgsReady = typew
-                        ? arrows.every(arr => {
-                            const raw = this.images[prefixOrKey + arr.imgIndex];
-                            return raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0;
-                        })
-                        : (baseSingleImg && typeof baseSingleImg !== 'string' && baseSingleImg.complete !== false && baseSingleImg.naturalWidth !== 0);
+                // 每幀限制新烘焙軌道數量，避免大量漸顯 Slide 同時進場時單幀配置過多離屏畫布造成卡頓
+                if (this._frameSlideTrackBakes < 16) {
+                    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                    for (let i = 0; i < arrows.length; i++) {
+                        const arr = arrows[i];
+                        const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
+                        if (arr.x - r < minX) minX = arr.x - r;
+                        if (arr.x + r > maxX) maxX = arr.x + r;
+                        if (arr.y - r < minY) minY = arr.y - r;
+                        if (arr.y + r > maxY) maxY = arr.y + r;
+                    }
+                    const pxW = Math.ceil((maxX - minX) * bakeP);
+                    const pxH = Math.ceil((maxY - minY) * bakeP);
+                    const pxArea = pxW * pxH;
+                    if (pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048) {
+                        const allImgsReady = typew
+                            ? arrows.every(arr => {
+                                const raw = this.images[prefixOrKey + arr.imgIndex];
+                                return raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0;
+                            })
+                            : (baseSingleImg && typeof baseSingleImg !== 'string' && baseSingleImg.complete !== false && baseSingleImg.naturalWidth !== 0);
 
-                    if (allImgsReady) {
-                        const bakeCanvas = this.createOffscreenCanvas(pxW, pxH);
-                        const bctx = bakeCanvas ? bakeCanvas.getContext('2d') : null;
-                        if (bctx) {
-                            bctx.imageSmoothingEnabled = true;
-                            bctx.imageSmoothingQuality = this.getSmoothingQuality();
-                            const cachedSingle = !typew ? getFastSprite(baseSingleImg, this._createCanvas) : null;
-                            for (let i = 0; i < arrows.length; i++) {
-                                const arr = arrows[i];
-                                const img = typew ? getFastSprite(this.images[prefixOrKey + arr.imgIndex], this._createCanvas) : cachedSingle;
-                                if (!img || typeof img === 'string') continue;
-                                const cos = arr.cos;
-                                const sin = arr.sin;
-                                const dw = arr.dw * size;
-                                const dh = arr.dh * size;
-                                bctx.setTransform(
-                                    bakeP * cos,
-                                    bakeP * sin,
-                                    -bakeP * sin,
-                                    bakeP * cos,
-                                    (arr.x - minX) * bakeP,
-                                    (arr.y - minY) * bakeP
-                                );
-                                try {
-                                    bctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
-                                } catch (_) { }
-                            }
-                            if (this._slideTrackCache.size >= 48) {
-                                const oldestKey = this._slideTrackCache.keys().next().value;
-                                this._slideTrackCache.delete(oldestKey);
-                            }
-                            baked = { canvas: bakeCanvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP };
-                            this._slideTrackCache.set(bakeKey, baked);
-                            ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                            if (br > 0) {
-                                ctx.save();
-                                ctx.globalCompositeOperation = 'lighter';
-                                ctx.globalAlpha *= Math.min(1, br);
+                        if (allImgsReady) {
+                            const bakeCanvas = this.createOffscreenCanvas(pxW, pxH);
+                            const bctx = bakeCanvas ? bakeCanvas.getContext('2d') : null;
+                            if (bctx) {
+                                this._frameSlideTrackBakes++;
+                                bctx.imageSmoothingEnabled = true;
+                                bctx.imageSmoothingQuality = this.getSmoothingQuality();
+                                let cachedSingle = !typew ? getFastSprite(baseSingleImg, this._createCanvas) : null;
+                                if (cachedSingle && customHex) {
+                                    cachedSingle = getColoredImage(cachedSingle, colorInfo, this._createCanvas) || cachedSingle;
+                                }
+                                for (let i = 0; i < arrows.length; i++) {
+                                    const arr = arrows[i];
+                                    let img;
+                                    if (typew) {
+                                        const raw = this.images[prefixOrKey + arr.imgIndex];
+                                        img = getFastSprite(raw, this._createCanvas);
+                                        if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
+                                    } else {
+                                        img = cachedSingle;
+                                    }
+                                    if (!img || typeof img === 'string') continue;
+                                    const cos = arr.cos;
+                                    const sin = arr.sin;
+                                    const dw = arr.dw * size;
+                                    const dh = arr.dh * size;
+                                    bctx.setTransform(
+                                        bakeP * cos,
+                                        bakeP * sin,
+                                        -bakeP * sin,
+                                        bakeP * cos,
+                                        (arr.x - minX) * bakeP,
+                                        (arr.y - minY) * bakeP
+                                    );
+                                    try {
+                                        bctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+                                    } catch (_) { }
+                                }
+                                const MAX_TRACK_CACHE_ENTRIES = 320;
+                                const MAX_TRACK_CACHE_PIXELS = 64 * 1024 * 1024;
+                                while (
+                                    this._slideTrackCache.size >= MAX_TRACK_CACHE_ENTRIES ||
+                                    (this._slideTrackCache.size > 0 && this._slideTrackCachePixels + pxArea > MAX_TRACK_CACHE_PIXELS)
+                                ) {
+                                    const oldestKey = this._slideTrackCache.keys().next().value;
+                                    const oldestVal = this._slideTrackCache.get(oldestKey);
+                                    this._slideTrackCache.delete(oldestKey);
+                                    if (oldestVal && oldestVal.pxArea) {
+                                        this._slideTrackCachePixels = Math.max(0, this._slideTrackCachePixels - oldestVal.pxArea);
+                                    }
+                                }
+                                baked = { canvas: bakeCanvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP, pxArea };
+                                this._slideTrackCache.set(bakeKey, baked);
+                                this._slideTrackCachePixels += pxArea;
                                 ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                                ctx.restore();
+                                if (br > 0) {
+                                    ctx.save();
+                                    ctx.globalCompositeOperation = lighterOp;
+                                    ctx.globalAlpha *= Math.min(1, br);
+                                    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                                    ctx.restore();
+                                }
+                                return;
                             }
-                            return;
                         }
                     }
                 }
             }
         }
 
-        const quantBri = br > 0 ? Math.round((1 + br) * 20) / 20 : 1;
+        const quantBri = br > 0 ? Math.round((1 + br) * 10) / 10 : 1;
         if (!typew && singleImg) {
             singleImg = getFastSprite(singleImg, this._createCanvas);
+            if (customHex) {
+                singleImg = getColoredImage(singleImg, colorInfo, this._createCanvas) || singleImg;
+            }
             if (!isTinted && br > 0) {
                 singleImg = getBrightenedImage(singleImg, quantBri, this._createCanvas);
             }
@@ -5375,8 +6581,13 @@ export class SimaiRenderer {
                     if (!typew) break;
                     continue;
                 }
-                if (currentStarSensorId && (arr.dist - starDist <= 35) && arr.sensorId && arr.sensorId === currentStarSensorId) {
-                    continue;
+                if (currentStarSensorId && (arr.dist - starDist <= 35)) {
+                    if (arr.sensorId === undefined) {
+                        arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
+                    }
+                    if (arr.sensorId && arr.sensorId === currentStarSensorId) {
+                        continue;
+                    }
                 }
             }
 
@@ -5388,6 +6599,7 @@ export class SimaiRenderer {
                     img = this.getMemoizedTintedImage(imgKey, opacity, this._tempColorConfig);
                 } else {
                     img = getFastSprite(this.images[imgKey], this._createCanvas);
+                    if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
                     if (br > 0) img = getBrightenedImage(img, quantBri, this._createCanvas);
                 }
             } else {

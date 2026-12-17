@@ -473,13 +473,14 @@
     "title": "Settings",
     "tabs": {
       "basic": "Basic",
-      "display": "Display",
+      "display": "Canvas Display",
       "simplay": "Play Sim",
       "sfx": "Audio",
       "operation": "Operation",
       "other": "Other",
       "maintenance": "Maint.",
-      "keybindings": "Shortcuts"
+      "keybindings": "Shortcuts",
+      "interface": "Interface & Editor"
     },
     "sections": {
       "playAndTouch": "Play mode and touch input",
@@ -490,7 +491,7 @@
       "effectsAndJudge": "Effects & Judgment",
       "backgroundAndSensor": "Background & Sensors",
       "canvasInfo": "Canvas Info",
-      "previewTrack": "Preview Track & Audio Visuals",
+      "previewTrack": "Progress Bar & Preview Track",
       "volume": "Volume",
       "sfxBehavior": "Playback Behavior",
       "editorAssist": "Editor Assist",
@@ -499,7 +500,9 @@
       "performanceAndUi": "Performance & UI",
       "externalConnection": "External Connection",
       "pairSync": "Sync & Pairing",
-      "majdataView": "MajdataView Connection"
+      "majdataView": "MajdataView Connection",
+      "editorDisplay": "Editor Display",
+      "visualEditor": "Visual Editor"
     },
     "items": {
       "skin": "note skin",
@@ -543,12 +546,12 @@
       "globalTimeline": "Show playback progress",
       "showMiniPreview": "Show Preview Timeline",
       "miniPreviewHeight": "Preview Track Height",
-      "timeDisplayCapsule": "Show Floating Time Capsule",
+      "timeDisplayCapsule": "Floating Capsule Display",
       "enableQuickPanel": "Enable Quick Panel",
       "simplayPerfect": "Use perfect timing for simulated input",
       "simplayTouchFirst": "Prefer inner touch for simulated input",
       "simplayUnlockHoldLock": "Unlock hold key lock on other difficulties",
-      "simplayVirtualFinger": "Virtual fingers",
+      "simplayVirtualFinger": "Judge Trigger Mode",
       "simplayShowVirtualFinger": "Show virtual fingers",
       "simplayVirtualFingerRadius": "Virtual finger expansion radius",
       "simplayCheckMode": "Play Simulation Mode (detect slide tail collisions & awkward patterns)",
@@ -612,12 +615,14 @@
       "previewSpectrogramMaxFreq": "Spectrogram Max Frequency",
       "previewSpectrogramBrightness": "Spectrogram Brightness",
       "previewTagOpacity": "Tag Line Opacity",
-      "previewBpmLineOpacity": "BPM Line Opacity"
+      "previewBpmLineOpacity": "BPM Line Opacity",
+      "timeDisplayCapsuleHoverOpacity": "Floating Time Capsule Hover Opacity",
+      "miniPreviewZoomPosition": "Preview Track Zoom Button Position"
     },
     "itemTooltips": {
       "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
       "simplayUnlockHoldLock": "U•TA•GE charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation.",
-      "visualTrackMaxScale": "Caps the Visual Editor canvas scale p_css at noteBaseSize × this multiplier so track width stops growing beyond the limit.\nSet to 0 to disable the limit."
+      "visualTrackMaxScale": "Limits the maximum display scale of the Visual Editor track so it stops growing once the cap is reached.\nSet to 0 for no limit."
     },
     "previewAudioVisualOpts": {
       "waveform": "Waveform",
@@ -625,12 +630,12 @@
       "off": "Off"
     },
     "visualLaneOrderOpts": {
-      "desc8to1": "8-7-6-5-4-3-2-1",
-      "asc1to8": "1-2-3-4-5-6-7-8",
-      "split5to4": "5-6-7-8-1-2-3-4"
+      "desc8to1": "8|7|6|5|4|3|2|1",
+      "asc1to8": "1|2|3|4|5|6|7|8",
+      "split5to4": "5|6|7|8|1|2|3|4"
     },
     "middleDisplayOpts": {
-      "off": "Off",
+      "off": "None",
       "combo": "COMBO",
       "score": "Score (101%+)",
       "scorePlus": "Score (101%+)",
@@ -728,7 +733,17 @@
       "D": "Zone D",
       "E": "Zone E"
     },
-    "gridDivisionCustom": "Customize"
+    "gridDivisionCustom": "Customize",
+    "capsuleModeOpts": {
+      "both": "Show Both",
+      "time": "Time Only",
+      "speed": "Speed Only",
+      "off": "Off"
+    },
+    "simplayTriggerOpts": {
+      "sensor": "Sensor Trigger",
+      "virtualFinger": "Virtual Finger"
+    }
   },
   "popup": {
     "restorePlayDefaults": "Restore defaults",
@@ -831,12 +846,12 @@
       "statSettingsCount": "Settings Count",
       "statAudioTracks": "Audio Tracks",
       "statMediaCount": "Images & Videos",
-      "exportSettingsTitle": "Include Global Settings (settings.json)",
+      "exportSettingsTitle": "Contains settings",
       "exportSettingsDesc": "Saved preferences and metadata",
       "noSettingsData": "No settings data found",
       "importSettingsTitle": "Restore Global Settings (settings.json)",
       "importSettingsCount": "({count} items)",
-      "archiveNoSettings": "No settings.json in archive",
+      "archiveNoSettings": "There is no configuration file in the archive",
       "exportProjectsHeader": "Projects to Export ({checked}/{total})",
       "importProjectsHeader": "Projects to Import ({checked}/{total})",
       "selectAll": "Select All",
@@ -1184,7 +1199,7 @@
       "overallBrightness": "Overall Video Brightness",
       "movieBrightness": "BG Video Brightness",
       "noteBrightness": "Notes Brightness",
-      "previewTitle": "Render View Preview",
+      "previewTitle": "Video Recording Preview",
       "previewTimeline": "Preview Timeline",
       "jumpStart": "Jump to Start",
       "jumpEnd": "Jump to End",
@@ -1271,7 +1286,8 @@
     },
     "welcome": {
       "step1Desc": "An open-source, easy-to-use maimai online chart editor",
-      "agreeText": "Checking this indicates agreement to the",
+      "agreeText": "I have read and agree to the",
+      "termsOfUse": "Terms of Use",
       "andText": "and",
       "nextStep": "Next",
       "migrateTitle": "Migrate Data from Legacy Site",
@@ -1294,13 +1310,6 @@
       "agreeLabel": "I have read and agree to the latest versions of the terms and policies above",
       "confirmButton": "Confirm and Continue"
     }
-  },
-  "rpc": {
-    "idleDetails": "Staring at a blank page",
-    "idleState": "Idle",
-    "editingDetails": "Editing: {title}",
-    "difficultyState": "Difficulty: {diff}",
-    "unknownDiff": "Unknown"
   },
   "findReplace": {
     "findPlaceholder": "Find...",
@@ -1389,7 +1398,7 @@
     "toolSelect": "Select Tool",
     "toolBoxSelect": "Box Select Tool",
     "toolEraser": "Eraser",
-    "layerSwitch": "Switch Layer (Notes / BPM)",
+    "layerSwitch": "Switch Layer (Notes / Touch / BPM)",
     "switchToNoteLayer": "Switch to Notes Layer",
     "switchToBpmLayer": "Switch to BPM & Timing Layer",
     "touchViewSwitch": "Toggle Touch View",
@@ -1400,6 +1409,7 @@
     "touchGroupD": "Touch Group D (1-8)",
     "touchGroupE": "Touch Group E (1-8)",
     "layerNote": "Notes Layer",
+    "layerTouch": "Touch Layer",
     "layerBpm": "BPM & Timing Layer",
     "toolPlaceTiming": "Place BPM / Timing",
     "tagBpm": "BPM Tag",
@@ -1457,6 +1467,8 @@
     "notesCopied": "Copied {count} notes",
     "notesPasted": "Pasted {count} notes",
     "clipboardEmpty": "Clipboard is empty",
+    "pasteDisabledInBpmLayer": "Cannot paste notes in BPM & Timing layer",
+    "pasteSkippedComments": "Skipped {count} note(s) on comment segments",
     "noSelectionToTransform": "Select notes to rotate or flip first",
     "clearSlideModifier": "Cleared slide track modifier",
     "clearStarModifier": "Cleared star head modifier",

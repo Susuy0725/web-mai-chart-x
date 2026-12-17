@@ -9,7 +9,7 @@ export {
 
 export {
     SimaiRenderer as PlaySimaiRenderer,
-} from '../../_play/renderer.js';
+} from './playRenderer.js';
 
 export {
     createChartPlayer,
@@ -27,7 +27,9 @@ export {
 
 export {
     DEFAULT_RENDER_SETTINGS,
+    RENDER_SETTING_EFFECTS,
     normalizeRenderSettings,
+    classifyRenderSettingsPatch,
 } from './defaultRenderSettings.js';
 
 export {
@@ -36,10 +38,15 @@ export {
     parseMaidata,
     imgNotExists,
     createWorkCanvas,
+    parseNoteColor,
+    getColoredImage,
+    clearColorCache,
     getTintedImage,
     clearTintCache,
     getBrightenedImage,
     clearBrightnessCache,
+    getTintedAndBrightenedImage,
+    clearFusedBreakCache,
 } from './renderPrimitives.js';
 
 export { simaiDecode } from '../decode.js';

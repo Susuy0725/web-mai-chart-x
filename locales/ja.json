@@ -473,13 +473,14 @@
     "title": "設定",
     "tabs": {
       "basic": "基本",
-      "display": "表示",
+      "display": "キャンバス表示",
       "simplay": "プレイシミュレーション",
       "sfx": "音声",
       "operation": "操作",
       "other": "その他",
       "maintenance": "メンテナンス",
-      "keybindings": "キー設定"
+      "keybindings": "キー設定",
+      "interface": "UI・エディター"
     },
     "sections": {
       "playAndTouch": "プレイモードとタッチ入力",
@@ -490,7 +491,7 @@
       "effectsAndJudge": "エフェクト・判定",
       "backgroundAndSensor": "背景・センサー",
       "canvasInfo": "キャンバス情報",
-      "previewTrack": "プレビュー軌道・音声可視化",
+      "previewTrack": "シークバー・プレビュー軌道",
       "volume": "音量設定",
       "sfxBehavior": "再生動作",
       "editorAssist": "エディター補助",
@@ -499,7 +500,9 @@
       "performanceAndUi": "パフォーマンス・UI",
       "externalConnection": "外部接続",
       "pairSync": "同期とペアリング",
-      "majdataView": "MajdataView 接続"
+      "majdataView": "MajdataView 接続",
+      "editorDisplay": "エディター表示",
+      "visualEditor": "ビジュアルエディター"
     },
     "items": {
       "skin": "ノーツの外観",
@@ -543,12 +546,12 @@
       "globalTimeline": "再生プログレスバーを表示する",
       "showMiniPreview": "プレビュータイムラインを表示",
       "miniPreviewHeight": "プレビュー軌道の高さ",
-      "timeDisplayCapsule": "フローティング時間カプセルを表示",
+      "timeDisplayCapsule": "フローティングカプセル表示",
       "enableQuickPanel": "クイックパネルを有効にする",
       "simplayPerfect": "模擬入力を判定時刻に合わせる",
       "simplayTouchFirst": "模擬入力で内パネルを優先する",
       "simplayUnlockHoldLock": "他難易度でもホールドのボタンロックを解除",
-      "simplayVirtualFinger": "仮想指",
+      "simplayVirtualFinger": "判定トリガー方式",
       "simplayShowVirtualFinger": "仮想指を表示",
       "simplayVirtualFingerRadius": "仮想指の拡張範囲",
       "simplayCheckMode": "プレイシミュレーションモード（スライド終点衝突・配置確認）",
@@ -612,12 +615,14 @@
       "previewSpectrogramMaxFreq": "スペクトログラム最大周波数",
       "previewSpectrogramBrightness": "スペクトログラム輝度",
       "previewTagOpacity": "Tag ライン不透明度",
-      "previewBpmLineOpacity": "BPM ライン不透明度"
+      "previewBpmLineOpacity": "BPM ライン不透明度",
+      "timeDisplayCapsuleHoverOpacity": "フローティング時間カプセルのホバー不透明度",
+      "miniPreviewZoomPosition": "プレビュー軌道のズームボタン位置"
     },
     "itemTooltips": {
       "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
       "simplayUnlockHoldLock": "U•TA•GE 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイシミュレーションでは他の難易度でも解除されます。",
-      "visualTrackMaxScale": "ビジュアルエディタの描画倍率 p_css の上限を noteBaseSize × この倍率に制限し、レーン幅が上限に達したら拡大を止めます。\n0 にすると上限なしになります。"
+      "visualTrackMaxScale": "ビジュアルエディタのレーン最大表示倍率を制限し、上限に達したらそれ以上拡大しないようにします。\n0 にすると上限なしになります。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形グラフ",
@@ -625,12 +630,12 @@
       "off": "オフ"
     },
     "visualLaneOrderOpts": {
-      "desc8to1": "8-7-6-5-4-3-2-1",
-      "asc1to8": "1-2-3-4-5-6-7-8",
-      "split5to4": "5-6-7-8-1-2-3-4"
+      "desc8to1": "8|7|6|5|4|3|2|1",
+      "asc1to8": "1|2|3|4|5|6|7|8",
+      "split5to4": "5|6|7|8|1|2|3|4"
     },
     "middleDisplayOpts": {
-      "off": "オフ",
+      "off": "なし",
       "combo": "COMBO",
       "score": "達成率(101%+)",
       "scorePlus": "達成率(101%+)",
@@ -728,7 +733,17 @@
       "D": "D エリア",
       "E": "E エリア"
     },
-    "gridDivisionCustom": "カスタマイズ"
+    "gridDivisionCustom": "カスタマイズ",
+    "capsuleModeOpts": {
+      "both": "両方表示",
+      "time": "時間のみ表示",
+      "speed": "速度のみ表示",
+      "off": "オフ"
+    },
+    "simplayTriggerOpts": {
+      "sensor": "センサートリガー",
+      "virtualFinger": "仮想指"
+    }
   },
   "popup": {
     "restorePlayDefaults": "初期値に戻す",
@@ -831,12 +846,12 @@
       "statSettingsCount": "設定項目数",
       "statAudioTracks": "音声素材",
       "statMediaCount": "画像と動画",
-      "exportSettingsTitle": "グローバル設定を含める (settings.json)",
+      "exportSettingsTitle": "設定が含まれています",
       "exportSettingsDesc": "保存された設定とメタデータ",
       "noSettingsData": "設定データがありません",
       "importSettingsTitle": "グローバル設定を復元 (settings.json)",
       "importSettingsCount": "({count} 件の設定)",
-      "archiveNoSettings": "アーカイブに settings.json がありません",
+      "archiveNoSettings": "アーカイブに設定ファイルがありません",
       "exportProjectsHeader": "エクスポートするプロジェクト ({checked}/{total})",
       "importProjectsHeader": "インポートするプロジェクト ({checked}/{total})",
       "selectAll": "すべて選択",
@@ -1184,7 +1199,7 @@
       "overallBrightness": "動画全体の明るさ",
       "movieBrightness": "背景動画の明るさ",
       "noteBrightness": "ノーツの明るさ",
-      "previewTitle": "レンダリングプレビュー",
+      "previewTitle": "動画録画プレビュー",
       "previewTimeline": "プレビュータイムライン",
       "jumpStart": "開始位置へ",
       "jumpEnd": "終了位置へ",
@@ -1271,7 +1286,8 @@
     },
     "welcome": {
       "step1Desc": "オープンソースで使いやすい maimai 譜面オンラインエディタ",
-      "agreeText": "チェックすることで以下に同意したとみなされます：",
+      "agreeText": "以下を読み、同意します：",
+      "termsOfUse": "利用規約",
       "andText": "および",
       "nextStep": "次へ",
       "migrateTitle": "旧サイトからのデータ移行",
@@ -1294,13 +1310,6 @@
       "agreeLabel": "上記の最新版の規約およびポリシーを読み、同意します",
       "confirmButton": "同意して続行"
     }
-  },
-  "rpc": {
-    "idleDetails": "白紙を眺めています",
-    "idleState": "アイドル中",
-    "editingDetails": "編集中: {title}",
-    "difficultyState": "難易度: {diff}",
-    "unknownDiff": "不明"
   },
   "findReplace": {
     "findPlaceholder": "検索文字列...",
@@ -1395,7 +1404,8 @@
     "currentNote": "現在のノーツ",
     "layerBpm": "BPM およびデュレーションレイヤー",
     "layerNote": "ノーツレイヤー",
-    "layerSwitch": "レイヤー切り替え（ノーツ/BPM）",
+    "layerTouch": "Touch レイヤー",
+    "layerSwitch": "レイヤー切り替え（ノーツ / Touch / BPM）",
     "switchToBpmLayer": "BPM およびデュレーションレイヤーに切り替えます",
     "switchToNoteLayer": "ノーツレイヤーに切り替える",
     "touchViewSwitch": "Touch ビュー切替",
@@ -1449,6 +1459,8 @@
     "notesCopied": "{count} 個のノーツをコピーしました",
     "notesPasted": "{count} 個のノーツを貼り付けました",
     "clipboardEmpty": "貼り付け可能なノーツがクリップボードにありません",
+    "pasteDisabledInBpmLayer": "BPM・拍子レイヤーではノーツを貼り付けできません",
+    "pasteSkippedComments": "コメント区間のノーツ {count} 個をスキップしました",
     "noSelectionToTransform": "回転・反転するノーツを先に選択してください",
     "clearSlideModifier": "スライド軌道の修飾効果をクリアしました",
     "clearStarModifier": "星頭の修飾効果をクリアしました",

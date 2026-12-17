@@ -3,7 +3,7 @@ import { saveProjectFilesToIDB } from '../Scripts/features/fileHandler.js';
 import { serializeMaidata } from '../Scripts/core/wmcxExtract.js';
 import { SyncManager } from '../Scripts/sync/syncManager.js';
 import { DEFAULT_PAIR_SERVER_URL } from '../Scripts/sync/roomSync.js';
-import { normalizeAndMigrateSettings } from '../Scripts/core/settingsConfig.js';
+import { normalizeAndMigrateSettings, normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from '../Scripts/core/settingsConfig.js';
 import { applySyncedSettingsPatch, createSettingsSync } from '../Scripts/core/settingsSync.js';
 import { appContext } from '../Scripts/core/appContext.js';
 import { openSettingsModal } from '../Scripts/modals/settingsModal.js';
@@ -11,14 +11,14 @@ import { getPlayDefaultSettings, createPlaySettingsConfig, PLAY_SETTING_KEYS } f
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
 import { syncBootPrefsFromSettings } from '../Scripts/core/bootCache.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
-import { SimaiRenderer } from './renderer.js';
+import { SimaiRenderer } from '../Scripts/render/playRenderer.js';
 import { simaiDecode } from '../Scripts/decode.js';
 import { buildPlayScoreRes } from '../Scripts/core/noteScore.js';
 import { parseMaidata, disableNavigationGestures, loadAllImages, scaleBase, noteRefPos, touchRefPos, audioManager, debounce, popupWindow, simpleToast, formatCapsuleTime, clamp, imgNotExists } from '../Scripts/helper.js';
 import { parseCanvasAspectRatio, fitRectToAspectRatio } from '../Scripts/core/panelLayout.js';
 import { t, getLangSetting, onLanguageChange, setLang } from '../Scripts/i18n.js';
-import { SimulatedPlayController } from './simplay.js';
-import { getSlideStepState, getSlideBranchPath } from './slidetables.js';
+import { SimulatedPlayController } from '../Scripts/engine/simplay.js';
+import { getSlideStepState, getSlideBranchPath } from '../Scripts/engine/slidetables.js';
 import { toggleSlideDebug, isSlideDebugEnabled, renderSlideDebugOverlay, updateSlideDebugPanel, setSlideDebugToggleCallback } from './slideDebug.js';
 import {
     shouldUseImmersiveFullscreenFallback,
@@ -45,7 +45,7 @@ import {
     resetSimplayScrubState,
     computeSimplaySettingsSignature,
     syncSimplayScrubState,
-} from './judgeEngine.js';
+} from '../Scripts/engine/judgeEngine.js';
 
 disableNavigationGestures();
 try { applyThemeFromBackup(); } catch (_) { }
@@ -362,7 +362,12 @@ const playCapsules = document.getElementById("playCapsulesContainer");
 const timeDisplayCapsule = document.getElementById("timeDisplayCapsule");
 const speedDisplayCapsule = document.getElementById("speedDisplayCapsule");
 function updatePlayCapsules() {
-    playCapsules.hidden = settings.timeDisplayCapsule === false;
+    const mode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+    const showTime = mode === 'both' || mode === 'time';
+    const showSpeed = mode === 'both' || mode === 'speed';
+    playCapsules.hidden = !showTime && !showSpeed;
+    if (timeDisplayCapsule) timeDisplayCapsule.style.display = showTime ? '' : 'none';
+    if (speedDisplayCapsule) speedDisplayCapsule.style.display = showSpeed ? '' : 'none';
     const position = settings.timeDisplayCapsulePosition;
     playCapsules.dataset.position = position === 'left' || position === 'right' ? position : 'center';
 }
@@ -1350,10 +1355,11 @@ const settingsSync = createSettingsSync({
         let needsAudio = false;
         let needsTheme = false;
         let needsResize = false;
+        const rendererPatch = {};
 
         for (const key of changedKeys) {
             const val = settings[key];
-            if (renderer?.settings) renderer.settings[key] = val;
+            rendererPatch[key] = val;
             if (key === 'themeMode' || key === 'accentColor') needsTheme = true;
             if (key === 'globalVolume' || key === 'musicVolume' || key === 'SfxVolume' || key === 'sfxVolumes') needsAudio = true;
             if (key === 'playbackSpeed') setPlaybackSpeed(val || 1, { skipSave: true });
@@ -1370,8 +1376,17 @@ const settingsSync = createSettingsSync({
                 globalTime = realTime - musicDelay - getAdjustOffsetSec();
                 resetNotesForSeek(globalTime);
             }
-            if (key === 'canvasAspectRatio') needsResize = true;
             if (key === 'lang' && val !== getLangSetting()) setLang(val);
+        }
+
+        const renderEffect = (renderer && typeof renderer.updateSettings === 'function')
+            ? renderer.updateSettings(rendererPatch)
+            : null;
+        if (!renderEffect && renderer?.settings) {
+            Object.assign(renderer.settings, rendererPatch);
+        }
+        if (renderEffect?.needsResize || Object.prototype.hasOwnProperty.call(rendererPatch, 'canvasAspectRatio')) {
+            needsResize = true;
         }
 
         if (needsTheme) {
@@ -1545,9 +1560,9 @@ function update() {
     draw();
 }
 
-// 已統一抽出至 ./judgeEngine.js
+// 已統一抽出至 Scripts/engine/judgeEngine.js
 
-// Slide 佇列共用 helper 已抽出至 ./judgeEngine.js
+// Slide 佇列共用 helper 已抽出至 Scripts/engine/judgeEngine.js
 
 /**
  * 電腦自動播放 (Computer Autoplay)
@@ -1900,7 +1915,7 @@ function draw() {
                     forcePerfect: settings.simplayPerfect ?? true,
                     randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
                     useButton: !(settings.simplayTouchFirst ?? false),
-                    virtualFinger: settings.simplayVirtualFinger ?? true,
+                    virtualFinger: isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger),
                     virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
                     unlockHoldLock,
                 });

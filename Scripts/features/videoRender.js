@@ -327,7 +327,7 @@ export async function videoRender(audioManager, canvas, renderer, {
         isUsingCustomRenderer = false;
         try {
             if (isSimulateMode) {
-                const { SimaiRenderer: PlaySimaiRenderer } = await import('../../_play/renderer.js');
+                const { SimaiRenderer: PlaySimaiRenderer } = await import('../render/playRenderer.js');
                 exportRenderer = new PlaySimaiRenderer(off, settings, {
                     useEditorAuxiliaryHud: true,
                     overlayRegistry: renderOverlayRegistry,

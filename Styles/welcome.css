@@ -30,6 +30,28 @@
     pointer-events: auto;
 }
 
+dialog.wmc-welcome-overlay {
+    margin: 0;
+    border: none;
+    max-width: none;
+    max-height: none;
+    color: inherit;
+}
+
+dialog.wmc-welcome-overlay:not([open]) {
+    display: none;
+}
+
+dialog.wmc-welcome-overlay:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.wmc-welcome-overlay::backdrop {
+    background: transparent;
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
 .wmc-welcome-dialog {
     background: var(--popup-background, #1e1e1e);
     border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.1));
@@ -51,6 +73,10 @@
 
 .wmc-welcome-overlay.active .wmc-welcome-dialog {
     transform: scale(1);
+}
+
+.wmc-welcome-dialog:focus {
+    outline: none;
 }
 
 /* ==========================================================================
@@ -122,34 +148,56 @@
     filter: drop-shadow(0 4PX 8px rgba(0, 0, 0, 0.6));
 }
 
-/* Icon 右上角各語言 "你好" 徽章氣泡 */
-/* Icon 右上角各語言 "你好" 徽章氣泡 */
+/* Icon 右上角各語言 "你好" 徽章氣泡（外層為固定碰撞箱，內層負責旋轉與懸停位移） */
 .wmc-welcome-greeting-badge {
     position: absolute;
-    top: -15px;
+    top: -8px;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 10px 4px 8px;
-    background: #1e1e1e;
-    color: #ffffff;
-    border-radius: 24px;
-    height: 28px;
-    max-width: 140px;
-    border: 1px solid #444;
-    box-shadow: 0 3px 3px rgba(0, 0, 0, 0.6);
+    justify-content: center;
+    padding: 12px 14px 16px 14px;
+    background: transparent;
+    border: none;
     cursor: pointer;
-    transform: rotate(5deg) translateX(24px);
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.3s ease;
+    transform: translateX(30px);
     z-index: 2;
     user-select: none;
     -webkit-user-select: none;
     box-sizing: border-box;
 }
 
-.wmc-welcome-greeting-badge:hover {
-    transform: rotate(0deg) scale(1.1) translateY(-8px) translateX(18px);
+.wmc-welcome-greeting-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px 4px 8px;
+    background: var(--popup-button-bg, #1e1e1e);
+    color: var(--popup-title-color, #ffffff);
+    border-radius: 24px;
+    height: 28px;
+    max-width: 140px;
+    border: 1px solid var(--popup-button-border, #444);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+    transform: rotate(25deg);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.3s ease, border-color 0.2s ease;
+    box-sizing: border-box;
+}
+
+.wmc-welcome-greeting-badge:hover .wmc-welcome-greeting-pill {
+    transform: rotate(0deg) scale(1.1) translateY(-8px) translateX(-6px);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="light"] .wmc-welcome-greeting-pill {
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="light"] .wmc-welcome-greeting-badge:hover .wmc-welcome-greeting-pill {
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme="light"] .wmc-welcome-greeting-text {
+    text-shadow: none;
 }
 
 /* 文字垂直滾輪視窗與平滑寬度過渡容器 */
@@ -201,8 +249,9 @@
 }
 
 .wmc-welcome-brand {
+    font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
     font-size: 22px;
-    font-weight: 700;
+    font-weight: 900;
     color: var(--popup-title-color, #ffffff);
     margin-bottom: 6px;
     letter-spacing: 0.5px;
@@ -331,14 +380,14 @@
 .wmc-welcome-icon-box {
     width: 58px;
     height: 58px;
-    background: #252525;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--popup-content-bg, #252525);
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #e5e5e5;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    color: var(--popup-title-color, #e5e5e5);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 
 .wmc-welcome-arrow-right {
@@ -347,7 +396,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     animation: wmcArrowSlideRight 1.5s ease-in-out infinite;
 }
 
@@ -357,13 +406,13 @@
     100% {
         transform: translateX(0);
         opacity: 0.85;
-        filter: drop-shadow(2px 0 4px rgba(255, 255, 255, 0.2));
+        filter: drop-shadow(2px 0 4px transparent);
     }
 
     50% {
         transform: translateX(7px);
         opacity: 1;
-        filter: drop-shadow(5px 0 10px rgba(73, 238, 255, 0.5));
+        filter: drop-shadow(5px 0 10px var(--popup-accent-glow, rgba(73, 238, 255, 0.5)));
     }
 }
 
@@ -373,7 +422,7 @@
 .wmc-welcome-step-title {
     font-size: 19px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     margin-top: 14px;
     margin-bottom: 8px;
     letter-spacing: 0.3px;
@@ -381,7 +430,7 @@
 
 .wmc-welcome-step-desc {
     font-size: 13px;
-    color: #b5b5b5;
+    color: var(--popup-text-sub, #b5b5b5);
     line-height: 1.6;
     margin-bottom: 24px;
     white-space: pre-line;
@@ -393,16 +442,17 @@
 .wmc-welcome-final-title {
     font-size: 24px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     margin-top: 12px;
     margin-bottom: 8px;
     letter-spacing: 1px;
 }
 
 .wmc-welcome-final-brand {
+    font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
     font-size: 28px;
     font-weight: 800;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     letter-spacing: 0.5px;
     margin-bottom: 32px;
 }
@@ -416,22 +466,21 @@
     font-size: 14px;
     font-weight: 600;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: #282828;
-    color: #ffffff;
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
+    background: var(--popup-title-color, #ffffff);
+    color: var(--popup-background, #121212);
     cursor: pointer;
     transition: all 0.18s ease;
 }
 
 .wmc-welcome-btn-full:hover:not(:disabled) {
-    background: #363636;
-    border-color: rgba(255, 255, 255, 0.35);
+    opacity: 0.88;
 }
 
 .wmc-welcome-btn-full:disabled {
     opacity: 0.35;
     cursor: not-allowed;
-    border-color: rgba(255, 255, 255, 0.06);
+    border-color: var(--popup-border, rgba(255, 255, 255, 0.06));
 }
 
 .wmc-welcome-btn-row {
@@ -442,6 +491,10 @@
 
 .wmc-welcome-btn-half {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     padding: 10px 16px;
     font-size: 14px;
     font-weight: 600;
@@ -451,24 +504,49 @@
     border: none;
 }
 
-.wmc-welcome-btn-half.primary {
-    background: #ffffff;
-    color: #121212;
+.wmc-welcome-btn-half:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
-.wmc-welcome-btn-half.primary:hover {
-    background: #e2e2e2;
+.wmc-welcome-btn-half.primary {
+    background: var(--popup-title-color, #ffffff);
+    color: var(--popup-background, #121212);
+}
+
+.wmc-welcome-btn-half.primary:hover:not(:disabled) {
+    opacity: 0.88;
 }
 
 .wmc-welcome-btn-half.secondary {
-    background: #282828;
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--popup-button-bg, #282828);
+    color: var(--popup-title-color, #ffffff);
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
 }
 
-.wmc-welcome-btn-half.secondary:hover {
-    background: #363636;
-    border-color: rgba(255, 255, 255, 0.35);
+.wmc-welcome-btn-half.secondary:hover:not(:disabled) {
+    background: var(--popup-button-hover-bg, #363636);
+    border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.35));
+}
+
+.wmc-welcome-btn-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: wmcWelcomeSpin 0.8s linear infinite;
+}
+
+@keyframes wmcWelcomeSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .wmc-welcome-btn-confirm {
@@ -476,16 +554,16 @@
     padding: 11px 24px;
     font-size: 15px;
     font-weight: 700;
-    background: #ffffff;
-    color: #121212;
+    background: var(--popup-title-color, #ffffff);
+    color: var(--popup-background, #121212);
     border: none;
     border-radius: 8px;
     cursor: pointer;
-    transition: background-color 0.18s ease, transform 0.1s ease;
+    transition: opacity 0.18s ease, transform 0.1s ease;
 }
 
 .wmc-welcome-btn-confirm:hover {
-    background: #e5e5e5;
+    opacity: 0.88;
 }
 
 .wmc-welcome-btn-confirm:active {
@@ -506,9 +584,9 @@
     height: 56px;
     margin: 0 auto 14px;
     border-radius: 14px;
-    background: rgba(96, 165, 250, 0.14);
-    border: 1px solid rgba(96, 165, 250, 0.28);
-    color: #93c5fd;
+    background: var(--popup-title-color, #ffffff);
+    border: none;
+    color: var(--popup-background, #121212);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -536,16 +614,21 @@
     justify-content: center;
     padding: 12px 16px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #f3f4f6;
+    background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.1));
+    color: var(--popup-text-main, #f3f4f6);
     text-decoration: none;
     transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .wmc-legal-doc-item:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(96, 165, 250, 0.5);
+    background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.09));
+    border-color: var(--popup-accent, #60a5fa);
+}
+
+.wmc-legal-doc-item:focus-visible {
+    outline: 2px solid var(--popup-accent, #60a5fa);
+    outline-offset: 2px;
 }
 
 .wmc-legal-doc-info {
@@ -559,13 +642,13 @@
 .wmc-legal-doc-name {
     font-size: 14px;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--popup-title-color, #ffffff);
     white-space: nowrap;
 }
 
 .wmc-legal-doc-version {
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--popup-text-sub, #9ca3af);
     font-family: 'ShareTechMono', monospace;
 }
 

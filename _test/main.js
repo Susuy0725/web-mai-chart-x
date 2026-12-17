@@ -1,5 +1,5 @@
 import { SimaiRenderer } from '../Scripts/renderer.js';
-import { SimaiRenderer as PlaySimaiRenderer } from '../_play/renderer.js';
+import { SimaiRenderer as PlaySimaiRenderer } from '../Scripts/render/playRenderer.js';
 import { simaiDecode, getSlidePath } from '../Scripts/decode.js';
 import { SimaiLogicControler } from '../Scripts/core/simaiLogicControler.js';
 import { defaultSettings } from '../Scripts/core/settingsConfig.js';

@@ -365,6 +365,11 @@ export function createPlaySettingsConfig({
                         if (settings) settings.simplayPerfect = val;
                     },
                 }),
+                shared('randomOffset', {
+                    apply: (val) => {
+                        if (settings) settings.randomOffset = val;
+                    },
+                }),
                 shared('simplayTouchFirst', {
                     apply: (val) => {
                         if (settings) settings.simplayTouchFirst = val;
@@ -391,11 +396,6 @@ export function createPlaySettingsConfig({
                     apply: (val) => {
                         if (settings) settings.simplayVirtualFingerRadius = parseFloat(val);
                         draw?.();
-                    },
-                }),
-                shared('randomOffset', {
-                    apply: (val) => {
-                        if (settings) settings.randomOffset = val;
                     },
                 }),
             ],

@@ -6,7 +6,7 @@ import { openNoteDurationModal } from './modals/noteDurationModal.js';
 import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
 import { VisualSubMenu } from './features/visualSubMenu.js';
-import { settingsConfig, defaultSettings } from './core/settingsConfig.js';
+import { settingsConfig, defaultSettings, normalizeTimeDisplayCapsuleMode } from './core/settingsConfig.js';
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
 import { readBootPrefs, writeBootPrefs, syncBootPrefsFromSettings } from './core/bootCache.js';
@@ -63,7 +63,6 @@ import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './render
 import { simaiDecode } from './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
 import { t, setLang, getLangSetting, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
-import { updateDiscordRPC } from '../rpc.js';
 import { audioManager } from './audioManager.js';
 import { majdataWs } from './majdataWs.js';
 import { openBgmEditor, openTapBpm } from './modals/bgmEditor.js';
@@ -172,6 +171,7 @@ const settingsSync = createSettingsSync({
 });
 
 const saveSettingsDebounce = debounce(() => {
+    if (appContext.state.isClearingAllData) return;
     // 效能與防覆寫保護：在初始化完成且設定已完整載入前，嚴禁回寫 IndexedDB，避免以空物件覆寫既有設定
     if (!isInitComplete || !settings || Object.keys(settings).length < 5) {
         return;
@@ -271,10 +271,12 @@ const currentGridDivText = document.getElementById('currentGridDivText');
 const currentNoteIconContainer = document.getElementById('currentNoteIconContainer');
 const visualLayerGroupEl = document.getElementById('visualLayerGroup');
 const visualLayerBtn = document.getElementById('visualLayerBtn');
-const visualTouchViewBtn = document.getElementById('visualTouchViewBtn');
+const visualLayerPaletteEl = document.getElementById('visualLayerPalette');
+const visualLayerCurrentIcon = document.getElementById('visualLayerCurrentIcon');
 const visualTouchGroupBtn = document.getElementById('visualTouchGroupBtn');
 const visualTouchGroupPaletteEl = document.getElementById('visualTouchGroupPalette');
 const currentTouchGroupText = document.getElementById('currentTouchGroupText');
+let visualClipboard = null;
 
 const setVisualToolUI = (mode) => {
     hideFloatingMenu();
@@ -369,6 +371,7 @@ const recordVideoButton = getButton("recordVideo", "utility");
 const fetchFromMainoteButton = getButton("fetchFromMainote", "utility");
 const miniPreviewDock = document.getElementById('miniPreviewDock');
 const previewContainer = document.getElementById('miniPreviewContainer');
+const previewZoomContainer = previewContainer?.querySelector('.zoomContainer') || null;
 const previewHeightResizer = document.getElementById('previewHeightResizer');
 const previewHeightResizerToolbar = document.getElementById('previewHeightResizerToolbar');
 const previewHeightPositionBtn = document.getElementById('previewHeightPositionBtn');
@@ -864,7 +867,11 @@ if (panelSplitter) {
         if (settings.lockSplitRatio) {
             panelSplitter.classList.remove('suppress-toolbar');
             updateSplitterToolbarDock();
-            panelSplitter.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                panelSplitter.classList.remove('toolbar-active');
+            } else {
+                panelSplitter.classList.toggle('toolbar-active');
+            }
             e.preventDefault();
             return;
         }
@@ -970,7 +977,11 @@ if (panelSplitter) {
                 lastHandleTapTime = 0;
             }
             updateSplitterToolbarDock();
-            panelSplitter.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                panelSplitter.classList.remove('toolbar-active');
+            } else {
+                panelSplitter.classList.toggle('toolbar-active');
+            }
         } else {
             lastHandleTapTime = 0;
         }
@@ -1143,7 +1154,9 @@ visualToolRadios.forEach(radio => {
 // --- 可復用子選單組件 (音符種類、效果附加、BPM與網格切分) ---
 const touchCompositeIconUrls = {
     touch: '',
-    touchhold: ''
+    touchhold: '',
+    touch_break: '',
+    touch_mine: ''
 };
 
 function isTouchAssetReady(img) {
@@ -1152,7 +1165,9 @@ function isTouchAssetReady(img) {
 
 function buildCompositeTouchIcon(type, imgMap) {
     if (!imgMap) return '';
-    const touchPoint = imgMap.touch_point;
+    const touchPoint = (type === 'touch_break')
+        ? (imgMap.touch_break_point || imgMap.touch_point_break || imgMap.touch_point)
+        : (type === 'touch_mine' ? (imgMap.touch_point_mine || imgMap.touch_point) : imgMap.touch_point);
     if (!isTouchAssetReady(touchPoint)) return '';
 
     const canvasEl = document.createElement('canvas');
@@ -1179,7 +1194,9 @@ function buildCompositeTouchIcon(type, imgMap) {
         }
         ctx.drawImage(touchPoint, -size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
     } else {
-        const touchImg = imgMap.touch;
+        const touchImg = (type === 'touch_break')
+            ? imgMap.touch_break
+            : (type === 'touch_mine' ? imgMap.touch_mine : imgMap.touch);
         if (!isTouchAssetReady(touchImg)) {
             ctx.restore();
             return '';
@@ -1196,7 +1213,43 @@ function buildCompositeTouchIcon(type, imgMap) {
     return canvasEl.toDataURL('image/png');
 }
 
+function getModifierIconUrl(modType) {
+    const isTouch = (settings.visualLayerMode === 'touch');
+    if (modType === 'break') {
+        if (isTouch && !touchCompositeIconUrls.touch_break) {
+            touchCompositeIconUrls.touch_break = buildCompositeTouchIcon('touch_break', images) || '';
+        }
+        return isTouch
+            ? (touchCompositeIconUrls.touch_break || './Skin/Shared/TouchSkins/touch_break.png')
+            : './Skin/Default/TapSkins/tap_break.png';
+    }
+    if (modType === 'mine') {
+        if (isTouch && !touchCompositeIconUrls.touch_mine) {
+            touchCompositeIconUrls.touch_mine = buildCompositeTouchIcon('touch_mine', images) || '';
+        }
+        return isTouch
+            ? (touchCompositeIconUrls.touch_mine || './Skin/Shared/TouchSkins/touch_mine.png')
+            : './Skin/Default/TapSkins/tap_mine.png';
+    }
+    return '';
+}
+
+function syncModifierPaletteIcons() {
+    if (!visualModifierPaletteEl) return;
+    const breakImg = visualModifierPaletteEl.querySelector('[data-modifier-type="break"] img');
+    if (breakImg) breakImg.src = getModifierIconUrl('break');
+    const mineImg = visualModifierPaletteEl.querySelector('[data-modifier-type="mine"] img');
+    if (mineImg) mineImg.src = getModifierIconUrl('mine');
+}
+
+let touchMineIconRetryTimer = null;
+
 function refreshTouchToolbarIcons(imgMap = images) {
+    if (touchMineIconRetryTimer) {
+        clearTimeout(touchMineIconRetryTimer);
+        touchMineIconRetryTimer = null;
+    }
+
     const defaultTouchUrl = './Skin/Shared/TouchSkins/touch.png';
     const defaultTouchHoldUrl = './Skin/Shared/TouchHoldSkins/touchhold_1.png';
     const touchUrl = buildCompositeTouchIcon('touch', imgMap);
@@ -1205,15 +1258,53 @@ function refreshTouchToolbarIcons(imgMap = images) {
     touchCompositeIconUrls.touch = touchUrl || '';
     const touchPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touch"] img');
     if (touchPaletteImg) touchPaletteImg.src = touchUrl || defaultTouchUrl;
+    const touchLayerPaletteImg = visualLayerPaletteEl?.querySelector('[data-layer-mode="touch"] img');
+    if (touchLayerPaletteImg) touchLayerPaletteImg.src = touchUrl || defaultTouchUrl;
 
     touchCompositeIconUrls.touchhold = touchHoldUrl || '';
     const touchHoldPaletteImg = visualNotePaletteEl?.querySelector('[data-note-type="touchhold"] img');
     if (touchHoldPaletteImg) touchHoldPaletteImg.src = touchHoldUrl || defaultTouchHoldUrl;
 
+    touchCompositeIconUrls.touch_break = buildCompositeTouchIcon('touch_break', imgMap) || '';
+    touchCompositeIconUrls.touch_mine = buildCompositeTouchIcon('touch_mine', imgMap) || '';
+    syncModifierPaletteIcons();
+
     if (settings.visualLayerMode !== 'bpm' && (settings.visualSelectedNoteType === 'touch' || settings.visualSelectedNoteType === 'touchhold')) {
         noteTypeSubMenu?.setValue(settings.visualSelectedNoteType, true);
     }
+    if (settings.visualLayerMode === 'touch') {
+        layerSubMenu?.setValue('touch', true);
+        if (settings.visualSelectedModifier === 'break' || settings.visualSelectedModifier === 'mine') {
+            modifierSubMenu?.setValue(settings.visualSelectedModifier, true);
+        }
+    }
+
+    // touch_mine 位於背景次要載入清單，若首屏完成時尚未就緒則有限次數等待補建
+    if (!touchCompositeIconUrls.touch_mine && imgMap) {
+        let retries = 0;
+        const pollMineIcon = () => {
+            touchMineIconRetryTimer = null;
+            if (imgMap !== images) return;
+            const builtMineUrl = buildCompositeTouchIcon('touch_mine', imgMap);
+            if (builtMineUrl) {
+                touchCompositeIconUrls.touch_mine = builtMineUrl;
+                syncModifierPaletteIcons();
+                if (settings.visualLayerMode === 'touch' && settings.visualSelectedModifier === 'mine') {
+                    modifierSubMenu?.setValue('mine', true);
+                }
+                return;
+            }
+            if (++retries < 24) {
+                touchMineIconRetryTimer = setTimeout(pollMineIcon, 250);
+            }
+        };
+        touchMineIconRetryTimer = setTimeout(pollMineIcon, 250);
+    }
 }
+
+const isTouchNoteType = (type) => (type === 'touch' || type === 'touchhold');
+let lastNoteLayerType = isTouchNoteType(settings.visualSelectedNoteType) ? 'tap' : (settings.visualSelectedNoteType || 'tap');
+let lastTouchLayerType = isTouchNoteType(settings.visualSelectedNoteType) ? settings.visualSelectedNoteType : 'touch';
 
 const noteTypeSubMenu = new VisualSubMenu({
     id: 'noteType',
@@ -1231,6 +1322,11 @@ const noteTypeSubMenu = new VisualSubMenu({
     },
     onSelect: (noteType) => {
         settings.visualSelectedNoteType = noteType;
+        if (isTouchNoteType(noteType)) {
+            lastTouchLayerType = noteType;
+        } else {
+            lastNoteLayerType = noteType;
+        }
         if (noteType !== 'hold' && noteType !== 'touchhold' && typeof visualEditorRenderer?.cancelHoldPlacement === 'function') {
             visualEditorRenderer.cancelHoldPlacement();
         }
@@ -1250,16 +1346,23 @@ const modifierSubMenu = new VisualSubMenu({
     iconContainerEl: currentModifierIcon,
     defaultValue: 'none',
     highlightNonDefault: false,
+    onToggle: (isOpen) => {
+        if (isOpen) syncModifierPaletteIcons();
+    },
     itemDefinitions: {
         none: { render: () => '<span class="material-symbols-outlined mod-block-icon" translate="no" style="font-size: 20px;">block</span>' },
         ex: { render: () => '<span class="modifier-text-btn" translate="no">EX</span>' },
-        break: { render: () => '<img src="./Skin/Default/TapSkins/tap_break.png" alt="Break" style="width: 20px; height: 20px; object-fit: contain;">' },
-        mine: { render: () => `<img src="./Skin/Default/TapSkins/tap_mine.png" alt="${t('visualToolbar.modMine')}" style="width: 20px; height: 20px; object-fit: contain;">` },
+        break: { render: () => `<img src="${getModifierIconUrl('break')}" alt="Break" style="width: 20px; height: 20px; object-fit: contain;">` },
+        mine: { render: () => `<img src="${getModifierIconUrl('mine')}" alt="${t('visualToolbar.modMine')}" style="width: 20px; height: 20px; object-fit: contain;">` },
         firework: { render: () => '<span class="modifier-text-btn" translate="no">FW</span>' }
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
-        toolModifierLabel?.classList.toggle('active-modifier', Boolean(modType && modType !== 'none'));
+        const modifierRadio = document.getElementById('tool-mode-modifier');
+        if (modifierRadio && !modifierRadio.checked) {
+            modifierRadio.checked = true;
+            modifierRadio.dispatchEvent(new Event('change'));
+        }
         saveSettingsDebounce();
     }
 });
@@ -1383,10 +1486,36 @@ const touchGroupSubMenu = (visualTouchGroupBtn && visualTouchGroupPaletteEl) ? n
     defaultValue: settings.visualTouchGroup || 'A',
     itemValueAttr: 'touchGroup',
     highlightNonDefault: false,
-    isEnabled: () => (settings.visualLayerMode !== 'bpm'),
+    isEnabled: () => (settings.visualLayerMode === 'touch'),
     itemDefinitions: touchGroupDefinitions,
     onSelect: (groupVal) => {
         setTouchGroupUI(groupVal, { save: true, enterTouchView: true });
+    }
+}) : null;
+
+const layerSubMenu = (visualLayerBtn && visualLayerPaletteEl) ? new VisualSubMenu({
+    id: 'layerMode',
+    triggerEl: visualLayerBtn,
+    paletteEl: visualLayerPaletteEl,
+    iconContainerEl: visualLayerCurrentIcon || visualLayerBtn,
+    defaultValue: settings.visualLayerMode || 'note',
+    itemValueAttr: 'layerMode',
+    highlightNonDefault: false,
+    itemDefinitions: {
+        note: {
+            render: () => '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">'
+        },
+        touch: {
+            render: () => `<img src="${touchCompositeIconUrls.touch || './Skin/Shared/TouchSkins/touch.png'}" alt="Touch" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">`
+        },
+        bpm: {
+            render: () => '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>'
+        }
+    },
+    onSelect: (mode) => {
+        if (mode !== settings.visualLayerMode) {
+            setVisualLayerUI(mode, true);
+        }
     }
 }) : null;
 
@@ -1402,34 +1531,35 @@ const setVisualLayerUI = (mode, showNotice = false) => {
         visualToolBarEl.classList.toggle('layer-mode-bpm', isBpm);
         visualToolBarEl.classList.toggle('layer-mode-touch', isTouchView);
     }
+    layerSubMenu?.setValue(validMode, true);
+    if (!isTouchView) {
+        touchGroupSubMenu?.close();
+    }
     if (visualLayerBtn) {
-        visualLayerBtn.classList.toggle('active-bpm', isBpm);
-        visualLayerBtn.title = isBpm ? (t('visualToolbar.switchToNoteLayer') || '切換至音符圖層') : (t('visualToolbar.switchToBpmLayer') || '切換至 BPM 與時值圖層');
+        visualLayerBtn.title = t('visualToolbar.layerSwitch') || '切換圖層 (音符 / Touch / BPM)';
         visualLayerBtn.setAttribute('aria-label', visualLayerBtn.title);
-    }
-    if (visualTouchViewBtn) {
-        visualTouchViewBtn.classList.toggle('active-touch', isTouchView);
-        visualTouchViewBtn.title = isTouchView
-            ? (t('visualToolbar.switchToNoteLayer') || '切換至音符圖層')
-            : (t('visualToolbar.touchViewSwitch') || '切換 Touch 視圖');
-        visualTouchViewBtn.setAttribute('aria-label', visualTouchViewBtn.title);
-    }
-    if (visualTouchGroupBtn) {
-        visualTouchGroupBtn.classList.toggle('active-touch', isTouchView);
-    }
-    const layerIconEl = document.getElementById('visualLayerCurrentIcon');
-    if (layerIconEl) {
-        if (isBpm) {
-            // 目前為 BPM 圖層，顯示目標（音符）圖示 Tap (20px，與放置按鈕完全一致)
-            layerIconEl.innerHTML = '<img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20" height="20" style="width: 20px; height: 20px; object-fit: contain; display: block;">';
-        } else {
-            // 目前為音符或 Touch 視圖，顯示目標（BPM）文字圖示
-            layerIconEl.innerHTML = '<span class="modifier-text-btn layer-bpm-text" translate="no" style="font-size: 11px; font-weight: 800;">BPM</span>';
-        }
     }
     if (toolPlaceLabel) {
         toolPlaceLabel.title = isBpm ? (t('visualToolbar.toolPlaceTiming') || '放置 BPM / 時值') : (t('visualToolbar.toolPlace') || '放置音符');
         toolPlaceLabel.setAttribute('aria-label', toolPlaceLabel.title);
+    }
+    if (!isBpm) {
+        if (isTouchView && !isTouchNoteType(settings.visualSelectedNoteType)) {
+            settings.visualSelectedNoteType = lastTouchLayerType || 'touch';
+            visualEditorRenderer?.cancelHoldPlacement?.();
+        } else if (!isTouchView && isTouchNoteType(settings.visualSelectedNoteType)) {
+            settings.visualSelectedNoteType = lastNoteLayerType || 'tap';
+            visualEditorRenderer?.cancelHoldPlacement?.();
+        }
+        noteTypeSubMenu?.close();
+        if (isTouchView && settings.visualSelectedModifier === 'ex') {
+            settings.visualSelectedModifier = 'none';
+        } else if (!isTouchView && settings.visualSelectedModifier === 'firework') {
+            settings.visualSelectedModifier = 'none';
+        }
+        modifierSubMenu?.close();
+        syncModifierPaletteIcons();
+        modifierSubMenu?.setValue(settings.visualSelectedModifier || 'none', true);
     }
     if (currentNoteIconContainer) {
         if (isBpm) {
@@ -1465,39 +1595,14 @@ const setVisualLayerUI = (mode, showNotice = false) => {
     saveSettingsDebounce();
     draw();
     updateVisualToolbarScrollState();
-    if (showNotice) {
-        const noticeContent = isBpm
-            ? (t('visualEditor.switchedToBpmLayer') || '已切換至 BPM 與時值圖層 (左側放置 BPM，右側放置時值)')
-            : (isTouchView
-                ? (t('visualEditor.switchedToTouchLayer', { group: settings.visualTouchGroup || 'A' }) || `已切換至 Touch 視圖 (${settings.visualTouchGroup || 'A'} 區)`)
-                : (t('visualEditor.switchedToNoteLayer') || '已切換至音符圖層'));
-        simpleToast({
-            content: noticeContent,
-            type: 'info',
-            timeout: 1800
-        });
-    }
+    syncVisualClipboardUI();
 };
 
 if (visualLayerBtn) {
-    visualLayerBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const nextMode = (settings.visualLayerMode === 'bpm') ? 'note' : 'bpm';
-        setVisualLayerUI(nextMode, true);
-    });
-}
-
-if (visualTouchViewBtn) {
-    const handleTouchViewToggle = (e) => {
-        e.stopPropagation();
-        const nextMode = (settings.visualLayerMode === 'touch') ? 'note' : 'touch';
-        setVisualLayerUI(nextMode, true);
-    };
-    visualTouchViewBtn.addEventListener('click', handleTouchViewToggle);
-    visualTouchViewBtn.addEventListener('keydown', (e) => {
+    visualLayerBtn.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            handleTouchViewToggle(e);
+            visualLayerBtn.click();
         }
     });
 }
@@ -1512,7 +1617,6 @@ const syncVisualSubMenus = () => {
     }
     if (settings.visualSelectedModifier) {
         modifierSubMenu.setValue(settings.visualSelectedModifier, true);
-        toolModifierLabel?.classList.toggle('active-modifier', settings.visualSelectedModifier !== 'none');
     }
     const activeTiming = (settings.visualSelectedTiming === 'bpm') ? 'bpm' : 'custom';
     divisionSubMenu.setValue(activeTiming, true);
@@ -1564,10 +1668,22 @@ if (visualCopyBtn) {
     visualCopyBtn.addEventListener('click', () => {
         visualCopySelection(visualEditorRenderer?.selectedNotes);
     });
+    visualCopyBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            visualCopySelection(visualEditorRenderer?.selectedNotes);
+        }
+    });
 }
 if (visualPasteBtn) {
     visualPasteBtn.addEventListener('click', () => {
         visualPasteClipboard(realTime);
+    });
+    visualPasteBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            visualPasteClipboard(realTime);
+        }
     });
 }
 
@@ -1636,7 +1752,9 @@ function setVisualToolCollapsed(isCollapsed) {
 function updateVisualToolbarScrollState() {
     if (!visualToolBarScrollEl) return;
     const hasOverflow = visualToolBarScrollEl.scrollHeight > visualToolBarScrollEl.clientHeight + 1;
+    const canScrollUp = hasOverflow && visualToolBarScrollEl.scrollTop > 1;
     const canScrollDown = hasOverflow && (visualToolBarScrollEl.scrollTop + visualToolBarScrollEl.clientHeight < visualToolBarScrollEl.scrollHeight - 1);
+    visualToolBarScrollEl.classList.toggle('can-scroll-up', canScrollUp);
     visualToolBarScrollEl.classList.toggle('can-scroll-down', canScrollDown);
 }
 
@@ -2003,7 +2121,8 @@ let lastTimeCapsuleText = '';
  */
 let lastTimeCapsuleUpdateTime = 0;
 const updateTimeCapsule = (time, force = false, now = performance.now()) => {
-    if (!timeDisplayCapsule || settings.timeDisplayCapsule === false) return;
+    const capsuleMode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+    if (!timeDisplayCapsule || (capsuleMode !== 'both' && capsuleMode !== 'time')) return;
     const minInterval = (playbackEngine?.isPlaying && !isTimelineDragging) ? 100 : 33;
     if (!force && now - lastTimeCapsuleUpdateTime < minInterval) return;
     lastTimeCapsuleUpdateTime = now;
@@ -2031,6 +2150,44 @@ const updateSpeedCapsule = (speed) => {
     }
     speedDisplayCapsule.classList.toggle('is-modified', text !== '1.00x');
 };
+
+let isCapsulePointerHover = false;
+const setCapsulePointerHover = (next) => {
+    const normalized = Boolean(next);
+    if (normalized === isCapsulePointerHover) return;
+    isCapsulePointerHover = normalized;
+    playCapsulesContainer?.classList.toggle('is-pointer-hover', isCapsulePointerHover);
+};
+
+const applyPlayCapsuleHoverOpacity = (value) => {
+    if (!playCapsulesContainer) return;
+    const numeric = Number(value);
+    const clamped = Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : 0.25;
+    playCapsulesContainer.style.setProperty('--play-capsule-hover-opacity', String(clamped));
+    if (clamped >= 1) {
+        setCapsulePointerHover(false);
+    }
+};
+
+if (playCapsulesContainer) {
+    window.addEventListener('pointermove', (e) => {
+        if (playCapsulesContainer.style.display === 'none' || normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule) === 'off') {
+            setCapsulePointerHover(false);
+            return;
+        }
+        const numeric = Number(settings.timeDisplayCapsuleHoverOpacity);
+        const hoverOpacity = Number.isFinite(numeric) ? Math.max(0, Math.min(1, numeric)) : 0.25;
+        if (hoverOpacity >= 1) {
+            setCapsulePointerHover(false);
+            return;
+        }
+        const rect = playCapsulesContainer.getBoundingClientRect();
+        const isInside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+        setCapsulePointerHover(isInside);
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => setCapsulePointerHover(false));
+    window.addEventListener('blur', () => setCapsulePointerHover(false));
+}
 
 let isTimelineDragging = false;
 
@@ -2101,7 +2258,7 @@ function openTapBpmModal(extraOptions = {}) {
         getDecodedTags: () => decodedTags,
         getDataIndexToTime: () => dataIndexToTime,
         findCommaCharIndex: (...args) => findCommaCharIndex(...args),
-        updateEditorAndSave: (content) => updateEditorAndSave(content),
+        updateEditorAndSave: (content, options) => updateEditorAndSave(content, options),
         offsetInput,
         offsetInputDebounce,
         editorInput,
@@ -2496,6 +2653,7 @@ const offsetInputDebounce = debounce(() => {
 }, 500);
 
 function saveMaidataImmediate() {
+    if (appContext.state.isClearingAllData) return Promise.resolve();
     if (!maidata) return Promise.resolve();
     if (currentProjectId) {
         const name = maidata?.title || null;
@@ -2503,8 +2661,6 @@ function saveMaidataImmediate() {
         if (name) projectUpdateName(currentProjectId, name).catch(() => { });
     }
 
-    // 更新 Discord RPC 狀態
-    updateDiscordRPC(maidata, nowDifficulty);
     cachedChartSnapshot = null;
     eventBus.emit(EVENTS.MAIDATA_CHANGED, { ...maidata });
 
@@ -2924,14 +3080,25 @@ const setEditorCss = (visible = null) => {
     syncPanelLockUI();
 
     timeline.style.display = settings.globalTimeline ? 'block' : 'none';
+    if (previewZoomContainer) {
+        previewZoomContainer.dataset.position = settings.miniPreviewZoomPosition === 'right' ? 'right' : 'left';
+    }
     if (playCapsulesContainer) {
         const pos = settings.timeDisplayCapsulePosition;
         playCapsulesContainer.dataset.position = (pos === 'left' || pos === 'right') ? pos : 'center';
-        const showCapsule = hideButton.dataset.hidden !== 'true' && settings.timeDisplayCapsule !== false;
+        applyPlayCapsuleHoverOpacity(settings.timeDisplayCapsuleHoverOpacity);
+        const capsuleMode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+        const showTime = capsuleMode === 'both' || capsuleMode === 'time';
+        const showSpeed = capsuleMode === 'both' || capsuleMode === 'speed';
+        const showCapsule = hideButton.dataset.hidden !== 'true' && (showTime || showSpeed);
         playCapsulesContainer.style.display = showCapsule ? '' : 'none';
+        if (timeDisplayCapsule) timeDisplayCapsule.style.display = showTime ? '' : 'none';
+        if (speedDisplayCapsule) speedDisplayCapsule.style.display = showSpeed ? '' : 'none';
         if (showCapsule) {
-            updateTimeCapsule(playbackEngine?.realTime ?? realTime);
-            updateSpeedCapsule(settings.playbackSpeed);
+            if (showTime) updateTimeCapsule(playbackEngine?.realTime ?? realTime);
+            if (showSpeed) updateSpeedCapsule(settings.playbackSpeed);
+        } else {
+            setCapsulePointerHover(false);
         }
     }
     if (visible === null) {
@@ -3275,13 +3442,13 @@ const quantizeTime = (time) => {
     return quantizeTimeToGrid(timeline, time, globalGridDiv);
 };
 
-function updateEditorAndSave(newContent) {
+function updateEditorAndSave(newContent, options = {}) {
     recordEditorHistory();
     editorInput.value = newContent;
     recordEditorHistory();
 
     applyHighlight(newContent);
-    getres(newContent);
+    getres(newContent, options);
 
     maidata["inote_" + nowDifficulty] = newContent;
     saveMaidata();
@@ -3341,49 +3508,65 @@ const onVisualTagSelect = (tag, screenPos) => {
     });
 };
 
-let visualClipboard = null;
-
 function syncVisualClipboardUI() {
+    const isBpmLayer = (settings.visualLayerMode === 'bpm');
     const hasSelection = Boolean(visualEditorRenderer?.selectedNotes?.size > 0);
     const hasClipboard = Boolean(visualClipboard?.items?.length > 0);
     if (visualCopyBtn) {
-        visualCopyBtn.classList.toggle('disabled', !hasSelection);
-        visualCopyBtn.setAttribute('aria-disabled', String(!hasSelection));
+        const disabled = isBpmLayer || !hasSelection;
+        visualCopyBtn.classList.toggle('disabled', disabled);
+        visualCopyBtn.setAttribute('aria-disabled', String(disabled));
     }
     if (visualPasteBtn) {
-        visualPasteBtn.classList.toggle('disabled', !hasClipboard);
-        visualPasteBtn.setAttribute('aria-disabled', String(!hasClipboard));
+        const disabled = isBpmLayer || !hasClipboard;
+        visualPasteBtn.classList.toggle('disabled', disabled);
+        visualPasteBtn.setAttribute('aria-disabled', String(disabled));
     }
 }
 
 function visualCopySelection(notesToCopy = visualEditorRenderer?.selectedNotes) {
+    if (settings.visualLayerMode === 'bpm') return false;
     const list = notesToCopy instanceof Set ? Array.from(notesToCopy) : (Array.isArray(notesToCopy) ? notesToCopy : []);
     if (list.length === 0) return false;
     const copied = visualCopyNotes(list);
     if (!copied || copied.count === 0) return false;
     visualClipboard = copied;
     syncVisualClipboardUI();
-    simpleToast({ content: t('visualEditor.notesCopied', { count: copied.count }) || `已複製 ${copied.count} 個音符`, type: 'info', timeout: 1200 });
     return true;
 }
 
 function visualPasteClipboard(anchorTime = realTime) {
+    if (settings.visualLayerMode === 'bpm') {
+        simpleToast({ content: t('visualEditor.pasteDisabledInBpmLayer') || 'BPM 與時值圖層無法貼上音符', type: 'warning', timeout: 1400 });
+        return false;
+    }
     if (!visualClipboard?.items?.length) {
         simpleToast({ content: t('visualEditor.clipboardEmpty') || '剪貼簿內沒有可貼上的音符', type: 'warning', timeout: 1400 });
         return false;
     }
+    let skippedCount = 0;
     const targets = visualPasteNotes({
         clipboardItems: visualClipboard.items,
         anchorTime,
         onBeforeCommit: (pastedTargets) => {
             visualEditorRenderer?.clearBoxAnchorOnly?.();
             visualEditorRenderer?.setPendingSelectionRemap?.(pastedTargets);
+        },
+        onResult: (res) => {
+            skippedCount = res?.skippedCount || 0;
         }
     });
-    if (!targets || targets.length === 0) return false;
+    if (!targets || targets.length === 0) {
+        if (skippedCount > 0) {
+            simpleToast({ content: t('visualEditor.pasteSkippedComments', { count: skippedCount }) || `已略過 ${skippedCount} 個位於註解區段的音符`, type: 'warning', timeout: 1800 });
+        }
+        return false;
+    }
     syncVisualClipboardUI();
     draw();
-    simpleToast({ content: t('visualEditor.notesPasted', { count: targets.length }) || `已貼上 ${targets.length} 個音符`, type: 'success', timeout: 1200 });
+    if (skippedCount > 0) {
+        simpleToast({ content: t('visualEditor.pasteSkippedComments', { count: skippedCount }) || `已略過 ${skippedCount} 個位於註解區段的音符`, type: 'warning', timeout: 1800 });
+    }
     return true;
 }
 
@@ -3428,6 +3611,7 @@ const onVisualApplyModifierToGroup = (notesList, modType) => {
 };
 
 const onVisualEmptyContextMenu = (ctxPos) => {
+    if (settings.visualLayerMode === 'bpm') return;
     if (!ctxPos || !visualClipboard?.items?.length) return;
     hideBoxFloatingMenu();
     showPasteFloatingMenu({ clientX: ctxPos.clientX, clientY: ctxPos.clientY }, visualClipboard.count, {
@@ -3439,6 +3623,7 @@ const onVisualEmptyContextMenu = (ctxPos) => {
 
 const onVisualSelectionChange = (selectedNotes, meta = {}) => {
     syncVisualClipboardUI();
+    const preservePosition = Boolean(meta?.isRemap);
     const groupMenuOpen = Boolean(meta?.groupMenuOpen ?? visualEditorRenderer?.isGroupMenuOpen);
     const buildSelectionActionCallbacks = (notesArg) => {
         const list = Array.isArray(notesArg) ? notesArg : [];
@@ -3451,13 +3636,13 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                 visualEditorRenderer?.setGroupMenuOpen?.(false);
             },
             onRotate: (dir) => {
-                visualTransformSelection('rotate', dir, list);
+                visualTransformSelection('rotate', dir);
             },
             onFlipVertical: () => {
-                visualTransformSelection('flipV', 1, list);
+                visualTransformSelection('flipV', 1);
             },
             onFlipHorizontal: () => {
-                visualTransformSelection('flipH', 1, list);
+                visualTransformSelection('flipH', 1);
             },
             onDelete: () => {
                 visualDeleteNote(list);
@@ -3513,7 +3698,7 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
         }
         const boxRect = visualEditorRenderer?.getBoxScreenRect() || visualEditorRenderer?.getSelectionScreenRect();
         if (boxRect) {
-            showBoxFloatingMenu(boxRect, selectedNotes.size, buildSelectionActionCallbacks(Array.from(selectedNotes)));
+            showBoxFloatingMenu(boxRect, selectedNotes.size, buildSelectionActionCallbacks(Array.from(selectedNotes)), { preservePosition });
             return;
         }
     }
@@ -3598,13 +3783,13 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                     visualCopySelection(logicalList);
                 },
                 onRotate: (dir) => {
-                    visualTransformSelection('rotate', dir, logicalList);
+                    visualTransformSelection('rotate', dir);
                 },
                 onFlipVertical: () => {
-                    visualTransformSelection('flipV', 1, logicalList);
+                    visualTransformSelection('flipV', 1);
                 },
                 onFlipHorizontal: () => {
-                    visualTransformSelection('flipH', 1, logicalList);
+                    visualTransformSelection('flipH', 1);
                 },
                 onDelete: () => {
                     hideFloatingMenu();
@@ -3612,7 +3797,7 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                     visualEditorRenderer?.clearSelection();
                     draw();
                 }
-            });
+            }, { preservePosition });
             return;
         }
     }
@@ -4817,6 +5002,7 @@ let _editorAutoScrollTarget = null;
 let _cachedEditorClientHeight = 0;
 let _cachedEditorScrollTop = null;
 let _lastAutoScrollStepMs = 0;
+let _lastNoteHighlightUpdateMs = 0;
 let _lastUnfocusedSelKey = '';
 
 function cancelEditorAutoScroll() {
@@ -4984,6 +5170,18 @@ function updateCurrentNoteHighlight(force = false) {
         return;
     }
 
+    // 播放期間節流文字高亮與 DOM 量測（~22Hz），避免高 BPM 極密譜面每幀觸發 getClientRects/getBoundingClientRect 同步排版重排
+    const isPlaying = Boolean(playbackEngine?.isPlaying);
+    if (!force && isPlaying && _lastHighlightedEnabled === highlightEnabled && _lastAutoScrollEnabled === autoScrollEnabled) {
+        const nowMs = performance.now();
+        if (_lastNoteHighlightUpdateMs > 0 && (nowMs - _lastNoteHighlightUpdateMs) < 45) {
+            return;
+        }
+        _lastNoteHighlightUpdateMs = nowMs;
+    } else {
+        _lastNoteHighlightUpdateMs = isPlaying ? performance.now() : 0;
+    }
+
     _lastHighlightedEnabled = highlightEnabled;
     _lastAutoScrollEnabled = autoScrollEnabled;
     _lastHighlightedNoteIndex = nowIndex;
@@ -5005,9 +5203,12 @@ function updateCurrentNoteHighlight(force = false) {
         const firstRect = rects[0];
         const noteTop = firstRect.y;
         const noteBottom = noteTop + firstRect.h;
-        const viewTop = _editorAutoScrollTarget !== null ? _editorAutoScrollTarget : editorInput.scrollTop;
-        const viewH = editorInput.clientHeight;
+        const viewTop = _editorAutoScrollTarget !== null
+            ? _editorAutoScrollTarget
+            : (_cachedEditorScrollTop !== null ? _cachedEditorScrollTop : editorInput.scrollTop);
+        const viewH = _cachedEditorClientHeight > 0 ? _cachedEditorClientHeight : editorInput.clientHeight;
         if (viewH > 0) {
+            _cachedEditorClientHeight = viewH;
             const topSafe = viewH * 0.15;
             const bottomSafe = viewH * 0.65;
             if (noteTop < viewTop + topSafe || noteBottom > viewTop + bottomSafe) {
@@ -5388,18 +5589,28 @@ function updatePlaycontrol(visualVisible = false, isHidden = false) {
         setSpeedPopoverOpen(false);
         timeline.style.display = 'none';
         pc.style.display = 'none';
-        if (playCapsulesContainer) playCapsulesContainer.style.display = 'none';
+        if (playCapsulesContainer) {
+            playCapsulesContainer.style.display = 'none';
+            setCapsulePointerHover(false);
+        }
         hideButton.dataset.hidden = 'true';
         syncMiniPreviewLayout({ isVisual: visualVisible, isPlayHidden: true });
         showPlayControlsBtn.style.display = 'flex';
     } else {
         showPlayControlsBtn.style.display = 'none';
         if (playCapsulesContainer) {
-            const showCapsule = settings.timeDisplayCapsule !== false;
+            const capsuleMode = normalizeTimeDisplayCapsuleMode(settings.timeDisplayCapsule);
+            const showTime = capsuleMode === 'both' || capsuleMode === 'time';
+            const showSpeed = capsuleMode === 'both' || capsuleMode === 'speed';
+            const showCapsule = showTime || showSpeed;
             playCapsulesContainer.style.display = showCapsule ? '' : 'none';
+            if (timeDisplayCapsule) timeDisplayCapsule.style.display = showTime ? '' : 'none';
+            if (speedDisplayCapsule) speedDisplayCapsule.style.display = showSpeed ? '' : 'none';
             if (showCapsule) {
-                updateTimeCapsule(playbackEngine?.realTime ?? realTime);
-                updateSpeedCapsule(settings.playbackSpeed);
+                if (showTime) updateTimeCapsule(playbackEngine?.realTime ?? realTime);
+                if (showSpeed) updateSpeedCapsule(settings.playbackSpeed);
+            } else {
+                setCapsulePointerHover(false);
             }
         }
         hideButton.dataset.hidden = 'false';
@@ -5452,7 +5663,11 @@ if (previewHeightResizer) {
     previewHeightResizer.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || previewContainer?.style.display === 'none' || hideButton.dataset.hidden === 'true') return;
         if (settings.lockMiniPreviewHeight) {
-            previewHeightResizer.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                previewHeightResizer.classList.remove('toolbar-active');
+            } else {
+                previewHeightResizer.classList.toggle('toolbar-active');
+            }
             e.preventDefault();
             return;
         }
@@ -5519,7 +5734,11 @@ if (previewHeightResizer) {
             } else {
                 lastPreviewTapTime = 0;
             }
-            previewHeightResizer.classList.toggle('toolbar-active');
+            if (e.pointerType === 'mouse') {
+                previewHeightResizer.classList.remove('toolbar-active');
+            } else {
+                previewHeightResizer.classList.toggle('toolbar-active');
+            }
         } else {
             lastPreviewTapTime = 0;
         }
@@ -6090,9 +6309,10 @@ function draw(dt = 0) {
     const playing = playbackEngine.isPlaying;
     const previewVisibleFlag = previewVisible();
     const isVisualModeFlag = isVisualMode();
+    const previewCanUseTiles = !isVisualModeFlag && previewVisibleFlag && Boolean(previewRender?.canUseNoteTiles?.(notes));
     const visualHeight = isVisualModeFlag
         ? (visualEditorRenderer?.getCanvasWH()?.height || 0)
-        : (previewVisibleFlag ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
+        : ((previewVisibleFlag && !previewCanUseTiles) ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
 
     frameProfiler.start('1. logicGet');
     const isSimplayCheck = simPlayCheckController.enabled;
@@ -6203,6 +6423,8 @@ function draw(dt = 0) {
         previewRender.drawFrame({
             globalTime,
             visualBuckets,
+            allNotes: notes,
+            tags: decodedTags,
             audioBuffer: audioManager.bgmBuffer,
             offset: musicDelay,
             indexTime: (lastStartTime ?? 0) - musicDelay,
@@ -6544,9 +6766,6 @@ async function _init() {
         getRenderer: () => renderer,
         getVisualEditorRenderer: () => visualEditorRenderer,
         getPreviewRender: () => previewRender,
-        updateDiscordRPC,
-        getMaidata: () => maidata,
-        getNowDifficulty: () => nowDifficulty,
         setImages: (val) => {
             extensionOverrideRegistry.refreshImagesBase(val);
             images = val;
@@ -6860,7 +7079,10 @@ eventBus.on(EVENTS.CANVAS_RESIZE, ({ force } = {}) => {
 
 eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     // 1. 同步到 Renderers
-    if (renderer && renderer.settings) {
+    const renderEffect = (renderer && typeof renderer.updateSettings === 'function')
+        ? renderer.updateSettings({ [key]: value })
+        : null;
+    if (!renderEffect && renderer && renderer.settings) {
         renderer.settings[key] = value;
     }
     if (visualEditorRenderer && visualEditorRenderer.settings) {
@@ -6932,53 +7154,50 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     }
 
     // 5. 低解析度模式與畫面比例
-    if (key === 'lowRes' || key === 'canvasAspectRatio') {
+    let didResize = false;
+    if (renderEffect?.needsResize || key === 'lowRes' || key === 'canvasAspectRatio') {
         resize(true);
+        didResize = true;
     }
     if (key === 'visualTrackMaxScale' || key === 'noteBaseSize' || key === 'visualPlayheadPosition') {
         resizeVisualEditor(true);
     }
 
     // 6. 需觸發畫布重繪與膠囊/編輯器版面同步的項目
-    if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'globalTimeline', 'showMiniPreview'].includes(key)) {
+    if (['timeDisplayCapsule', 'timeDisplayCapsulePosition', 'timeDisplayCapsuleHoverOpacity', 'globalTimeline', 'showMiniPreview', 'miniPreviewZoomPosition'].includes(key)) {
         setEditorCss();
     }
     if (key === 'miniPreviewHeight' && source !== 'resizer') {
         applyMiniPreviewHeight(value);
         setEditorCss();
         resize(true);
+        didResize = true;
     }
     if (key === 'miniPreviewPosition' && source !== 'resizerToolbar') {
         syncMiniPreviewLayout();
         resize(true);
+        didResize = true;
     }
     if (key === 'lockSplitRatio' || key === 'lockMiniPreviewHeight') {
         syncPanelLockUI();
     }
-    const redrawKeys = [
-        'showOutline', 'showTapHold', 'showTouch', 'showSlideTrack', 'showNoteArc', 'showBorder', 'showUI', 'showUIPosition',
-        'showJudge', 'showCriticalPerfect', 'showBreakCriticalPerfect', 'showFastLate',
+    const editorRedrawKeys = [
         'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayShowVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
-        'sensorHighlight',
-        'richHitEffect', 'drawHanabiEffect', 'richHanabi',
         'previewAudioVisualMode', 'previewWaveformColor',
         'previewSpectrogramMinFreq', 'previewSpectrogramMaxFreq', 'previewSpectrogramBrightness',
         'previewTagOpacity', 'previewBpmLineOpacity',
-        'enablePreviewWaveform', 'rotateStars', 'pinkStars',
-        'showSensor', 'showSensorTextWhenPaused', 'slideArrowHideBySensor', 'slideIllegalRed',
-        'middleDisplay', 'speed', 'touchSpeed', 'slideSpeed',
-        'noteBaseSize', 'middleDistance',
+        'enablePreviewWaveform',
         'visualPlayheadPosition', 'visualLaneOrder'
     ];
     if (key === 'simplayCheckMode' && source !== 'toolbar') {
         applySimplayCheckMode(value);
     }
-    if (redrawKeys.includes(key)) {
+    if (!didResize && (renderEffect?.needsRedraw || editorRedrawKeys.includes(key))) {
         draw();
     }
 
     // 7. 皮膚切換
-    if (key === 'skin') {
+    if (renderEffect?.needsSkinReload || key === 'skin') {
         switchSkin(value);
     }
 
@@ -7048,6 +7267,7 @@ window.formatDocument = () => handleFormatDocument(editorInput, { simpleToast, t
 
 // 全域頁面卸載/重新整理保護：立即 flush 尚未寫入 IndexedDB 的 maidata 與 settings
 const flushPendingSaves = () => {
+    if (appContext.state.isClearingAllData) return;
     if (typeof saveMaidata !== 'undefined' && typeof saveMaidata.flush === 'function') {
         saveMaidata.flush();
     } else if (typeof saveMaidataImmediate === 'function') {
@@ -7066,6 +7286,11 @@ document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
         flushPendingSaves();
     }
+});
+
+eventBus.on(EVENTS.DATA_CLEARING, () => {
+    saveMaidata.cancel();
+    saveSettingsDebounce.cancel();
 });
 
 let lastQuotaToastAt = 0;

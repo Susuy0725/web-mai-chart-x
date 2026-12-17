@@ -6,7 +6,7 @@
  * 置頂固定預覽窗直接採用主渲染器 (SimaiRenderer) 繪製
  */
 
-import { popupWindow, simpleToast } from '../helper.js';
+import { popupWindow } from '../helper.js';
 import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { t } from '../i18n.js';
@@ -1913,7 +1913,6 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
                         onApply(finalStr);
                     }
                     modalInstance?.close();
-                    simpleToast({ content: t('slideEditorModal.appliedToast', { slide: finalStr }), type: 'success', timeout: 1200 });
                 }
             }
         ]

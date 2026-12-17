@@ -210,7 +210,7 @@
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="Styles/playControls.css">
-    <link rel="stylesheet" href="Styles/main.css?v=select_10">
+    <link rel="stylesheet" href="Styles/main.css?v=select_11">
     <link rel="stylesheet" href="Styles/settings.css?v=select_4">
     <link rel="stylesheet" href="Styles/popup.css?v=select_2">
     <link rel="stylesheet" href="Styles/drive.css">
@@ -233,19 +233,23 @@
                     webkit-playsinline x5-playsinline disablePictureInPicture disableRemotePlayback></video>
             </div>
         </div>
+        <div id="playCapsulesContainer" class="play-capsules-container" aria-hidden="true">
+            <div id="timeDisplayCapsule" class="time-display-capsule">00:00.00 / 00:00.00</div>
+            <div id="speedDisplayCapsule" class="speed-display-capsule">1.00x</div>
+        </div>
         <div id="miniPreviewDock">
             <div id="previewHeightResizer" role="separator" aria-orientation="horizontal" tabindex="0"
                 data-i18n-title="a11y.previewHeightResizer" data-i18n-aria-label="a11y.previewHeightResizer"
-                title="拖曳調整預覽高度（雙擊重置）" aria-label="拖曳調整預覽高度（雙擊重置）" aria-valuemin="36"
-                aria-valuemax="300" aria-valuenow="60">
+                title="拖曳調整預覽高度（雙擊重置）" aria-label="拖曳調整預覽高度（雙擊重置）" aria-valuemin="36" aria-valuemax="300"
+                aria-valuenow="60">
                 <div id="previewHeightResizerToolbar" class="splitter-toolbar preview-resizer-toolbar" role="toolbar"
                     data-i18n-aria-label="a11y.previewResizerToolbar" aria-label="預覽高度工具列">
                     <button type="button" id="previewHeightPositionBtn" class="splitter-toolbar-btn"
                         data-preview-resizer-action="position" aria-pressed="false"
-                        data-i18n-title="a11y.previewPositionToggle"
-                        data-i18n-aria-label="a11y.previewPositionToggle"
+                        data-i18n-title="a11y.previewPositionToggle" data-i18n-aria-label="a11y.previewPositionToggle"
                         title="切換預覽軌道上下位置" aria-label="切換預覽軌道上下位置">
-                        <span class="material-symbols-outlined preview-position-icon" translate="no">vertical_align_top</span>
+                        <span class="material-symbols-outlined preview-position-icon"
+                            translate="no">vertical_align_top</span>
                     </button>
                     <div id="previewHeightDragHandle" class="splitter-toolbar-handle" data-preview-resizer-action="drag"
                         data-i18n-title="a11y.previewHeightResizer" title="拖曳調整預覽高度（雙擊重置）" aria-hidden="true">
@@ -254,8 +258,8 @@
                     <button type="button" id="previewHeightLockBtn" class="splitter-toolbar-btn"
                         data-preview-resizer-action="lock" aria-pressed="false"
                         data-i18n-title="settings.items.lockMiniPreviewHeight"
-                        data-i18n-aria-label="settings.items.lockMiniPreviewHeight"
-                        title="鎖定預覽軌道高度" aria-label="鎖定預覽軌道高度">
+                        data-i18n-aria-label="settings.items.lockMiniPreviewHeight" title="鎖定預覽軌道高度"
+                        aria-label="鎖定預覽軌道高度">
                         <span class="material-symbols-outlined splitter-lock-icon" translate="no">lock_open</span>
                     </button>
                 </div>
@@ -263,19 +267,14 @@
             <div id="miniPreviewContainer">
                 <div class="zoomContainer">
                     <div id="mpzoomIn" role="button" tabindex="0" data-i18n-aria-label="a11y.miniPreviewZoomIn"
-                        aria-label="放大縮圖">+</div>
+                        aria-label="放大縮圖"><span class="material-symbols-outlined" translate="no">add</span></div>
                     <div id="mpzoomOut" role="button" tabindex="0" data-i18n-aria-label="a11y.miniPreviewZoomOut"
-                        aria-label="縮小縮圖">-</div>
+                        aria-label="縮小縮圖"><span class="material-symbols-outlined" translate="no">remove</span></div>
                 </div>
                 <canvas id="miniPreview" data-i18n-aria-label="a11y.miniPreviewCanvas" aria-label="縮圖預覽畫布"></canvas>
             </div>
         </div>
         <div id="playControls">
-            <div id="playCapsulesContainer" class="play-capsules-container" aria-hidden="true">
-                <div id="timeDisplayCapsule" class="time-display-capsule">00:00.00 / 00:00.00</div>
-                <div id="speedDisplayCapsule" class="speed-display-capsule">1.00x</div>
-            </div>
-
             <div id="playControlContainer">
                 <input type="range" id="timeControl" min="0" max="1" value="0" step="0.01"
                     data-i18n-aria-label="a11y.playbackProgress" aria-label="播放進度">
@@ -355,8 +354,8 @@
             </div>
         </div>
         <div id="panelSplitter" class="orientation-horizontal" data-i18n-title="a11y.splitterTitle"
-            data-i18n-aria-label="a11y.splitterAria" title="拖曳調整面板比例，雙擊置中" role="separator" aria-label="調整面板比例" tabindex="0"
-            aria-valuenow="50" aria-valuemin="0" aria-valuemax="100">
+            data-i18n-aria-label="a11y.splitterAria" title="拖曳調整面板比例，雙擊置中" role="separator" aria-label="調整面板比例"
+            tabindex="0" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100">
             <div id="panelSplitterToolbar" class="splitter-toolbar" role="toolbar"
                 data-i18n-aria-label="a11y.splitterToolbar" aria-label="分割線操作">
                 <button type="button" id="splitterDirectionBtn" class="splitter-toolbar-btn"
@@ -422,7 +421,8 @@
                     style="display: none;">
                     <div class="palette-item active" data-modifier-type="none" data-i18n-title="visualToolbar.modNone"
                         title="無效果">
-                        <span class="material-symbols-outlined mod-block-icon" translate="no" style="font-size: 20px;">block</span>
+                        <span class="material-symbols-outlined mod-block-icon" translate="no"
+                            style="font-size: 20px;">block</span>
                     </div>
                     <div class="palette-item" data-modifier-type="ex" data-i18n-title="visualToolbar.modEx" title="EX">
                         <span class="modifier-text-btn" translate="no">EX</span>
@@ -491,25 +491,43 @@
                 <!-- 左側 Touch 感應區群組子面板 -->
                 <div id="visualTouchGroupPalette" class="visual-sub-palette visual-touch-group-palette"
                     style="display: none;">
-                    <div class="palette-item active" data-touch-group="A"
-                        data-i18n-title="visualToolbar.touchGroupA" title="Touch A 區 (1-8)">
+                    <div class="palette-item active" data-touch-group="A" data-i18n-title="visualToolbar.touchGroupA"
+                        title="Touch A 區 (1-8)">
                         <span class="division-text-btn" translate="no">A</span>
                     </div>
-                    <div class="palette-item" data-touch-group="B"
-                        data-i18n-title="visualToolbar.touchGroupB" title="Touch B 區 (1-8)">
+                    <div class="palette-item" data-touch-group="B" data-i18n-title="visualToolbar.touchGroupB"
+                        title="Touch B 區 (1-8)">
                         <span class="division-text-btn" translate="no">B</span>
                     </div>
-                    <div class="palette-item" data-touch-group="C"
-                        data-i18n-title="visualToolbar.touchGroupC" title="Touch C 區 (中央)">
+                    <div class="palette-item" data-touch-group="C" data-i18n-title="visualToolbar.touchGroupC"
+                        title="Touch C 區 (中央)">
                         <span class="division-text-btn" translate="no">C</span>
                     </div>
-                    <div class="palette-item" data-touch-group="D"
-                        data-i18n-title="visualToolbar.touchGroupD" title="Touch D 區 (1-8)">
+                    <div class="palette-item" data-touch-group="D" data-i18n-title="visualToolbar.touchGroupD"
+                        title="Touch D 區 (1-8)">
                         <span class="division-text-btn" translate="no">D</span>
                     </div>
-                    <div class="palette-item" data-touch-group="E"
-                        data-i18n-title="visualToolbar.touchGroupE" title="Touch E 區 (1-8)">
+                    <div class="palette-item" data-touch-group="E" data-i18n-title="visualToolbar.touchGroupE"
+                        title="Touch E 區 (1-8)">
                         <span class="division-text-btn" translate="no">E</span>
+                    </div>
+                </div>
+
+                <!-- 左側圖層切換子面板 (音符 / Touch / BPM 與時值) -->
+                <div id="visualLayerPalette" class="visual-sub-palette visual-layer-palette" style="display: none;">
+                    <div class="palette-item active" data-layer-mode="note" data-i18n-title="visualToolbar.layerNote"
+                        title="音符圖層">
+                        <img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img" width="20"
+                            height="20">
+                    </div>
+                    <div class="palette-item" data-layer-mode="touch" data-i18n-title="visualToolbar.layerTouch"
+                        title="Touch 圖層">
+                        <img src="./Skin/Shared/TouchSkins/touch.png" alt="Touch" class="layer-tap-img" width="20"
+                            height="20">
+                    </div>
+                    <div class="palette-item" data-layer-mode="bpm" data-i18n-title="visualToolbar.layerBpm"
+                        title="BPM 與時值圖層">
+                        <span class="modifier-text-btn layer-bpm-text" translate="no">BPM</span>
                     </div>
                 </div>
 
@@ -525,28 +543,6 @@
                             data-i18n-title="visualToolbar.redo" data-i18n-aria-label="visualToolbar.redo" title="重作"
                             aria-label="重作">
                             <span class="material-symbols-outlined" translate="no">redo</span>
-                        </div>
-                    </div>
-
-                    <!-- 1.5 剪貼簿操作群組 (複製 / 貼上) -->
-                    <div id="visualClipboardGroup" class="visual-tool-group visual-clipboard-group">
-                        <div id="visualCopyBtn" class="switch-item disabled" role="button" tabindex="0"
-                            aria-disabled="true" data-i18n-title="visualToolbar.copySelected"
-                            data-i18n-aria-label="visualToolbar.copySelected" title="複製選取 (Ctrl+C)"
-                            aria-label="複製選取">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
-                                focusable="false">
-                                <path d="M9 18q-.825 0-1.412-.587T7 16V4q0-.825.588-1.412T9 2h9q.825 0 1.413.588T20 4v12q0 .825-.587 1.413T18 18zm0-2h9V4H9zm-4 6q-.825 0-1.412-.587T3 20V6h2v14h11v2zm4-6V4z"/>
-                            </svg>
-                        </div>
-                        <div id="visualPasteBtn" class="switch-item disabled" role="button" tabindex="0"
-                            aria-disabled="true" data-i18n-title="visualToolbar.pasteNotes"
-                            data-i18n-aria-label="visualToolbar.pasteNotes" title="貼上至播放頭 (Ctrl+V)"
-                            aria-label="貼上">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
-                                focusable="false">
-                                <path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h4.2q.325-.9 1.088-1.45T12 1t1.713.55T14.8 3H19q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm0-2h14V5h-2v3H7V5H5zm7-14q.425 0 .713-.288T13 4t-.288-.712T12 3t-.712.288T11 4t.288.713T12 5"/>
-                            </svg>
                         </div>
                     </div>
 
@@ -571,6 +567,10 @@
                             data-i18n-aria-label="visualToolbar.gridDivision" title="網格切分" aria-label="網格切分">
                             <span id="currentGridDivText" class="trigger-icon-slot"><span class="division-text-btn"
                                     translate="no">1/4</span></span>
+                            <svg class="corner-arrow" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true"
+                                focusable="false">
+                                <polygon points="0,6 0,0 6,6" fill="currentColor" />
+                            </svg>
                         </div>
                     </div>
 
@@ -592,8 +592,10 @@
                             </svg>
                         </label>
 
-                        <!-- 效果附加工具 (點擊展開選單，不中斷目前放置／選取工具) -->
-                        <div id="toolModifierLabel" role="button" tabindex="0"
+                        <!-- 效果附加工具 -->
+                        <input type="radio" id="tool-mode-modifier" name="visualTool" value="modifier"
+                            data-i18n-aria-label="visualToolbar.toolModifier" aria-label="套用效果" style="display: none;">
+                        <label for="tool-mode-modifier" id="toolModifierLabel" tabindex="0"
                             class="switch-item tool-modifier-item sub-menu-trigger"
                             data-i18n-aria-label="visualToolbar.toolModifier"
                             data-i18n-title="visualToolbar.toolModifier" aria-label="套用效果" title="套用效果">
@@ -605,7 +607,7 @@
                                 focusable="false">
                                 <polygon points="0,6 0,0 6,6" fill="currentColor" />
                             </svg>
-                        </div>
+                        </label>
 
                         <!-- 選取工具 -->
                         <input type="radio" id="tool-mode-select" name="visualTool" value="select"
@@ -632,14 +634,30 @@
                         </label>
                     </div>
 
-                    <!-- 3. 圖層與視圖切換群組 (音符 / Touch 視圖 / Touch 感應群組 / BPM與時值層) -->
-                    <div id="visualLayerGroup" class="visual-tool-group visual-layer-group">
-                        <div id="visualTouchViewBtn" class="switch-item tool-touch-view-item" role="button" tabindex="0"
-                            data-i18n-title="visualToolbar.touchViewSwitch"
-                            data-i18n-aria-label="visualToolbar.touchViewSwitch" title="切換 Touch 視圖"
-                            aria-label="切換 Touch 視圖">
-                            <span class="material-symbols-outlined" translate="no">touch_app</span>
+                    <!-- 剪貼簿操作群組 (複製 / 貼上) -->
+                    <div id="visualClipboardGroup" class="visual-tool-group visual-clipboard-group">
+                        <div id="visualCopyBtn" class="switch-item disabled" role="button" tabindex="0"
+                            aria-disabled="true" data-i18n-title="visualToolbar.copySelected"
+                            data-i18n-aria-label="visualToolbar.copySelected" title="複製選取 (Ctrl+C)" aria-label="複製選取">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+                                focusable="false">
+                                <path
+                                    d="M9 18q-.825 0-1.412-.587T7 16V4q0-.825.588-1.412T9 2h9q.825 0 1.413.588T20 4v12q0 .825-.587 1.413T18 18zm0-2h9V4H9zm-4 6q-.825 0-1.412-.587T3 20V6h2v14h11v2zm4-6V4z" />
+                            </svg>
                         </div>
+                        <div id="visualPasteBtn" class="switch-item disabled" role="button" tabindex="0"
+                            aria-disabled="true" data-i18n-title="visualToolbar.pasteNotes"
+                            data-i18n-aria-label="visualToolbar.pasteNotes" title="貼上至播放頭 (Ctrl+V)" aria-label="貼上">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+                                focusable="false">
+                                <path
+                                    d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h4.2q.325-.9 1.088-1.45T12 1t1.713.55T14.8 3H19q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm0-2h14V5h-2v3H7V5H5zm7-14q.425 0 .713-.288T13 4t-.288-.712T12 3t-.712.288T11 4t.288.713T12 5" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- 3. 圖層切換群組 (Touch 感應群組 / 圖層選擇器) -->
+                    <div id="visualLayerGroup" class="visual-tool-group visual-layer-group">
                         <div id="visualTouchGroupBtn" class="switch-item tool-touch-group-item" role="button"
                             tabindex="0" data-i18n-title="visualToolbar.touchGroupSwitch"
                             data-i18n-aria-label="visualToolbar.touchGroupSwitch" title="切換 Touch 感應區群組 (A/B/C/D/E)"
@@ -652,14 +670,17 @@
                         </div>
                         <div id="visualLayerBtn" class="switch-item tool-layer-item" role="button" tabindex="0"
                             data-i18n-title="visualToolbar.layerSwitch" data-i18n-aria-label="visualToolbar.layerSwitch"
-                            title="切換圖層 (音符 / BPM)" aria-label="切換圖層 (音符 / BPM)">
+                            title="切換圖層 (音符 / Touch / BPM)" aria-label="切換圖層 (音符 / Touch / BPM)">
                             <div class="layer-switch-box">
                                 <span class="layer-switch-icon" id="visualLayerCurrentIcon">
-                                    <span class="modifier-text-btn layer-bpm-text" translate="no">BPM</span>
+                                    <img src="./Skin/Default/TapSkins/tap.png" alt="Tap" class="layer-tap-img"
+                                        width="20" height="20">
                                 </span>
-                                <span class="material-symbols-outlined layer-sync-badge" translate="no"
-                                    style="transform: none !important; animation: none !important; transition: none !important; pointer-events: none;">sync</span>
                             </div>
+                            <svg class="corner-arrow" viewBox="0 0 6 6" width="6" height="6" aria-hidden="true"
+                                focusable="false">
+                                <polygon points="0,6 0,0 6,6" fill="currentColor" />
+                            </svg>
                         </div>
                     </div>
                 </div>
@@ -1004,26 +1025,24 @@
                             data-i18n-aria-label="a11y.findInputAria" aria-label="尋找內容"
                             data-i18n-placeholder="findReplace.findPlaceholder">
                         <div class="findbar-input-toggles">
-                            <button type="button" id="findCaseToggleBtn" class="findbar-chip-btn"
-                                aria-pressed="false" data-i18n-title="findReplace.matchCase"
-                                data-i18n-aria-label="findReplace.matchCase" title="區分大小寫"
-                                aria-label="區分大小寫">Aa</button>
-                            <button type="button" id="findRegexToggleBtn" class="findbar-chip-btn"
-                                aria-pressed="false" data-i18n-title="findReplace.useRegex"
-                                data-i18n-aria-label="findReplace.useRegex" title="使用正規表示式"
-                                aria-label="使用正規表示式">.*</button>
+                            <button type="button" id="findCaseToggleBtn" class="findbar-chip-btn" aria-pressed="false"
+                                data-i18n-title="findReplace.matchCase" data-i18n-aria-label="findReplace.matchCase"
+                                title="區分大小寫" aria-label="區分大小寫">Aa</button>
+                            <button type="button" id="findRegexToggleBtn" class="findbar-chip-btn" aria-pressed="false"
+                                data-i18n-title="findReplace.useRegex" data-i18n-aria-label="findReplace.useRegex"
+                                title="使用正規表示式" aria-label="使用正規表示式">.*</button>
                         </div>
                     </div>
                     <span id="findMatchCount" class="findbar-count">0/0</span>
                     <div class="findbar-actions">
                         <button type="button" id="findPrevBtn" class="splitter-toolbar-btn findbar-icon-btn"
-                            data-i18n-title="a11y.findPrevTitle" data-i18n-aria-label="a11y.findPrevAria"
-                            title="上一個" aria-label="上一個符合項目">
+                            data-i18n-title="a11y.findPrevTitle" data-i18n-aria-label="a11y.findPrevAria" title="上一個"
+                            aria-label="上一個符合項目">
                             <span class="material-symbols-outlined" translate="no">keyboard_arrow_up</span>
                         </button>
                         <button type="button" id="findNextBtn" class="splitter-toolbar-btn findbar-icon-btn"
-                            data-i18n-title="a11y.findNextTitle" data-i18n-aria-label="a11y.findNextAria"
-                            title="下一個" aria-label="下一個符合項目">
+                            data-i18n-title="a11y.findNextTitle" data-i18n-aria-label="a11y.findNextAria" title="下一個"
+                            aria-label="下一個符合項目">
                             <span class="material-symbols-outlined" translate="no">keyboard_arrow_down</span>
                         </button>
                         <button type="button" id="findCloseBtn"

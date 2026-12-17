@@ -27,7 +27,7 @@
     z-index: 106;
     background: var(--main-color);
     box-shadow: 0px -1px 4px #00000040;
-    padding-top: 5px;
+    padding: 5px 0;
     box-sizing: border-box;
     contain: layout style;
 }
@@ -35,8 +35,6 @@
 #miniPreviewDock.is-top {
     top: var(--utility-height, 40px);
     bottom: auto;
-    padding-top: 0;
-    padding-bottom: 5px;
     box-shadow: 0px 1px 4px #00000040;
 }
 
@@ -160,32 +158,40 @@
     }
 }
 
-#playControls #playCapsulesContainer {
+#playCapsulesContainer {
+    user-select: none;
+    -webkit-user-select: none;
     position: absolute;
-    bottom: calc(100% + 8px);
+    bottom: calc(var(--playControls-height) + 8px);
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
     gap: 6px;
     pointer-events: none;
-    z-index: 11;
+    z-index: 104;
+    opacity: 1;
+    transition: opacity 150ms ease;
 }
 
-#playControls #playCapsulesContainer[data-position="left"] {
+#playCapsulesContainer.is-pointer-hover {
+    opacity: var(--play-capsule-hover-opacity, 0.25);
+}
+
+#playCapsulesContainer[data-position="left"] {
     left: 10px;
     right: auto;
     transform: none;
 }
 
-#playControls #playCapsulesContainer[data-position="right"] {
+#playCapsulesContainer[data-position="right"] {
     left: auto;
     right: 10px;
     transform: none;
 }
 
-#playControls .time-display-capsule,
-#playControls .speed-display-capsule {
+#playCapsulesContainer .time-display-capsule,
+#playCapsulesContainer .speed-display-capsule {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -206,20 +212,20 @@
     contain: layout style paint;
 }
 
-#playControls .time-display-capsule {
+#playCapsulesContainer .time-display-capsule {
     min-width: 158px;
     height: 26px;
     box-sizing: border-box;
     contain: layout style paint;
 }
 
-#playControls .speed-display-capsule {
+#playCapsulesContainer .speed-display-capsule {
     min-width: 56px;
     box-sizing: border-box;
     transition: background-color 150ms ease, color 150ms ease;
 }
 
-#playControls .speed-display-capsule.is-modified {
+#playCapsulesContainer .speed-display-capsule.is-modified {
     background: var(--accent-color);
     color: var(--accent-contrast-text, #ffffff);
 }
@@ -229,7 +235,7 @@
     -webkit-appearance: none;
     width: calc(100% - 16px);
     height: 10px;
-    background: linear-gradient(90deg, var(--timeline-color, #962d2d) 0%, var(--timeline-color, #962d2d) var(--timeline-progress, 0%), var(--timeline-color-background, #222) var(--timeline-progress, 0%), var(--timeline-color-background, #222) 100%);
+    background: linear-gradient(90deg, var(--accent-color, #4499ee) 0%, var(--accent-color, #4499ee) var(--timeline-progress, 0%), var(--timeline-color-background, #222) var(--timeline-progress, 0%), var(--timeline-color-background, #222) 100%);
     margin: 10px 8px;
     border-radius: 7px;
     border: none;
@@ -246,7 +252,7 @@
     -webkit-appearance: none;
     width: 16px;
     height: 16px;
-    background: var(--timeline-color, #962d2d);
+    background: var(--accent-color, #4499ee);
     border-radius: 10px;
     cursor: pointer;
     scale: 1;
@@ -258,7 +264,7 @@
     -webkit-appearance: none;
     width: 16px;
     height: 16px;
-    background: var(--timeline-color, #962d2d);
+    background: var(--accent-color, #4499ee);
     border-radius: 10px;
     cursor: pointer;
     scale: 1;
@@ -311,7 +317,6 @@
     flex: 0 0 auto;
     bottom: 0;
     background: var(--main-color);
-    box-shadow: 0px -1px 4px #00000040;
     pointer-events: auto;
     display: flex;
     flex-direction: column;

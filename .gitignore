@@ -43,3 +43,6 @@ package.json
 [Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
 [Gg][Ee][Mm][Ii][Nn][Ii].[Mm][Dd]
 [Mm][Ee][Mm][Oo].[Mm][Dd]
+signaling/
+CLAUDE.md
+docs/ENGINE_SPEC.md

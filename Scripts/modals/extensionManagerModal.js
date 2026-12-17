@@ -296,12 +296,7 @@ function openExtensionDetailModal(item) {
         customContent: body,
         width: 520,
         maxWidth: 600,
-        buttons: [
-            {
-                text: t('extensions.close'),
-                hideOnClick: true
-            }
-        ]
+        buttons: []
     });
 }
 
@@ -1251,7 +1246,7 @@ export function openExtensionManagerModal() {
             const isActive = item.status === 'active';
             const toggleBtn = document.createElement('button');
             toggleBtn.type = 'button';
-            toggleBtn.className = 'ext-card-btn' + (isActive ? ' is-primary' : '');
+            toggleBtn.className = 'ext-card-btn';
             toggleBtn.setAttribute('data-i18n', isActive ? 'extensions.disable' : 'extensions.enable');
             toggleBtn.textContent = isActive ? t('extensions.disable') : t('extensions.enable');
             toggleBtn.addEventListener('click', async () => {

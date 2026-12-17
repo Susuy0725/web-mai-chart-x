@@ -473,13 +473,14 @@
     "title": "設定",
     "tabs": {
       "basic": "基本",
-      "display": "顯示",
+      "display": "畫布顯示",
       "simplay": "遊玩模擬",
       "sfx": "音效",
       "operation": "操作",
       "other": "其他",
       "maintenance": "維護",
-      "keybindings": "快速鍵"
+      "keybindings": "快速鍵",
+      "interface": "編輯器介面"
     },
     "sections": {
       "playAndTouch": "遊玩模式與觸控",
@@ -490,7 +491,7 @@
       "effectsAndJudge": "特效與判定",
       "backgroundAndSensor": "背景與感應器",
       "canvasInfo": "畫布資訊",
-      "previewTrack": "預覽軌道與音訊視覺化",
+      "previewTrack": "進度條與預覽軌道",
       "volume": "音量設定",
       "sfxBehavior": "播放行為",
       "editorAssist": "編輯器輔助",
@@ -499,7 +500,9 @@
       "performanceAndUi": "效能與介面",
       "externalConnection": "外部連線",
       "pairSync": "同步與配對",
-      "majdataView": "MajdataView 連線"
+      "majdataView": "MajdataView 連線",
+      "editorDisplay": "編輯器顯示",
+      "visualEditor": "視覺化編輯器"
     },
     "items": {
       "skin": "音符外觀",
@@ -543,12 +546,12 @@
       "globalTimeline": "顯示播放進度條",
       "showMiniPreview": "顯示預覽時間軸",
       "miniPreviewHeight": "預覽軌道高度",
-      "timeDisplayCapsule": "顯示懸浮時間膠囊",
+      "timeDisplayCapsule": "懸浮膠囊顯示",
       "enableQuickPanel": "啟用快速面板",
       "simplayPerfect": "模擬輸入採用完美判定",
       "simplayTouchFirst": "模擬輸入內框優先",
       "simplayUnlockHoldLock": "解開其他難度按鍵鎖",
-      "simplayVirtualFinger": "虛擬手指",
+      "simplayVirtualFinger": "判定觸發方式",
       "simplayShowVirtualFinger": "顯示虛擬手指",
       "simplayVirtualFingerRadius": "虛擬手指擴張範圍",
       "simplayCheckMode": "遊玩模擬模式（檢查 Slide 撞尾與配置）",
@@ -612,12 +615,14 @@
       "previewSpectrogramMaxFreq": "頻譜圖最高頻率",
       "previewSpectrogramBrightness": "頻譜圖亮度",
       "previewTagOpacity": "Tag 線透明度",
-      "previewBpmLineOpacity": "BPM 線透明度"
+      "previewBpmLineOpacity": "BPM 線透明度",
+      "timeDisplayCapsuleHoverOpacity": "懸浮時間膠囊懸停透明度",
+      "miniPreviewZoomPosition": "預覽軌道縮放按鈕位置"
     },
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
       "simplayUnlockHoldLock": "U•TA•GE 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。",
-      "visualTrackMaxScale": "限制視覺編輯器畫面比例 p_css 的最大值（p_css ≤ noteBaseSize × 此倍率）；當軌道寬度達到上限時停止放大。\n設為 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",
@@ -625,12 +630,12 @@
       "off": "關閉"
     },
     "visualLaneOrderOpts": {
-      "desc8to1": "8-7-6-5-4-3-2-1",
-      "asc1to8": "1-2-3-4-5-6-7-8",
-      "split5to4": "5-6-7-8-1-2-3-4"
+      "desc8to1": "8|7|6|5|4|3|2|1",
+      "asc1to8": "1|2|3|4|5|6|7|8",
+      "split5to4": "5|6|7|8|1|2|3|4"
     },
     "middleDisplayOpts": {
-      "off": "關閉",
+      "off": "無",
       "combo": "COMBO",
       "score": "分數(101%+)",
       "scorePlus": "分數(101%+)",
@@ -728,7 +733,17 @@
       "D": "D 區",
       "E": "E 區"
     },
-    "gridDivisionCustom": "自訂"
+    "gridDivisionCustom": "自訂",
+    "capsuleModeOpts": {
+      "both": "皆顯示",
+      "time": "僅顯示時間",
+      "speed": "僅顯示倍率",
+      "off": "關閉"
+    },
+    "simplayTriggerOpts": {
+      "sensor": "感應器觸發",
+      "virtualFinger": "虛擬手指"
+    }
   },
   "popup": {
     "restorePlayDefaults": "還原預設值",
@@ -831,12 +846,12 @@
       "statSettingsCount": "設定檔項目",
       "statAudioTracks": "音訊素材",
       "statMediaCount": "背景圖與影片",
-      "exportSettingsTitle": "包含全域設定檔 (settings.json)",
+      "exportSettingsTitle": "包含設定檔",
       "exportSettingsDesc": "已儲存的偏好設定與中繼狀態",
       "noSettingsData": "目前無設定檔資料",
       "importSettingsTitle": "還原全域設定檔 (settings.json)",
       "importSettingsCount": "({count} 項設定)",
-      "archiveNoSettings": "壓縮檔內無 settings.json 設定檔",
+      "archiveNoSettings": "壓縮檔內沒有設定檔",
       "exportProjectsHeader": "欲匯出專案 ({checked}/{total})",
       "importProjectsHeader": "欲匯入專案 ({checked}/{total})",
       "selectAll": "全選",
@@ -1184,7 +1199,7 @@
       "overallBrightness": "整體影片亮度",
       "movieBrightness": "背景影片亮度",
       "noteBrightness": "音符亮度",
-      "previewTitle": "渲染視圖預覽",
+      "previewTitle": "影片錄製預覽",
       "previewTimeline": "預覽時間軸",
       "jumpStart": "跳至起點",
       "jumpEnd": "跳至終點",
@@ -1271,8 +1286,9 @@
     },
     "welcome": {
       "step1Desc": "一個開源、易用的 maimai 譜面線上編輯器",
-      "agreeText": "勾選即表示已閱畢",
-      "andText": "及",
+      "agreeText": "我已閱讀並同意",
+      "termsOfUse": "使用條款",
+      "andText": "與",
       "nextStep": "下一步",
       "migrateTitle": "自舊站遷移資料",
       "migrateDesc": "本工具做了網址遷移，但請放心，\n您的專案仍完好保存在原處，您可以使用下方的工具導出\n您在舊站的所有資料",
@@ -1294,13 +1310,6 @@
       "agreeLabel": "我已閱讀並同意上述最新版本的條款與政策內容",
       "confirmButton": "確認並繼續"
     }
-  },
-  "rpc": {
-    "idleDetails": "正在對著白紙發呆",
-    "idleState": "閒置中",
-    "editingDetails": "正在編輯: {title}",
-    "difficultyState": "難度: {diff}",
-    "unknownDiff": "未知難度"
   },
   "findReplace": {
     "findPlaceholder": "尋找內容...",
@@ -1389,7 +1398,7 @@
     "toolSelect": "選取工具",
     "toolBoxSelect": "框選工具",
     "toolEraser": "橡皮擦",
-    "layerSwitch": "切換圖層 (音符 / BPM)",
+    "layerSwitch": "切換圖層 (音符 / Touch / BPM)",
     "switchToNoteLayer": "切換至音符圖層",
     "switchToBpmLayer": "切換至 BPM 與時值圖層",
     "touchViewSwitch": "切換 Touch 視圖",
@@ -1400,6 +1409,7 @@
     "touchGroupD": "Touch D 區 (1-8)",
     "touchGroupE": "Touch E 區 (1-8)",
     "layerNote": "音符圖層",
+    "layerTouch": "Touch 圖層",
     "layerBpm": "BPM 與時值圖層",
     "toolPlaceTiming": "放置 BPM / 時值",
     "tagBpm": "BPM 標籤",
@@ -1457,6 +1467,8 @@
     "notesCopied": "已複製 {count} 個音符",
     "notesPasted": "已貼上 {count} 個音符",
     "clipboardEmpty": "剪貼簿內沒有可貼上的音符",
+    "pasteDisabledInBpmLayer": "BPM 與時值圖層無法貼上音符",
+    "pasteSkippedComments": "已略過 {count} 個位於註解區段的音符",
     "noSelectionToTransform": "請先選取要旋轉或反轉的音符",
     "clearSlideModifier": "已清除滑星軌跡的修飾效果",
     "clearStarModifier": "已清除星星頭的修飾效果",

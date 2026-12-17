@@ -12,7 +12,7 @@
  * - 直接秒數 Hold [#秒數] (如 #5.678)
  */
 
-import { popupWindow, simpleToast } from '../helper.js';
+import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
 
 function ensureNoteDurationModalStyles() {
@@ -619,7 +619,6 @@ export function openNoteDurationModal({
                         onApply(finalCode);
                     }
                     modalInstance?.close();
-                    simpleToast({ content: t('noteDurationModal.appliedToast', { code: finalCode }), type: 'success', timeout: 1200 });
                 }
             }
         ]

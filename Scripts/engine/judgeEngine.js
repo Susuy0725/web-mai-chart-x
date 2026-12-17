@@ -1,6 +1,7 @@
-import { cullSlideBucket } from '../Scripts/core/simaiLogicControler.js';
-import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../Scripts/core/noteScore.js';
-import { touchRefPos } from '../Scripts/core/chartGeometry.js';
+import { cullSlideBucket } from '../core/simaiLogicControler.js';
+import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
+import { touchRefPos } from '../core/chartGeometry.js';
+import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import { getSlideJudgeQueue } from './slidetables.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
@@ -2449,7 +2450,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         }
     }
 
-    cullSlideBucket(buckets.slide, maxSlideCount);
+    cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
 
     return {
         playCombo,
@@ -2487,7 +2488,7 @@ export function computeSimplaySettingsSignature(settings = {}, unlockHoldLock = 
     const touchFirst = ('simplayTouchFirst' in settings)
         ? Boolean(settings.simplayTouchFirst)
         : (settings.simplayUseButton === false);
-    const virtualFinger = settings.simplayVirtualFinger ?? true;
+    const virtualFinger = isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger);
     const virtualFingerRadius = settings.simplayVirtualFingerRadius ?? 3.6;
     const judgePolicy = settings.judgePolicy ?? 'permissive';
     const judgeTiming = Number(settings.judgeTiming) || 0;
@@ -2602,7 +2603,7 @@ export function syncSimplayScrubState({
     const touchFirst = ('simplayTouchFirst' in settings)
         ? Boolean(settings.simplayTouchFirst)
         : (settings.simplayUseButton === false);
-    const virtualFinger = settings.simplayVirtualFinger ?? true;
+    const virtualFinger = isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger);
     const virtualFingerRadius = settings.simplayVirtualFingerRadius ?? 3.6;
     const judgePolicy = settings.judgePolicy ?? 'permissive';
     const judgeOffset = targetJudgeTime - targetVisualTime;

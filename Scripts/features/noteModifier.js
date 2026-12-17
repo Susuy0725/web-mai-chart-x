@@ -236,7 +236,9 @@ export function transformTokenVerticalFlip(text) {
         return ((12 - n) % 8 + 1).toString();
     }, {
         p: 'q',
-        q: 'p'
+        q: 'p',
+        s: 'z',
+        z: 's'
     });
 }
 

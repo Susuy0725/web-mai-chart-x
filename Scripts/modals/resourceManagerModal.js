@@ -1,7 +1,8 @@
 import { openDB, idbGet, ensurePersistentStorage, getStoragePersistenceStatus } from '../indexDB.js';
 import { popupWindow, formatSize, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
-import { clearAcceptLog } from '../core/legalVersionManager.js';
+import { appContext } from '../core/appContext.js';
+import { eventBus, EVENTS } from '../core/eventBus.js';
 
 const SAFE_IMAGE_MIME_TYPES = new Set([
     'image/png',
@@ -809,16 +810,21 @@ export async function openResourceManager() {
                                 text: t('popup.resource.clearAll'),
                                 onClick: async (optCtx) => {
                                     if (!confirm(t('popup.resource.confirmClearAll'))) return;
+                                    appContext.state.isClearingAllData = true;
+                                    eventBus.emit(EVENTS.DATA_CLEARING);
                                     try {
                                         await clearStoreKeys();
-                                        clearAcceptLog();
                                         try {
-                                            localStorage.removeItem('simai_lastProjectId');
+                                            localStorage.clear();
+                                        } catch {}
+                                        try {
+                                            sessionStorage.clear();
                                         } catch {}
                                         await renderContent(container);
                                         optCtx.close();
                                         promptReloadAfterClear();
                                     } catch (e) {
+                                        appContext.state.isClearingAllData = false;
                                         console.error("清除資料失敗:", e);
                                     }
                                 }

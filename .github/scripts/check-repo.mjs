@@ -66,6 +66,19 @@ function checkEsmExtensions(files) {
     return errors;
 }
 
+function checkLayering(files) {
+    const errors = [];
+    const pageImportRe = /(?:\bfrom\s+|\bimport\s*\(?\s*)['"](?:\.\.\/)+_(?:play|test)\//;
+
+    for (const file of files) {
+        const cleaned = stripCommentsAndTemplateStrings(fs.readFileSync(file, 'utf8'));
+        if (pageImportRe.test(cleaned)) {
+            errors.push(`${path.relative(ROOT_DIR, file)}: Scripts/ 不得匯入頁面目錄 (_play、_test)`);
+        }
+    }
+    return errors;
+}
+
 function flattenKeys(obj, prefix = '') {
     const keys = new Set();
     for (const [k, v] of Object.entries(obj)) {
@@ -163,6 +176,7 @@ const syntaxFiles = [...scriptFiles, path.join(ROOT_DIR, 'sw.js')];
 const failures = [
     ...checkSyntax(syntaxFiles),
     ...checkEsmExtensions(scriptFiles),
+    ...checkLayering(scriptFiles),
     ...checkLocales(),
     ...checkSwGuards(),
     ...checkMaterialIcons(),

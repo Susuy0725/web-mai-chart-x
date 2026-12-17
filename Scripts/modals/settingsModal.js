@@ -406,10 +406,11 @@ export function openSettingsModal(options = {}) {
                     infoEl.appendChild(nameEl);
 
                     const customized = isShortcutCustomized(def.id, workingMap);
-                    if (def.visualOnly || customized) {
+                    const showVisualScopeBadge = Boolean(def.visualOnly && def.category !== 'visual');
+                    if (showVisualScopeBadge || customized) {
                         const badges = document.createElement('div');
                         badges.className = 'popup-setting-kb-badges';
-                        if (def.visualOnly) {
+                        if (showVisualScopeBadge) {
                             const visualBadge = document.createElement('span');
                             visualBadge.className = 'popup-setting-kb-badge is-scope';
                             visualBadge.textContent = t('keybindings.visualOnlyBadge');

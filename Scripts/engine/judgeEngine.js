@@ -1604,6 +1604,11 @@ export function updateManualPlayState({
                         const finalGrade = note.judgeResult.grade;
                         emitJudgeFx(note, note.judgeResult);
 
+                        // 結尾判定音需等最終判定確定後才能播放（正解音另由前瞻排程處理）
+                        if (noteType === 'hold' && settings.playHoldEnd !== false) {
+                            audioManager?.queueSound?.(note, audioNow, { holdEnd: true, includeAnswer: false, grade: finalGrade, isPlayMode: true });
+                        }
+
                         if (note.isHanabi && finalGrade !== 'MISS' && !note._hanabiSoundPlayed) {
                             note._hanabiSoundPlayed = true;
                             audioManager?.queueSoundSingle?.('hanabi', audioNow);

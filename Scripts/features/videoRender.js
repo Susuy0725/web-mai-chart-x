@@ -588,7 +588,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                                 note.isHanabi ||
                                 (note.holdDuration !== undefined && note.type !== "tap" && settings.playHoldEnd !== false);
                             if (shouldPlayEndSound) {
-                                const evsEnd = audioManager.getSfxEventsForNote(note, endT, { isPlayMode: false });
+                                const evsEnd = audioManager.getSfxEventsForNote(note, endT, { isPlayMode: false, holdEnd: true });
                                 for (const ev of evsEnd) {
                                     // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
                                     const timeMs = Math.floor(ev.time * 1000);

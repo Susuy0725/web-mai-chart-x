@@ -814,6 +814,36 @@ class AudioManager {
         this.queueSound(note, targetTime, { includeAnswer: false, includeHanabi: false, isHitSound: true, grade: effectiveGrade, isPlayMode: true });
     }
 
+    /**
+     * Hold 結尾音效：正解音 + 依最終判定調整的判定音（MISS 不播判定音；地雷 Hold 不走此分支）
+     */
+    _getHoldEndSfxEvents(note, targetTime, { isPlay, includeAnswer, grade: optGrade, detune: optDetune }) {
+        const events = [];
+        const push = (key, isMono, detune = 0) => {
+            const volKey = (key === 'judge_great' || key === 'judge_good') ? 'judge' : key;
+            const volume = clampVolume(this.sfxVolumes[volKey] ?? 1, this.MAX_VOLUME_LIMIT);
+            events.push({ key, time: targetTime, isMono, volume, detune });
+        };
+
+        if (includeAnswer) push('answer', false);
+
+        // 編輯器模式沒有實際判定，視為 CRITICAL_PERFECT
+        const grade = isPlay ? (optGrade || note.judgeResult?.grade || 'CRITICAL_PERFECT') : 'CRITICAL_PERFECT';
+        if (grade === 'MISS') return events;
+
+        const detune = !isPlay ? 0 : (typeof optDetune === 'number' ? optDetune : (this.GRADE_DETUNE[grade] ?? 0));
+        if (note.isBreak) {
+            if (grade === 'CRITICAL_PERFECT') push('break', true);
+            push('judge_break', false, detune);
+        } else if (note.isEx) {
+            push('judge_ex', false, detune);
+        } else {
+            const key = (isPlay && grade === 'GREAT') ? 'judge_great' : (isPlay && grade === 'GOOD') ? 'judge_good' : 'judge';
+            push(key, false, detune);
+        }
+        return events;
+    }
+
     getSfxEventsForNote(note, targetTime, options = {}) {
         const { includeAnswer = true, includeHanabi = true, isHitSound = false, grade: optGrade, detune: optDetune, isPlayMode: optPlayMode, startEffectPlayed: optStartEffectPlayed } = options;
         const events = [];
@@ -822,6 +852,10 @@ class AudioManager {
 
         const isPlay = (optPlayMode !== undefined) ? !!optPlayMode : this.isPlayMode;
         const isStartEffectPlayed = (optStartEffectPlayed !== undefined) ? !!optStartEffectPlayed : !!note._startEffectPlayed;
+
+        if (options.holdEnd && note.type === 'hold' && !note.isMine) {
+            return this._getHoldEndSfxEvents(note, targetTime, { isPlay, includeAnswer, grade: optGrade, detune: optDetune });
+        }
 
         // ========================================================
         // 1. 主編輯器模式 (100% 保證與之前原本行為完全相同，不帶 detune)
@@ -991,7 +1025,7 @@ class AudioManager {
                         detune: 0
                     });
                 }
-                // 僅在打擊判定命中且尚未播放過開頭音效時播放起手打擊音（Hold 結尾對齊主編輯器，不播放判定音）
+                // 僅在打擊判定命中且尚未播放過開頭音效時播放起手打擊音（結尾音效另走 holdEnd 分支）
                 if (isHitSound && !isStartEffectPlayed) {
                     if (note.isBreak) {
                         key = getJudgeSampleKey(grade, true);

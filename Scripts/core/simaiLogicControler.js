@@ -834,7 +834,7 @@ export class SimaiLogicControler {
                             note.isHanabi ||
                             (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
                         if (shouldPlayEndSound) {
-                            audioManager.queueSound(note, endTargetT);
+                            audioManager.queueSound(note, endTargetT, { holdEnd: true });
                         }
                         note._endEffectPlayed = true;
                     }
@@ -1068,7 +1068,7 @@ export class SimaiLogicControler {
                                 note.isHanabi ||
                                 (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
                             if (shouldPlayEndSound) {
-                                audioManager.queueSound(note, endTargetT);
+                                audioManager.queueSound(note, endTargetT, { holdEnd: true });
                             }
                             note._endEffectPlayed = true;
                         }

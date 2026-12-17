@@ -566,7 +566,8 @@ export async function videoRender(audioManager, canvas, renderer, {
 
                         if (startT >= start && startT <= end) {
                             note._startEffectPlayed = false;
-                            const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0));
+                            // 標準匯出固定採編輯器規則，避免沿用遊玩模擬留下的 Play 模式而漏掉 Hold 起手音
+                            const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0), { isPlayMode: false });
                             if (!(note.type === "slide" && !note.firstSlide)) {
                                 for (const ev of evs) {
                                     // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
@@ -587,7 +588,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                                 note.isHanabi ||
                                 (note.holdDuration !== undefined && note.type !== "tap" && settings.playHoldEnd !== false);
                             if (shouldPlayEndSound) {
-                                const evsEnd = audioManager.getSfxEventsForNote(note, endT);
+                                const evsEnd = audioManager.getSfxEventsForNote(note, endT, { isPlayMode: false });
                                 for (const ev of evsEnd) {
                                     // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
                                     const timeMs = Math.floor(ev.time * 1000);

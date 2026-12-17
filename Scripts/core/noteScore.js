@@ -3,6 +3,8 @@
  * 先累計總整數分數後再換算達成率 (%)，避免逐音符比例累加造成浮點精度誤差。
  */
 
+import { getScoreCategory } from '../notes/kinds.js';
+
 export const NOTE_SCORE_TYPE = Object.freeze({
     TAP: 0,
     HOLD: 1,
@@ -124,32 +126,12 @@ export function getNoteBaseScores(note) {
     if (!note) {
         return { scoreType: NOTE_SCORE_TYPE.TAP, normalMax: 500, bonusMax: 0 };
     }
-    if (note.isBreak) {
-        return {
-            scoreType: NOTE_SCORE_TYPE.BREAK,
-            normalMax: NOTE_SCORE_TABLE[NOTE_SCORE_TYPE.BREAK].CRITICAL_PERFECT,
-            bonusMax: NOTE_SCORE_TABLE[NOTE_SCORE_TYPE.BREAK_BONUS].CRITICAL_PERFECT,
-        };
-    }
-    if (note.type === 'slide') {
-        return {
-            scoreType: NOTE_SCORE_TYPE.SLIDE,
-            normalMax: NOTE_SCORE_TABLE[NOTE_SCORE_TYPE.SLIDE].CRITICAL_PERFECT,
-            bonusMax: 0,
-        };
-    }
-    if (note.type === 'hold' || note.isHold || note.holdDuration !== undefined) {
-        return {
-            scoreType: NOTE_SCORE_TYPE.HOLD,
-            normalMax: NOTE_SCORE_TABLE[NOTE_SCORE_TYPE.HOLD].CRITICAL_PERFECT,
-            bonusMax: 0,
-        };
-    }
-    const scoreType = (note.type === 'touch') ? NOTE_SCORE_TYPE.TOUCH : NOTE_SCORE_TYPE.TAP;
+    const category = getScoreCategory(note);
+    const scoreType = NOTE_SCORE_TYPE[category];
     return {
         scoreType,
         normalMax: NOTE_SCORE_TABLE[scoreType].CRITICAL_PERFECT,
-        bonusMax: 0,
+        bonusMax: category === 'BREAK' ? NOTE_SCORE_TABLE[NOTE_SCORE_TYPE.BREAK_BONUS].CRITICAL_PERFECT : 0,
     };
 }
 

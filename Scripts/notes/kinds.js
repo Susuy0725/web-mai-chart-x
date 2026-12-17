@@ -5,6 +5,10 @@
  * 僅含純函式（解析 Web Worker 可引用），不可相依 DOM。
  */
 
+import { getFlags } from './flags.js';
+
+const scoreFlags = getFlags().filter((flag) => flag.scoreCategory);
+
 /** Hold 或 Touch Hold */
 export function isHoldNote(note) {
     return Boolean(note && (note.holdDuration > 0 || note.isHold || note.type === 'hold'));
@@ -33,4 +37,18 @@ export function getNoteKind(note) {
     if (note.type === 'slide') return 'slide';
     if (note.type === 'touch') return isHoldNote(note) ? 'touchhold' : 'touch';
     return isHoldNote(note) ? 'hold' : 'tap';
+}
+
+/**
+ * 計分類別，對應 NOTE_SCORE_TYPE 的鍵名。帶有覆蓋類別的旗標優先。
+ * @returns {'TAP'|'HOLD'|'SLIDE'|'TOUCH'|'BREAK'}
+ */
+export function getScoreCategory(note) {
+    for (const flag of scoreFlags) {
+        if (note[flag.field]) return flag.scoreCategory;
+    }
+    if (note.type === 'slide') return 'SLIDE';
+    // 只要帶有 holdDuration 欄位（即使為 0）就以 Hold 計分
+    if (note.type === 'hold' || note.isHold || note.holdDuration !== undefined) return 'HOLD';
+    return note.type === 'touch' ? 'TOUCH' : 'TAP';
 }

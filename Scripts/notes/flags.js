@@ -13,6 +13,7 @@
  *  - panelExcludes       Touch 群組視窗勾選本旗標時要移除的旗標字元
  *  - decodeStrip         解析器通用處理：'always' 一律套用；'nonSlide' 僅非滑星（滑星另由分段邏輯處理）
  *  - positionWarning     滑星段落旗標寫在段首時的警告
+ *  - scoreCategory       帶有本旗標時覆蓋音符原本的計分類別
  */
 
 const flags = new Map();
@@ -28,6 +29,7 @@ function defineFlag(definition) {
         panelExcludes: [],
         decodeStrip: null,
         positionWarning: null,
+        scoreCategory: null,
         ...definition,
     });
     flags.set(flag.char, flag);
@@ -37,6 +39,7 @@ defineFlag({
     id: 'break', char: 'b', field: 'isBreak', order: 1,
     slots: ['tap', 'hold', 'touch', 'slideHead', 'slideTrack'],
     modifierId: 'break', highlightClass: 'hl-break',
+    scoreCategory: 'BREAK',
     panelExcludes: ['m'],
     positionWarning: {
         code: 'decode.warning.breakFlagPosition',

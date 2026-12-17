@@ -1,6 +1,7 @@
 import { noteRefPos, touchRefPos } from '../core/chartGeometry.js';
 import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
 import { isHoldNote } from '../notes/kinds.js';
+import { getJudgeProfile } from './noteJudge/profiles.js';
 
 /**
  * 確保 note 的判定隊列 (judgeQueues) 已正確建立
@@ -237,9 +238,7 @@ export class SimulatedPlayController {
                 const isTouch = (noteType === 'touch');
                 const isOuterOccupied = !isTouch && ((holdingOuterMask & (1 << note.pos)) !== 0);
                 const noteUseButton = isTouch ? false : (isOuterOccupied ? pickOuterInputButton(note.pos, useButton) : useButton);
-                const sensorId = isTouch
-                    ? (note._tSensor || (note._tSensor = (note.touchPos === 'C' ? 'C' : (note.touchPos + note.pos))))
-                    : (noteUseButton ? (note._kSensor || (note._kSensor = 'K' + note.pos)) : (note._aSensor || (note._aSensor = 'A' + note.pos)));
+                const sensorId = getJudgeProfile(note).autoSensor(note, noteUseButton);
                 if (noteT <= 0 && -noteT <= touchDur) {
                     this.activeSensors.add(sensorId);
 
@@ -280,9 +279,7 @@ export class SimulatedPlayController {
                     note._simplayUseButton = isTouch ? false : pickOuterInputButton(note.pos, useButton);
                 }
                 const holdUseButton = isTouch ? false : (note._simplayUseButton ?? useButton);
-                const sensorId = isTouch
-                    ? (note._tSensor || (note._tSensor = (note.touchPos === 'C' ? 'C' : (note.touchPos + note.pos))))
-                    : (holdUseButton ? (note._kSensor || (note._kSensor = 'K' + note.pos)) : (note._aSensor || (note._aSensor = 'A' + note.pos)));
+                const sensorId = getJudgeProfile(note).autoSensor(note, holdUseButton);
                 const holdEnd = Math.max(note.holdDuration ?? 0, touchDur);
 
                 if (noteT <= 0 && -noteT <= holdEnd) {

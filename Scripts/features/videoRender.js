@@ -16,6 +16,7 @@ import { SimaiRenderer } from '../renderer.js';
 import { SimplayVideoSession, createSimplayAudioRecorder } from './simplayRenderEngine.js';
 import { t as i18n } from '../i18n.js';
 import { isTouchHold } from '../notes/kinds.js';
+import { hasEndSfx } from '../notes/sfxRules.js';
 
 async function resampleAudioBuffer(audioBuffer, targetSampleRate = 44100) {
     if (audioBuffer.sampleRate === targetSampleRate) {
@@ -584,9 +585,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                         if (endT >= start && endT <= end) {
                             note._startEffectPlayed = true;
                             const shouldPlayEndSound =
-                                (note.type === "slide" && note.lastSlide && note.isBreak) ||
-                                note.isHanabi ||
-                                (note.holdDuration !== undefined && note.type !== "tap" && settings.playHoldEnd !== false);
+                                hasEndSfx(note, settings.playHoldEnd);
                             if (shouldPlayEndSound) {
                                 const evsEnd = audioManager.getSfxEventsForNote(note, endT);
                                 for (const ev of evsEnd) {

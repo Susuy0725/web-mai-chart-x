@@ -5,6 +5,7 @@
  * 混音輸出為單一 AudioBuffer 供播放引擎進行樣本級同步播放，取代即時 rAF 排程。
  */
 import { isTouchHold } from '../notes/kinds.js';
+import { hasEndSfx } from '../notes/sfxRules.js';
 
 const DEFAULT_MAX_RENDER_DURATION_SEC = 1800; // 安全上限：最長 30 分鐘，避免編譜輸入錯誤數字導致 OOM
 
@@ -128,9 +129,7 @@ export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockB
         }
 
         const shouldPlayEndSound =
-            (note.type === 'slide' && note.lastSlide && note.isBreak) ||
-            note.isHanabi ||
-            (note.holdDuration !== undefined && note.type !== 'tap' && playHoldEnd);
+            hasEndSfx(note, playHoldEnd);
 
         if (shouldPlayEndSound) {
             const endEvents = audioManager.getSfxEventsForNote(note, endTargetT, {

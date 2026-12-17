@@ -4,50 +4,15 @@ import { touchRefPos } from '../core/chartGeometry.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import { getSlideJudgeQueue } from './slidetables.js';
 import { isHoldNote, isTouchHold } from '../notes/kinds.js';
+import { hasHoldEndSfx, hasSlideEndSfx } from '../notes/sfxRules.js';
+import { JUDGE_WINDOWS, FRAME_SEC } from './noteJudge/windows.js';
+import { getJudgeProfile, getFrontmostLaneKey, getNoteTouchSensor, getFrameInputSlot } from './noteJudge/profiles.js';
 
-export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
+export { JUDGE_WINDOWS, getFrontmostLaneKey, getNoteTouchSensor, getFrameInputSlot };
+
+export { FRAME_SEC };
 export const OFFSET_HEATMAP_BINS = 31;
 export const OFFSET_HEATMAP_HALF_MS = 155; // 31 bins * 10ms = [-155, +155]，中心 bin 15 = [-5, +5)ms
-
-export const JUDGE_WINDOWS = {
-    TAP: {
-        CRITICAL_PERFECT: 1 * FRAME_SEC,            // <= 16.67ms (嚴格 1 幀大P / CP)
-        PERMISSIVE_CRITICAL_PERFECT: 2.5 * FRAME_SEC, // <= 41.67ms (寬鬆：補償 60fps / 行動裝置幀率誤差)
-        PERFECT_2ND: 2 * FRAME_SEC,                 // <= 33.33ms (2nd Perfect，分 Fast/Late)
-        PERFECT_3RD: 3 * FRAME_SEC,                 // <= 50.00ms (3rd Perfect，分 Fast/Late)
-        GREAT_1ST: 4 * FRAME_SEC,                   // <= 66.67ms (1st Great，分 Fast/Late)
-        GREAT_2ND: 5 * FRAME_SEC,                   // <= 83.33ms (2nd Great，分 Fast/Late)
-        GREAT_3RD: 6 * FRAME_SEC,                   // <= 100.00ms (3rd Great，分 Fast/Late)
-        GOOD: 9 * FRAME_SEC                         // <= 150.00ms (Good，分 Fast/Late)
-    },
-    TOUCH: {
-        FAST_WINDOW: 9 * FRAME_SEC,                 // -9 至 0 幀 (-150ms) 起進入 Touch 判定窗口 (NoteJudge.GetNoteCheckStart(Touch) = -9f)
-        CRITICAL_PERFECT: 9 * FRAME_SEC,            // -9 至 +9 幀 (±150ms) 均為 Critical Perfect
-        PERMISSIVE_CRITICAL_PERFECT: 9 * FRAME_SEC, // Touch CP 已達 ±9 幀 (300ms)，維持 +9 幀以保留 +9~+10.5 幀 LatePerfect (Break 2550)
-        PERFECT_LATE_2ND: 10.5 * FRAME_SEC,         // +9 至 +10.5 幀 (LatePerfect, Break 2550)
-        PERFECT_LATE: 12 * FRAME_SEC,               // +10.5 至 +12 幀 (LatePerfect2nd, Break 2500, 200ms)
-        GREAT_LATE_1ST: 13 * FRAME_SEC,        // +12 至 +13 幀 (LateGreat, Break 2000)
-        GREAT_LATE_2ND: 14 * FRAME_SEC,        // +13 至 +14 幀 (LateGreat2nd, Break 1500)
-        GREAT_LATE: 15 * FRAME_SEC,            // +14 至 +15 幀 (LateGreat3rd, Break 1250, 250ms)
-        GOOD_LATE: 18 * FRAME_SEC              // +15 至 +18 幀 (LateGood, Break 1000, 300ms)
-    },
-    SLIDE: {
-        BASE_3RD_PERFECT_SEC: 14 * FRAME_SEC,  // 基礎 ±14 幀
-        FAST_GREAT_1ST_SEC: 18 * FRAME_SEC,    // Fast -14 ~ -18 幀
-        FAST_GREAT_2ND_SEC: 22 * FRAME_SEC,    // Fast -18 ~ -22 幀
-        FAST_GREAT_3RD_SEC: 26 * FRAME_SEC,    // Fast -22 ~ -26 幀
-        LATE_GREAT_1ST_SEC: 16 * FRAME_SEC,    // Late +14 ~ +16 幀
-        LATE_GREAT_2ND_SEC: 22 * FRAME_SEC,    // Late +16 ~ +22 幀
-        LATE_GREAT_3RD_SEC: 26 * FRAME_SEC,    // Late +22 ~ +26 幀
-        GOOD_AREA_SEC: 36 * FRAME_SEC          // ±36 幀 (600.00ms)
-    },
-    HOLD: {
-        RELEASE_IGNORE_SEC: 3 * FRAME_SEC,     // 0.0500s (3 幀鬆開等待保護)
-        HEAD_IGNORE_SEC: 6 * FRAME_SEC,        // 0.1000s (Hold 起始忽略 6 幀)
-        TOUCH_HEAD_IGNORE_SEC: 15 * FRAME_SEC, // 0.2500s (Touch-Hold 起始忽略 15 幀)
-        TAIL_IGNORE_SEC: 12 * FRAME_SEC        // 0.2000s (結尾提前放開忽略 12 幀)
-    }
-};
 
 export function lowerBound(arr, val) {
     let lo = 0, hi = arr.length;
@@ -1021,28 +986,6 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
     }
 }
 
-export function getFrontmostLaneKey(note) {
-    if (note._laneKey) return note._laneKey;
-    if (note.type === 'touch') {
-        return (note._laneKey = note.touchPos === 'C' ? 'TOUCH_C' : ('TOUCH_' + note.touchPos + '_' + note.pos));
-    }
-    return (note._laneKey = 'OUTER_' + note.pos);
-}
-
-export function getNoteTouchSensor(note) {
-    return note._touchSensor || (note._touchSensor = (note.touchPos === 'C') ? 'C' : (note.touchPos + note.pos));
-}
-
-export function getFrameInputSlot(note) {
-    if (note._slotKey) return note._slotKey;
-    if (note.type === 'touch') {
-        if (note.touchPos === 'C') return (note._slotKey = 'C');
-        if (note.touchPos === 'A') return (note._slotKey = 'BTN_A_' + note.pos);
-        return (note._slotKey = note.touchPos + note.pos);
-    }
-    return (note._slotKey = 'BTN_A_' + note.pos);
-}
-
 export function isPosOccupiedByHolding(note, activeHoldNotes, nowTime = 0) {
     const isTouch = (note.type === 'touch');
     const noteSensor = isTouch ? getNoteTouchSensor(note) : null;
@@ -1117,7 +1060,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         for (let k = activeHolds.length - 1; k >= 0; k--) {
             const h = activeHolds[k];
             const hDur = h.holdDuration ?? 0;
-            const lateWin = (h.type === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
+            const lateWin = getJudgeProfile(h).lateWindow;
             const isExpired = h.holdFinish || (h.triggered ? (judgeNow >= h.time + hDur) : (judgeNow - h.time > (h.isMine ? hDur : Math.max(hDur, lateWin))));
             if (isExpired) {
                 activeHoldSet.delete(h);
@@ -1132,7 +1075,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
     for (let k = 0; k < activeHolds.length; k++) {
         const h = activeHolds[k];
         _triggerFrameHolds.push(h);
-        const hLateWin = (h.type === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
+        const hLateWin = getJudgeProfile(h).lateWindow;
         const hHeadEnded = !!h.triggered || (judgeNow - h.time > (h.isMine ? 0 : hLateWin));
         if (!unlockHoldLock || !hHeadEnded) {
             _triggerBlockedLanes.add(getFrontmostLaneKey(h));
@@ -1160,7 +1103,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         const isTouch = (note.type === 'touch');
         const isHoldNoteType = isHoldNote(note);
         const laneKey = getFrontmostLaneKey(note);
-        const lateWin = isTouch ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
+        const lateWin = getJudgeProfile(note).lateWindow;
 
         const holdDuration = note.holdDuration ?? 0;
         const mineLateWin = isHoldNoteType ? holdDuration : 0;
@@ -1199,30 +1142,16 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         if (isBlockedByEarlier) continue;
         if (note.triggered) continue;
 
-        if (isTouch) {
-            const lateLimit = note.isMine ? (isHoldNoteType ? holdDuration : 0) : JUDGE_WINDOWS.TOUCH.GOOD_LATE;
-            if (noteT > JUDGE_WINDOWS.TOUCH.FAST_WINDOW || noteT < -lateLimit) {
-                continue;
-            }
-        } else {
-            const lateLimit = note.isMine ? (isHoldNoteType ? holdDuration : 0) : JUDGE_WINDOWS.TAP.GOOD;
-            if (noteT > JUDGE_WINDOWS.TAP.GOOD || noteT < -lateLimit) {
-                continue;
-            }
+        const { earlyWindow } = getJudgeProfile(note);
+        const lateLimit = note.isMine ? (isHoldNoteType ? holdDuration : 0) : lateWin;
+        if (noteT > earlyWindow || noteT < -lateLimit) {
+            continue;
         }
 
         const slotKey = getFrameInputSlot(note);
         if (usedSensorsThisFrame.has(slotKey)) continue;
 
-        let matches = false;
-        if (isTouch) {
-            matches = sensorSet.has(getNoteTouchSensor(note));
-        } else {
-            const kKey = note._kSensor || (note._kSensor = 'K' + note.pos);
-            const aKey = note._aSensor || (note._aSensor = 'A' + note.pos);
-            matches = sensorSet.has(kKey) || sensorSet.has(aKey);
-        }
-        if (!matches) continue;
+        if (!getJudgeProfile(note).isPressed(note, sensorSet)) continue;
 
         if (!unlockHoldLock && !isHoldNoteType && isPosOccupiedByHolding(note, _triggerFrameHolds, judgeNow)) {
             continue;
@@ -1401,7 +1330,7 @@ export function isNoteFinishedForPlayState(note, globalTime) {
     if (isHold) {
         return !!note.holdFinish && globalTime > note.time + (note.holdDuration ?? 0) + 0.1;
     }
-    const lateWin = note.isMine ? 0 : ((noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD);
+    const lateWin = note.isMine ? 0 : getJudgeProfile(note).lateWindow;
     return !!note.triggered && globalTime > note.time + Math.max(0.1, lateWin) + 0.05;
 }
 
@@ -1523,24 +1452,15 @@ export function updateManualPlayState({
         const isHold = isHoldNote(note);
 
         if (isHold) {
-            let isSensorPressed = false;
-            if (noteType === 'touch') {
-                const sensorId = note._touchSensor || (note._touchSensor = (note.touchPos === 'C') ? 'C' : (note.touchPos + note.pos));
-                isSensorPressed = currentSensors.has(sensorId);
-            } else {
-                const kKey = note._kSensor || (note._kSensor = 'K' + note.pos);
-                const aKey = note._aSensor || (note._aSensor = 'A' + note.pos);
-                isSensorPressed = currentSensors.has(kKey) || currentSensors.has(aKey);
-            }
+            const profile = getJudgeProfile(note);
+            const isSensorPressed = profile.isPressed(note, currentSensors);
 
-            const headIgnoreSec = (noteType === 'touch')
-                ? JUDGE_WINDOWS.HOLD.TOUCH_HEAD_IGNORE_SEC
-                : JUDGE_WINDOWS.HOLD.HEAD_IGNORE_SEC;
+            const headIgnoreSec = profile.holdHeadIgnoreSec;
             const tailIgnoreSec = JUDGE_WINDOWS.HOLD.TAIL_IGNORE_SEC;
             const elapsedHold = -noteT;
 
             if (note.isMine) {
-                const earlyHoldWin = (noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.FAST_WINDOW : JUDGE_WINDOWS.TAP.GOOD;
+                const earlyHoldWin = profile.earlyWindow;
                 const holdDur = note.holdDuration ?? 0;
                 if (!note.holdFinish) {
                     if (elapsedHold >= holdDur) {
@@ -1620,28 +1540,8 @@ export function updateManualPlayState({
             }
         }
 
-        if (!isHold && noteType === 'tap' && !note.triggered) {
-            if (note.isMine ? (noteT <= 0) : (-noteT > JUDGE_WINDOWS.TAP.GOOD)) {
-                note.triggered = true;
-                note.triggeredTime = note.isMine ? note.time : globalTime;
-                note.judgeResult = note.isMine
-                    ? makeCriticalPerfectResult(note)
-                    : {
-                        grade: 'MISS',
-                        subGrade: '',
-                        isFast: false,
-                        diffMSec: Math.round(-noteT * 1000 * 10) / 10,
-                        isBreak: !!note.isBreak,
-                        scoreMultiplier: 0,
-                        breakMultiplier: 0,
-                        breakScoreValue: 0
-                    };
-                emitJudgeFx(note, note.judgeResult);
-            }
-        }
-
-        if (!isHold && noteType === 'touch' && !note.triggered) {
-            if (note.isMine ? (noteT <= 0) : (-noteT > JUDGE_WINDOWS.TOUCH.GOOD_LATE)) {
+        if (!isHold && (noteType === 'tap' || noteType === 'touch') && !note.triggered) {
+            if (note.isMine ? (noteT <= 0) : (-noteT > getJudgeProfile(note).lateWindow)) {
                 note.triggered = true;
                 note.triggeredTime = note.isMine ? note.time : globalTime;
                 note.judgeResult = note.isMine
@@ -2012,7 +1912,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         const slideDelay = note.slideDelay ?? 0;
         const slideDuration = note.slideDuration ?? 0;
         const isTouch = (noteType === 'touch');
-        const lateJudgeWindow = isTouch ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
+        const lateJudgeWindow = getJudgeProfile(note).lateWindow;
 
         if (noteT > lateJudgeWindow && !note.triggered) {
             if (note.time - maxFutureJudgeWindow < minUnsettledTime) {
@@ -2369,8 +2269,8 @@ export function evaluatePlayFrameScoreAndBuckets({
             const endNoteT = endTargetT - globalTime;
             if (endNoteT <= lookAhead && !note._endEffectPlayed) {
                 const shouldPlayEndSound =
-                    (noteType === "slide" && note.lastSlide && note.isBreak && (note.slideFinish || (note.slideProgress ?? 0) >= 0.5)) ||
-                    (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false && (note._holdPressed || note.holdFinish) && (!note.judgeResult || note.judgeResult.grade !== 'MISS'));
+                    (hasSlideEndSfx(note) && (note.slideFinish || (note.slideProgress ?? 0) >= 0.5)) ||
+                    (hasHoldEndSfx(note, settings.playHoldEnd) && (note._holdPressed || note.holdFinish) && (!note.judgeResult || note.judgeResult.grade !== 'MISS'));
                 if (shouldPlayEndSound && endNoteT >= -0.1) {
                     const soundGrade = note.judgeResult?.grade || note._headJudge?.grade || null;
                     note._startEffectPlayed = true;

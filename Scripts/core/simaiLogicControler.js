@@ -1,6 +1,7 @@
 import { getNoteBaseScores, resolvePlayScoreTotals, calcAchievement } from './noteScore.js';
 import { buildBpmTimeline, beatWindowToTimeRange } from './chartGeometry.js';
 import { isTouchHold } from '../notes/kinds.js';
+import { hasEndSfx } from '../notes/sfxRules.js';
 
 function binarySearchLowerBound(arr, val) {
     let low = 0, high = arr.length;
@@ -831,9 +832,7 @@ export class SimaiLogicControler {
                 } else if (endNoteT >= -0.05) {
                     if (!note._endEffectPlayed) {
                         const shouldPlayEndSound =
-                            (noteType === "slide" && note.lastSlide && note.isBreak) ||
-                            note.isHanabi ||
-                            (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
+                            hasEndSfx(note, settings.playHoldEnd);
                         if (shouldPlayEndSound) {
                             audioManager.queueSound(note, endTargetT);
                         }
@@ -1065,9 +1064,7 @@ export class SimaiLogicControler {
                     } else if (endNoteT >= -0.05) {
                         if (!note._endEffectPlayed) {
                             const shouldPlayEndSound =
-                                (noteType === "slide" && note.lastSlide && note.isBreak) ||
-                                note.isHanabi ||
-                                (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
+                                hasEndSfx(note, settings.playHoldEnd);
                             if (shouldPlayEndSound) {
                                 audioManager.queueSound(note, endTargetT);
                             }

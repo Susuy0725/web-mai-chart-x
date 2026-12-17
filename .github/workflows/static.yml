@@ -63,8 +63,8 @@ jobs:
       - name: Generate Service Worker Asset Hashes
         run: node .github/scripts/inject-sw-hashes.mjs
 
-      - name: Remove Dev Scripts Before Upload
-        run: rm -rf dev-scripts
+      - name: Remove Dev Scripts And Tests Before Upload
+        run: rm -rf dev-scripts tests
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

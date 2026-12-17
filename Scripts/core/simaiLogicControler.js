@@ -70,36 +70,46 @@ export function cullSlideBucket(slideBucket, maxSlideCount, globalTime = null) {
         return;
     }
 
-    // 依據 Slide 實際開始滑動時間 (note.time + slideDelay) 由大到小排序 (靠後在前，靠前在後)
-    slideBucket.sort((a, b) => (b.time + (b.slideDelay ?? 0)) - (a.time + (a.slideDelay ?? 0)));
+    // 僅以獨立索引陣列依開始滑動時間 (note.time + slideDelay) 由早到晚排序作為「挑選優先序」，
+    // 不更動 slideBucket 原本由後往前的圖層順序，避免超過／跌回 maxSlideCount 時整張畫面的圖層突然翻轉
+    const order = new Int32Array(len);
+    for (let i = 0; i < len; i++) order[i] = i;
+    order.sort((ia, ib) => {
+        const a = slideBucket[ia];
+        const b = slideBucket[ib];
+        const diff = (a.time + (a.slideDelay ?? 0)) - (b.time + (b.slideDelay ?? 0));
+        return diff !== 0 ? diff : (ib - ia);
+    });
 
     const keepFlags = new Uint8Array(len);
     const seenTracks = new Set();
     let kept = 0;
 
-    // 第一輪：由早到晚（陣列尾端 -> 開頭）優先保留每條不同外觀與幾何軌道的最早出現項
-    for (let i = len - 1; i >= 0; i--) {
-        const key = getSlideVisualTrackKey(slideBucket[i]);
+    // 第一輪：依開始時間由早到晚優先保留每條不同外觀與幾何軌道的最早出現項
+    for (let k = 0; k < len; k++) {
+        const idx = order[k];
+        const key = getSlideVisualTrackKey(slideBucket[idx]);
         if (!seenTracks.has(key)) {
             seenTracks.add(key);
-            keepFlags[i] = 1;
+            keepFlags[idx] = 1;
             kept++;
             if (kept >= limit) break;
         }
     }
 
-    // 第二輪：若名額尚有剩餘，維持由早到晚依序補回重複項
+    // 第二輪：若名額尚有剩餘，依開始時間由早到晚補回重複項
     if (kept < limit) {
-        for (let i = len - 1; i >= 0; i--) {
-            if (!keepFlags[i]) {
-                keepFlags[i] = 1;
+        for (let k = 0; k < len; k++) {
+            const idx = order[k];
+            if (!keepFlags[idx]) {
+                keepFlags[idx] = 1;
                 kept++;
                 if (kept >= limit) break;
             }
         }
     }
 
-    // 原地壓縮保留軌跡，並把被剔除但當下活躍星頭／尾段收集到 _culledStars（僅畫星頭不畫軌跡）
+    // 依原本的 slideBucket 圖層順序原地壓縮，並把被剔除但當下活躍星頭／尾段收集到 _culledStars
     const hasTime = typeof globalTime === 'number' && Number.isFinite(globalTime);
     const culledStars = hasTime
         ? (slideBucket._culledStars || (slideBucket._culledStars = []))

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const update = process.argv.includes('--update');
-const result = spawnSync(process.execPath, ['--test', '--test-force-exit', 'tests/behavior.test.mjs'], {
+const result = spawnSync(process.execPath, ['--test', '--test-force-exit', 'tests/behavior.test.mjs', 'tests/flags.test.mjs'], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     stdio: 'inherit',
     env: { ...process.env, ...(update ? { UPDATE_SNAPSHOTS: '1' } : {}) },

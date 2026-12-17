@@ -1,4 +1,4 @@
-import { SimulatedPlayController } from '../../_play/simplay.js';
+import { SimulatedPlayController } from '../engine/simplay.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
@@ -8,7 +8,7 @@ import {
     triggerManualHit,
     updateManualPlayState,
     evaluatePlayFrameScoreAndBuckets,
-} from '../../_play/judgeEngine.js';
+} from '../engine/judgeEngine.js';
 
 const SKIP_NOTE_RUNTIME_KEYS = new Set([
     'prevSlide', 'nextSlide', 'chainLeader', 'chainTail', 'chainList', 'headNote', 'touchGroup',

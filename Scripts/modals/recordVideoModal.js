@@ -14,7 +14,7 @@ import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
-import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
+import { SimaiRenderer as PlaySimaiRenderer } from '../render/playRenderer.js';
 import { t } from '../i18n.js';
 
 /**

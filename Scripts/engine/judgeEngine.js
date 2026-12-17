@@ -1,7 +1,7 @@
-import { cullSlideBucket } from '../Scripts/core/simaiLogicControler.js';
-import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../Scripts/core/noteScore.js';
-import { touchRefPos } from '../Scripts/core/chartGeometry.js';
-import { isSimplayVirtualFingerEnabled } from '../Scripts/core/settingNormalizers.js';
+import { cullSlideBucket } from '../core/simaiLogicControler.js';
+import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
+import { touchRefPos } from '../core/chartGeometry.js';
+import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import { getSlideJudgeQueue } from './slidetables.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)

@@ -1,5 +1,5 @@
-import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
-import { SimulatedPlayController } from '../../_play/simplay.js';
+import { SimaiRenderer as PlaySimaiRenderer } from '../render/playRenderer.js';
+import { SimulatedPlayController } from '../engine/simplay.js';
 import { renderOverlayRegistry } from './renderOverlayRegistry.js';
 import { t } from '../i18n.js';
 import { isSimplayVirtualFingerEnabled } from './settingNormalizers.js';
@@ -13,7 +13,7 @@ import {
     resetSimplayScrubState,
     computeSimplaySettingsSignature,
     syncSimplayScrubState,
-} from '../../_play/judgeEngine.js';
+} from '../engine/judgeEngine.js';
 
 /**
  * 主編輯器專用 SimPlay 檢查模式控制器：

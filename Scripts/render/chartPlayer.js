@@ -5,7 +5,7 @@ import { parseMaidata } from './renderPrimitives.js';
 import { normalizeRenderSettings } from './defaultRenderSettings.js';
 import { loadSkinImages, DEFAULT_SKIN_BASE_URL } from './skinLoader.js';
 import { SimaiRenderer } from './simaiRenderer.js';
-import { SimaiRenderer as PlaySimaiRenderer } from '../../_play/renderer.js';
+import { SimaiRenderer as PlaySimaiRenderer } from './playRenderer.js';
 
 function resolveDecodedChart(chart = '', maidata = null, difficulty = 5) {
     let parsedMaidata = null;

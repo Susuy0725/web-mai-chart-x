@@ -4,7 +4,7 @@
  */
 
 import { touchRefPos, noteRefPos, innerCirleBase } from '../Scripts/core/chartGeometry.js';
-import { getSlideJudgeQueue } from './slidetables.js';
+import { getSlideJudgeQueue } from '../Scripts/engine/slidetables.js';
 
 let isEnabled = false;
 let autoTrack = true;

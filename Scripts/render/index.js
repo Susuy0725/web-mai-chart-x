@@ -9,7 +9,7 @@ export {
 
 export {
     SimaiRenderer as PlaySimaiRenderer,
-} from '../../_play/renderer.js';
+} from './playRenderer.js';
 
 export {
     createChartPlayer,

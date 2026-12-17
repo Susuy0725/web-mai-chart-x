@@ -8,14 +8,14 @@ import { getPlayDefaultSettings, createPlaySettingsConfig, PLAY_SETTING_KEYS } f
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
 import { syncBootPrefsFromSettings } from '../Scripts/core/bootCache.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
-import { SimaiRenderer } from './renderer.js';
+import { SimaiRenderer } from '../Scripts/render/playRenderer.js';
 import { simaiDecode } from '../Scripts/decode.js';
 import { buildPlayScoreRes } from '../Scripts/core/noteScore.js';
 import { parseMaidata, disableNavigationGestures, loadAllImages, scaleBase, noteRefPos, touchRefPos, audioManager, debounce, popupWindow, simpleToast, formatCapsuleTime, clamp, imgNotExists } from '../Scripts/helper.js';
 import { parseCanvasAspectRatio, fitRectToAspectRatio } from '../Scripts/core/panelLayout.js';
 import { t, getLangSetting, onLanguageChange, setLang } from '../Scripts/i18n.js';
-import { SimulatedPlayController } from './simplay.js';
-import { getSlideStepState, getSlideBranchPath } from './slidetables.js';
+import { SimulatedPlayController } from '../Scripts/engine/simplay.js';
+import { getSlideStepState, getSlideBranchPath } from '../Scripts/engine/slidetables.js';
 import { toggleSlideDebug, isSlideDebugEnabled, renderSlideDebugOverlay, updateSlideDebugPanel, setSlideDebugToggleCallback } from './slideDebug.js';
 import {
     shouldUseImmersiveFullscreenFallback,
@@ -42,7 +42,7 @@ import {
     resetSimplayScrubState,
     computeSimplaySettingsSignature,
     syncSimplayScrubState,
-} from './judgeEngine.js';
+} from '../Scripts/engine/judgeEngine.js';
 
 disableNavigationGestures();
 try { applyThemeFromBackup(); } catch (_) { }
@@ -1489,9 +1489,9 @@ function update() {
     draw();
 }
 
-// 已統一抽出至 ./judgeEngine.js
+// 已統一抽出至 Scripts/engine/judgeEngine.js
 
-// Slide 佇列共用 helper 已抽出至 ./judgeEngine.js
+// Slide 佇列共用 helper 已抽出至 Scripts/engine/judgeEngine.js
 
 /**
  * 電腦自動播放 (Computer Autoplay)

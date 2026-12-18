@@ -5,6 +5,7 @@
 export {
     SimaiRenderer,
     isFlippedSlideJustKey,
+    clearGlobalSpriteCaches,
 } from './simaiRenderer.js';
 
 export {
@@ -47,6 +48,7 @@ export {
     clearBrightnessCache,
     getTintedAndBrightenedImage,
     clearFusedBreakCache,
+    clearPrimitiveCanvasCaches,
 } from './renderPrimitives.js';
 
 export { simaiDecode } from '../decode.js';

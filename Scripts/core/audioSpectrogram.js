@@ -417,6 +417,15 @@ function renderChunkToCanvas(chunkData, minFreq, maxFreq, audioAmp, brightnessGa
     return canvas;
 }
 
+let _spectrogramCanvasEpoch = 0;
+
+/**
+ * 標記所有頻譜圖離屏分塊畫布失效（保留已計算的 STFT 資料，僅於下次繪製重建 Canvas）
+ */
+export function clearSpectrogramCanvasCache() {
+    _spectrogramCanvasEpoch++;
+}
+
 /**
  * 取得可見時間區間 [startTime, endTime] 內的所有頻譜圖分塊畫布 (帶 LRU 快取與即時設定重著色)
  */
@@ -463,6 +472,7 @@ export function getSpectrogramChunkTiles(audioBuffer, startTime, endTime, option
             entry = {
                 data,
                 canvas: null,
+                canvasEpoch: -1,
                 minFreq: -1,
                 maxFreq: -1,
                 audioAmp: -1,
@@ -478,6 +488,7 @@ export function getSpectrogramChunkTiles(audioBuffer, startTime, endTime, option
 
         if (
             !entry.canvas ||
+            entry.canvasEpoch !== _spectrogramCanvasEpoch ||
             entry.minFreq !== minFreq ||
             entry.maxFreq !== maxFreq ||
             entry.audioAmp !== audioAmp ||
@@ -493,6 +504,7 @@ export function getSpectrogramChunkTiles(audioBuffer, startTime, endTime, option
                 imageHeight,
                 options.canvasFactory
             );
+            entry.canvasEpoch = _spectrogramCanvasEpoch;
             entry.minFreq = minFreq;
             entry.maxFreq = maxFreq;
             entry.audioAmp = audioAmp;

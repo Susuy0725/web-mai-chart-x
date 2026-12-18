@@ -456,6 +456,7 @@
       "enableVideo": "啟用背景影片",
       "rotateStars": "星星旋轉",
       "slideArrowHideBySensor": "滑星依感應器消失",
+      "majdataMineSlide": "Majdata mine slide 模式",
       "showOutline": "顯示判定線",
       "showTapHold": "顯示 Tap / Hold",
       "showTouch": "顯示 Touch",
@@ -468,11 +469,13 @@
       "SfxVolume": "音效音量",
       "sfxVolumes": "個別音效音量",
       "playHoldEnd": "播放 Hold 結尾音效",
+      "minePlayAnswer": "mine 音符播放 answer 音效",
       "readyBeat": "播放預備拍",
-      "useRenderedSfx": "使用預渲染音效（非遊玩模擬模式）",
+      "useRenderedSfx": "使用預渲染音效",
       "autocomplete": "編輯器自動補齊括號",
       "editorAutocomplete": "編輯器語法自動補全選單",
       "enableSyntaxCheck": "啟用語法檢查",
+      "enableImpossibleCheck": "開啟無理檢測",
       "maxSlideCount": "螢幕上最大滑星顯示數量",
       "inputDebounceTime": "編輯器刷新時間 (ms)",
       "showUI": "顯示FPS介面",
@@ -942,7 +945,9 @@
       "emptyErrors": "目前沒有錯誤項目",
       "emptyWarnings": "目前沒有警告項目",
       "btnTitle": "錯誤與警告",
-      "btnAriaLabel": "譜面錯誤與警告資訊"
+      "btnAriaLabel": "譜面錯誤與警告資訊",
+      "impossibleTab": "無理 ({count})",
+      "emptyImpossible": "目前沒有偵測到無理的配置"
     },
     "chartInfo": {
       "title": "專案資訊",
@@ -1587,12 +1592,12 @@
       "notImplementedSlideType": "尚未支援的滑星類型 \"{type}\"，已預設改用直線路徑",
       "emptyBacktickNote": "反引號 \"`\" 分隔中偵測到空白音符",
       "emptySplitNote": "斜線 \"/\" 分隔中偵測到空白音符",
-      "overlappingNotePosition": "音符位置重疊：\"{note}\"",
-      "invalidNotePosition": "無效的音符位置：\"{note}\"（必須為 1–8）",
-      "invalidTouchPosition": "無效的 Touch 位置：\"{note}\"（必須為 1–8）",
-      "invalidNoteFormat": "無效的音符格式：\"{note}\"",
-      "invalidCharacters": "音符 \"{note}\" 中包含無效字元 \"{chars}\"",
-      "invalidTapBrackets": "Tap 音符 \"{note}\" 不應包含時長中括號",
+      "overlappingNotePosition": "音符位置重疊",
+      "invalidNotePosition": "無效的音符位置（必須為 1–8）",
+      "invalidTouchPosition": "無效的 Touch 位置（必須為 1–8）",
+      "invalidNoteFormat": "無效的音符格式",
+      "invalidCharacters": "包含無效字元 \"{chars}\"",
+      "invalidTapBrackets": "Tap 音符不應包含時長中括號",
       "breakInTouch": "Touch 音符不支援 Break 標記 \"b\"",
       "redundantStarOnSlide": "滑星已自帶星星，不需重複加上 \"$\" 標記",
       "starInTouch": "Touch 音符不支援星星標記 \"$\"",
@@ -1600,7 +1605,7 @@
       "multipleHanabi": "偵測到重複的煙火標記 \"f\"",
       "hanabiNotAllowed": "煙火標記 \"f\" 僅適用於 Touch 音符",
       "holdInSlide": "Slide 音符不支援 Hold 標記 \"h\"",
-      "invalidHoldFormat": "Hold 音符 \"{note}\" 格式無效",
+      "invalidHoldFormat": "Hold 音符格式無效",
       "invalidHoldDuration": "無效的 Hold 時長：{reason}",
       "starFlagNotAllowed": "非滑星音符不支援 \"{flag}\" 標記",
       "atFlagConflict": "\"@\"（無頭滑星）不可與 \"?\" 或 \"!\" 同時使用",
@@ -1611,7 +1616,7 @@
       "invalidSlideTimeBrackets": "滑星時長中括號格式無效或為空",
       "missingSlideType": "滑星音符缺少路徑類型",
       "invalidSlideDuration": "無效的滑星時長：{reason}",
-      "illegalSlidePath": "不合法的滑星路徑 \"{slide}\"",
+      "illegalSlidePath": "不合法的滑星路徑",
       "invalidSlidePositions": "無效的滑星起點或終點位置"
     },
     "timeError": {
@@ -1632,6 +1637,22 @@
       "invalidHoldBpm": "無效的 Hold BPM 數值 \"{value}\"",
       "invalidHoldSeconds": "無效的 Hold 秒數 \"{value}\"",
       "invalidHoldDuration": "無效的 Hold 時長格式 \"{value}\""
+    }
+  },
+  "impossible": {
+    "itemFormat": "{note}：{reason}",
+    "reason": {
+      "sameLaneOverlap": "同時間同位置音符重疊",
+      "holdLock": "與進行中的 Hold 同鍵衝突（鍵鎖無理）",
+      "illegalSlidePath": "不合法的滑星路徑",
+      "mineSlideTriggered": "Mine Slide 可能遭重疊滑動或觸碰誤觸（{grade}）",
+      "mineTriggered": "Mine 音符可能遭重疊按壓誤觸（{grade}）",
+      "slideMiss": "Slide 無法在時限內完成（{grade}）",
+      "slideEarlyTrigger": "Slide 可能撞尾或遭提前觸發（{grade}）",
+      "slideLateFinish": "Slide 完成時機延遲或受干擾（{grade}）",
+      "holdMiss": "Hold 無法正常觸發或按住（{grade}）",
+      "holdRelease": "Hold 長按過程受干擾（{grade}）",
+      "noteMiss": "音符無法正常判定（{grade}）"
     }
   }
 }

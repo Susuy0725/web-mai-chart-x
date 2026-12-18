@@ -456,6 +456,7 @@
       "enableVideo": "背景動画を有効化",
       "rotateStars": "スターの回転",
       "slideArrowHideBySensor": "センサーによるスライド矢印消去",
+      "majdataMineSlide": "Majdata mine slide モード",
       "showOutline": "判定ラインを表示",
       "showTapHold": "Tap / Hold を表示",
       "showTouch": "Touch を表示",
@@ -468,11 +469,13 @@
       "SfxVolume": "SFX音量",
       "sfxVolumes": "各効果音の音量",
       "playHoldEnd": "Hold終端の効果音を再生",
+      "minePlayAnswer": "MineノーツでAnswer音を再生",
       "readyBeat": "予備拍を再生",
-      "useRenderedSfx": "事前レンダリング効果音を使用（非プレイ模擬時）",
+      "useRenderedSfx": "事前レンダリング効果音を使用",
       "autocomplete": "エディタの括弧自動補完",
       "editorAutocomplete": "エディタの構文オートコンプリート",
       "enableSyntaxCheck": "構文チェックを有効化",
+      "enableImpossibleCheck": "無理配置検出を有効にする",
       "maxSlideCount": "画面内の最大Slide数",
       "inputDebounceTime": "エディタ更新レート (ms)",
       "showUI": "FPSインターフェースを表示",
@@ -942,7 +945,9 @@
       "emptyErrors": "エラーはありません",
       "emptyWarnings": "警告はありません",
       "btnTitle": "エラーと警告",
-      "btnAriaLabel": "譜面のエラーと警告情報"
+      "btnAriaLabel": "譜面のエラーと警告情報",
+      "impossibleTab": "無理候補 ({count})",
+      "emptyImpossible": "無理配置の可能性がある箇所は検出されませんでした"
     },
     "chartInfo": {
       "title": "プロジェクト情報",
@@ -1587,12 +1592,12 @@
       "notImplementedSlideType": "未実装のスライド種類 \"{type}\" のため直線として処理します",
       "emptyBacktickNote": "バッククォート \"`\" 区切り内に空のノーツがあります",
       "emptySplitNote": "スラッシュ \"/\" 区切り内に空のノーツがあります",
-      "overlappingNotePosition": "ノーツ位置が重複しています：\"{note}\"",
-      "invalidNotePosition": "無効なノーツ位置：\"{note}\"（1〜8を指定してください）",
-      "invalidTouchPosition": "無効なタッチ位置：\"{note}\"（1〜8を指定してください）",
-      "invalidNoteFormat": "無効なノーツ形式：\"{note}\"",
-      "invalidCharacters": "ノーツ \"{note}\" に無効な文字 \"{chars}\" が含まれています",
-      "invalidTapBrackets": "タップノーツ \"{note}\" に時間括弧は使用できません",
+      "overlappingNotePosition": "ノーツ位置が重複しています",
+      "invalidNotePosition": "無効なノーツ位置（1〜8を指定してください）",
+      "invalidTouchPosition": "無効なタッチ位置（1〜8を指定してください）",
+      "invalidNoteFormat": "無効なノーツ形式",
+      "invalidCharacters": "無効な文字 \"{chars}\" が含まれています",
+      "invalidTapBrackets": "タップノーツに時間括弧は使用できません",
       "breakInTouch": "タッチノーツにブレイク指定 \"b\" は使用できません",
       "redundantStarOnSlide": "スライドには既にスターがあるため \"$\" は不要です",
       "starInTouch": "タッチノーツにスター指定 \"$\" は使用できません",
@@ -1600,7 +1605,7 @@
       "multipleHanabi": "花火指定 \"f\" が重複しています",
       "hanabiNotAllowed": "花火指定 \"f\" はタッチノーツでのみ使用できます",
       "holdInSlide": "スライドノーツにホールド指定 \"h\" は使用できません",
-      "invalidHoldFormat": "ホールドノーツ \"{note}\" の形式が無効です",
+      "invalidHoldFormat": "ホールドノーツの形式が無効です",
       "invalidHoldDuration": "無効なホールド時間：{reason}",
       "starFlagNotAllowed": "\"{flag}\" 指定はスライド以外のノーツでは使用できません",
       "atFlagConflict": "\"@\"（始点非表示）は \"?\" や \"!\" と併用できません",
@@ -1611,7 +1616,7 @@
       "invalidSlideTimeBrackets": "スライドの時間括弧が無効または空です",
       "missingSlideType": "スライドの種類が指定されていません",
       "invalidSlideDuration": "無効なスライド時間：{reason}",
-      "illegalSlidePath": "不正なスライド軌道 \"{slide}\"",
+      "illegalSlidePath": "不正なスライド軌道",
       "invalidSlidePositions": "無効なスライド始点または終点です"
     },
     "timeError": {
@@ -1632,6 +1637,22 @@
       "invalidHoldBpm": "無効なホールド BPM 値 \"{value}\"",
       "invalidHoldSeconds": "無効なホールド秒数 \"{value}\"",
       "invalidHoldDuration": "無効なホールド時間形式 \"{value}\""
+    }
+  },
+  "impossible": {
+    "itemFormat": "{note}：{reason}",
+    "reason": {
+      "sameLaneOverlap": "同時刻・同位置にノーツが重複しています",
+      "holdLock": "進行中のHoldと同一レーンで競合（ホールド拘束無理）",
+      "illegalSlidePath": "不正なスライド経路",
+      "mineSlideTriggered": "Mineスライドが重複入力で誤爆する可能性（{grade}）",
+      "mineTriggered": "Mineノーツが重複入力で誤爆する可能性（{grade}）",
+      "slideMiss": "スライドが時間内に完了できません（{grade}）",
+      "slideEarlyTrigger": "スライドの巻き込み・早期完了の可能性（{grade}）",
+      "slideLateFinish": "スライド完了が遅延または干渉（{grade}）",
+      "holdMiss": "Holdを正常に処理できません（{grade}）",
+      "holdRelease": "Hold中に干渉が発生（{grade}）",
+      "noteMiss": "ノーツを正常に判定できません（{grade}）"
     }
   }
 }

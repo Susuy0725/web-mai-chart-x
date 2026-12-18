@@ -821,6 +821,13 @@ export class SimaiVisualEditor {
         this._brightnessCache?.clear();
     }
 
+    invalidateCaches() {
+        this._tintCache?.clear();
+        this._brightnessCache?.clear();
+        this._slideTrackCache?.clear();
+        this._middleGlyphCache?.clear();
+    }
+
     setContext(ctx) {
         this.ctx = ctx;
         if (ctx?.canvas) this.canvas = ctx.canvas;
@@ -4329,6 +4336,13 @@ export class SimaiPreviewRenderer {
     invalidateNoteTiles() {
         this._noteTiles?.clear();
         this._noteTileParams = null;
+    }
+
+    invalidateCaches() {
+        this.invalidateNoteTiles();
+        this._waveformTiles?.clear();
+        this._waveformTileParams = null;
+        this._hanabiPreviewCanvas = null;
     }
 
     canUseNoteTiles(allNotes) {

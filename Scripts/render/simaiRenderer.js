@@ -22,6 +22,7 @@ import {
     easeOutQuad,
     easeInBack,
     createWorkCanvas,
+    clearPrimitiveCanvasCaches,
 } from './renderPrimitives.js';
 import { DEFAULT_RENDER_SETTINGS, classifyRenderSettingsPatch } from './defaultRenderSettings.js';
 
@@ -58,9 +59,20 @@ const INV_TWO_PI = 1 / TWO_PI;
 const _customImgIds = new WeakMap();
 let _nextCustomImgId = 1;
 let _nextTrackCacheId = 1;
-const _fastSpriteCache = new WeakMap();
-const _trimmedSpriteCache = new WeakMap();
-const _mipPyramidCache = new WeakMap();
+let _fastSpriteCache = new WeakMap();
+let _trimmedSpriteCache = new WeakMap();
+let _mipPyramidCache = new WeakMap();
+
+/**
+ * 清除所有模組級離屏精靈／Mipmap／著色畫布快取。
+ * 行動裝置切換分頁返回後，OS／GPU 可能靜默清空離屏 Canvas 像素緩衝，清除後可自動由原圖安全重建。
+ */
+export function clearGlobalSpriteCaches() {
+    _fastSpriteCache = new WeakMap();
+    _trimmedSpriteCache = new WeakMap();
+    _mipPyramidCache = new WeakMap();
+    clearPrimitiveCanvasCaches();
+}
 
 const NOTE_REF_COS = Float64Array.from(noteRefPos, p => Math.cos(p.rot));
 const NOTE_REF_SIN = Float64Array.from(noteRefPos, p => Math.sin(p.rot));
@@ -1269,17 +1281,30 @@ export class SimaiRenderer {
         this._sensorTextCache = null;
         this._sensorCacheParams = null;
         this._middleDisplayCanvas = null;
+        this._middleDisplayCtx = null;
+        this._middleDisplayCacheParams = null;
         this._auxPanelCanvas = null;
         this._auxPanelStripA = null;
         this._auxPanelStripACtx = null;
         this._auxPanelStripB = null;
         this._auxPanelStripBCtx = null;
         this._auxPanelParams = null;
+        this._tintCache?.clear();
+        this._brightnessCache?.clear();
+        this._colorCache?.clear();
+        this._touchOrbCache?.clear();
+        this._hanabiSparkleCache?.clear();
+        this._touchBorderCache = null;
+        this._uiCacheCanvas = null;
+        this._uiCacheCtx = null;
         this._slideTrackCache?.clear();
         this._slideTrackCachePixels = 0;
+        this._staticSlideLayerCanvas = null;
+        this._staticSlideLayerCtx = null;
         this._staticSlideLayerMeta = null;
         this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
+        this._dummyCtx = null;
         this._canvasWH = null;
         this._cachedDomOutline = null;
     }
@@ -5719,12 +5744,16 @@ export class SimaiRenderer {
     }
 
     shouldSkipSlideTrack(s, noteT, displaySlideProgress) {
+        if (s.isMine && this.settings?.majdataMineSlide) {
+            return displaySlideProgress >= 1;
+        }
         const c = s.slideDelay + (s.cullSkipExtend ?? 0) + s.slideDuration;
         return (displaySlideProgress >= 1 && (s.lastSlide || s.slideFinish)) || (s.isMine && -noteT > c);
     }
 
     getSlideTrackProgress(s, noteT, displaySlideProgress) {
-        return s.isMine ? 0 : Math.min(1, displaySlideProgress);
+        if (s.isMine && !this.settings?.majdataMineSlide) return 0;
+        return Math.min(1, Math.max(0, displaySlideProgress));
     }
 
     _isSlideSpriteReady(prefixOrKey, isWiFi) {
@@ -6028,6 +6057,9 @@ export class SimaiRenderer {
     }
 
     shouldSkipSlideStar(s, noteT, displaySlideProgress, path) {
+        if (s.isMine && this.settings?.majdataMineSlide) {
+            return displaySlideProgress >= 1 && (s.lastSlide || s.slideFinish);
+        }
         const c = s.slideDelay + (s.cullSkipExtend ?? 0) + s.slideDuration;
         return (displaySlideProgress >= 1 && (s.lastSlide || s.slideFinish)) || (s.isMine && -noteT > c);
     }

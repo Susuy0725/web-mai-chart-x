@@ -24,6 +24,7 @@ export const DEFAULT_RENDER_SETTINGS = Object.freeze({
     renderSurroundingAuxiliaryText: true,
     slideIllegalRed: false,
     slideArrowHideBySensor: true,
+    majdataMineSlide: false,
     showOutline: true,
     showTapHold: true,
     showTouch: true,

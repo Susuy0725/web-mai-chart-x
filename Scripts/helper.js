@@ -349,13 +349,16 @@ export function findBlockCommentRanges(text) {
 }
 
 /**
- * 將診斷範圍（error / warning）標準化、夾限、排序並合併重疊區間。
+ * 將診斷範圍（error / warning / impossible）標準化、夾限、排序並合併重疊區間。
  * @param {number} textLength
  * @param {Array} pos
- * @returns {Array<{start:number,end:number,level:'error'|'warning'}>}
+ * @returns {Array<{start:number,end:number,level:'error'|'warning'|'impossible'}>}
  */
 export function normalizeDiagnosticRanges(textLength, pos) {
     if (!Array.isArray(pos) || pos.length === 0 || textLength <= 0) return [];
+
+    const levelRank = (lvl) => (lvl === 'error' ? 3 : (lvl === 'warning' ? 2 : 1));
+    const normalizeLevel = (lvl) => (lvl === 'error' ? 'error' : (lvl === 'impossible' ? 'impossible' : 'warning'));
 
     const normalizeRange = ({ start, end, level = 'warning' }) => {
         const s = Number(start);
@@ -367,7 +370,7 @@ export function normalizeDiagnosticRanges(textLength, pos) {
         return {
             start: clampedS,
             end: clampedE,
-            level: level === 'error' ? 'error' : 'warning'
+            level: normalizeLevel(level)
         };
     };
 
@@ -378,9 +381,11 @@ export function normalizeDiagnosticRanges(textLength, pos) {
                 merged.push(current);
             } else {
                 const last = merged[merged.length - 1];
-                if (current.start <= last.end) {
+                if (current.start < last.end || (current.start === last.end && current.level === last.level)) {
                     last.end = Math.max(last.end, current.end);
-                    if (current.level === 'error') last.level = 'error';
+                    if (levelRank(current.level) > levelRank(last.level)) {
+                        last.level = current.level;
+                    }
                 } else {
                     merged.push(current);
                 }
@@ -468,7 +473,7 @@ function highlightWithBlockComments(segment, baseOffset, blockCommentRanges) {
 /**
  * 對單一片段文字套用語法高亮、跨段多行註解區間與片段內診斷區間（不附加結尾空白）。
  * @param {string} sliceText
- * @param {Array<{start:number,end:number,level:'error'|'warning'}>} [localDiagnosticRanges=[]]
+ * @param {Array<{start:number,end:number,level:'error'|'warning'|'impossible'}>} [localDiagnosticRanges=[]]
  * @param {Array<{start:number,end:number}>} [localBlockCommentRanges=[]]
  * @returns {string}
  */
@@ -484,7 +489,9 @@ export function getHighlightSlice(sliceText, localDiagnosticRanges = [], localBl
         if (cursor < range.start) {
             html += highlightWithBlockComments(sliceText.slice(cursor, range.start), cursor, localBlockCommentRanges);
         }
-        const cls = range.level === 'error' ? 'highlight-error' : 'highlight-warning';
+        const cls = range.level === 'error'
+            ? 'highlight-error'
+            : (range.level === 'impossible' ? 'highlight-impossible' : 'highlight-warning');
         html += `<span class="${cls}">${highlightWithBlockComments(sliceText.slice(range.start, range.end), range.start, localBlockCommentRanges)}</span>`;
         cursor = range.end;
     }

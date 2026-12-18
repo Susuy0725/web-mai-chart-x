@@ -456,6 +456,7 @@
       "enableVideo": "배경 영상 활성화",
       "rotateStars": "별 회전",
       "slideArrowHideBySensor": "센서에 따라 슬라이드 별 숨기기",
+      "majdataMineSlide": "Majdata mine slide 모드",
       "showOutline": "판정선 표시",
       "showTapHold": "Tap / Hold 표시",
       "showTouch": "Touch 표시",
@@ -468,11 +469,13 @@
       "SfxVolume": "효과음 볼륨",
       "sfxVolumes": "개별 효과음 볼륨",
       "playHoldEnd": "Hold 종료 효과음 재생",
+      "minePlayAnswer": "Mine 노트에 Answer 효과음 재생",
       "readyBeat": "준비 박자 재생",
-      "useRenderedSfx": "사전 렌더링 효과음 사용 (비시뮬레이션 모드)",
+      "useRenderedSfx": "사전 렌더링 효과음 사용",
       "autocomplete": "편집기 괄호 자동 완성",
       "editorAutocomplete": "편집기 구문 자동 완성 메뉴",
       "enableSyntaxCheck": "구문 검사 활성화",
+      "enableImpossibleCheck": "무리 배치 감지 켜기",
       "maxSlideCount": "화면에 표시할 최대 슬라이드 별 개수",
       "inputDebounceTime": "편집기 새로고침 시간 (ms)",
       "showUI": "FPS UI 표시",
@@ -942,7 +945,9 @@
       "emptyErrors": "오류가 없습니다",
       "emptyWarnings": "경고 항목이 없습니다",
       "btnTitle": "오류 및 경고",
-      "btnAriaLabel": "채보 오류 및 경고 정보"
+      "btnAriaLabel": "채보 오류 및 경고 정보",
+      "impossibleTab": "무리 의심 ({count})",
+      "emptyImpossible": "무리 배치로 의심되는 구간이 감지되지 않았습니다"
     },
     "chartInfo": {
       "title": "프로젝트 정보",
@@ -1587,12 +1592,12 @@
       "notImplementedSlideType": "구현되지 않은 슬라이드 유형 \"{type}\"이므로 직선으로 처리합니다",
       "emptyBacktickNote": "백틱(\"`\") 구분 내에 빈 노트가 감지되었습니다",
       "emptySplitNote": "슬래시(\"/\") 구분 내에 빈 노트가 감지되었습니다",
-      "overlappingNotePosition": "노트 위치가 겹칩니다: \"{note}\"",
-      "invalidNotePosition": "유효하지 않은 노트 위치: \"{note}\" (1–8이어야 함)",
-      "invalidTouchPosition": "유효하지 않은 터치 위치: \"{note}\" (1–8이어야 함)",
-      "invalidNoteFormat": "유효하지 않은 노트 형식: \"{note}\"",
-      "invalidCharacters": "노트 \"{note}\"에 유효하지 않은 문자 \"{chars}\"가 있습니다",
-      "invalidTapBrackets": "탭 노트 \"{note}\"에 길이 대괄호를 사용할 수 없습니다",
+      "overlappingNotePosition": "노트 위치가 겹칩니다",
+      "invalidNotePosition": "유효하지 않은 노트 위치 (1–8이어야 함)",
+      "invalidTouchPosition": "유효하지 않은 터치 위치 (1–8이어야 함)",
+      "invalidNoteFormat": "유효하지 않은 노트 형식",
+      "invalidCharacters": "유효하지 않은 문자 \"{chars}\"가 있습니다",
+      "invalidTapBrackets": "탭 노트에 길이 대괄호를 사용할 수 없습니다",
       "breakInTouch": "터치 노트에는 브레이크 플래그 \"b\"를 사용할 수 없습니다",
       "redundantStarOnSlide": "슬라이드에는 이미 별이 있으므로 \"$\" 플래그가 불필요합니다",
       "starInTouch": "터치 노트에는 별 플래그 \"$\"를 사용할 수 없습니다",
@@ -1600,7 +1605,7 @@
       "multipleHanabi": "중복된 불꽃 플래그 \"f\"가 감지되었습니다",
       "hanabiNotAllowed": "불꽃 플래그 \"f\"는 터치 노트에서만 허용됩니다",
       "holdInSlide": "슬라이드 노트에는 홀드 플래그 \"h\"를 사용할 수 없습니다",
-      "invalidHoldFormat": "홀드 노트 \"{note}\" 형식이 잘못되었습니다",
+      "invalidHoldFormat": "홀드 노트 형식이 잘못되었습니다",
       "invalidHoldDuration": "유효하지 않은 홀드 길이: {reason}",
       "starFlagNotAllowed": "\"{flag}\" 플래그는 슬라이드 외 노트에서 허용되지 않습니다",
       "atFlagConflict": "\"@\" 플래그는 \"?\" 또는 \"!\"와 함께 사용할 수 없습니다",
@@ -1611,7 +1616,7 @@
       "invalidSlideTimeBrackets": "슬라이드 노트의 길이 대괄호가 잘못되었거나 비어 있습니다",
       "missingSlideType": "슬라이드 노트에 슬라이드 유형이 누락되었습니다",
       "invalidSlideDuration": "유효하지 않은 슬라이드 길이: {reason}",
-      "illegalSlidePath": "올바르지 않은 슬라이드 경로 \"{slide}\"",
+      "illegalSlidePath": "올바르지 않은 슬라이드 경로",
       "invalidSlidePositions": "유효하지 않은 슬라이드 시작 또는 끝 위치"
     },
     "timeError": {
@@ -1632,6 +1637,22 @@
       "invalidHoldBpm": "유효하지 않은 홀드 BPM 값 \"{value}\"",
       "invalidHoldSeconds": "유효하지 않은 홀드 초 값 \"{value}\"",
       "invalidHoldDuration": "유효하지 않은 홀드 길이 형식 \"{value}\""
+    }
+  },
+  "impossible": {
+    "itemFormat": "{note}: {reason}",
+    "reason": {
+      "sameLaneOverlap": "동일 시간·동일 위치 노트 중복",
+      "holdLock": "진행 중인 Hold와 같은 레인 충돌 (홀드 락 무리)",
+      "illegalSlidePath": "올바르지 않은 슬라이드 경로",
+      "mineSlideTriggered": "Mine 슬라이드가 중복 입력으로 오작동할 가능성 ({grade})",
+      "mineTriggered": "Mine 노트가 중복 입력으로 오작동할 가능성 ({grade})",
+      "slideMiss": "슬라이드를 제한 시간 내에 완료할 수 없음 ({grade})",
+      "slideEarlyTrigger": "슬라이드 꼬리 충돌 또는 조기 발동 가능성 ({grade})",
+      "slideLateFinish": "슬라이드 완료 지연 또는 간섭 ({grade})",
+      "holdMiss": "Hold를 정상적으로 처리할 수 없음 ({grade})",
+      "holdRelease": "Hold 유지 중 간섭 발생 ({grade})",
+      "noteMiss": "노트를 정상적으로 판정할 수 없음 ({grade})"
     }
   }
 }

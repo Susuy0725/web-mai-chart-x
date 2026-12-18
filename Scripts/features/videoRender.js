@@ -485,19 +485,6 @@ export async function videoRender(audioManager, canvas, renderer, {
         const frameCount = introFrameCount + gameFrameCount;
         const step = 1 / fps;
 
-        // 預先產生模擬遊玩的逐幀隨機時間偏移，確保音訊預混階段與視訊逐幀階段的判定完全一致
-        let simRandomOffsets = null;
-        if (isSimulateMode) {
-            simRandomOffsets = new Float64Array(gameFrameCount);
-            const forcePerfect = settings.simplayPerfect ?? true;
-            const maxOffset = Number(settings.randomOffset) || 0;
-            if (!forcePerfect && maxOffset > 0) {
-                for (let f = 0; f < gameFrameCount; f++) {
-                    simRandomOffsets[f] = (Math.random() - 0.5) * maxOffset * 2;
-                }
-            }
-        }
-
         let audioSource = null;
         let slicedAudio = null;
 
@@ -547,7 +534,6 @@ export async function videoRender(audioManager, canvas, renderer, {
                             audioManager: simAudioRecorder,
                             playing: true,
                             spawnEffects: false,
-                            randomOffsetOverride: simRandomOffsets[f],
                         });
                     }
                     exportRenderer?.clearHitEffects?.();
@@ -557,6 +543,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                     longSoundEvents = recorded.longSoundEvents;
                 } else {
                     const sfxFrameSet = new Set();
+                    const minePlayAnswer = Boolean(settings.minePlayAnswer);
 
                     for (let ni = 0; ni < notes.length; ni++) {
                         const note = notes[ni];
@@ -567,7 +554,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                         if (startT >= start && startT <= end) {
                             note._startEffectPlayed = false;
                             // 標準匯出固定採編輯器規則，避免遊玩模擬開啟時沿用 Play 模式而漏掉 Hold 起手音
-                            const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0), { isPlayMode: false });
+                            const evs = audioManager.getSfxEventsForNote(note, startT + (note.slideDelay ?? 0), { isPlayMode: false, minePlayAnswer });
                             if (!(note.type === "slide" && !note.firstSlide)) {
                                 for (const ev of evs) {
                                     // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
@@ -588,7 +575,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                                 note.isHanabi ||
                                 (note.holdDuration !== undefined && note.type !== "tap" && settings.playHoldEnd !== false);
                             if (shouldPlayEndSound) {
-                                const evsEnd = audioManager.getSfxEventsForNote(note, endT, { isPlayMode: false, holdEnd: true });
+                                const evsEnd = audioManager.getSfxEventsForNote(note, endT, { isPlayMode: false, holdEnd: true, minePlayAnswer });
                                 for (const ev of evsEnd) {
                                     // 改為毫秒級去重（避免以 fps 為單位而濾掉高頻觸發）
                                     const timeMs = Math.floor(ev.time * 1000);
@@ -984,7 +971,6 @@ export async function videoRender(audioManager, canvas, renderer, {
                     audioManager: null,
                     playing: !isIntroFrame,
                     spawnEffects: !isIntroFrame,
-                    randomOffsetOverride: (!isIntroFrame && simRandomOffsets) ? simRandomOffsets[gameFrameIdx] : 0,
                 });
                 buckets = simFrame.buckets;
                 playComboLocal = simFrame.playCombo;

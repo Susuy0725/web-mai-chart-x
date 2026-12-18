@@ -860,7 +860,9 @@ export class SimaiLogicControler {
         }
 
         // 繪製可見性判斷（依各音符實際 speedCoeff / touchSpeedCoeff 推算出現視窗，避免慢速 hi-speed 突然閃現）
-        const renderSkipT = this._noteRenderSkipT[noteIdx];
+        const renderSkipT = (noteType === 'slide' && note.isMine && settings.majdataMineSlide)
+            ? ((note.slideDelay ?? 0) + (note.slideDuration ?? 0))
+            : this._noteRenderSkipT[noteIdx];
         const decay = note.isHanabi ? hanabiEffectDecayTime : (noteType === 'slide' ? (note.lastSlide ? effectDecayTime : 0.05) : effectDecayTime);
         const maxVisNoteT = noteHispeed === 1
             ? (noteType === 'touch' ? baseMaxVisTouch : baseMaxVisNormal)
@@ -1097,7 +1099,9 @@ export class SimaiLogicControler {
             }
 
             // 繪製可見性判斷（快速提前剔除過期或太遠的音符，避免不必要的 timeFunction 三次多項式計算）
-            const renderSkipT = noteType === 'slide' ? ((note.slideDelay ?? 0) + (note.slideDuration ?? 0) + (note.isMine ? (note.cullSkipExtend ?? 0) : 0)) : skipT;
+            const renderSkipT = noteType === 'slide'
+                ? ((note.slideDelay ?? 0) + (note.slideDuration ?? 0) + (note.isMine && !settings.majdataMineSlide ? (note.cullSkipExtend ?? 0) : 0))
+                : skipT;
             const decay = note.isHanabi ? hanabiEffectDecayTime : (noteType === 'slide' ? (note.lastSlide ? effectDecayTime : 0.05) : effectDecayTime);
 
             const maxVisNoteT = calcNoteMaxVisT(noteType, speedCoeff, touchSpeedCoeff);

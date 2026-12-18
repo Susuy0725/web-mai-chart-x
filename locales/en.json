@@ -110,8 +110,7 @@
     "visualToolModeEdit": "Edit ✏️",
     "visualToolModeSelect": "Select ↖️",
     "help": "Help",
-    "helpBasic": "Basic Operations",
-    "helpShortcuts": "Hotkeys",
+    "helpBasic": "Beginner's Guide",
     "changelog": "Changelog",
     "about": "About",
     "gotoPlay": "Open Play",
@@ -1173,18 +1172,98 @@
     },
     "help": {
       "title": "Help Guide",
-      "basicTab": "Basic Operations",
-      "basicTitle": "Editing & File Operations",
-      "basicItems": [
-        "<b>Load & New</b>: Click \"File\" in the top-left <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> menu to create a new project, load a folder, or read a ZIP archive.",
-        "<b>Download</b>: Click \"File > Download\" in the top-left <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> menu to download your project as a compressed package.",
-        "<b>Panel Split & Snap Fullscreen</b>: Drag the center splitter to resize layout ratio; drag left to snap and expand editor to 100% full width.",
-        "<b>Note Flag Toggle</b>: Use menu options \"Toggle Break (bk)\" or \"Toggle EX (ex)\" to batch toggle flags for selection or full text.",
-        "<b>Bottom Bar</b>: Use <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> to hide, and <span class=\"material-symbols-outlined\" translate=\"no\">text_select_move_forward_character</span> to focus the editor.",
-        "<b>Autosave</b>: Projects autosave automatically, or you can press <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span> to save."
+      "basicTab": "Beginner's Guide",
+      "guideCards": [
+        {
+          "title": "Start Creating",
+          "desc": "Learn how to edit a chart",
+          "items": [
+            "<b>New and open</b>: Open \"Project Manager\" from the <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> main menu at the top left to create a project or load a folder or ZIP; once a project is open, <span class=\"code-highlight\">Project Data</span> lets you load individual files.",
+            "<b>Edit mode</b>: Switch between text editing (\"Simai\") and track editing (\"Visualization\").",
+            "<b>Edit menu</b>: <span class=\"material-symbols-outlined\" translate=\"no\">edit</span> holds undo / redo, rotate and flip, note modifiers (toggle / add Break, EX), find and replace, subdivision conversion and document formatting.",
+            "<b>Panel split</b>: Drag the center divider to resize the panels; drag it all the way left to hide the preview and expand the editor."
+          ]
+        },
+        {
+          "title": "Add Music & Video",
+          "desc": "Import media and align the beat",
+          "items": [
+            "<b>Add media</b>: <span class=\"code-highlight\">Project Data &gt; Add Music</span> and <span class=\"code-highlight\">Add Video</span>; <span class=\"code-highlight\">Import from Video</span> extracts the audio of a video directly.",
+            "<b>Set BPM and offset</b>: After adding music you are prompted to open the BPM / delay measuring window, which is also available any time from <span class=\"code-highlight\">Tools &gt; Audio &amp; BPM</span>.",
+            "<b>Fine alignment</b>: Use \"Offset\" in the toolbar to adjust the time difference between music and chart."
+          ]
+        },
+        {
+          "title": "Preview & Check",
+          "desc": "Listen, jump around and simulate play",
+          "items": [
+            "<b>Playback</b>: <span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> plays / pauses; nearby buttons restart and change the speed.",
+            "<b>Cursor and playhead</b>: <span class=\"code-highlight\">Edit &gt; Cursor &amp; Playhead</span> moves one to the position of the other.",
+            "<b>Play simulation</b>: Turn on \"Play Simulation\" in the playback bar to check Slide tail collisions and layout with simulated gestures and highlighted sensor areas.",
+            "<b>Popup preview</b>: <span class=\"code-highlight\">Tools &gt; Popout Preview</span> moves the preview into its own window."
+          ]
+        },
+        {
+          "title": "Save & Export",
+          "desc": "Save the project, record a video",
+          "items": [
+            "<b>Save</b>: Projects are saved automatically; press <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span> to save manually.",
+            "<b>Download</b>: <span class=\"code-highlight\">Project Data &gt; Download</span> exports the project as a compressed file.",
+            "<b>Record video</b>: <span class=\"code-highlight\">Tools &gt; Record Video</span> renders the chart into a video.",
+            "<b>Project info</b>: <span class=\"code-highlight\">Project Data &gt; Project Info</span> edits title, artist, difficulty and more."
+          ]
+        },
+        {
+          "title": "Speed & Extensions",
+          "desc": "Quick panel, shortcuts and extensions",
+          "items": [
+            "<b>Quick panel</b>: After enabling it in settings, hold <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span>, move the mouse toward an action (flip vertically / horizontally, rotate, rotate 180°, redo, undo, jump to cursor note), then release.",
+            "<b>Zoom</b>: <span class=\"code-highlight\">Ctrl</span> + mouse wheel zooms the editor and the preview scroll speed.",
+            "<b>Extensions</b>: <span class=\"material-symbols-outlined\" translate=\"no\">extension</span> manages and uses extensions."
+          ]
+        },
+        {
+          "title": "Screen Buttons",
+          "desc": "Top toolbar and bottom playback bar",
+          "sections": [
+            {
+              "heading": "Top Toolbar",
+              "items": [
+                "<b>Collapse Toolbar</b>: <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> hides the top toolbar to give the editor more room; an expand button appears when collapsed, click it to restore.",
+                "<b>Collapse Editor Panel</b>: Hides the chart editor and keeps only the preview, useful for focusing on the result; click again to restore.",
+                "<b>Fullscreen</b>: Toggles the browser's fullscreen mode.",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">menu</span> Main Menu</b>: Project Data (Project Manager, Project Info, Add Music, Add Video, Import from Video, Load maidata, Download); Tools (Record Video, Audio & BPM, Popout Preview); Go to Play; Settings.",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">edit</span> Edit</b>: Undo and Redo, rotate and flip (clockwise, counter-clockwise, 180°, flip vertically, flip horizontally), note modifiers (toggle or add Break, EX), move cursor and playhead to each other, find and replace, subdivision conversion, format document.",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">extension</span> Extensions</b>: Lists enabled extensions and opens the management page to install, disable or remove them.",
+                "<b>Help</b>: Beginner's Guide, the Hotkeys list, Changelog and About.",
+                "<b>Edit Mode</b>: Switches between Simai text editing and track (visualization) editing.",
+                "<b>Difficulty</b>: Switches the chart difficulty you are editing; there are seven levels (U•TA•GE, Re:MASTER, MASTER, EXPERT, ADVANCED, BASIC, EASY).",
+                "<b>Offset</b>: Adjusts the time difference (in seconds) between the chart and the music; you can type the value directly.",
+                "<b>Time Signature</b>: Sets the current time signature; the numerator and denominator are entered separately."
+              ]
+            },
+            {
+              "heading": "Bottom Playback Bar",
+              "items": [
+                "<b>Progress bar</b>: Drag to jump to any point in the song.",
+                "<b>Reset to start</b>: <span class=\"material-symbols-outlined\" translate=\"no\">skip_previous</span> moves the playback position back to the beginning.",
+                "<b>Stop</b>: <span class=\"material-symbols-outlined\" translate=\"no\">stop</span> stops playback.",
+                "<b>Play / Pause</b>: <span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> starts or pauses playback.",
+                "<b>Playback speed</b>: Expand the panel; <span class=\"material-symbols-outlined\" translate=\"no\">remove</span> / <span class=\"material-symbols-outlined\" translate=\"no\">add</span> change the speed by 0.25x per step, you can type a rate directly, or press reset to return to 1.00x.",
+                "<b>Play Simulation</b>: <span class=\"material-symbols-outlined\" translate=\"no\">computer</span> turns on simulated gestures and sensor-area highlighting to check Slide tail collisions and layout.",
+                "<b>Collapse playback bar</b>: <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> hides the whole bar to free up space; click <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> to expand it again.",
+                "<b>Preview divider</b>: <span class=\"material-symbols-outlined\" translate=\"no\">vertical_align_top</span> switches the preview track between top and bottom; drag to resize, double-click to reset; <span class=\"material-symbols-outlined\" translate=\"no\">lock_open</span> locks the height to prevent accidental drags; <span class=\"material-symbols-outlined\" translate=\"no\">add</span> / <span class=\"material-symbols-outlined\" translate=\"no\">remove</span> next to the thumbnail zoom it."
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Common Hotkeys",
+          "desc": "Keyboard shortcuts for playback and editing",
+          "dynamicShortcuts": true
+        }
       ],
       "shortcutTab": "Hotkeys",
-      "shortcutTitle": "Common Shortcuts",
       "shortcutItems": [
         "<b>Play / Pause</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Space</span>.",
         "<b>Restart</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Backspace</span>.",
@@ -1229,7 +1308,7 @@
       "importDesc": "You can import previously exported backup packages here,\nor do it anytime in Settings.",
       "importBackup": "Import Backup",
       "welcomeTitle": "Welcome to",
-      "confirm": "Get Started"
+      "startUse": "Get Started"
     },
     "legalUpdate": {
       "titleInitial": "Terms & Privacy Confirmation",

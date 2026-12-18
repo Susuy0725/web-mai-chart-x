@@ -110,8 +110,7 @@
     "visualToolModeEdit": "编辑 ✏️",
     "visualToolModeSelect": "选择 ↖️",
     "help": "帮助",
-    "helpBasic": "基础操作",
-    "helpShortcuts": "快捷键",
+    "helpBasic": "新手指南",
     "changelog": "更新日志",
     "about": "关于",
     "gotoPlay": "打开Play",
@@ -1173,18 +1172,98 @@
     },
     "help": {
       "title": "帮助说明",
-      "basicTab": "基础操作",
-      "basicTitle": "编辑与文件操作",
-      "basicItems": [
-        "<b>文件读取与新建</b>：点击左上角 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span>菜单中「文件」来新建项目、读取文件夹或 ZIP 压缩包",
-        "<b>下载</b>：点击左上角 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span>菜单中「文件 > 下载」可以将项目以压缩形式下载下来",
-        "<b>面板分割与 Snap 满版</b>：拖曳中央分割线调整左右比例；向左拖动到底可隐藏预览区并全展开编辑器。",
-        "<b>音符旗标切换</b>：通过菜单「切换/加入 Break (bk)」或「EX (ex)」可快速批量切换选取范围或全文音符旗标。",
-        "<b>底部功能列</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span>隐藏此列、<span class=\"material-symbols-outlined\" translate=\"no\">text_select_move_forward_character</span>聚焦至编辑区",
-        "<b>项目拥有自动保存功能、也可以<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span>保存</b>"
+      "basicTab": "新手指南",
+      "guideCards": [
+        {
+          "title": "开始创作",
+          "desc": "了解如何编辑谱面",
+          "items": [
+            "<b>新建与读取</b>：点击左上角 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 主菜单的“项目总管”，可新建项目或读取文件夹、ZIP 压缩包；打开项目后，在 <span class=\"code-highlight\">项目资料</span> 菜单中可单独载入文件。",
+            "<b>编辑模式</b>：可在“Simai”文本编辑与“视觉化”轨道编辑之间切换。",
+            "<b>编辑菜单</b>：<span class=\"material-symbols-outlined\" translate=\"no\">edit</span> 内有撤销／重做、旋转与翻转、音符属性（切换／加入 Break、EX）、查找与替换、切分转换与格式化文档。",
+            "<b>面板分割</b>：拖动中央分割线调整左右比例；向左拖到底可隐藏预览区并全屏展开编辑器。"
+          ]
+        },
+        {
+          "title": "加入音乐与视频",
+          "desc": "导入素材并对齐节奏",
+          "items": [
+            "<b>加入素材</b>：<span class=\"code-highlight\">项目资料 &gt; 加入音乐</span>、<span class=\"code-highlight\">加入视频</span>；也能用 <span class=\"code-highlight\">从视频导入</span> 直接取出视频音频。",
+            "<b>设置 BPM 与偏移</b>：加入音乐后可按提示打开“测量BPM/延迟”窗口，也可随时从 <span class=\"code-highlight\">功能/工具 &gt; 音频与变速</span> 打开。",
+            "<b>微调对齐</b>：工具栏的“偏移”可调整音乐与谱面的时间差。"
+          ]
+        },
+        {
+          "title": "预览与检查",
+          "desc": "试听、跳转与模拟游玩",
+          "items": [
+            "<b>播放控制</b>：<span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> 播放／暂停，旁边的按钮可从头开始与加减速播放。",
+            "<b>光标与播放头</b>：<span class=\"code-highlight\">编辑 &gt; 光标与播放头</span> 可让光标与播放头互相定位。",
+            "<b>游玩模拟</b>：开启播放控制栏的“游玩模拟”，可通过模拟手势与感应区高亮检查 Slide 撞尾与配置。",
+            "<b>预览弹出</b>：<span class=\"code-highlight\">功能/工具 &gt; 预览弹出</span> 可将预览移到独立窗口。"
+          ]
+        },
+        {
+          "title": "保存与输出",
+          "desc": "保存项目、录制视频",
+          "items": [
+            "<b>保存</b>：项目具备自动保存功能，也可以按 <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span> 手动保存。",
+            "<b>下载</b>：<span class=\"code-highlight\">项目资料 &gt; 下载</span> 可将项目以压缩包形式下载。",
+            "<b>录制视频</b>：<span class=\"code-highlight\">功能/工具 &gt; 录制视频</span> 可将谱面输出为视频。",
+            "<b>项目信息</b>：<span class=\"code-highlight\">项目资料 &gt; 项目信息</span> 可编辑曲名、作者与难度等资料。"
+          ]
+        },
+        {
+          "title": "效率与扩展",
+          "desc": "快速面板、快捷键与扩展程序",
+          "items": [
+            "<b>快速面板</b>：在设置开启后，按住 <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span> 并将鼠标移向想执行的功能（上下／左右翻转、旋转、180度旋转、重做、撤销、跳转至光标音符），再松开按键。",
+            "<b>缩放</b>：<span class=\"code-highlight\">Ctrl</span> + 鼠标滚轮 缩放编辑器与预览轴流速。",
+            "<b>扩展程序</b>：<span class=\"material-symbols-outlined\" translate=\"no\">extension</span> 可管理并使用扩展程序。"
+          ]
+        },
+        {
+          "title": "画面按钮",
+          "desc": "认识上方功能栏与下方播放栏",
+          "sections": [
+            {
+              "heading": "上方功能栏",
+              "items": [
+                "<b>收起工具栏</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 隐藏上方工具栏，让编辑区更宽敞；收起后会出现展开按钮，点击即可恢复。",
+                "<b>收起编辑器面板</b>：隐藏谱面编辑区，只保留预览，适合专注检视成果；再次点击即可恢复。",
+                "<b>全屏</b>：切换浏览器的全屏模式。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 主菜单</b>：项目资料（项目总管、项目信息、加入音乐、加入视频、从视频导入、读取 maidata、下载）；功能/工具（录制视频、音频与变速、预览弹出）；前往 Play；设置。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">edit</span> 编辑</b>：撤销与重做、旋转与翻转（顺时针、逆时针、180 度、上下翻转、左右翻转）、音符属性（切换或加入 Break、EX）、光标与播放头互相定位、查找与替换、切分转换、格式化文档。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">extension</span> 扩展程序</b>：列出已启用的扩展程序，并可进入管理页面安装、停用或移除。",
+                "<b>帮助</b>：新手指南、快捷键清单、变更日志与关于信息。",
+                "<b>编辑模式</b>：在 Simai 文本编辑与可视化轨道编辑之间切换。",
+                "<b>难度</b>：切换当前编辑的谱面难度，共七种（U•TA•GE、Re:MASTER、MASTER、EXPERT、ADVANCED、BASIC、EASY）。",
+                "<b>偏移</b>：调整谱面相对于音乐的时间差（秒），数值可直接输入。",
+                "<b>拍号</b>：设定当前的拍号，分子与分母可分别输入。"
+              ]
+            },
+            {
+              "heading": "下方播放栏",
+              "items": [
+                "<b>进度条</b>：拖动即可跳到曲中任意时间点。",
+                "<b>重置到开头</b>：<span class=\"material-symbols-outlined\" translate=\"no\">skip_previous</span> 将播放位置回到开头。",
+                "<b>停止</b>：<span class=\"material-symbols-outlined\" translate=\"no\">stop</span> 停止播放。",
+                "<b>播放 ／ 暂停</b>：<span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> 开始或暂停播放。",
+                "<b>播放速度</b>：展开面板后，<span class=\"material-symbols-outlined\" translate=\"no\">remove</span>／<span class=\"material-symbols-outlined\" translate=\"no\">add</span> 每次增减 0.25 倍，也可直接输入倍率，或按重置回到 1.00 倍。",
+                "<b>游玩模拟</b>：<span class=\"material-symbols-outlined\" translate=\"no\">computer</span> 开启后会以模拟手势与感应区高亮，检查 Slide 撞尾与配置。",
+                "<b>收起播放栏</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> 收起整栏以留出空间，收起后点 <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 即可展开。",
+                "<b>预览分隔线</b>：<span class=\"material-symbols-outlined\" translate=\"no\">vertical_align_top</span> 切换预览轨道在上或在下；拖动可调整高度，双击恢复默认；<span class=\"material-symbols-outlined\" translate=\"no\">lock_open</span> 锁定高度，避免误拖；缩略图旁的 <span class=\"material-symbols-outlined\" translate=\"no\">add</span>／<span class=\"material-symbols-outlined\" translate=\"no\">remove</span> 可缩放缩略图。"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "常用快捷键",
+          "desc": "播放、编辑与操作的键盘快捷键",
+          "dynamicShortcuts": true
+        }
       ],
       "shortcutTab": "快捷键",
-      "shortcutTitle": "常用快捷键",
       "shortcutItems": [
         "<b>播放 / 暂停</b>：<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Space</span>。",
         "<b>从头开始</b>：<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Backspace</span>。",
@@ -1229,7 +1308,7 @@
       "importDesc": "可以在这里导入之前导出的备份包，\n也能够在之后在设置中导入",
       "importBackup": "导入备份包",
       "welcomeTitle": "欢迎使用",
-      "confirm": "确定"
+      "startUse": "开始使用"
     },
     "legalUpdate": {
       "titleInitial": "条款与隐私权政策确认",

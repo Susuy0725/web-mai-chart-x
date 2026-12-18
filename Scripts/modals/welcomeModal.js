@@ -9,6 +9,7 @@ import { t, getCurrentLang, getLangSetting, setLang, getAvailableLanguages, dete
 import { openImportSelectionModal } from './maintenanceModal.js';
 import { hasAnyAcceptRecord, appendAcceptLog } from '../core/legalVersionManager.js';
 import { appContext } from '../core/appContext.js';
+import { openHelpModal } from './helpModal.js';
 
 /**
  * 各支援語言的「你好」清單
@@ -197,7 +198,10 @@ export function showWelcomeModal(options = {}) {
             <div class="wmc-welcome-step" id="wmc-welcome-step-4">
                 <div class="wmc-welcome-final-title">${t('popup.welcome.welcomeTitle')}</div>
                 <div class="wmc-welcome-final-brand">Web mai Chart X</div>
-                <button type="button" class="wmc-welcome-btn-confirm" id="wmc-welcome-finish">${t('popup.welcome.confirm')}</button>
+                <div class="wmc-welcome-btn-row">
+                    <button type="button" class="wmc-welcome-btn-half secondary" id="wmc-welcome-guide">${t('popup.help.basicTab')}</button>
+                    <button type="button" class="wmc-welcome-btn-half primary" id="wmc-welcome-finish">${t('popup.welcome.startUse')}</button>
+                </div>
             </div>
         </div>
     `;
@@ -513,7 +517,9 @@ export function showWelcomeModal(options = {}) {
         const finalTitle = overlay.querySelector('#wmc-welcome-step-4 .wmc-welcome-final-title');
         if (finalTitle) finalTitle.textContent = t('popup.welcome.welcomeTitle');
         const finishBtn = overlay.querySelector('#wmc-welcome-finish');
-        if (finishBtn) finishBtn.textContent = t('popup.welcome.confirm');
+        if (finishBtn) finishBtn.textContent = t('popup.welcome.startUse');
+        const guideBtn = overlay.querySelector('#wmc-welcome-guide');
+        if (guideBtn) guideBtn.textContent = t('popup.help.basicTab');
     }
 
     const langSelect = overlay.querySelector('#wmc-welcome-lang-select');
@@ -560,6 +566,14 @@ export function showWelcomeModal(options = {}) {
     if (finishBtn) {
         finishBtn.addEventListener('click', () => {
             cleanup();
+        });
+    }
+    // 歡迎彈窗為 modal dialog，子彈窗需等它關閉後再開啟，否則會被壓在下層
+    const guideBtn = overlay.querySelector('#wmc-welcome-guide');
+    if (guideBtn) {
+        guideBtn.addEventListener('click', () => {
+            cleanup();
+            setTimeout(() => openHelpModal('basic'), 320);
         });
     }
 

@@ -947,7 +947,8 @@
       "btnTitle": "Errors & Warnings",
       "btnAriaLabel": "Chart errors and warnings",
       "impossibleTab": "Impossible ({count})",
-      "emptyImpossible": "No potentially impossible patterns detected"
+      "emptyImpossible": "No potentially impossible patterns detected",
+      "parsing": "Parsing"
     },
     "chartInfo": {
       "title": "Project Info",

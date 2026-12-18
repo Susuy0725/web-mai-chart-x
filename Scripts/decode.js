@@ -885,6 +885,31 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
             pushWarning('decode.warning.emptySplitNote', {}, 'Empty note detected in split', { errpos: noteCommaIndex });
         }
 
+        // 以斜線分隔的同位置音符重疊（例如 "3/3"、"3/3h"、"1/1-5"、"A1/A1"），與省略斜線的 "33" 同樣視為重疊。
+        // 僅 Slide 軌跡（非星頭）允許互相疊合；共用同一星頭位置的多條 Slide 視為同一星頭，不算重疊。
+        if (splitr.length > 1) {
+            const seenSlots = new Map();
+            for (const item of splitr) {
+                const touchHead = item.match(/^([ABCDE])(\d?)/);
+                let slot;
+                let isSlideHead = false;
+                if (touchHead) {
+                    slot = touchHead[1] === 'C' ? 'C' : touchHead[1] + touchHead[2];
+                } else if (/^[1-8](?!\d)/.test(item)) {
+                    slot = item.charAt(0);
+                    isSlideHead = Boolean(item.match(REGEX_SLIDE_SYMBOL));
+                } else {
+                    continue;
+                }
+                const prevIsSlideHead = seenSlots.get(slot);
+                if (prevIsSlideHead !== undefined && !(prevIsSlideHead && isSlideHead)) {
+                    pushWarning('decode.warning.overlappingNotePosition', { note: raw }, `Overlapping note position: "${raw}"`, { errpos: noteCommaIndex });
+                    break;
+                }
+                seenSlots.set(slot, isSlideHead);
+            }
+        }
+
         // Handle shorthand double tap e.g. "11" or "22"
         if (splitr.length === 1 && !isNaN(splitr[0]) && splitr[0].length === 2) {
             const s = splitr[0];

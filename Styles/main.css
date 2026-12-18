@@ -607,12 +607,31 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     border-color: rgba(255, 85, 85, 0.45);
 }
 
+.warnbtn .parsingGroup,
 .warnbtn .errGroup,
 .warnbtn .warnGroup,
 .warnbtn .impossibleGroup {
     display: inline-flex;
     align-items: center;
     gap: 3px;
+}
+
+.warnbtn .parsingSpinner {
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    opacity: 0.8;
+    animation: warnbtn-parsing-spin 0.8s linear infinite;
+}
+
+@keyframes warnbtn-parsing-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .warnbtn .parsingSpinner { animation-duration: 2.4s; }
 }
 
 .warnbtn span {

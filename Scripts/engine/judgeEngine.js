@@ -2,7 +2,7 @@ import { cullSlideBucket } from '../core/simaiLogicControler.js';
 import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
 import { touchRefPos } from '../core/chartGeometry.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
-import { getSlideJudgeQueue } from './slidetables.js';
+import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
 export const SIMPLAY_TICK_SEC = FRAME_SEC; // 模擬遊玩固定邏輯步進週期 (60Hz 絕對格線，確保跨幀率／跨倍速完全可復現)
@@ -3089,4 +3089,334 @@ export function stepSimplayLiveGrid({
     scrubState.hasSimulated = true;
 
     return { mode: 'live', steps, simTime: finalSimTime };
+}
+
+/**
+ * 電腦自動播放 (Computer Autoplay)
+ * 就像譜面純播放展示一樣，無論如何全部音符結算為 CRITICAL_PERFECT (All Perfect)
+ * 回傳自動播放時應高亮的感應區集合。
+ */
+export function updateComputerPlayState({
+    globalTime,
+    audioTime = null,
+    datas,
+    notes,
+    renderer,
+    playing,
+    timeControlSliding,
+    audioManager,
+    settings = {},
+    spawnJudgeEffect,
+}) {
+    const compSensors = new Set();
+    if (!playing || timeControlSliding || !notes) return compSensors;
+
+    const audioNow = (audioTime !== null && audioTime !== undefined) ? audioTime : globalTime;
+    const rt = datas?._playRuntime;
+    if (rt && globalTime < rt.lastStateTime - 0.05) {
+        rt.stateCursor = 0;
+        rt.stateActiveLongs.length = 0;
+        rt.stateLongSet.clear();
+    }
+
+    const handleNote = (note) => {
+        if (isNoteFinishedForPlayState(note, globalTime)) return;
+
+        const noteT = note.time - globalTime;
+        const noteType = note.type;
+        const isHold = (noteType === 'hold' || note.isHold || (noteType === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
+        const holdDuration = note.holdDuration ?? 0;
+        const slideDelay = note.slideDelay ?? 0;
+        const slideDuration = note.slideDuration ?? 0;
+
+        // 1. Tap & Star 音符 (非 Hold, 非 Slide, 非 Touch)
+        if (!isHold && noteType === 'tap') {
+            const tapReached = note.isMine ? (-noteT > JUDGE_WINDOWS.TAP.PERFECT_3RD) : (noteT <= 0);
+            if (tapReached) {
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.triggeredTime = note.isMine ? (note.time + JUDGE_WINDOWS.TAP.PERFECT_3RD) : note.time;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                    spawnJudgeEffect(note, note.judgeResult);
+                    if (!note.isMine) {
+                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    }
+                    note._startEffectPlayed = true;
+                }
+                if (!note.isMine && -noteT <= 0.06) {
+                    compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
+                }
+            }
+        }
+        // 2. Touch 音符 (非 TouchHold)
+        else if (!isHold && noteType === 'touch') {
+            const touchReached = note.isMine ? (-noteT > 0) : (noteT <= 0);
+            if (touchReached) {
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.triggeredTime = note.time;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                    spawnJudgeEffect(note, note.judgeResult);
+                    if (!note.isMine) {
+                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    }
+                    note._startEffectPlayed = true;
+
+                    if (note.isHanabi && !note._hanabiSoundPlayed) {
+                        note._hanabiSoundPlayed = true;
+                        audioManager.queueSoundSingle('hanabi', audioNow);
+                        //renderer.triggerHanabiEffect(note, globalTime);
+                    }
+                }
+                if (!note.isMine && -noteT <= 0.06) {
+                    const normSensor = note._touchSensor || (note._touchSensor = (note.touchPos === 'C') ? 'C' : (note.touchPos + note.pos));
+                    compSensors.add(normSensor);
+                }
+            }
+        }
+        // 3. Hold & TouchHold 音符
+        else if (isHold) {
+            const rawSensor = noteType === 'touch' ? (note.touchPos + note.pos) : ('A' + note.pos);
+            const sensorId = (rawSensor === 'C1' || rawSensor === 'C2') ? 'C' : rawSensor;
+
+            if (note.isMine) {
+                const headPassSec = (noteType === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
+                const mineEndTiming = Math.max(note.time + holdDuration, note.time + headPassSec);
+                if (!note._mineHeadPassed && -noteT > headPassSec) {
+                    note._mineHeadPassed = true;
+                    note.triggered = true;
+                    note.triggeredTime = note.time + headPassSec;
+                    note._headJudge = makeCriticalPerfectResult(note);
+                }
+                if (globalTime >= mineEndTiming && !note.holdFinish) {
+                    note.triggered = true;
+                    note._mineHeadPassed = true;
+                    note.triggeredTime = mineEndTiming;
+                    note.isHolding = false;
+                    note.holdFinish = true;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                    spawnJudgeEffect(note, note.judgeResult);
+                    note._startEffectPlayed = true;
+                    if (note.isHanabi && !note._hanabiSoundPlayed) {
+                        note._hanabiSoundPlayed = true;
+                        audioManager.queueSoundSingle('hanabi', audioNow);
+                    }
+                }
+            } else if (noteT <= 0) {
+                // 起手觸發
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.triggeredTime = note.time;
+                    note.isHolding = true;
+                    note._holdPressed = true;
+                    note._headJudge = makeCriticalPerfectResult(note);
+                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    note._startEffectPlayed = true;
+                }
+
+                // 長按期間
+                if (globalTime < note.time + holdDuration) {
+                    note.isHolding = true;
+                    compSensors.add(sensorId);
+                } else {
+                    note.isHolding = false;
+                    // 結束結算
+                    if (!note.holdFinish) {
+                        note.holdFinish = true;
+                        note.judgeResult = makeCriticalPerfectResult(note);
+                        spawnJudgeEffect(note, note.judgeResult);
+
+                        if (note.isHanabi && !note._hanabiSoundPlayed) {
+                            note._hanabiSoundPlayed = true;
+                            audioManager.queueSoundSingle('hanabi', audioNow);
+                            //renderer.triggerHanabiEffect(note, globalTime);
+                        }
+                    }
+                    if (-noteT - holdDuration <= 0.04) {
+                        compSensors.add(sensorId);
+                    }
+                }
+            }
+        }
+        // 4. Slide 音符
+        else if (noteType === 'slide') {
+            // A. 頭部 Tap/Star 點擊
+            const isHead = note.firstSlide || !note.prevSlide;
+            if (!note.isMine && isHead && noteT <= 0) {
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.headTriggered = true;
+                    note.triggeredTime = note.time;
+                    note._startEffectPlayed = true;
+                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                }
+                if (-noteT <= 0.06) {
+                    compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
+                }
+            }
+
+            // B. 劃軌軌跡推進與結算
+            const startTiming = note.time + slideDelay;
+            const endTiming = startTiming + slideDuration;
+
+            if (note.isMine) {
+                const isGroupPartEnd = note.lastSlide || !note.nextSlide;
+                ensureNoteSlideQueues(note, renderer, false);
+                const tableConst = note.tableConst ?? 0.18;
+                const judgeTiming = startTiming + slideDuration * (1 - tableConst);
+
+                if (!note.slideFinish) {
+                    if (isGroupPartEnd) {
+                        if (!note._slideJudged && globalTime >= judgeTiming) {
+                            note._slideJudged = true;
+                            note._mineBarsHidden = true;
+                            note._judgeSettleTime = endTiming;
+                            note.judgeResult = makeCriticalPerfectResult(note);
+                            if (settings.majdataMineSlide) {
+                                note.slideProgress = 1;
+                            }
+                        } else if (settings.majdataMineSlide && globalTime > startTiming && slideDuration > 0) {
+                            note.slideProgress = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
+                        }
+                        if (globalTime >= endTiming) {
+                            finishSlideNote(note);
+                            if (!settings.majdataMineSlide) {
+                                note.slideProgress = 0;
+                            }
+                            if (!note._slideJudged) {
+                                note._slideJudged = true;
+                                note._mineBarsHidden = true;
+                                note._judgeSettleTime = endTiming;
+                                note.judgeResult = makeCriticalPerfectResult(note);
+                            }
+                            if (!note._judgeEffectSpawned) {
+                                note._judgeEffectSpawned = true;
+                                spawnJudgeEffect(note, note.judgeResult);
+                            }
+                        }
+                    } else {
+                        if (globalTime >= endTiming) {
+                            note._slideJudged = true;
+                            note._mineBarsHidden = true;
+                            note.slideFinish = true;
+                            note.slideProgress = settings.majdataMineSlide ? 1 : 0;
+                            if (note.nextSlide) {
+                                note.nextSlide.unlocked = true;
+                            }
+                        } else if (settings.majdataMineSlide && globalTime > startTiming && slideDuration > 0) {
+                            note.slideProgress = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
+                        }
+                    }
+                }
+            } else if (globalTime >= startTiming) {
+                note.slideStart = true;
+                const p = slideDuration > 0 ? Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration)) : 1;
+                note.slideProgress = p;
+
+                // Slide 啟動音效：第一個步驟剛完成時播放
+                const leader = note.chainLeader || note;
+                const firstStepRatio = 1 / Math.max(2, (note._totalAreasCount || 4));
+                if (!leader._slideStartPlayed && !leader.isMine && (p >= firstStepRatio || slideDuration === 0)) {
+                    leader._slideStartPlayed = true;
+                    audioManager.queueSound(leader, audioNow, { includeAnswer: false });
+                    const chainList = leader.chainList || [leader];
+                    for (let k = 0; k < chainList.length; k++) {
+                        chainList[k]._slideStartPlayed = true;
+                        chainList[k]._startEffectPlayed = true;
+                    }
+                }
+
+                // 滑動過程中的感應區反饋：僅在劃軌期間以及到達終點後的短暫停留窗口內高亮，逾期徹底放手不殘留
+                const touchHoldEnd = (note.lastSlide || !note.nextSlide) ? 0.08 : 0.02;
+                if (globalTime <= endTiming + touchHoldEnd) {
+                    ensureNoteSlideQueues(note, renderer, true);
+                    const fullQueues = note._fullJudgeQueues && note._fullJudgeQueues.length > 0
+                        ? note._fullJudgeQueues
+                        : (note._fullJudgeQueue ? [note._fullJudgeQueue] : []);
+                    if (fullQueues.length > 0) {
+                        const branchCount = fullQueues.length;
+                        for (let b = 0; b < branchCount; b++) {
+                            const fullQ = fullQueues[b];
+                            if (!fullQ || fullQ.length === 0) continue;
+                            const bPath = getSlideBranchPath(note, b, branchCount);
+                            const { curIdx } = getSlideStepState(fullQ, bPath, p);
+                            const curArea = fullQ[curIdx];
+                            if (curArea && curArea.areas) {
+                                for (let s = 0; s < curArea.areas.length; s++) {
+                                    compSensors.add(curArea.areas[s]);
+                                }
+                            }
+                        }
+                    } else {
+                        const currentPos = (p >= 1) ? (note.slideEnd || note.pos) : note.pos;
+                        compSensors.add('A' + currentPos);
+                    }
+                }
+
+                // 到達結尾時刻，結算劃軌
+                if (globalTime >= endTiming) {
+                    note.slideProgress = 1.0;
+                    if (!note.slideFinish) {
+                        finishSlideNote(note);
+                        note._slideJudged = true;
+                        note._judgeSettleTime = endTiming;
+                        note.judgeResult = makeCriticalPerfectResult(note);
+                        const isGroupPartEnd = note.lastSlide || !note.nextSlide;
+                        if (isGroupPartEnd) {
+                            spawnJudgeEffect(note, note.judgeResult);
+                            if (note.isBreak && !note._endEffectPlayed) {
+                                note._startEffectPlayed = true;
+                                audioManager.queueSound(note, audioNow, { includeAnswer: false, grade: 'CRITICAL_PERFECT' });
+                                note._endEffectPlayed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    if (rt && datas?._isSorted !== false) {
+        for (let idx = rt.stateActiveLongs.length - 1; idx >= 0; idx--) {
+            const ln = rt.stateActiveLongs[idx];
+            if (isNoteFinishedForPlayState(ln, globalTime)) {
+                rt.stateLongSet.delete(ln);
+                rt.stateActiveLongs.splice(idx, 1);
+            } else {
+                handleNote(ln);
+            }
+        }
+
+        let canAdvance = true;
+        const notesLength = notes.length;
+        for (let i = rt.stateCursor; i < notesLength; i++) {
+            const note = notes[i];
+            const noteT = note.time - globalTime;
+            if (noteT > 0.5) break;
+
+            handleNote(note);
+
+            if (canAdvance) {
+                if (isNoteFinishedForPlayState(note, globalTime)) {
+                    rt.stateCursor = i + 1;
+                } else if (noteT < -0.65) {
+                    if (!rt.stateLongSet.has(note)) {
+                        rt.stateLongSet.add(note);
+                        rt.stateActiveLongs.push(note);
+                    }
+                    rt.stateCursor = i + 1;
+                } else {
+                    canAdvance = false;
+                }
+            }
+        }
+        rt.lastStateTime = globalTime;
+    } else {
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].time - globalTime > 0.5) break;
+            handleNote(notes[i]);
+        }
+    }
+
+    return compSensors;
 }

@@ -240,13 +240,8 @@ function buildImpossibleReport(simNotes, staticRes) {
         });
     };
 
-    // 先收錄靜態確定的重疊／不合法滑星（Hold 鍵鎖留待模擬或靜態共同確認）
-    for (let i = 0; i < staticRes.staticIssues.length; i++) {
-        const iss = staticRes.staticIssues[i];
-        if (iss.reasonCode === 'impossible.reason.sameLaneOverlap' || iss.reasonCode === 'impossible.reason.illegalSlidePath') {
-            addIssue(iss.note, iss.reasonCode, iss.grade, iss.subGrade);
-        }
-    }
+    // 靜態偵測僅作為「原因標註」：必須模擬後實際判定未達 PERFECT 才算無理，
+    // 避免模擬可正常完成的配置（例如極短間距仍以 CP 通過）被誤報。
 
     // 掃描所有模擬後的音符判定結果
     for (let i = 0; i < simNotes.length; i++) {
@@ -264,6 +259,8 @@ function buildImpossibleReport(simNotes, staticRes) {
             const targetNote = (typeof leader.index === 'number') ? leader : note;
             if (note.isMine) {
                 addIssue(targetNote, 'impossible.reason.mineSlideTriggered', grade, res?.subGrade || '');
+            } else if (staticRes.illegalSlides.includes(note) || staticRes.illegalSlides.includes(leader)) {
+                addIssue(targetNote, 'impossible.reason.illegalSlidePath', grade, res?.subGrade || '');
             } else if (grade === 'MISS') {
                 addIssue(targetNote, 'impossible.reason.slideMiss', 'MISS', '');
             } else if (res?.subGrade === 'FAST') {
@@ -293,13 +290,6 @@ function buildImpossibleReport(simNotes, staticRes) {
         }
     }
 
-    // 補齊僅由靜態偵測到的 Hold 鍵鎖（例如極短間距或特殊配置）
-    for (let i = 0; i < staticRes.staticIssues.length; i++) {
-        const iss = staticRes.staticIssues[i];
-        if (iss.reasonCode === 'impossible.reason.holdLock') {
-            addIssue(iss.note, iss.reasonCode, iss.grade, iss.subGrade);
-        }
-    }
 
     items.sort((a, b) => {
         if (a.time !== b.time) return a.time - b.time;
@@ -552,15 +542,27 @@ export function analyzeChartImpossibleAsync(notes, options = {}) {
  * 編輯器用無理自動檢測排程控制器（支援去抖、過期取消與結果回呼）。
  */
 export class ImpossibleCheckController {
-    constructor() {
+    /**
+     * @param {(busy: boolean) => void} [onBusyChange] 排程中／執行中狀態改變時的回呼（供介面顯示解析中）
+     */
+    constructor(onBusyChange = null) {
         this._runId = 0;
         this._debounceTimer = null;
         this._running = false;
+        this._busy = false;
+        this._onBusyChange = typeof onBusyChange === 'function' ? onBusyChange : null;
+    }
+
+    _setBusy(busy) {
+        if (this._busy === busy) return;
+        this._busy = busy;
+        this._onBusyChange?.(busy);
     }
 
     cancel() {
         this._runId++;
         this._running = false;
+        this._setBusy(false);
         if (this._debounceTimer !== null) {
             clearTimeout(this._debounceTimer);
             this._debounceTimer = null;
@@ -577,6 +579,7 @@ export class ImpossibleCheckController {
     schedule(notes, options = {}, onComplete = null) {
         this.cancel();
         const myRunId = this._runId;
+        this._setBusy(true);
         const delayMs = Math.max(0, Number(options.delayMs) || 120);
 
         const startRun = () => {
@@ -589,12 +592,14 @@ export class ImpossibleCheckController {
             }).then((res) => {
                 if (myRunId !== this._runId || res.cancelled) return;
                 this._running = false;
+                this._setBusy(false);
                 if (typeof onComplete === 'function') {
                     onComplete(res);
                 }
             }).catch((err) => {
                 if (myRunId !== this._runId) return;
                 this._running = false;
+                this._setBusy(false);
                 console.warn('[ImpossibleCheck] 檢測過程發生例外:', err);
             });
         };

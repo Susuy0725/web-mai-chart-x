@@ -947,7 +947,8 @@
       "btnTitle": "错误与警告",
       "btnAriaLabel": "谱面错误与警告信息",
       "impossibleTab": "无理 ({count})",
-      "emptyImpossible": "当前未检测到无理的配置"
+      "emptyImpossible": "当前未检测到无理的配置",
+      "parsing": "解析中"
     },
     "chartInfo": {
       "title": "项目信息",

@@ -427,7 +427,12 @@ let lastCursorIndex = -1;
 let visualCtx = null;
 let errors = [], errorPositions = [], errorItems = [];
 let warnings = [], warningPositions = [], warningPositionsConst = [], warningItems = [];
-const impossibleCheckController = new ImpossibleCheckController();
+let isDecodeParsing = false;
+let isImpossibleParsing = false;
+const impossibleCheckController = new ImpossibleCheckController((busy) => {
+    isImpossibleParsing = busy;
+    refreshParsingIndicator();
+});
 let impossibleItems = [], impossiblePositions = [];
 let decodedTags = [];
 let cachedChartSnapshot = null;
@@ -2528,8 +2533,25 @@ function runImpossibleCheckIfEnabled(targetNotes = notes, options = {}) {
     );
 }
 
+let lastBadgeCounts = { err: 0, warn: 0, impossible: 0 };
+
+/**
+ * 依「譜面解析中」與「無理檢測中」狀態更新徽章上的解析中提示
+ */
+function refreshParsingIndicator() {
+    if (!warnEl) return;
+    const parsingGroup = warnEl.querySelector('.parsingGroup');
+    const busy = isDecodeParsing || isImpossibleParsing;
+    if (parsingGroup) {
+        parsingGroup.style.display = busy ? 'inline-flex' : 'none';
+    }
+    const { err, warn, impossible } = lastBadgeCounts;
+    warnEl.style.visibility = (busy || err > 0 || warn > 0 || impossible > 0) ? 'visible' : 'hidden';
+}
+
 function updateDiagnosticBadge(errCount, warnCount, impossibleCount = impossibleItems.length) {
     if (!warnEl) return;
+    lastBadgeCounts = { err: errCount, warn: warnCount, impossible: impossibleCount };
     const errGroup = warnEl.querySelector('.errGroup');
     const warnGroup = warnEl.querySelector('.warnGroup');
     const impossibleGroup = warnEl.querySelector('.impossibleGroup');
@@ -2551,7 +2573,7 @@ function updateDiagnosticBadge(errCount, warnCount, impossibleCount = impossible
     }
 
     warnEl.classList.toggle('has-error', errCount > 0);
-    warnEl.style.visibility = (errCount > 0 || warnCount > 0 || impossibleCount > 0) ? 'visible' : 'hidden';
+    refreshParsingIndicator();
 }
 
 function escapeDiagHtml(str) {
@@ -2611,11 +2633,26 @@ function getDiagnosticDisplayParts(item, fallbackText, errpos, level, editorText
 /**
  * 譜面解析進入點：支援 Web Worker 背景非同步解析與主線程同步降級
  */
+let decodeParseSeq = 0;
 const getres = async (simaiDataValue, options = {}) => {
     renderer?.clearJudgeEffects();
     renderer?.clearHitEffects();
 
     const decodeOpts = { enableSyntaxCheck: settings.enableSyntaxCheck !== false, ...options };
+    const myDecodeSeq = ++decodeParseSeq;
+    isDecodeParsing = true;
+    refreshParsingIndicator();
+    try {
+        return await getresInner(simaiDataValue, options, decodeOpts);
+    } finally {
+        if (myDecodeSeq === decodeParseSeq) {
+            isDecodeParsing = false;
+            refreshParsingIndicator();
+        }
+    }
+};
+
+const getresInner = async (simaiDataValue, options, decodeOpts) => {
 
     // 若指定同步或 Worker 不可用，直接同步解析 (維持最高相容性)
     if (options.sync || !decodeWorkerManager.isAvailable()) {

@@ -947,7 +947,8 @@
       "btnTitle": "錯誤與警告",
       "btnAriaLabel": "譜面錯誤與警告資訊",
       "impossibleTab": "無理 ({count})",
-      "emptyImpossible": "目前沒有偵測到無理的配置"
+      "emptyImpossible": "目前沒有偵測到無理的配置",
+      "parsing": "解析中"
     },
     "chartInfo": {
       "title": "專案資訊",

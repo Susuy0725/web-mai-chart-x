@@ -947,7 +947,8 @@
       "btnTitle": "오류 및 경고",
       "btnAriaLabel": "채보 오류 및 경고 정보",
       "impossibleTab": "무리 의심 ({count})",
-      "emptyImpossible": "무리 배치로 의심되는 구간이 감지되지 않았습니다"
+      "emptyImpossible": "무리 배치로 의심되는 구간이 감지되지 않았습니다",
+      "parsing": "분석 중"
     },
     "chartInfo": {
       "title": "프로젝트 정보",

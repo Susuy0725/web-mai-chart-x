@@ -947,7 +947,8 @@
       "btnTitle": "エラーと警告",
       "btnAriaLabel": "譜面のエラーと警告情報",
       "impossibleTab": "無理候補 ({count})",
-      "emptyImpossible": "無理配置の可能性がある箇所は検出されませんでした"
+      "emptyImpossible": "無理配置の可能性がある箇所は検出されませんでした",
+      "parsing": "解析中"
     },
     "chartInfo": {
       "title": "プロジェクト情報",

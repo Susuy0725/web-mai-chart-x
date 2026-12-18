@@ -943,7 +943,6 @@ function createDebugPanel() {
         addCheckboxControl(secRender, '旋轉星星 rotateStars', 'rotateStars');
         addCheckboxControl(secRender, '粉紅星星 pinkStars', 'pinkStars');
         addCheckboxControl(secRender, '滑星依感應器隱藏 slideArrowHideBySensor', 'slideArrowHideBySensor');
-        addCheckboxControl(secRender, '異常滑軌標紅 slideIllegalRed', 'slideIllegalRed');
         addCheckboxControl(secRender, '顯示判定文字 showJudge', 'showJudge');
         addCheckboxControl(secRender, '顯示 CP 判定 showCriticalPerfect', 'showCriticalPerfect');
         addCheckboxControl(secRender, '顯示 Break CP 閃爍', 'showBreakCriticalPerfect');

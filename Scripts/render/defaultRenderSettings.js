@@ -22,7 +22,6 @@ export const DEFAULT_RENDER_SETTINGS = Object.freeze({
     noteBaseSize: 11,
     maxSlideCount: 500,
     renderSurroundingAuxiliaryText: true,
-    slideIllegalRed: false,
     slideArrowHideBySensor: true,
     showOutline: true,
     showTapHold: true,

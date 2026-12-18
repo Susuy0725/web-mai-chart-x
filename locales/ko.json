@@ -495,7 +495,6 @@
       "fatFinger": "터치 판정 영역 확대",
       "fatFingerRadius": "터치 판정 반경",
       "fatFingerRadii": "영역별 터치 확장 반경",
-      "slideIllegalRed": "유효하지 않은 슬라이드 경로를 빨간색으로 표시",
       "minimumBrightness": "최저 밝기",
       "sensorHighlight": "입력이 감지된 센서 강조",
       "slideDebug": "슬라이드 판정 디버그 패널 표시(Ctrl+D)",

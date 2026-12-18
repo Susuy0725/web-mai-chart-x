@@ -495,7 +495,6 @@
       "fatFinger": "扩大触控判定范围",
       "fatFingerRadius": "触控判定半径",
       "fatFingerRadii": "各感应区触控外扩半径",
-      "slideIllegalRed": "以红色标记异常滑轨",
       "minimumBrightness": "最低亮度",
       "sensorHighlight": "高亮显示已触发的感应区",
       "slideDebug": "显示滑轨判定调试面板（Ctrl+D）",

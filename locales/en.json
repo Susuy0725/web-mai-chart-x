@@ -495,7 +495,6 @@
       "fatFinger": "Expand the touch detection area",
       "fatFingerRadius": "Touch detection radius",
       "fatFingerRadii": "Zone Touch Expansion Radius",
-      "slideIllegalRed": "Highlight invalid slide paths in red",
       "minimumBrightness": "Minimum brightness",
       "sensorHighlight": "Highlight active sensors",
       "slideDebug": "Show the slide judgement debugger (Ctrl+D)",

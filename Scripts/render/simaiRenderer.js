@@ -5765,7 +5765,6 @@ export class SimaiRenderer {
         const spacing = 0.3963 * size;
         const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
         const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
-        const illegalRedSetting = !!this.settings.slideIllegalRed;
         const seenOpaqueTop = this._frameStaticSlideSet || (this._frameStaticSlideSet = new Set());
         seenOpaqueTop.clear();
 
@@ -5814,8 +5813,7 @@ export class SimaiRenderer {
             }
 
             const trackProgress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
-            const isIllegalRed = s.isIllegal && illegalRedSetting;
-            const br = (isTaped && s.isBreak && !s.isMine && !isIllegalRed)
+            const br = (isTaped && s.isBreak && !s.isMine)
                 ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
                 : 0;
 
@@ -5833,10 +5831,10 @@ export class SimaiRenderer {
 
             const isWiFi = s.slideType === "w";
             const prefixOrKey = isWiFi
-                ? (isIllegalRed ? "wifi_" : (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_"))))
-                : (isIllegalRed ? "slide" : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"))));
+                ? (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_")))
+                : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide")));
 
-            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${isIllegalRed ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
+            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
             if (seenOpaqueTop.has(sKey)) {
                 skipMask[i] = 1;
                 continue;
@@ -5849,13 +5847,12 @@ export class SimaiRenderer {
                 } else {
                     let item = entries[entryCount];
                     if (!item) {
-                        item = { p: null, prefixOrKey: '', isWiFi: false, isIllegalRed: false, colorInfo: null, sKey: '' };
+                        item = { p: null, prefixOrKey: '', isWiFi: false, colorInfo: null, sKey: '' };
                         entries[entryCount] = item;
                     }
                     item.p = p;
                     item.prefixOrKey = prefixOrKey;
                     item.isWiFi = isWiFi;
-                    item.isIllegalRed = isIllegalRed;
                     item.colorInfo = colorInfo;
                     item.sKey = sKey;
                     entryCount++;
@@ -5917,7 +5914,7 @@ export class SimaiRenderer {
                     try {
                         for (let k = entryCount - 1; k >= 0; k--) {
                             const it = entries[k];
-                            this.drawPathWithArrows(it.p, 0, it.prefixOrKey, it.isWiFi, 0, it.isIllegalRed, spacing, it.colorInfo);
+                            this.drawPathWithArrows(it.p, 0, it.prefixOrKey, it.isWiFi, 0, spacing, it.colorInfo);
                         }
                     } finally {
                         this.ctx = origCtx;
@@ -5966,9 +5963,8 @@ export class SimaiRenderer {
         }
 
         const size = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
-        const isIllegalRed = s.isIllegal && this.settings.slideIllegalRed;
-        const prefix = isIllegalRed ? "wifi_" : (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_")));
-        const standardKey = isIllegalRed ? "slide" : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide")));
+        const prefix = s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_"));
+        const standardKey = s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"));
 
         const hs = hispeed ?? 1;
         const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
@@ -5992,19 +5988,19 @@ export class SimaiRenderer {
 
         // 極密堆疊循環 Slide 去重（如 7>7*... 數十條完全重合的未啟動靜態軌跡）：僅在同幀超過 16 條 Slide 時啟用
         if (this._activeStaticSlideSet && trackProgress <= 0 && finalAlpha >= 0.99 && (!colorInfo || colorInfo.alpha >= 1)) {
-            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${isIllegalRed ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
+            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
             if (this._activeStaticSlideSet.has(sKey)) {
                 return;
             }
             this._activeStaticSlideSet.add(sKey);
         }
 
-        const br = (isTaped && s.isBreak && !s.isMine && !isIllegalRed)
+        const br = (isTaped && s.isBreak && !s.isMine)
             ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
             : 0;
         const prevAlpha = this.ctx.globalAlpha;
         if (finalAlpha !== prevAlpha) this.ctx.globalAlpha = finalAlpha;
-        this.drawPathWithArrows(p, trackProgress, prefixOrKey, isWiFi, br, isIllegalRed, 0.3963 * size, colorInfo);
+        this.drawPathWithArrows(p, trackProgress, prefixOrKey, isWiFi, br, 0.3963 * size, colorInfo);
         if (this.ctx.globalAlpha !== prevAlpha) this.ctx.globalAlpha = prevAlpha;
     }
 
@@ -6380,7 +6376,7 @@ export class SimaiRenderer {
         return arrows;
     }
 
-    drawPathWithArrows(recorder, starProgress, prefixOrKey, typew, br, isIllegal, spacing = 4.36, colorInfo = null) {
+    drawPathWithArrows(recorder, starProgress, prefixOrKey, typew, br, spacing = 4.36, colorInfo = null) {
         if (starProgress >= 1) return;
 
         const arrows = this.ensureArrowCache(recorder, typew, spacing);
@@ -6414,21 +6410,13 @@ export class SimaiRenderer {
             }
         }
 
-        const opacity = isIllegal ? 1 : br;
-        const colorCode = isIllegal ? "#ff3838" : "#fff8a6";
-        const isTinted = isIllegal;
-        const customHex = (!isIllegal && colorInfo) ? colorInfo.hex : null;
+        const customHex = colorInfo ? colorInfo.hex : null;
 
         let baseSingleImg = null;
         let singleImg = null;
         if (!typew) {
-            if (isTinted) {
-                this._tempColorConfig.colorCode = colorCode;
-                singleImg = this.getMemoizedTintedImage(prefixOrKey, opacity, this._tempColorConfig);
-            } else {
-                baseSingleImg = this.images[prefixOrKey];
-                singleImg = baseSingleImg;
-            }
+            baseSingleImg = this.images[prefixOrKey];
+            singleImg = baseSingleImg;
             if (!singleImg) return;
         }
 
@@ -6445,7 +6433,7 @@ export class SimaiRenderer {
         const lighterOp = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
 
         // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍與 <COLOR> 軌道）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
-        const canBakeStatic = !this._skipPerTrackBake && starProgress <= 0 && !isIllegal && !this._isRenderingVideo
+        const canBakeStatic = !this._skipPerTrackBake && starProgress <= 0 && !this._isRenderingVideo
             && arrows.length >= 4 && this.canCreateOffscreenCanvas();
         if (canBakeStatic) {
             const bakeP = this._p > 0 ? this._p : Math.hypot(a, b);
@@ -6566,7 +6554,7 @@ export class SimaiRenderer {
             if (customHex) {
                 singleImg = getColoredImage(singleImg, colorInfo, this._createCanvas) || singleImg;
             }
-            if (!isTinted && br > 0) {
+            if (br > 0) {
                 singleImg = getBrightenedImage(singleImg, quantBri, this._createCanvas);
             }
         }
@@ -6594,14 +6582,9 @@ export class SimaiRenderer {
             let img;
             if (typew) {
                 const imgKey = prefixOrKey + arr.imgIndex;
-                if (isTinted) {
-                    this._tempColorConfig.colorCode = colorCode;
-                    img = this.getMemoizedTintedImage(imgKey, opacity, this._tempColorConfig);
-                } else {
-                    img = getFastSprite(this.images[imgKey], this._createCanvas);
-                    if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
-                    if (br > 0) img = getBrightenedImage(img, quantBri, this._createCanvas);
-                }
+                img = getFastSprite(this.images[imgKey], this._createCanvas);
+                if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
+                if (br > 0) img = getBrightenedImage(img, quantBri, this._createCanvas);
             } else {
                 img = singleImg;
             }

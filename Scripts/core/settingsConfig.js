@@ -73,7 +73,6 @@ export const defaultSettings = {
     canvasSnapped: false, // Canvas 是否被 snap 隱藏
     lockSplitRatio: false, // 鎖定面板比例
     lockMiniPreviewHeight: false, // 鎖定預覽軌道高度
-    slideIllegalRed: false,
     slideArrowHideBySensor: true, // 滑星依感應器消失
     showOutline: true, // 顯示判定線
     showTapHold: true, // 顯示 Tap / Hold
@@ -239,12 +238,6 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.slideArrowHideBySensor',
                 def: defaultSettings.slideArrowHideBySensor ?? true
-            },
-            {
-                id: 'slideIllegalRed',
-                type: 'checkbox',
-                label: 'settings.items.slideIllegalRed',
-                def: defaultSettings.slideIllegalRed ?? false
             },
             {
                 id: 'showOutline',

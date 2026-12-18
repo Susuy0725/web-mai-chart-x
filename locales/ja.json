@@ -495,7 +495,6 @@
       "fatFinger": "タッチ判定範囲を広げる",
       "fatFingerRadius": "タッチ判定の半径",
       "fatFingerRadii": "エリア別タッチ拡張半径",
-      "slideIllegalRed": "無効なスライド軌道を赤色で表示する",
       "minimumBrightness": "最低輝度",
       "sensorHighlight": "反応中のセンサーを強調表示する",
       "slideDebug": "スライド判定のデバッグパネルを表示する（Ctrl+D）",

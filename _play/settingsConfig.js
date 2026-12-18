@@ -28,7 +28,6 @@ export const PLAY_SETTING_KEYS = [
     'showTouch',
     'showSlideTrack',
     'showNoteArc',
-    'slideIllegalRed',
     'canvasAspectRatio',
     'richHitEffect',
     'drawHanabiEffect',
@@ -257,9 +256,6 @@ export function createPlaySettingsConfig({
                 }),
                 shared('showNoteArc', {
                     apply: (val) => setRendererSetting('showNoteArc', val),
-                }),
-                shared('slideIllegalRed', {
-                    apply: (val) => setRendererSetting('slideIllegalRed', val),
                 }),
                 shared('canvasAspectRatio', {
                     apply: (val) => {

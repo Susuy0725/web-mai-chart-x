@@ -1595,6 +1595,7 @@
       "emptyBacktickNote": "反引号 \"`\" 分隔中检测到空白音符",
       "emptySplitNote": "斜线 \"/\" 分隔中检测到空白音符",
       "overlappingNotePosition": "音符位置重叠",
+      "missingTrailingComma": "音符结尾遗漏逗号",
       "invalidNotePosition": "无效的音符位置（必须为 1–8）",
       "invalidTouchPosition": "无效的 Touch 位置（必须为 1–8）",
       "invalidNoteFormat": "无效的音符格式",

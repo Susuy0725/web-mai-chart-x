@@ -1595,6 +1595,7 @@
       "emptyBacktickNote": "백틱(\"`\") 구분 내에 빈 노트가 감지되었습니다",
       "emptySplitNote": "슬래시(\"/\") 구분 내에 빈 노트가 감지되었습니다",
       "overlappingNotePosition": "노트 위치가 겹칩니다",
+      "missingTrailingComma": "노트 끝에 쉼표가 누락되었습니다",
       "invalidNotePosition": "유효하지 않은 노트 위치 (1–8이어야 함)",
       "invalidTouchPosition": "유효하지 않은 터치 위치 (1–8이어야 함)",
       "invalidNoteFormat": "유효하지 않은 노트 형식",

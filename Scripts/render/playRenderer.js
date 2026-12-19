@@ -70,6 +70,13 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         this._useEditorAuxiliaryHud = Boolean(options?.useEditorAuxiliaryHud);
     }
 
+    invalidateCaches() {
+        super.invalidateCaches();
+        this._judgeHeatmapCanvas = null;
+        this._judgeHeatmapCtx = null;
+        this._judgeHeatmapParams = null;
+    }
+
     destroy() {
         this._judgeHeatmapCanvas = null;
         this._judgeHeatmapCtx = null;
@@ -262,12 +269,12 @@ export class SimaiRenderer extends BaseSimaiRenderer {
     }
 
     resolveTouchHoldVisualState(s, noteT) {
-        const isActiveVisual = noteT > -0.1 || !!s.isHolding;
+        const isActiveVisual = s.isMine ? true : (noteT > -0.1 || !!s.isHolding);
         const state = this._tempTouchHoldState;
         state.borderKey = s.isMine
-            ? (isActiveVisual ? "touchhold_border_mine" : "touchhold_off")
+            ? "touchhold_border_mine"
             : (isActiveVisual ? (s.isBreak ? "touchhold_break_border" : "touchhold_border") : "touchhold_off");
-        state.isOn = isActiveVisual && noteT <= -0.1;
+        state.isOn = !s.isMine && isActiveVisual && noteT <= -0.1;
         state.holdJudge = s._headJudge || s.judgeResult || null;
         return state;
     }
@@ -290,16 +297,24 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         }
     }
 
-    shouldSkipSlideTrack(s) {
+    shouldSkipSlideTrack(s, noteT, displaySlideProgress) {
         const tail = s.chainTail || s;
-        return !!(tail.slideFinish || s.chainFinished);
+        if (tail.slideFinish || s.chainFinished) return true;
+        if (s.isMine && this.settings?.majdataMineSlide) {
+            if (s._mineBarsHidden || s.slideFinish || displaySlideProgress >= 1) return true;
+        }
+        return false;
     }
 
-    getSlideTrackProgress(s, noteT) {
+    getSlideTrackProgress(s, noteT, displaySlideProgress) {
         const tail = s.chainTail || s;
         const isNoteReached = -noteT >= 0;
         if (!isNoteReached) return 0;
-        if (tail.slideFinish) return 1;
+        if (tail.slideFinish || s.chainFinished) return 1;
+        if (s.isMine) {
+            if (!this.settings?.majdataMineSlide) return 0;
+            return Math.min(1, Math.max(0, s.slideProgress || 0, displaySlideProgress || 0));
+        }
         return Math.min(1, Math.max(0, s.slideProgress || 0));
     }
 

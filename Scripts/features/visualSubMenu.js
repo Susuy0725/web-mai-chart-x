@@ -28,6 +28,7 @@ export class VisualSubMenu {
         this.itemValueAttr = options.itemValueAttr || null;
         this.onSelect = options.onSelect;
         this.onToggle = options.onToggle;
+        this.autoActivateRadio = options.autoActivateRadio !== undefined ? options.autoActivateRadio : true;
         this.isEnabled = typeof options.isEnabled === 'function' ? options.isEnabled : (() => true);
 
         // 自動確保通用模組 class
@@ -47,6 +48,12 @@ export class VisualSubMenu {
         this._bindEvents();
     }
 
+    _shouldAutoActivateRadio() {
+        return typeof this.autoActivateRadio === 'function'
+            ? Boolean(this.autoActivateRadio())
+            : Boolean(this.autoActivateRadio);
+    }
+
     _getItemValue(itemEl) {
         if (this.itemValueAttr && itemEl.dataset[this.itemValueAttr] !== undefined) {
             return itemEl.dataset[this.itemValueAttr];
@@ -59,6 +66,11 @@ export class VisualSubMenu {
             this.triggerEl.addEventListener('click', (e) => {
                 if (!this.isEnabled()) return;
                 e.stopPropagation();
+                if (!this._shouldAutoActivateRadio()) {
+                    e.preventDefault();
+                    this.toggle();
+                    return;
+                }
                 const forId = this.triggerEl.getAttribute('for') || this.triggerEl.htmlFor;
                 if (forId) {
                     const radio = document.getElementById(forId);
@@ -88,12 +100,14 @@ export class VisualSubMenu {
                         return;
                     }
                     this.setValue(value);
-                    const forId = this.triggerEl?.getAttribute('for') || this.triggerEl?.htmlFor;
-                    if (forId) {
-                        const radio = document.getElementById(forId);
-                        if (radio && !radio.checked) {
-                            radio.checked = true;
-                            radio.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (this._shouldAutoActivateRadio()) {
+                        const forId = this.triggerEl?.getAttribute('for') || this.triggerEl?.htmlFor;
+                        if (forId) {
+                            const radio = document.getElementById(forId);
+                            if (radio && !radio.checked) {
+                                radio.checked = true;
+                                radio.dispatchEvent(new Event('change', { bubbles: true }));
+                            }
                         }
                     }
                     this.close();

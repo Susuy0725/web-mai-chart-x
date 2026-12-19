@@ -2,17 +2,14 @@ import { SimaiRenderer as PlaySimaiRenderer } from '../render/playRenderer.js';
 import { SimulatedPlayController } from '../engine/simplay.js';
 import { renderOverlayRegistry } from './renderOverlayRegistry.js';
 import { t } from '../i18n.js';
-import { isSimplayVirtualFingerEnabled } from './settingNormalizers.js';
 import {
     prepareChartForPlayJudge,
     resetNotesForSeek,
-    triggerManualHit,
-    updateManualPlayState,
     evaluatePlayFrameScoreAndBuckets,
     createSimplayScrubState,
     resetSimplayScrubState,
-    computeSimplaySettingsSignature,
     syncSimplayScrubState,
+    stepSimplayLiveGrid,
 } from '../engine/judgeEngine.js';
 
 /**
@@ -59,8 +56,12 @@ export class SimPlayCheckController {
     invalidateCaches() {
         for (const r of [this.baseRenderer, this.playRenderer]) {
             if (!r) continue;
-            r._sensorCacheParams = { w: 0, h: 0, scale: 0 };
-            r._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
+            if (typeof r.invalidateCaches === 'function') {
+                r.invalidateCaches();
+            } else {
+                r._sensorCacheParams = { w: 0, h: 0, scale: 0 };
+                r._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
+            }
         }
     }
 
@@ -230,95 +231,30 @@ export class SimPlayCheckController {
             activeRenderer.isPlaying = Boolean(playing);
             activeRenderer.preserveJudgeEffectsWhenPaused = true;
         }
-        const spawnJudgeEffect = (note, res) => {
-            activeRenderer?.spawnJudgeEffect(note, res, globalTime);
+        const spawnJudgeEffect = (note, res, t = globalTime) => {
+            activeRenderer?.spawnJudgeEffect(note, res, t);
         };
 
         const unlockHoldLock = (Number(difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
-        const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
         const isLivePlayback = Boolean(playing && !timeControlSliding);
 
         if (isLivePlayback) {
-            const needsSyncBeforeLive = !this.scrubState.hasSimulated
-                || this.scrubState.lastNotesRef !== notes
-                || this.scrubState.lastSettingsSig !== settingsSig
-                || globalTime < this.scrubState.lastSimTime - 0.05
-                || (globalTime - this.scrubState.lastSimTime) > 0.35;
-
-            if (needsSyncBeforeLive) {
-                syncSimplayScrubState({
-                    datas: this.datas,
-                    simplayController: this.simplay,
-                    scrubState: this.scrubState,
-                    targetJudgeTime: globalTime,
-                    targetVisualTime: globalTime,
-                    renderer: activeRenderer,
-                    settings,
-                    usedSensorsThisFrame: this.usedSensorsThisFrame,
-                    unlockHoldLock,
-                });
-            } else {
-                const forcePerfect = settings.simplayPerfect ?? true;
-                const maxOffset = Number(settings.randomOffset) || 0;
-                const touchFirst = ('simplayTouchFirst' in settings)
-                    ? Boolean(settings.simplayTouchFirst)
-                    : (settings.simplayUseButton === false);
-                this.simplay.update({
-                    globalTime,
-                    notes,
-                    renderer: activeRenderer,
-                    playing: true,
-                    timeControlSliding: false,
-                    onHit: (sensor, forceDiffSec = null) => {
-                        triggerManualHit(sensor, forceDiffSec, {
-                            datas: this.datas,
-                            globalTime,
-                            judgeNow: globalTime,
-                            audioNow: globalTime,
-                            playing: true,
-                            usedSensorsThisFrame: this.usedSensorsThisFrame,
-                            renderer: activeRenderer,
-                            audioManager,
-                            spawnJudgeEffect,
-                            judgePolicy: settings.judgePolicy ?? 'permissive',
-                            unlockHoldLock,
-                        });
-                    },
-                    forcePerfect,
-                    randomOffset: (!forcePerfect && maxOffset > 0) ? ((Math.random() - 0.5) * maxOffset * 2) : 0,
-                    useButton: !touchFirst,
-                    virtualFinger: isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger),
-                    virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
-                    unlockHoldLock,
-                });
-
-                updateManualPlayState({
-                    globalTime,
-                    visualGlobalTime: globalTime,
-                    audioTime: globalTime,
-                    datas: this.datas,
-                    notes,
-                    renderer: activeRenderer,
-                    playing: true,
-                    timeControlSliding: false,
-                    dt,
-                    sensors: this.simplay.activeSensors,
-                    audioManager,
-                    settings,
-                    isAuto: true,
-                    // 保持 Slide 以真實完成時機判定，避免撞尾提前觸發仍被強制洗為 CRITICAL_PERFECT
-                    simplayPerfect: false,
-                    spawnJudgeEffect,
-                });
-
-                this.scrubState.lastSimTime = globalTime;
-                this.scrubState.lastVisualTime = globalTime;
-                this.scrubState.lastSettingsSig = settingsSig;
-                this.scrubState.lastNotesRef = notes;
-                this.scrubState.hasSimulated = true;
-            }
+            stepSimplayLiveGrid({
+                datas: this.datas,
+                simplayController: this.simplay,
+                scrubState: this.scrubState,
+                targetJudgeTime: globalTime,
+                targetVisualTime: globalTime,
+                targetAudioTime: globalTime,
+                renderer: activeRenderer,
+                settings,
+                audioManager,
+                usedSensorsThisFrame: this.usedSensorsThisFrame,
+                unlockHoldLock,
+                spawnJudgeEffect,
+            });
         } else {
-            // 拖動進度條、滾輪定位或暫停定格：使用局部回溯／固定步進模擬還原當下判定與無理狀態
+            // 拖動進度條、滾輪定位或暫停定格：使用與即時播放同相位的絕對 60Hz 格線模擬還原當下判定與無理狀態
             syncSimplayScrubState({
                 datas: this.datas,
                 simplayController: this.simplay,
@@ -332,10 +268,13 @@ export class SimPlayCheckController {
             });
         }
 
+        const scoreNow = this.scrubState.hasSimulated ? this.scrubState.lastSimTime : globalTime;
+        const skipAnswerAudio = Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.('answerOnly'));
+
         const frameStats = evaluatePlayFrameScoreAndBuckets({
             datas: this.datas,
             globalTime,
-            scoreNow: globalTime,
+            scoreNow,
             audioNow: globalTime,
             playing: isLivePlayback,
             timeControlSliding: !isLivePlayback,
@@ -346,6 +285,7 @@ export class SimPlayCheckController {
             buckets: this.buckets,
             maxSlideCount: settings.maxSlideCount,
             spawnJudgeEffect,
+            skipAnswerAudio,
         });
 
         this.usedSensorsThisFrame.clear();

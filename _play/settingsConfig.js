@@ -23,6 +23,7 @@ export const PLAY_SETTING_KEYS = [
     'accentColor',
     'rotateStars',
     'slideArrowHideBySensor',
+    'majdataMineSlide',
     'showOutline',
     'showTapHold',
     'showTouch',
@@ -54,6 +55,8 @@ export const PLAY_SETTING_KEYS = [
     'sfxVolumes',
     'playbackSpeed',
     'playHoldEnd',
+    'minePlayAnswer',
+    'useRenderedSfx',
     'hanabiEffectDecayTime',
 ];
 
@@ -86,6 +89,7 @@ export function createPlaySettingsConfig({
     setPlaybackSpeed,
     getAutoPlayMode,
     resetPlaySimulation,
+    syncPlayRenderedSfx,
     updateAutoPlayUI,
     updateOutlineUI,
     applyThemeSettings,
@@ -238,6 +242,9 @@ export function createPlaySettingsConfig({
                 }),
                 shared('slideArrowHideBySensor', {
                     apply: (val) => setRendererSetting('slideArrowHideBySensor', val),
+                }),
+                shared('majdataMineSlide', {
+                    apply: (val) => setRendererSetting('majdataMineSlide', val),
                 }),
                 shared('showOutline', {
                     apply: (val) => {
@@ -412,7 +419,10 @@ export function createPlaySettingsConfig({
                     apply: (val) => audioManager?.setSFXVolume(val),
                 }),
                 shared('sfxVolumes', {
-                    apply: (val) => audioManager?.setSFXVolumes(val),
+                    apply: (val) => {
+                        audioManager?.setSFXVolumes(val);
+                        syncPlayRenderedSfx?.();
+                    },
                 }),
                 { type: 'header', label: 'settings.sections.sfxBehavior' },
                 {
@@ -428,6 +438,22 @@ export function createPlaySettingsConfig({
                 shared('playHoldEnd', {
                     apply: (val) => {
                         if (settings) settings.playHoldEnd = val;
+                        audioManager?.invalidateRenderedSfx?.();
+                        syncPlayRenderedSfx?.();
+                    },
+                }),
+                shared('minePlayAnswer', {
+                    apply: (val) => {
+                        if (settings) settings.minePlayAnswer = val;
+                        audioManager?.setMinePlayAnswer?.(Boolean(val));
+                        syncPlayRenderedSfx?.();
+                    },
+                }),
+                shared('useRenderedSfx', {
+                    apply: (val) => {
+                        if (settings) settings.useRenderedSfx = val;
+                        audioManager?.setUseRenderedSfx?.(Boolean(val));
+                        syncPlayRenderedSfx?.();
                     },
                 }),
             ],

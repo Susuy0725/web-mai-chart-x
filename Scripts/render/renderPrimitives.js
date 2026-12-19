@@ -644,3 +644,15 @@ export function clearFusedBreakCache(img) {
         _fusedBreakCache = new WeakMap();
     }
 }
+
+/**
+ * 清除所有模組級離屏畫布快取（供行動裝置背景分頁喚醒或 GPU 畫布遺失復原使用）
+ */
+export function clearPrimitiveCanvasCaches() {
+    clearColorCache();
+    clearTintCache();
+    clearBrightnessCache();
+    clearFusedBreakCache();
+    _tintScratchCanvas = null;
+    _tintScratchCtx = null;
+}

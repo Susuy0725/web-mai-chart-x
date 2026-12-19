@@ -285,13 +285,18 @@ export class SimaiVisualEditor {
         if (mode !== 'edit') {
             this.cancelHoldPlacement();
         }
-        if (mode === 'edit' || mode === 'eraser' || mode === 'modifier') {
+        if (mode === 'edit' || mode === 'eraser') {
             this.selectedNotes.clear();
             this.selectedTag = null;
             this.activeBoxRect = null;
             this._boxMenuAnchor = null;
             this.isGroupMenuOpen = false;
             this._suppressAutoMenu = false;
+            this._notifySelectionChange();
+        } else if (mode === 'modifier') {
+            this.selectedTag = null;
+            this.isGroupMenuOpen = false;
+            this._suppressAutoMenu = true;
             this._notifySelectionChange();
         } else if (mode === 'select' && (this.activeBoxRect || this._boxMenuAnchor)) {
             this.activeBoxRect = null;
@@ -383,6 +388,17 @@ export class SimaiVisualEditor {
             return note.chainGroup;
         }
         return [note];
+    }
+
+    _applyModifierToClickedNote(note) {
+        if (!note) return;
+        const mod = this.settings?.visualSelectedModifier || 'none';
+        if (this._isOnCollapsedCrossTrack(note) && typeof this.onApplyModifierToGroup === 'function') {
+            const targets = this._getCollapsedTrackNotes(note);
+            this.onApplyModifierToGroup(targets, mod);
+        } else if (typeof this.onChangeNote === 'function') {
+            this.onChangeNote(note);
+        }
     }
 
     _isOnCollapsedCrossTrack(note) {
@@ -819,6 +835,13 @@ export class SimaiVisualEditor {
         this.images = images;
         this._tintCache?.clear();
         this._brightnessCache?.clear();
+    }
+
+    invalidateCaches() {
+        this._tintCache?.clear();
+        this._brightnessCache?.clear();
+        this._slideTrackCache?.clear();
+        this._middleGlyphCache?.clear();
     }
 
     setContext(ctx) {
@@ -1561,7 +1584,7 @@ export class SimaiVisualEditor {
             this.selectedNotes = nextSelection;
             if (hadPending) {
                 this.isGroupMenuOpen = keepMenuOpen;
-                this._suppressAutoMenu = false;
+                this._suppressAutoMenu = (this.editMode === 'modifier');
                 this._notifySelectionChange({ isRemap: true });
             }
             if (!this._isLoopActive()) this._upd();
@@ -3153,8 +3176,19 @@ export class SimaiVisualEditor {
             return;
         } else if (this.editMode === 'modifier') {
             if (e.button === 0) { // 左鍵套用效果
-                if (clickedNote !== null) {
+                const insideSelectedGroup = this.selectedNotes.size > 0
+                    && this.hasMultiGroupSelection()
+                    && (
+                        this._hitTestSelectionGroup(this.mouseX, this.mouseY)
+                        || (clickedNote !== null && this.selectedNotes.has(clickedNote))
+                    );
+                if (insideSelectedGroup) {
                     e.stopPropagation();
+                    this.modifierClickedGroup = true;
+                    this.modifierClickedNote = null;
+                } else if (clickedNote !== null) {
+                    e.stopPropagation();
+                    this.modifierClickedGroup = false;
                     this.modifierClickedNote = clickedNote;
                 }
             } else if (e.button === 2) { // 右鍵刪除音符
@@ -3208,6 +3242,7 @@ export class SimaiVisualEditor {
                 );
                 const isHoldTool = Boolean(!isClickedSameHold && ((selectedType === 'hold' && !isTouchTargetLane) || (selectedType === 'touchhold' && isTouchTargetLane)));
 
+                const activeMod = this.settings?.visualSelectedModifier || 'none';
                 if (isDraggableEditNote) {
                     e.stopPropagation();
                     this.markerPressed = true;
@@ -3217,6 +3252,10 @@ export class SimaiVisualEditor {
                         placeTime: clickPlaceTime,
                         isHoldTool
                     });
+                } else if (clickedNote !== null && activeMod !== 'none') {
+                    e.stopPropagation();
+                    this.modifierClickedGroup = false;
+                    this.modifierClickedNote = clickedNote;
                 } else if (laneToUse !== null) {
                     this.markerPressed = true;
                     if (!isTouch) {
@@ -3519,7 +3558,10 @@ export class SimaiVisualEditor {
                     if (typeof this.onCancelTrackScroll === 'function') {
                         this.onCancelTrackScroll(e.pointerId);
                     }
-                    if (dragState.placeLane !== null) {
+                    const activeMod = this.settings?.visualSelectedModifier || 'none';
+                    if (dragState.anchorNote && activeMod !== 'none') {
+                        this._applyModifierToClickedNote(dragState.anchorNote);
+                    } else if (dragState.placeLane !== null) {
                         if (dragState.isHoldTool) {
                             this.holdAnchor = { lane: dragState.placeLane, startTime: dragState.placeTime };
                         } else if (this.onPlaceNote) {
@@ -3585,15 +3627,22 @@ export class SimaiVisualEditor {
             }
 
             if (this.editMode === 'modifier') {
-                if (this.modifierClickedNote) {
-                    if (this._isOnCollapsedCrossTrack(this.modifierClickedNote) && typeof this.onApplyModifierToGroup === 'function') {
-                        const targets = this._getCollapsedTrackNotes(this.modifierClickedNote);
-                        this.onApplyModifierToGroup(targets, this.settings?.visualSelectedModifier || 'none');
-                    } else if (this.onChangeNote) {
-                        this.onChangeNote(this.modifierClickedNote);
-                    }
-                    this.modifierClickedNote = null;
+                if (this.modifierClickedGroup && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
+                    this.onApplyModifierToGroup(Array.from(this.selectedNotes), this.settings?.visualSelectedModifier || 'none');
+                } else if (this.modifierClickedNote) {
+                    this._applyModifierToClickedNote(this.modifierClickedNote);
                 }
+                this.modifierClickedGroup = false;
+                this.modifierClickedNote = null;
+                if (!this._isLoopActive()) {
+                    this._upd();
+                }
+                return;
+            }
+
+            if (this.editMode === 'edit' && this.modifierClickedNote) {
+                this._applyModifierToClickedNote(this.modifierClickedNote);
+                this.modifierClickedNote = null;
                 if (!this._isLoopActive()) {
                     this._upd();
                 }
@@ -3651,6 +3700,8 @@ export class SimaiVisualEditor {
         this._pendingHoldTailConfirm = null;
         this._pendingTrackToggle = null;
         this.pendingPlace = null;
+        this.modifierClickedGroup = false;
+        this.modifierClickedNote = null;
         if (this.placingHold) {
             const { pointerId } = this.placingHold;
             this.placingHold = null;
@@ -4229,11 +4280,14 @@ export class SimaiVisualEditor {
             } else if (this.editMode === 'eraser') {
                 this.canvas.style.cursor = hoveredNote !== null ? 'pointer' : 'not-allowed';
             } else if (this.editMode === 'modifier') {
-                this.canvas.style.cursor = hoveredNote !== null ? 'pointer' : 'default';
+                this.canvas.style.cursor = (hoveredNote !== null || (this.hasMultiGroupSelection() && this._hitTestSelectionGroup(this.mouseX, this.mouseY))) ? 'pointer' : 'default';
             } else {
+                const activeMod = this.settings?.visualSelectedModifier || 'none';
                 const isDraggableHover = Boolean(hoveredNote && !(hoveredNote.type === 'slide' && hoveredNote.hitPart === 'track'));
                 if (isDraggableHover) {
                     this.canvas.style.cursor = 'move';
+                } else if (hoveredNote && activeMod !== 'none') {
+                    this.canvas.style.cursor = 'pointer';
                 } else if (this.hoverLane !== null) {
                     this.canvas.style.cursor = 'crosshair';
                 } else {
@@ -4329,6 +4383,13 @@ export class SimaiPreviewRenderer {
     invalidateNoteTiles() {
         this._noteTiles?.clear();
         this._noteTileParams = null;
+    }
+
+    invalidateCaches() {
+        this.invalidateNoteTiles();
+        this._waveformTiles?.clear();
+        this._waveformTileParams = null;
+        this._hanabiPreviewCanvas = null;
     }
 
     canUseNoteTiles(allNotes) {

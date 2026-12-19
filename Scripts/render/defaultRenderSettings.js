@@ -23,6 +23,7 @@ export const DEFAULT_RENDER_SETTINGS = Object.freeze({
     maxSlideCount: 500,
     renderSurroundingAuxiliaryText: true,
     slideArrowHideBySensor: true,
+    majdataMineSlide: false,
     showOutline: true,
     showTapHold: true,
     showTouch: true,

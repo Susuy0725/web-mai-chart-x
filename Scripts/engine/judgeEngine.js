@@ -2,11 +2,28 @@ import { cullSlideBucket } from '../core/simaiLogicControler.js';
 import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
 import { touchRefPos } from '../core/chartGeometry.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
-import { getSlideJudgeQueue } from './slidetables.js';
+import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
+export const SIMPLAY_TICK_SEC = FRAME_SEC; // 模擬遊玩固定邏輯步進週期 (60Hz 絕對格線，確保跨幀率／跨倍速完全可復現)
 export const OFFSET_HEATMAP_BINS = 31;
 export const OFFSET_HEATMAP_HALF_MS = 155; // 31 bins * 10ms = [-155, +155]，中心 bin 15 = [-5, +5)ms
+
+/**
+ * 依據固定模擬格線編號 tickIdx 產生可穩定復現的模擬偏移量（取代 Math.random）。
+ * @param {number} tickIdx
+ * @param {number} maxOffset
+ * @returns {number}
+ */
+export function computeDeterministicRandomOffset(tickIdx, maxOffset) {
+    const maxOff = Number(maxOffset) || 0;
+    if (!(maxOff > 0)) return 0;
+    let x = (Math.imul(tickIdx | 0, 0x9e3779b1) ^ 0x85ebca6b) >>> 0;
+    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) >>> 0;
+    x = Math.imul(x ^ (x >>> 12), 0x297a2d39) >>> 0;
+    const u = ((x ^ (x >>> 15)) >>> 0) / 4294967296;
+    return (u - 0.5) * maxOff * 2;
+}
 
 export const JUDGE_WINDOWS = {
     TAP: {
@@ -436,13 +453,13 @@ export function makeCriticalPerfectResult(note) {
     };
 }
 
-export function makeMineMissResult(note) {
+export function makeMineMissResult(note, { isTooFast = true, diffMSec = 0 } = {}) {
     const isBreak = !!note?.isBreak;
     return {
         grade: 'MISS',
-        subGrade: 'TOO_FAST',
-        isFast: true,
-        diffMSec: 0,
+        subGrade: isTooFast ? 'TOO_FAST' : '',
+        isFast: !!isTooFast,
+        diffMSec,
         isBreak,
         scoreMultiplier: 0,
         breakMultiplier: 0,
@@ -638,8 +655,9 @@ export function evaluateHitGrade(diffSec, note, judgePolicy = 'permissive') {
     }
 
     if (note.isMine) {
+        const isTooFast = (grade === 'CRITICAL_PERFECT') || (grade !== 'MISS' && isFast);
         grade = 'MISS';
-        subGrade = 'TOO_FAST';
+        subGrade = isTooFast ? 'TOO_FAST' : '';
         scoreMultiplier = 0;
         breakMultiplier = 0;
         breakScoreValue = 0;
@@ -708,8 +726,9 @@ export function evaluateSlideGrade(diffSec, note) {
     }
 
     if (note.isMine) {
+        const isTooFast = (grade === 'CRITICAL_PERFECT') || (grade !== 'MISS' && isFast);
         grade = 'MISS';
-        subGrade = 'TOO_FAST';
+        subGrade = isTooFast ? 'TOO_FAST' : '';
         scoreMultiplier = 0;
         breakMultiplier = 0;
         breakScoreValue = 0;
@@ -888,6 +907,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note._simplayAutoCompleted = false;
                     note._seekAutoCompleted = true;
                     note._mineTouched = false;
+                    note._mineBarsHidden = !!note.isMine;
                     note.judgeResult = makeCriticalPerfectResult(note);
                 }
             } else {
@@ -902,6 +922,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                 note._simplayAutoCompleted = false;
                 note._seekAutoCompleted = false;
                 note._mineTouched = false;
+                note._mineBarsHidden = false;
                 note.slideProgress = 0;
                 note._lastSimStepIdx = undefined;
                 note._singleAreaTriggered = false;
@@ -941,6 +962,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note._headMiss = false;
                     note._seekAutoCompleted = true;
                     note._mineTouched = false;
+                    note._mineHeadPassed = !!note.isMine;
                     note._headJudge = makeCriticalPerfectResult(note);
                     note.judgeResult = makeCriticalPerfectResult(note);
                     note._startEffectPlayed = true;
@@ -959,6 +981,7 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                 note._waitReleaseSec = 0;
                 note._seekAutoCompleted = false;
                 note._mineTouched = false;
+                note._mineHeadPassed = false;
                 note.judgeResult = null;
 
                 if (note.time >= targetGlobalTime) {
@@ -977,6 +1000,20 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note.triggeredTime = note.time;
                     note._headMiss = false;
                     note._headJudge = makeCriticalPerfectResult(note);
+                    note._startEffectPlayed = true;
+                    note._answerSoundPlayed = true;
+                } else {
+                    const headPassSec = (note.type === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
+                    if (targetGlobalTime - note.time > headPassSec) {
+                        note._mineHeadPassed = true;
+                        note.triggered = true;
+                        note.triggeredTime = note.time + headPassSec;
+                        note._headJudge = makeCriticalPerfectResult(note);
+                    } else {
+                        note.triggered = false;
+                        note._headJudge = null;
+                    }
+                    note._headMiss = false;
                     note._startEffectPlayed = true;
                     note._answerSoundPlayed = true;
                 }
@@ -1117,7 +1154,10 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
             const h = activeHolds[k];
             const hDur = h.holdDuration ?? 0;
             const lateWin = (h.type === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
-            const isExpired = h.holdFinish || (h.triggered ? (judgeNow >= h.time + hDur) : (judgeNow - h.time > (h.isMine ? hDur : Math.max(hDur, lateWin))));
+            const mineHeadPass = (h.type === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
+            const isExpired = h.isMine
+                ? (h.holdFinish || judgeNow >= Math.max(h.time + hDur, h.time + mineHeadPass))
+                : (h.holdFinish || (h.triggered ? (judgeNow >= h.time + hDur) : (judgeNow - h.time > Math.max(hDur, lateWin))));
             if (isExpired) {
                 activeHoldSet.delete(h);
                 activeHolds.splice(k, 1);
@@ -1132,8 +1172,11 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         const h = activeHolds[k];
         _triggerFrameHolds.push(h);
         const hLateWin = (h.type === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
-        const hHeadEnded = !!h.triggered || (judgeNow - h.time > (h.isMine ? 0 : hLateWin));
-        if (!unlockHoldLock || !hHeadEnded) {
+        const hMineHeadPass = (h.type === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
+        const hHeadEnded = h.isMine
+            ? (!!h.triggered || !!h._mineHeadPassed || (judgeNow - h.time > hMineHeadPass))
+            : (!!h.triggered || (judgeNow - h.time > hLateWin));
+        if (!(h.isMine && hHeadEnded) && (!unlockHoldLock || !hHeadEnded)) {
             _triggerBlockedLanes.add(getFrontmostLaneKey(h));
         }
     }
@@ -1162,11 +1205,14 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         const lateWin = isTouch ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD;
 
         const holdDuration = note.holdDuration ?? 0;
-        const mineLateWin = isHoldNoteType ? holdDuration : 0;
-        const laneLateWin = note.isMine ? mineLateWin : lateWin;
+        const mineHeadPassSec = isTouch ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
         const isEndedInLane = isHoldNoteType
-            ? (!!note.holdFinish || (note.triggered ? (judgeNow >= note.time + holdDuration) : (-noteT > (note.isMine ? holdDuration : Math.max(holdDuration, lateWin)))))
-            : (!!note.triggered || -noteT > laneLateWin);
+            ? (note.isMine
+                ? (!!note.holdFinish || judgeNow >= Math.max(note.time + holdDuration, note.time + mineHeadPassSec))
+                : (!!note.holdFinish || (note.triggered ? (judgeNow >= note.time + holdDuration) : (-noteT > Math.max(holdDuration, lateWin)))))
+            : (note.isMine
+                ? (!!note.triggered || -noteT > (isTouch ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.PERFECT_3RD))
+                : (!!note.triggered || -noteT > lateWin));
 
         if (canAdvanceCursor) {
             if (isEndedInLane && (!note.isHolding || judgeNow >= note.time + holdDuration)) {
@@ -1191,7 +1237,9 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         }
 
         const isBlockedByEarlier = _triggerBlockedLanes.has(laneKey);
-        const skipHoldBlock = unlockHoldLock && isHoldNoteType && (!!note.triggered || -noteT > (note.isMine ? 0 : lateWin));
+        const skipHoldBlock = isHoldNoteType && (note.isMine
+            ? (!!note.triggered || !!note._mineHeadPassed || -noteT > mineHeadPassSec)
+            : (unlockHoldLock && (!!note.triggered || -noteT > lateWin)));
         if (!skipHoldBlock) {
             _triggerBlockedLanes.add(laneKey);
         }
@@ -1199,13 +1247,12 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         if (note.triggered) continue;
 
         if (isTouch) {
-            const lateLimit = note.isMine ? (isHoldNoteType ? holdDuration : 0) : JUDGE_WINDOWS.TOUCH.GOOD_LATE;
-            if (noteT > JUDGE_WINDOWS.TOUCH.FAST_WINDOW || noteT < -lateLimit) {
+            if (noteT > JUDGE_WINDOWS.TOUCH.FAST_WINDOW || noteT < -JUDGE_WINDOWS.TOUCH.GOOD_LATE) {
                 continue;
             }
         } else {
-            const lateLimit = note.isMine ? (isHoldNoteType ? holdDuration : 0) : JUDGE_WINDOWS.TAP.GOOD;
-            if (noteT > JUDGE_WINDOWS.TAP.GOOD || noteT < -lateLimit) {
+            const tapWin = note.isMine ? JUDGE_WINDOWS.TAP.PERFECT_3RD : JUDGE_WINDOWS.TAP.GOOD;
+            if (noteT > tapWin || noteT < -tapWin) {
                 continue;
             }
         }
@@ -1390,17 +1437,20 @@ export function isNoteFinishedForPlayState(note, globalTime) {
         const slideDelay = note.slideDelay ?? 0;
         const slideDuration = note.slideDuration ?? 0;
         const isGroupPartEnd = note.lastSlide || !note.nextSlide;
-        const minDelayTiming = (note.chainLeader || note).time + ((note.chainLeader || note).slideDelay ?? 0);
-        const tooLateTiming = note.time + slideDelay + slideDuration + (JUDGE_WINDOWS.SLIDE?.GOOD_AREA_SEC ?? 0.6);
-        if (isGroupPartEnd && note._slideJudged && !note._judgeEffectSpawned) {
+        const tooLateTiming = note.time + slideDelay + slideDuration + (note.isMine ? 0 : (JUDGE_WINDOWS.SLIDE?.GOOD_AREA_SEC ?? 0.6));
+        if (isGroupPartEnd && note._slideJudged && (!note._judgeEffectSpawned || !note.slideFinish)) {
             return false;
         }
         return !!note.slideFinish && (globalTime > tooLateTiming || !isGroupPartEnd || note._judgeEffectSpawned);
     }
     if (isHold) {
-        return !!note.holdFinish && globalTime > note.time + (note.holdDuration ?? 0) + 0.1;
+        const mineHeadPassSec = (note.isMine && noteType !== 'touch') ? JUDGE_WINDOWS.TAP.PERFECT_3RD : 0;
+        const holdEndSec = Math.max(note.holdDuration ?? 0, mineHeadPassSec);
+        return !!note.holdFinish && globalTime > note.time + holdEndSec + 0.1;
     }
-    const lateWin = note.isMine ? 0 : ((noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD);
+    const lateWin = note.isMine
+        ? ((noteType === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD)
+        : ((noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.GOOD_LATE : JUDGE_WINDOWS.TAP.GOOD);
     return !!note.triggered && globalTime > note.time + Math.max(0.1, lateWin) + 0.05;
 }
 
@@ -1539,26 +1589,43 @@ export function updateManualPlayState({
             const elapsedHold = -noteT;
 
             if (note.isMine) {
-                const earlyHoldWin = (noteType === 'touch') ? JUDGE_WINDOWS.TOUCH.FAST_WINDOW : JUDGE_WINDOWS.TAP.GOOD;
                 const holdDur = note.holdDuration ?? 0;
+                const headPassSec = (noteType === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
                 if (!note.holdFinish) {
-                    if (elapsedHold >= holdDur) {
-                        note.isHolding = false;
-                        note.holdFinish = true;
+                    // 參照 MajdataPlay HoldDrop / TouchHoldDrop:
+                    // 1. MineHeadCheck: 超過頭部判定視窗未點擊 -> 頭部過關，放行軌道佇列
+                    if (!note._mineHeadPassed && elapsedHold > headPassSec) {
+                        note._mineHeadPassed = true;
                         note.triggered = true;
-                        note.triggeredTime = note.time + holdDur;
-                        note.judgeResult = makeCriticalPerfectResult(note);
-                        emitJudgeFx(note, note.judgeResult);
-                    } else if (noteT <= earlyHoldWin && isSensorPressed) {
-                        note._mineTouched = true;
-                        note._holdPressed = true;
-                        note.triggered = true;
-                        note.triggeredTime = globalTime;
-                        note.isHolding = false;
-                        note.holdFinish = true;
-                        note._headJudge = makeMineMissResult(note);
-                        note.judgeResult = note._headJudge;
-                        emitJudgeFx(note, note.judgeResult);
+                        note.triggeredTime = note.time + headPassSec;
+                        note._headJudge = makeCriticalPerfectResult(note);
+                    }
+                    // 2. MineBodyCheck: 頭部過關後於結束前逐幀檢查按壓狀態，一旦按住立即 MISS 結束
+                    if (note._mineHeadPassed) {
+                        if (elapsedHold < holdDur && isSensorPressed) {
+                            note._mineTouched = true;
+                            note._holdPressed = true;
+                            note.isHolding = false;
+                            note.holdFinish = true;
+                            note.triggeredTime = globalTime;
+                            note.judgeResult = makeMineMissResult(note, {
+                                isTooFast: false,
+                                diffMSec: Math.round(elapsedHold * 1000 * 10) / 10,
+                            });
+                            emitJudgeFx(note, note.judgeResult);
+                        } else if (elapsedHold >= holdDur) {
+                            // 3. ForceEndCheck: 完整避開至結束 -> CRITICAL_PERFECT
+                            note.isHolding = false;
+                            note.holdFinish = true;
+                            note.triggered = true;
+                            note.triggeredTime = Math.max(note.time + holdDur, note.time + headPassSec);
+                            note.judgeResult = makeCriticalPerfectResult(note);
+                            emitJudgeFx(note, note.judgeResult);
+                            if (note.isHanabi && !note._hanabiSoundPlayed) {
+                                note._hanabiSoundPlayed = true;
+                                audioManager?.queueSoundSingle?.('hanabi', audioNow);
+                            }
+                        }
                     }
                 }
             } else if (noteT <= 0.05 && elapsedHold <= note.holdDuration) {
@@ -1625,9 +1692,9 @@ export function updateManualPlayState({
         }
 
         if (!isHold && noteType === 'tap' && !note.triggered) {
-            if (note.isMine ? (noteT <= 0) : (-noteT > JUDGE_WINDOWS.TAP.GOOD)) {
+            if (note.isMine ? (-noteT > JUDGE_WINDOWS.TAP.PERFECT_3RD) : (-noteT > JUDGE_WINDOWS.TAP.GOOD)) {
                 note.triggered = true;
-                note.triggeredTime = note.isMine ? note.time : globalTime;
+                note.triggeredTime = note.isMine ? (note.time + JUDGE_WINDOWS.TAP.PERFECT_3RD) : globalTime;
                 note.judgeResult = note.isMine
                     ? makeCriticalPerfectResult(note)
                     : {
@@ -1645,7 +1712,7 @@ export function updateManualPlayState({
         }
 
         if (!isHold && noteType === 'touch' && !note.triggered) {
-            if (note.isMine ? (noteT <= 0) : (-noteT > JUDGE_WINDOWS.TOUCH.GOOD_LATE)) {
+            if (note.isMine ? (-noteT > 0) : (-noteT > JUDGE_WINDOWS.TOUCH.GOOD_LATE)) {
                 note.triggered = true;
                 note.triggeredTime = note.isMine ? note.time : globalTime;
                 note.judgeResult = note.isMine
@@ -1661,6 +1728,10 @@ export function updateManualPlayState({
                         breakScoreValue: 0
                     };
                 emitJudgeFx(note, note.judgeResult);
+                if (note.isMine && note.isHanabi && !note._hanabiSoundPlayed) {
+                    note._hanabiSoundPlayed = true;
+                    audioManager?.queueSoundSingle?.('hanabi', audioNow);
+                }
             }
         }
 
@@ -1671,6 +1742,7 @@ export function updateManualPlayState({
             const isGroupPartHead = note.firstSlide || !note.prevSlide;
             const isGroupPartEnd = note.lastSlide || !note.nextSlide;
             const startTiming = note.time + slideDelay;
+            const endTiming = startTiming + slideDuration;
 
             ensureNoteSlideQueues(note, renderer, false);
 
@@ -1707,15 +1779,15 @@ export function updateManualPlayState({
                 }
             }
 
+            const queues = note.judgeQueues || (note.judgeQueue ? [note.judgeQueue] : []);
             if (!isCheckable) {
                 if (!note.slideFinish) {
                     note.slideProgress = 0;
                 }
             } else {
-                const queues = note.judgeQueues || (note.judgeQueue ? [note.judgeQueue] : []);
                 const hasRemaining = hasAnyQueueRemaining(queues);
                 const prevFinishedSameFrame = Boolean(note.prevSlide && _finishedSlidesThisFrame.has(note.prevSlide));
-                if (!note.slideFinish) {
+                if (!note.slideFinish && !(note.isMine && note._slideJudged)) {
                     if (hasRemaining) {
                         for (let x = 0; x < queues.length; x++) {
                             const queue = queues[x];
@@ -1767,7 +1839,7 @@ export function updateManualPlayState({
 
                     const queueRemaining = getMaxQueueLength(queues);
 
-                    if (note._totalAreasCount > 0) {
+                    if (note._totalAreasCount > 0 && (!note.isMine || settings.majdataMineSlide)) {
                         const finishedCount = note._totalAreasCount - queueRemaining;
                         note.slideProgress = Math.min(1, Math.max(note.slideProgress || 0, finishedCount / note._totalAreasCount));
                     }
@@ -1789,8 +1861,9 @@ export function updateManualPlayState({
                 note._slideJudged = true;
                 if (note.isMine) {
                     note._mineTouched = true;
+                    note._mineBarsHidden = true;
                     note._judgeSettleTime = globalTime;
-                    note.judgeResult = makeMineMissResult(note);
+                    note.judgeResult = evaluateSlideGrade(globalTime - judgeTiming, note);
                     note._judgeEffectSpawned = true;
                     emitJudgeFx(note, note.judgeResult);
                 } else {
@@ -1800,11 +1873,11 @@ export function updateManualPlayState({
                 }
             }
 
-            if (isGroupPartEnd && note._slideJudged && !note._judgeEffectSpawned) {
+            if (!note.isMine && isGroupPartEnd && note._slideJudged && !note._judgeEffectSpawned) {
                 if (globalTime >= minDelayTiming) {
                     note._judgeEffectSpawned = true;
                     emitJudgeFx(note, note.judgeResult);
-                    if (!note.isMine && note.isBreak && !note._endEffectPlayed && note.judgeResult && note.judgeResult.grade !== 'MISS') {
+                    if (note.isBreak && !note._endEffectPlayed && note.judgeResult && note.judgeResult.grade !== 'MISS') {
                         note._startEffectPlayed = true;
                         audioManager?.queueSound?.(note, audioNow, { includeAnswer: false, grade: note.judgeResult.grade });
                         note._endEffectPlayed = true;
@@ -1812,96 +1885,170 @@ export function updateManualPlayState({
                 }
             }
 
+            // 參照 MajdataPlay SlideBase.MineCheck + SingleSlideBase/WifiDrop.Autoplay：
+            // Mine Slide 隨時間自動消耗前方判定區，若玩家在 JudgeTiming 前完成剩餘判定區則判為 TooFast/Miss；
+            // 若成功避開至 JudgeTiming（非尾段則至該段結束）則鎖定 Perfect 並於尾段結束時結算。
+            if (note.isMine && !note.slideFinish) {
+                if (!note._slideJudged) {
+                    if (isGroupPartEnd) {
+                        if (globalTime >= judgeTiming) {
+                            note._slideJudged = true;
+                            note._mineBarsHidden = true;
+                            note._judgeSettleTime = endTiming;
+                            note.judgeResult = makeCriticalPerfectResult(note);
+                            if (settings.majdataMineSlide) {
+                                note.slideProgress = 1;
+                            }
+                            for (let q = 0; q < queues.length; q++) {
+                                queues[q].length = 0;
+                            }
+                            note.judgeQueue = [];
+                        } else if (globalTime > startTiming && slideDuration > 0) {
+                            const process = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
+                            const totalAreas = note._totalAreasCount || 0;
+                            if (totalAreas > 0) {
+                                const areaIndex = note.isWifi
+                                    ? (Math.floor(process * totalAreas) - 1)
+                                    : Math.floor(process * totalAreas);
+                                if (areaIndex >= 0) {
+                                    const targetRemaining = Math.max(1, totalAreas - areaIndex);
+                                    for (let q = 0; q < queues.length; q++) {
+                                        const queue = queues[q];
+                                        if (queue.length > targetRemaining) {
+                                            queue.splice(0, queue.length - targetRemaining);
+                                        }
+                                    }
+                                }
+                            }
+                            if (settings.majdataMineSlide) {
+                                note.slideProgress = Math.min(1, Math.max(note.slideProgress || 0, process));
+                            }
+                        }
+                    } else {
+                        if (globalTime >= endTiming) {
+                            note._slideJudged = true;
+                            note._mineBarsHidden = true;
+                            note.slideFinish = true;
+                            if (settings.majdataMineSlide) {
+                                note.slideProgress = 1;
+                            }
+                            for (let q = 0; q < queues.length; q++) {
+                                queues[q].length = 0;
+                            }
+                            note.judgeQueue = [];
+                            if (note.nextSlide) {
+                                note.nextSlide.unlocked = true;
+                            }
+                        } else if (globalTime > startTiming && slideDuration > 0) {
+                            const process = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
+                            const totalAreas = note._totalAreasCount || 0;
+                            if (totalAreas > 0) {
+                                const areaIndex = note.isWifi
+                                    ? (Math.floor(process * totalAreas) - 1)
+                                    : Math.floor(process * totalAreas);
+                                if (areaIndex >= 0) {
+                                    const targetRemaining = Math.max(1, totalAreas - areaIndex);
+                                    for (let q = 0; q < queues.length; q++) {
+                                        const queue = queues[q];
+                                        if (queue.length > targetRemaining) {
+                                            queue.splice(0, queue.length - targetRemaining);
+                                        }
+                                    }
+                                }
+                            }
+                            if (settings.majdataMineSlide) {
+                                note.slideProgress = Math.min(1, Math.max(note.slideProgress || 0, process));
+                            }
+                        }
+                    }
+                }
+
+                if (isGroupPartEnd && note._slideJudged && globalTime >= endTiming) {
+                    if (!note._judgeEffectSpawned) {
+                        note._judgeEffectSpawned = true;
+                        emitJudgeFx(note, note.judgeResult);
+                    }
+                    finishSlideNote(note);
+                }
+            }
+
             const chainTail = note.chainTail || note;
             const tailStartTiming = chainTail.time + (chainTail.slideDelay ?? 0);
             const tailDuration = chainTail.slideDuration ?? 0;
-            const slideLateMargin = note.isMine ? 0 : JUDGE_WINDOWS.SLIDE.GOOD_AREA_SEC;
+            const slideLateMargin = JUDGE_WINDOWS.SLIDE.GOOD_AREA_SEC;
             const ownTooLate = startTiming + slideDuration + slideLateMargin;
             const tailTooLate = tailStartTiming + tailDuration + slideLateMargin;
             const tooLateTiming = (chainTail === note || isGroupPartEnd) ? ownTooLate : Math.max(ownTooLate, tailTooLate);
-            if ((note.isMine ? (globalTime >= tooLateTiming) : (globalTime > tooLateTiming)) && !note.slideFinish) {
-                if (note.isMine) {
-                    const isTail = (note === chainTail || isGroupPartEnd);
-                    if (isTail && !note._slideJudged) {
+            if (!note.isMine && globalTime > tooLateTiming && !note.slideFinish) {
+                const tail = chainTail;
+                const isTail = (note === tail || isGroupPartEnd);
+
+                if (isTail) {
+                    if (!note._slideJudged) {
                         note._slideJudged = true;
-                        note._judgeSettleTime = ownTooLate;
-                        note.judgeResult = makeCriticalPerfectResult(note);
+                        note._judgeSettleTime = tooLateTiming;
+                        const queueRemaining = getMaxQueueLength(queues);
+                        const allParentsFinished = !note.prevSlide || note.prevSlide.slideFinish;
+
+                        if (allParentsFinished && queueRemaining === 1) {
+                            note.judgeResult = {
+                                grade: 'GOOD',
+                                subGrade: 'LATE',
+                                isFast: false,
+                                diffMSec: 600,
+                                isBreak: !!note.isBreak,
+                                scoreMultiplier: note.isBreak ? 0.4 : 0.5,
+                                breakMultiplier: note.isBreak ? 0.3 : 0,
+                                breakScoreValue: note.isBreak ? 1000 : 0
+                            };
+                            if (note.isBreak && !note._endEffectPlayed) {
+                                note._startEffectPlayed = true;
+                                audioManager?.queueSound?.(note, audioNow, { includeAnswer: false, grade: 'GOOD' });
+                                note._endEffectPlayed = true;
+                            }
+                        } else {
+                            note.judgeResult = {
+                                grade: 'MISS',
+                                subGrade: 'TOO_LATE',
+                                isFast: false,
+                                diffMSec: 600,
+                                isBreak: !!note.isBreak,
+                                scoreMultiplier: 0,
+                                breakMultiplier: 0,
+                                breakScoreValue: 0
+                            };
+                        }
                         note._judgeEffectSpawned = true;
                         emitJudgeFx(note, note.judgeResult);
                     }
                     finishSlideNote(note);
                 } else {
-                    const tail = chainTail;
-                    const isTail = (note === tail || isGroupPartEnd);
-
-                    if (isTail) {
-                        if (!note._slideJudged) {
-                            note._slideJudged = true;
-                            note._judgeSettleTime = tooLateTiming;
-                            const queues = note.judgeQueues || (note.judgeQueue ? [note.judgeQueue] : []);
-                            const queueRemaining = getMaxQueueLength(queues);
-                            const allParentsFinished = !note.prevSlide || note.prevSlide.slideFinish;
-
-                            if (allParentsFinished && queueRemaining === 1) {
-                                note.judgeResult = {
-                                    grade: 'GOOD',
-                                    subGrade: 'LATE',
-                                    isFast: false,
-                                    diffMSec: 600,
-                                    isBreak: !!note.isBreak,
-                                    scoreMultiplier: note.isBreak ? 0.4 : 0.5,
-                                    breakMultiplier: note.isBreak ? 0.3 : 0,
-                                    breakScoreValue: note.isBreak ? 1000 : 0
-                                };
-                                if (note.isBreak && !note._endEffectPlayed) {
-                                    note._startEffectPlayed = true;
-                                    audioManager?.queueSound?.(note, audioNow, { includeAnswer: false, grade: 'GOOD' });
-                                    note._endEffectPlayed = true;
-                                }
-                            } else {
-                                note.judgeResult = {
-                                    grade: 'MISS',
-                                    subGrade: 'TOO_LATE',
-                                    isFast: false,
-                                    diffMSec: 600,
-                                    isBreak: !!note.isBreak,
-                                    scoreMultiplier: 0,
-                                    breakMultiplier: 0,
-                                    breakScoreValue: 0
-                                };
-                            }
-                            note._judgeEffectSpawned = true;
-                            emitJudgeFx(note, note.judgeResult);
-                        }
-                        finishSlideNote(note);
-                    } else {
-                        if (!tail._slideJudged) {
-                            tail._slideJudged = true;
-                            tail._judgeSettleTime = tooLateTiming;
-                            tail.judgeResult = {
-                                grade: 'MISS',
-                                subGrade: 'TOO_LATE',
-                                isFast: false,
-                                diffMSec: 600,
-                                isBreak: !!tail.isBreak,
-                                scoreMultiplier: 0,
-                                breakMultiplier: 0,
-                                breakScoreValue: 0
-                            };
-                            tail._judgeEffectSpawned = true;
-                            emitJudgeFx(tail, tail.judgeResult);
-                        }
-                        finishSlideNote(tail);
-                        finishSlideNote(note);
+                    if (!tail._slideJudged) {
+                        tail._slideJudged = true;
+                        tail._judgeSettleTime = tooLateTiming;
+                        tail.judgeResult = {
+                            grade: 'MISS',
+                            subGrade: 'TOO_LATE',
+                            isFast: false,
+                            diffMSec: 600,
+                            isBreak: !!tail.isBreak,
+                            scoreMultiplier: 0,
+                            breakMultiplier: 0,
+                            breakScoreValue: 0
+                        };
+                        tail._judgeEffectSpawned = true;
+                        emitJudgeFx(tail, tail.judgeResult);
                     }
-
-                    if (note.judgeQueues) {
-                        for (let i = 0; i < note.judgeQueues.length; i++) {
-                            note.judgeQueues[i].length = 0;
-                        }
-                    }
-                    note.judgeQueue = [];
+                    finishSlideNote(tail);
+                    finishSlideNote(note);
                 }
+
+                if (note.judgeQueues) {
+                    for (let i = 0; i < note.judgeQueues.length; i++) {
+                        note.judgeQueues[i].length = 0;
+                    }
+                }
+                note.judgeQueue = [];
             }
         }
     };
@@ -1979,6 +2126,7 @@ export function evaluatePlayFrameScoreAndBuckets({
     buckets,
     maxSlideCount = 500,
     spawnJudgeEffect = null,
+    skipAnswerAudio = false,
 }) {
     const notes = datas?.notes || [];
     const notesLength = notes.length;
@@ -2033,15 +2181,23 @@ export function evaluatePlayFrameScoreAndBuckets({
             const minDelayTiming = (note.chainLeader || note).time + ((note.chainLeader || note).slideDelay ?? 0);
             const tooLateTiming = startTiming + slideDuration + (note.isMine ? 0 : (JUDGE_WINDOWS.SLIDE?.GOOD_AREA_SEC ?? 0.6));
 
-            if (((!note.slideFinish && !note._slideJudged && (note.isMine ? (scoreNow < tooLateTiming) : (scoreNow <= tooLateTiming))) || (!note.isMine && note.slideFinish && scoreNow < minDelayTiming))) {
+            if (note.isMine) {
+                if (!note.slideFinish && scoreNow < tooLateTiming) {
+                    if (note.time < minUnsettledTime) minUnsettledTime = note.time;
+                    return true;
+                }
+            } else if (((!note.slideFinish && !note._slideJudged && scoreNow <= tooLateTiming) || (note.slideFinish && scoreNow < minDelayTiming))) {
                 if (note.time < minUnsettledTime) minUnsettledTime = note.time;
                 return true;
             }
 
-            if (note.isMine && !note._slideJudged && !note.slideFinish) {
-                note._slideJudged = true;
-                note._judgeSettleTime = tooLateTiming;
-                note.judgeResult = makeCriticalPerfectResult(note);
+            if (note.isMine && !note.slideFinish) {
+                if (!note._slideJudged) {
+                    note._slideJudged = true;
+                    note._mineBarsHidden = true;
+                    note._judgeSettleTime = tooLateTiming;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                }
                 if (!note._judgeEffectSpawned) {
                     note._judgeEffectSpawned = true;
                     emitJudgeFx(note, note.judgeResult);
@@ -2077,9 +2233,11 @@ export function evaluatePlayFrameScoreAndBuckets({
 
         if (isHold) {
             const holdEndT = holdDuration + noteT;
+            const mineHoldEnd = note.isMine
+                ? Math.max(holdDuration, isTouch ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD)
+                : holdDuration;
 
             if (note.isMine) {
-                const mineHoldEnd = holdDuration;
                 if (-noteT < mineHoldEnd && !note.holdFinish) {
                     if (note.time + mineHoldEnd < minUnsettledTime) minUnsettledTime = note.time + mineHoldEnd;
                     return true;
@@ -2088,6 +2246,7 @@ export function evaluatePlayFrameScoreAndBuckets({
                     note.isHolding = false;
                     note.holdFinish = true;
                     note.triggered = true;
+                    note._mineHeadPassed = true;
                     note.triggeredTime = note.time + mineHoldEnd;
                     note.judgeResult = makeCriticalPerfectResult(note);
                     emitJudgeFx(note, note.judgeResult);
@@ -2123,7 +2282,9 @@ export function evaluatePlayFrameScoreAndBuckets({
 
             const { normalMax, bonusMax } = getNoteBaseScores(note);
             const isHit = (note.judgeResult && note.judgeResult.grade !== 'MISS') || (note.holdFinish && (!note.judgeResult || note.judgeResult.grade !== 'MISS'));
-            const holdSettleTime = note.time + holdDuration;
+            const holdSettleTime = (note.isMine && note._mineTouched)
+                ? (note.triggeredTime ?? note.time)
+                : (note.time + mineHoldEnd);
             const earned = isHit ? getNoteJudgeScore(note, note.judgeResult) : { normalScore: 0, bonusScore: 0 };
 
             if (commitAllowed && !note._settledCommitted) {
@@ -2171,9 +2332,10 @@ export function evaluatePlayFrameScoreAndBuckets({
             return false;
         }
 
-        const mineExpired = note.isMine && noteT <= 0;
+        const minePassSec = isTouch ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
+        const mineExpired = note.isMine && (-noteT > minePassSec);
         if (mineExpired || noteT < -lateJudgeWindow) {
-            const settleAt = note.isMine ? note.time : (note.time + lateJudgeWindow);
+            const settleAt = note.isMine ? (note.time + minePassSec) : (note.time + lateJudgeWindow);
             if (!note._missReported) {
                 note._missReported = true;
                 note.triggered = true;
@@ -2348,21 +2510,22 @@ export function evaluatePlayFrameScoreAndBuckets({
             }
 
             const lookAhead = 0.1;
+            const allowMineAnswer = Boolean(settings.minePlayAnswer);
 
             const answerDiffT = note.time - audioNow;
             if (answerDiffT <= lookAhead && !note._answerSoundPlayed) {
-                if (!note.isMine && noteType !== 'slide' && answerDiffT >= -0.1) {
+                if (!skipAnswerAudio && (!note.isMine || allowMineAnswer) && noteType !== 'slide' && answerDiffT >= -0.1) {
                     audioManager.queueSoundSingle('answer', note.time);
                 }
                 note._answerSoundPlayed = true;
             }
 
             const isHoldNoteObj = (note.holdDuration > 0 || note.isHold || noteType === 'hold');
-            if (isHoldNoteObj && !note.isMine && (note.holdDuration ?? 0) > 0) {
+            if (isHoldNoteObj && (!note.isMine || allowMineAnswer) && (note.holdDuration ?? 0) > 0) {
                 const holdEndTargetT = note.time + (note.holdDuration ?? 0);
                 const holdEndDiffT = holdEndTargetT - audioNow;
                 if (holdEndDiffT <= lookAhead && !note._holdEndAnswerPlayed) {
-                    if (settings.playHoldEnd !== false && holdEndDiffT >= -0.1) {
+                    if (!skipAnswerAudio && settings.playHoldEnd !== false && holdEndDiffT >= -0.1) {
                         audioManager.queueSoundSingle('answer', holdEndTargetT);
                     }
                     note._holdEndAnswerPlayed = true;
@@ -2418,7 +2581,8 @@ export function evaluatePlayFrameScoreAndBuckets({
         if (isVisible) {
             if (noteType === 'slide') {
                 const tail = note.chainTail || note;
-                const isFinished = tail.slideFinish || note.chainFinished;
+                const isMajdataMineDone = Boolean(note.isMine && settings.majdataMineSlide && globalTime >= note.time + (note.slideDelay ?? 0) + (note.slideDuration ?? 0));
+                const isFinished = tail.slideFinish || note.chainFinished || isMajdataMineDone;
                 if (!isFinished) {
                     buckets.slide.push(note);
                 }
@@ -2468,9 +2632,11 @@ export function evaluatePlayFrameScoreAndBuckets({
 }
 
 const NOOP_SPAWN_FX = () => { };
+const _liveCombinedSensors = new Set();
 
 export function createSimplayScrubState() {
     return {
+        lastSimTick: null,
         lastSimTime: -Infinity,
         lastVisualTime: -Infinity,
         lastSettingsSig: '',
@@ -2481,6 +2647,7 @@ export function createSimplayScrubState() {
 
 export function resetSimplayScrubState(scrubState) {
     if (!scrubState) return;
+    scrubState.lastSimTick = null;
     scrubState.lastSimTime = -Infinity;
     scrubState.lastVisualTime = -Infinity;
     scrubState.lastSettingsSig = '';
@@ -2497,7 +2664,8 @@ export function computeSimplaySettingsSignature(settings = {}, unlockHoldLock = 
     const virtualFingerRadius = settings.simplayVirtualFingerRadius ?? 3.6;
     const judgePolicy = settings.judgePolicy ?? 'permissive';
     const judgeTiming = Number(settings.judgeTiming) || 0;
-    return `${forcePerfect ? 1 : 0}|${touchFirst ? 1 : 0}|${virtualFinger ? 1 : 0}|${virtualFingerRadius}|${unlockHoldLock ? 1 : 0}|${judgePolicy}|${judgeTiming}`;
+    const randomOffset = Number(settings.randomOffset) || 0;
+    return `${forcePerfect ? 1 : 0}|${touchFirst ? 1 : 0}|${virtualFinger ? 1 : 0}|${virtualFingerRadius}|${unlockHoldLock ? 1 : 0}|${judgePolicy}|${judgeTiming}|${randomOffset}`;
 }
 
 /**
@@ -2565,11 +2733,101 @@ export function computeScrubLookbackStart(datas, targetTime, minLookbackSec = 2.
     return Math.max(firstNoteStart, windowStart);
 }
 
+function runFixedSimplayTick({
+    tickIdx,
+    safeStep,
+    judgeOffset,
+    audioOffset,
+    datas,
+    notes,
+    simplayController,
+    renderer,
+    settings,
+    audioManager,
+    usedSensorsThisFrame,
+    unlockHoldLock,
+    forcePerfect,
+    maxOffset,
+    touchFirst,
+    virtualFinger,
+    virtualFingerRadius,
+    judgePolicy,
+    spawnFx,
+    extraSensors = null,
+}) {
+    const simT = tickIdx * safeStep;
+    const visualT = simT - judgeOffset;
+    const audioT = visualT + audioOffset;
+    const stepOffset = (!forcePerfect && maxOffset > 0)
+        ? computeDeterministicRandomOffset(tickIdx, maxOffset)
+        : 0;
+
+    simplayController.update({
+        globalTime: simT,
+        notes,
+        renderer,
+        playing: true,
+        timeControlSliding: false,
+        onHit: (sensor, forceDiffSec = null) => {
+            triggerManualHit(sensor, forceDiffSec, {
+                datas,
+                globalTime: visualT,
+                judgeNow: simT,
+                audioNow: audioT,
+                playing: true,
+                usedSensorsThisFrame,
+                renderer,
+                audioManager,
+                spawnJudgeEffect: spawnFx,
+                judgePolicy,
+                unlockHoldLock,
+            });
+        },
+        forcePerfect,
+        randomOffset: stepOffset,
+        useButton: !touchFirst,
+        virtualFinger,
+        virtualFingerRadius,
+        unlockHoldLock,
+    });
+
+    let activeSensors = simplayController.activeSensors;
+    if (extraSensors && extraSensors.size > 0) {
+        _liveCombinedSensors.clear();
+        for (const s of simplayController.activeSensors) _liveCombinedSensors.add(s);
+        for (const s of extraSensors) _liveCombinedSensors.add(s);
+        activeSensors = _liveCombinedSensors;
+    }
+
+    updateManualPlayState({
+        globalTime: simT,
+        visualGlobalTime: visualT,
+        audioTime: audioT,
+        datas,
+        notes,
+        renderer,
+        playing: true,
+        timeControlSliding: false,
+        dt: safeStep,
+        sensors: activeSensors,
+        audioManager,
+        settings,
+        isAuto: true,
+        // 保持 Slide 以真實完成時機判定，確保可真實偵測撞尾與提前觸發無理
+        simplayPerfect: false,
+        spawnJudgeEffect: spawnFx,
+    });
+
+    usedSensorsThisFrame?.clear?.();
+    return { simT, visualT };
+}
+
 /**
- * 拖動進度條／滾輪／暫停定格專用的固定步進遊玩模擬器：
- * - 停在同一時間點：O(1) 保留既有判定文字、虛擬手指與感應區高亮。
- * - 往前短距離拖動：自上次模擬時間以 1/60s 增量推進（保留既有判定文字並自然淡出）。
- * - 往回拖動／大跳轉／切換設定：以局部回溯視窗靜音重演至目標時間點，完整還原 Tap/Hold/Touch/Slide 判定與無理。
+ * 拖動進度條／滾輪／暫停定格專用的固定格線遊玩模擬器：
+ * - 所有模擬步進一律對齊絕對 60Hz 整數格線 (tickIdx * safeStep)，與即時播放完全同相位。
+ * - 停在同一格線：O(1) 保留既有判定文字、虛擬手指與感應區高亮。
+ * - 往前短距離拖動：自上次格線編號增量推進。
+ * - 往回拖動／大跳轉／切換設定：以局部回溯視窗靜音重演至目標格線，完整還原 Tap/Hold/Touch/Slide 判定與無理。
  */
 export function syncSimplayScrubState({
     datas,
@@ -2581,7 +2839,7 @@ export function syncSimplayScrubState({
     settings = {},
     usedSensorsThisFrame,
     unlockHoldLock = false,
-    stepSec = FRAME_SEC,
+    stepSec = SIMPLAY_TICK_SEC,
     maxForwardIncrementalSec = 2.5,
     minLookbackSec = 2.5,
     maxLookbackSec = 12,
@@ -2595,16 +2853,19 @@ export function syncSimplayScrubState({
     const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
     const sameNotes = (scrubState.lastNotesRef === notes);
     const sameSettings = (scrubState.lastSettingsSig === settingsSig);
+    const safeStep = Math.max(0.004, Number(stepSec) || SIMPLAY_TICK_SEC);
+    const targetTick = Math.floor((targetJudgeTime + 1e-9) / safeStep);
 
     if (renderer) {
         renderer.preserveJudgeEffectsWhenPaused = true;
     }
 
-    if (!forceRewind && scrubState.hasSimulated && sameNotes && sameSettings && Math.abs(targetJudgeTime - scrubState.lastSimTime) <= 1e-4) {
-        return { mode: 'hold', steps: 0 };
+    if (!forceRewind && scrubState.hasSimulated && sameNotes && sameSettings && scrubState.lastSimTick === targetTick) {
+        return { mode: 'hold', steps: 0, simTime: scrubState.lastSimTime };
     }
 
     const forcePerfect = settings.simplayPerfect ?? true;
+    const maxOffset = Number(settings.randomOffset) || 0;
     const touchFirst = ('simplayTouchFirst' in settings)
         ? Boolean(settings.simplayTouchFirst)
         : (settings.simplayUseButton === false);
@@ -2612,26 +2873,28 @@ export function syncSimplayScrubState({
     const virtualFingerRadius = settings.simplayVirtualFingerRadius ?? 3.6;
     const judgePolicy = settings.judgePolicy ?? 'permissive';
     const judgeOffset = targetJudgeTime - targetVisualTime;
-    const safeStep = Math.max(0.004, Number(stepSec) || FRAME_SEC);
 
+    const maxForwardTicks = Math.max(1, Math.round(maxForwardIncrementalSec / safeStep));
     const canIncrementalForward = !forceRewind
         && scrubState.hasSimulated
         && sameNotes
         && sameSettings
-        && targetJudgeTime > scrubState.lastSimTime
-        && (targetJudgeTime - scrubState.lastSimTime) <= maxForwardIncrementalSec;
+        && scrubState.lastSimTick !== null
+        && targetTick > scrubState.lastSimTick
+        && (targetTick - scrubState.lastSimTick) <= maxForwardTicks;
 
-    let simStartTime;
+    let startTick;
     let mode;
 
     if (canIncrementalForward) {
-        simStartTime = scrubState.lastSimTime;
+        startTick = scrubState.lastSimTick;
         mode = 'incremental';
     } else {
         mode = 'rewind';
-        const windowStart = computeScrubLookbackStart(datas, targetJudgeTime, minLookbackSec, maxLookbackSec);
-        const resetTarget = Math.min(windowStart, targetJudgeTime);
-        resetNotesForSeek(datas, resetTarget, {
+        const windowStart = computeScrubLookbackStart(datas, targetTick * safeStep, minLookbackSec, maxLookbackSec);
+        const resetTarget = Math.min(windowStart, targetTick * safeStep);
+        startTick = Math.floor((resetTarget + 1e-9) / safeStep);
+        resetNotesForSeek(datas, startTick * safeStep, {
             usedSensorsThisFrame,
             audioManager: null,
             simplayController,
@@ -2639,95 +2902,521 @@ export function syncSimplayScrubState({
         });
         renderer?.clearJudgeEffects?.();
         renderer?.clearHitEffects?.();
-        simStartTime = resetTarget;
     }
-
-    const runSingleStep = (simT, dt) => {
-        const visualT = simT - judgeOffset;
-        const allowSpawnFx = (targetVisualTime - visualT) <= 0.35;
-        const spawnFx = (allowSpawnFx && renderer)
-            ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT))
-            : NOOP_SPAWN_FX;
-
-        simplayController.update({
-            globalTime: simT,
-            notes,
-            renderer,
-            playing: true,
-            timeControlSliding: false,
-            onHit: (sensor, forceDiffSec = null) => {
-                triggerManualHit(sensor, forceDiffSec, {
-                    datas,
-                    globalTime: visualT,
-                    judgeNow: simT,
-                    audioNow: visualT,
-                    playing: true,
-                    usedSensorsThisFrame,
-                    renderer,
-                    audioManager: null,
-                    spawnJudgeEffect: spawnFx,
-                    judgePolicy,
-                    unlockHoldLock,
-                });
-            },
-            forcePerfect,
-            randomOffset: 0,
-            useButton: !touchFirst,
-            virtualFinger,
-            virtualFingerRadius,
-            unlockHoldLock,
-        });
-
-        updateManualPlayState({
-            globalTime: simT,
-            visualGlobalTime: visualT,
-            audioTime: visualT,
-            datas,
-            notes,
-            renderer,
-            playing: true,
-            timeControlSliding: false,
-            dt,
-            sensors: simplayController.activeSensors,
-            audioManager: null,
-            settings,
-            isAuto: true,
-            // 保持 Slide 以真實完成時機判定，確保拖動檢查時可真實偵測撞尾與提前觸發無理
-            simplayPerfect: false,
-            spawnJudgeEffect: spawnFx,
-        });
-
-        usedSensorsThisFrame?.clear?.();
-    };
 
     let steps = 0;
     const maxSteps = 900;
-    if (targetJudgeTime > simStartTime + 1e-6) {
-        let curT = simStartTime;
-        while (curT < targetJudgeTime - 1e-6 && steps < maxSteps) {
-            const nextT = Math.min(targetJudgeTime, curT + safeStep);
-            const dt = Math.max(1e-4, nextT - curT);
-            curT = nextT;
-            runSingleStep(curT, dt);
-            steps++;
-        }
-        if (curT < targetJudgeTime - 1e-6) {
-            runSingleStep(targetJudgeTime, safeStep);
+    if (targetTick > startTick) {
+        const firstRunTick = (targetTick - startTick > maxSteps)
+            ? (targetTick - maxSteps + 1)
+            : (startTick + 1);
+        for (let k = firstRunTick; k <= targetTick; k++) {
+            const visualT = k * safeStep - judgeOffset;
+            const allowSpawnFx = (targetVisualTime - visualT) <= 0.35;
+            const spawnFx = (allowSpawnFx && renderer)
+                ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT))
+                : NOOP_SPAWN_FX;
+            runFixedSimplayTick({
+                tickIdx: k,
+                safeStep,
+                judgeOffset,
+                audioOffset: 0,
+                datas,
+                notes,
+                simplayController,
+                renderer,
+                settings,
+                audioManager: null,
+                usedSensorsThisFrame,
+                unlockHoldLock,
+                forcePerfect,
+                maxOffset,
+                touchFirst,
+                virtualFinger,
+                virtualFingerRadius,
+                judgePolicy,
+                spawnFx,
+            });
             steps++;
         }
     } else {
-        runSingleStep(targetJudgeTime, safeStep);
+        const visualT = targetTick * safeStep - judgeOffset;
+        const spawnFx = renderer
+            ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT))
+            : NOOP_SPAWN_FX;
+        runFixedSimplayTick({
+            tickIdx: targetTick,
+            safeStep,
+            judgeOffset,
+            audioOffset: 0,
+            datas,
+            notes,
+            simplayController,
+            renderer,
+            settings,
+            audioManager: null,
+            usedSensorsThisFrame,
+            unlockHoldLock,
+            forcePerfect,
+            maxOffset,
+            touchFirst,
+            virtualFinger,
+            virtualFingerRadius,
+            judgePolicy,
+            spawnFx,
+        });
         steps = 1;
     }
 
     // 清除步進過程中由 TouchGroup 等即時排入的暫時打擊特效，最終幀由 drawFrame 依音符 triggeredTime 精準繪製
     renderer?.clearHitEffects?.();
 
-    scrubState.lastSimTime = targetJudgeTime;
-    scrubState.lastVisualTime = targetVisualTime;
+    const finalSimTime = targetTick * safeStep;
+    scrubState.lastSimTick = targetTick;
+    scrubState.lastSimTime = finalSimTime;
+    scrubState.lastVisualTime = finalSimTime - judgeOffset;
     scrubState.lastSettingsSig = settingsSig;
     scrubState.lastNotesRef = notes;
     scrubState.hasSimulated = true;
 
-    return { mode, steps };
+    return { mode, steps, simTime: finalSimTime };
+}
+
+/**
+ * 即時播放專用固定格線遊玩模擬推進器：
+ * 與 syncSimplayScrubState 共用完全相同的絕對 60Hz 整數格線與可復現偏移量，
+ * 確保不同刷新率（60/120/144Hz）、掉幀、倍速與重播皆穩定產生完全一致的模擬結果。
+ */
+export function stepSimplayLiveGrid({
+    datas,
+    simplayController,
+    scrubState,
+    targetJudgeTime,
+    targetVisualTime = targetJudgeTime,
+    targetAudioTime = targetVisualTime,
+    renderer = null,
+    settings = {},
+    audioManager = null,
+    usedSensorsThisFrame,
+    unlockHoldLock = false,
+    spawnJudgeEffect = null,
+    extraSensors = null,
+    stepSec = SIMPLAY_TICK_SEC,
+}) {
+    if (!datas || !Array.isArray(datas.notes) || !simplayController || !scrubState) {
+        return { mode: 'noop', steps: 0, simTime: targetJudgeTime };
+    }
+
+    const notes = datas.notes;
+    const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
+    const safeStep = Math.max(0.004, Number(stepSec) || SIMPLAY_TICK_SEC);
+    const targetTick = Math.floor((targetJudgeTime + 1e-9) / safeStep);
+
+    const needsSyncBeforeLive = !scrubState.hasSimulated
+        || scrubState.lastNotesRef !== notes
+        || scrubState.lastSettingsSig !== settingsSig
+        || scrubState.lastSimTick === null
+        || targetTick < scrubState.lastSimTick - 3
+        || (targetTick - scrubState.lastSimTick) * safeStep > 0.35;
+
+    if (needsSyncBeforeLive) {
+        return syncSimplayScrubState({
+            datas,
+            simplayController,
+            scrubState,
+            targetJudgeTime,
+            targetVisualTime,
+            renderer,
+            settings,
+            usedSensorsThisFrame,
+            unlockHoldLock,
+            stepSec: safeStep,
+        });
+    }
+
+    if (targetTick <= scrubState.lastSimTick) {
+        return { mode: 'hold', steps: 0, simTime: scrubState.lastSimTime };
+    }
+
+    const forcePerfect = settings.simplayPerfect ?? true;
+    const maxOffset = Number(settings.randomOffset) || 0;
+    const touchFirst = ('simplayTouchFirst' in settings)
+        ? Boolean(settings.simplayTouchFirst)
+        : (settings.simplayUseButton === false);
+    const virtualFinger = isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger);
+    const virtualFingerRadius = settings.simplayVirtualFingerRadius ?? 3.6;
+    const judgePolicy = settings.judgePolicy ?? 'permissive';
+    const judgeOffset = targetJudgeTime - targetVisualTime;
+    const audioOffset = targetAudioTime - targetVisualTime;
+
+    let steps = 0;
+    for (let k = scrubState.lastSimTick + 1; k <= targetTick; k++) {
+        const visualT = k * safeStep - judgeOffset;
+        const spawnFx = spawnJudgeEffect
+            ? ((note, res) => spawnJudgeEffect(note, res, visualT))
+            : (renderer ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT)) : NOOP_SPAWN_FX);
+        runFixedSimplayTick({
+            tickIdx: k,
+            safeStep,
+            judgeOffset,
+            audioOffset,
+            datas,
+            notes,
+            simplayController,
+            renderer,
+            settings,
+            audioManager,
+            usedSensorsThisFrame,
+            unlockHoldLock,
+            forcePerfect,
+            maxOffset,
+            touchFirst,
+            virtualFinger,
+            virtualFingerRadius,
+            judgePolicy,
+            spawnFx,
+            extraSensors,
+        });
+        steps++;
+    }
+
+    const finalSimTime = targetTick * safeStep;
+    scrubState.lastSimTick = targetTick;
+    scrubState.lastSimTime = finalSimTime;
+    scrubState.lastVisualTime = finalSimTime - judgeOffset;
+    scrubState.lastSettingsSig = settingsSig;
+    scrubState.lastNotesRef = notes;
+    scrubState.hasSimulated = true;
+
+    return { mode: 'live', steps, simTime: finalSimTime };
+}
+
+/**
+ * 電腦自動播放 (Computer Autoplay)
+ * 就像譜面純播放展示一樣，無論如何全部音符結算為 CRITICAL_PERFECT (All Perfect)
+ * 回傳自動播放時應高亮的感應區集合。
+ */
+export function updateComputerPlayState({
+    globalTime,
+    audioTime = null,
+    datas,
+    notes,
+    renderer,
+    playing,
+    timeControlSliding,
+    audioManager,
+    settings = {},
+    spawnJudgeEffect,
+}) {
+    const compSensors = new Set();
+    if (!playing || timeControlSliding || !notes) return compSensors;
+
+    const audioNow = (audioTime !== null && audioTime !== undefined) ? audioTime : globalTime;
+    const rt = datas?._playRuntime;
+    if (rt && globalTime < rt.lastStateTime - 0.05) {
+        rt.stateCursor = 0;
+        rt.stateActiveLongs.length = 0;
+        rt.stateLongSet.clear();
+    }
+
+    const handleNote = (note) => {
+        if (isNoteFinishedForPlayState(note, globalTime)) return;
+
+        const noteT = note.time - globalTime;
+        const noteType = note.type;
+        const isHold = (noteType === 'hold' || note.isHold || (noteType === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
+        const holdDuration = note.holdDuration ?? 0;
+        const slideDelay = note.slideDelay ?? 0;
+        const slideDuration = note.slideDuration ?? 0;
+
+        // 1. Tap & Star 音符 (非 Hold, 非 Slide, 非 Touch)
+        if (!isHold && noteType === 'tap') {
+            const tapReached = note.isMine ? (-noteT > JUDGE_WINDOWS.TAP.PERFECT_3RD) : (noteT <= 0);
+            if (tapReached) {
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.triggeredTime = note.isMine ? (note.time + JUDGE_WINDOWS.TAP.PERFECT_3RD) : note.time;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                    spawnJudgeEffect(note, note.judgeResult);
+                    if (!note.isMine) {
+                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    }
+                    note._startEffectPlayed = true;
+                }
+                if (!note.isMine && -noteT <= 0.06) {
+                    compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
+                }
+            }
+        }
+        // 2. Touch 音符 (非 TouchHold)
+        else if (!isHold && noteType === 'touch') {
+            const touchReached = note.isMine ? (-noteT > 0) : (noteT <= 0);
+            if (touchReached) {
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.triggeredTime = note.time;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                    spawnJudgeEffect(note, note.judgeResult);
+                    if (!note.isMine) {
+                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    }
+                    note._startEffectPlayed = true;
+
+                    if (note.isHanabi && !note._hanabiSoundPlayed) {
+                        note._hanabiSoundPlayed = true;
+                        audioManager.queueSoundSingle('hanabi', audioNow);
+                        //renderer.triggerHanabiEffect(note, globalTime);
+                    }
+                }
+                if (!note.isMine && -noteT <= 0.06) {
+                    const normSensor = note._touchSensor || (note._touchSensor = (note.touchPos === 'C') ? 'C' : (note.touchPos + note.pos));
+                    compSensors.add(normSensor);
+                }
+            }
+        }
+        // 3. Hold & TouchHold 音符
+        else if (isHold) {
+            const rawSensor = noteType === 'touch' ? (note.touchPos + note.pos) : ('A' + note.pos);
+            const sensorId = (rawSensor === 'C1' || rawSensor === 'C2') ? 'C' : rawSensor;
+
+            if (note.isMine) {
+                const headPassSec = (noteType === 'touch') ? 0 : JUDGE_WINDOWS.TAP.PERFECT_3RD;
+                const mineEndTiming = Math.max(note.time + holdDuration, note.time + headPassSec);
+                if (!note._mineHeadPassed && -noteT > headPassSec) {
+                    note._mineHeadPassed = true;
+                    note.triggered = true;
+                    note.triggeredTime = note.time + headPassSec;
+                    note._headJudge = makeCriticalPerfectResult(note);
+                }
+                if (globalTime >= mineEndTiming && !note.holdFinish) {
+                    note.triggered = true;
+                    note._mineHeadPassed = true;
+                    note.triggeredTime = mineEndTiming;
+                    note.isHolding = false;
+                    note.holdFinish = true;
+                    note.judgeResult = makeCriticalPerfectResult(note);
+                    spawnJudgeEffect(note, note.judgeResult);
+                    note._startEffectPlayed = true;
+                    if (note.isHanabi && !note._hanabiSoundPlayed) {
+                        note._hanabiSoundPlayed = true;
+                        audioManager.queueSoundSingle('hanabi', audioNow);
+                    }
+                }
+            } else if (noteT <= 0) {
+                // 起手觸發
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.triggeredTime = note.time;
+                    note.isHolding = true;
+                    note._holdPressed = true;
+                    note._headJudge = makeCriticalPerfectResult(note);
+                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    note._startEffectPlayed = true;
+                }
+
+                // 長按期間
+                if (globalTime < note.time + holdDuration) {
+                    note.isHolding = true;
+                    compSensors.add(sensorId);
+                } else {
+                    note.isHolding = false;
+                    // 結束結算
+                    if (!note.holdFinish) {
+                        note.holdFinish = true;
+                        note.judgeResult = makeCriticalPerfectResult(note);
+                        spawnJudgeEffect(note, note.judgeResult);
+
+                        if (note.isHanabi && !note._hanabiSoundPlayed) {
+                            note._hanabiSoundPlayed = true;
+                            audioManager.queueSoundSingle('hanabi', audioNow);
+                            //renderer.triggerHanabiEffect(note, globalTime);
+                        }
+                    }
+                    if (-noteT - holdDuration <= 0.04) {
+                        compSensors.add(sensorId);
+                    }
+                }
+            }
+        }
+        // 4. Slide 音符
+        else if (noteType === 'slide') {
+            // A. 頭部 Tap/Star 點擊
+            const isHead = note.firstSlide || !note.prevSlide;
+            if (!note.isMine && isHead && noteT <= 0) {
+                if (!note.triggered) {
+                    note.triggered = true;
+                    note.headTriggered = true;
+                    note.triggeredTime = note.time;
+                    note._startEffectPlayed = true;
+                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                }
+                if (-noteT <= 0.06) {
+                    compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
+                }
+            }
+
+            // B. 劃軌軌跡推進與結算
+            const startTiming = note.time + slideDelay;
+            const endTiming = startTiming + slideDuration;
+
+            if (note.isMine) {
+                const isGroupPartEnd = note.lastSlide || !note.nextSlide;
+                ensureNoteSlideQueues(note, renderer, false);
+                const tableConst = note.tableConst ?? 0.18;
+                const judgeTiming = startTiming + slideDuration * (1 - tableConst);
+
+                if (!note.slideFinish) {
+                    if (isGroupPartEnd) {
+                        if (!note._slideJudged && globalTime >= judgeTiming) {
+                            note._slideJudged = true;
+                            note._mineBarsHidden = true;
+                            note._judgeSettleTime = endTiming;
+                            note.judgeResult = makeCriticalPerfectResult(note);
+                            if (settings.majdataMineSlide) {
+                                note.slideProgress = 1;
+                            }
+                        } else if (settings.majdataMineSlide && globalTime > startTiming && slideDuration > 0) {
+                            note.slideProgress = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
+                        }
+                        if (globalTime >= endTiming) {
+                            finishSlideNote(note);
+                            if (!settings.majdataMineSlide) {
+                                note.slideProgress = 0;
+                            }
+                            if (!note._slideJudged) {
+                                note._slideJudged = true;
+                                note._mineBarsHidden = true;
+                                note._judgeSettleTime = endTiming;
+                                note.judgeResult = makeCriticalPerfectResult(note);
+                            }
+                            if (!note._judgeEffectSpawned) {
+                                note._judgeEffectSpawned = true;
+                                spawnJudgeEffect(note, note.judgeResult);
+                            }
+                        }
+                    } else {
+                        if (globalTime >= endTiming) {
+                            note._slideJudged = true;
+                            note._mineBarsHidden = true;
+                            note.slideFinish = true;
+                            note.slideProgress = settings.majdataMineSlide ? 1 : 0;
+                            if (note.nextSlide) {
+                                note.nextSlide.unlocked = true;
+                            }
+                        } else if (settings.majdataMineSlide && globalTime > startTiming && slideDuration > 0) {
+                            note.slideProgress = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
+                        }
+                    }
+                }
+            } else if (globalTime >= startTiming) {
+                note.slideStart = true;
+                const p = slideDuration > 0 ? Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration)) : 1;
+                note.slideProgress = p;
+
+                // Slide 啟動音效：第一個步驟剛完成時播放
+                const leader = note.chainLeader || note;
+                const firstStepRatio = 1 / Math.max(2, (note._totalAreasCount || 4));
+                if (!leader._slideStartPlayed && !leader.isMine && (p >= firstStepRatio || slideDuration === 0)) {
+                    leader._slideStartPlayed = true;
+                    audioManager.queueSound(leader, audioNow, { includeAnswer: false });
+                    const chainList = leader.chainList || [leader];
+                    for (let k = 0; k < chainList.length; k++) {
+                        chainList[k]._slideStartPlayed = true;
+                        chainList[k]._startEffectPlayed = true;
+                    }
+                }
+
+                // 滑動過程中的感應區反饋：僅在劃軌期間以及到達終點後的短暫停留窗口內高亮，逾期徹底放手不殘留
+                const touchHoldEnd = (note.lastSlide || !note.nextSlide) ? 0.08 : 0.02;
+                if (globalTime <= endTiming + touchHoldEnd) {
+                    ensureNoteSlideQueues(note, renderer, true);
+                    const fullQueues = note._fullJudgeQueues && note._fullJudgeQueues.length > 0
+                        ? note._fullJudgeQueues
+                        : (note._fullJudgeQueue ? [note._fullJudgeQueue] : []);
+                    if (fullQueues.length > 0) {
+                        const branchCount = fullQueues.length;
+                        for (let b = 0; b < branchCount; b++) {
+                            const fullQ = fullQueues[b];
+                            if (!fullQ || fullQ.length === 0) continue;
+                            const bPath = getSlideBranchPath(note, b, branchCount);
+                            const { curIdx } = getSlideStepState(fullQ, bPath, p);
+                            const curArea = fullQ[curIdx];
+                            if (curArea && curArea.areas) {
+                                for (let s = 0; s < curArea.areas.length; s++) {
+                                    compSensors.add(curArea.areas[s]);
+                                }
+                            }
+                        }
+                    } else {
+                        const currentPos = (p >= 1) ? (note.slideEnd || note.pos) : note.pos;
+                        compSensors.add('A' + currentPos);
+                    }
+                }
+
+                // 到達結尾時刻，結算劃軌
+                if (globalTime >= endTiming) {
+                    note.slideProgress = 1.0;
+                    if (!note.slideFinish) {
+                        finishSlideNote(note);
+                        note._slideJudged = true;
+                        note._judgeSettleTime = endTiming;
+                        note.judgeResult = makeCriticalPerfectResult(note);
+                        const isGroupPartEnd = note.lastSlide || !note.nextSlide;
+                        if (isGroupPartEnd) {
+                            spawnJudgeEffect(note, note.judgeResult);
+                            if (note.isBreak && !note._endEffectPlayed) {
+                                note._startEffectPlayed = true;
+                                audioManager.queueSound(note, audioNow, { includeAnswer: false, grade: 'CRITICAL_PERFECT' });
+                                note._endEffectPlayed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    if (rt && datas?._isSorted !== false) {
+        for (let idx = rt.stateActiveLongs.length - 1; idx >= 0; idx--) {
+            const ln = rt.stateActiveLongs[idx];
+            if (isNoteFinishedForPlayState(ln, globalTime)) {
+                rt.stateLongSet.delete(ln);
+                rt.stateActiveLongs.splice(idx, 1);
+            } else {
+                handleNote(ln);
+            }
+        }
+
+        let canAdvance = true;
+        const notesLength = notes.length;
+        for (let i = rt.stateCursor; i < notesLength; i++) {
+            const note = notes[i];
+            const noteT = note.time - globalTime;
+            if (noteT > 0.5) break;
+
+            handleNote(note);
+
+            if (canAdvance) {
+                if (isNoteFinishedForPlayState(note, globalTime)) {
+                    rt.stateCursor = i + 1;
+                } else if (noteT < -0.65) {
+                    if (!rt.stateLongSet.has(note)) {
+                        rt.stateLongSet.add(note);
+                        rt.stateActiveLongs.push(note);
+                    }
+                    rt.stateCursor = i + 1;
+                } else {
+                    canAdvance = false;
+                }
+            }
+        }
+        rt.lastStateTime = globalTime;
+    } else {
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].time - globalTime > 0.5) break;
+            handleNote(notes[i]);
+        }
+    }
+
+    return compSensors;
 }

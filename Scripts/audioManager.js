@@ -91,8 +91,10 @@ class AudioManager {
         const isBrowserPlay = (typeof window !== 'undefined' && (window.location?.pathname?.includes('/_play') || window.location?.href?.includes('/_play')));
         this.isPlayMode = !!isBrowserPlay;
 
-        // 非遊玩模擬模式專用離線預渲染音效狀態（預設關閉，由設定 useRenderedSfx 控制）
+        // 預渲染音效狀態（預設關閉，由設定 useRenderedSfx 控制；模擬模式僅渲染 answer 音效）
         this.useRenderedSfx = false;
+        this.minePlayAnswer = false;
+        this._renderedSfxMode = 'full';
         this.sfxBuffersReady = false;
         this._sfxVersion = 0;
         this.renderedSfxBuffer = null;
@@ -799,9 +801,23 @@ class AudioManager {
      * 切換音效模式 (false: 主編輯器模式, true: Play 遊戲模式)
      */
     setPlayMode(val) {
-        this.isPlayMode = !!val;
-        if (this.isPlayMode) {
+        const next = !!val;
+        const changed = this.isPlayMode !== next;
+        this.isPlayMode = next;
+        if (changed || this.isPlayMode) {
             this.stopRenderedSfx();
+            if (changed) {
+                this.renderedSfxDirty = true;
+                this._renderedSfxKey = null;
+            }
+        }
+    }
+
+    setMinePlayAnswer(enabled) {
+        const next = Boolean(enabled);
+        if (this.minePlayAnswer !== next) {
+            this.minePlayAnswer = next;
+            this.invalidateRenderedSfx();
         }
     }
 
@@ -816,6 +832,7 @@ class AudioManager {
 
     /**
      * Hold 結尾音效：正解音 + 依最終判定調整的判定音（MISS 不播判定音；地雷 Hold 不走此分支）
+     * Break Hold 尾判改用一般 judge（CP 時額外加播 break 提示音），不使用 judge_break。
      */
     _getHoldEndSfxEvents(note, targetTime, { isPlay, includeAnswer, grade: optGrade, detune: optDetune }) {
         const events = [];
@@ -832,10 +849,10 @@ class AudioManager {
         if (grade === 'MISS') return events;
 
         const detune = !isPlay ? 0 : (typeof optDetune === 'number' ? optDetune : (this.GRADE_DETUNE[grade] ?? 0));
-        if (note.isBreak) {
-            if (grade === 'CRITICAL_PERFECT') push('break', true);
-            push('judge_break', false, detune);
-        } else if (note.isEx) {
+        if (note.isBreak && grade === 'CRITICAL_PERFECT') {
+            push('break', true);
+        }
+        if (note.isEx) {
             push('judge_ex', false, detune);
         } else {
             const key = (isPlay && grade === 'GREAT') ? 'judge_great' : (isPlay && grade === 'GOOD') ? 'judge_good' : 'judge';
@@ -845,26 +862,36 @@ class AudioManager {
     }
 
     getSfxEventsForNote(note, targetTime, options = {}) {
-        const { includeAnswer = true, includeHanabi = true, isHitSound = false, grade: optGrade, detune: optDetune, isPlayMode: optPlayMode, startEffectPlayed: optStartEffectPlayed } = options;
+        const {
+            includeAnswer = true,
+            includeHanabi = true,
+            isHitSound = false,
+            grade: optGrade,
+            detune: optDetune,
+            isPlayMode: optPlayMode,
+            startEffectPlayed: optStartEffectPlayed,
+            minePlayAnswer: optMinePlayAnswer,
+        } = options;
         const events = [];
         let key = '';
         let isMono = true;
 
         const isPlay = (optPlayMode !== undefined) ? !!optPlayMode : this.isPlayMode;
         const isStartEffectPlayed = (optStartEffectPlayed !== undefined) ? !!optStartEffectPlayed : !!note._startEffectPlayed;
+        const allowMineAnswer = (optMinePlayAnswer !== undefined) ? Boolean(optMinePlayAnswer) : Boolean(this.minePlayAnswer);
 
         if (options.holdEnd && note.type === 'hold' && !note.isMine) {
             return this._getHoldEndSfxEvents(note, targetTime, { isPlay, includeAnswer, grade: optGrade, detune: optDetune });
         }
 
         // ========================================================
-        // 1. 主編輯器模式 (100% 保證與之前原本行為完全相同，不帶 detune)
+        // 1. 主編輯器模式 (不帶 detune)
         // ========================================================
         if (!isPlay) {
             switch (note.type) {
                 case 'tap':
                     if (note.isMine) {
-                        key = includeAnswer ? 'answer' : '';
+                        key = (includeAnswer && allowMineAnswer) ? 'answer' : '';
                         break;
                     }
                     if (note.isBreak) {
@@ -881,7 +908,7 @@ class AudioManager {
                     break;
                 case 'hold':
                     if (note.isMine) {
-                        key = includeAnswer ? 'answer' : '';
+                        key = (includeAnswer && allowMineAnswer) ? 'answer' : '';
                         break;
                     }
                     if (includeAnswer) {
@@ -902,7 +929,7 @@ class AudioManager {
                     break;
                 case 'touch':
                     if (note.isMine) {
-                        key = includeAnswer ? 'answer' : '';
+                        key = (includeAnswer && allowMineAnswer) ? 'answer' : '';
                         break;
                     }
                     key = 'touch';
@@ -984,7 +1011,7 @@ class AudioManager {
         switch (note.type) {
             case 'tap':
                 if (note.isMine) {
-                    key = includeAnswer ? 'answer' : '';
+                    key = (includeAnswer && allowMineAnswer) ? 'answer' : '';
                     break;
                 }
                 if (note.isBreak) {
@@ -1013,7 +1040,7 @@ class AudioManager {
                 break;
             case 'hold':
                 if (note.isMine) {
-                    key = includeAnswer ? 'answer' : '';
+                    key = (includeAnswer && allowMineAnswer) ? 'answer' : '';
                     break;
                 }
                 if (includeAnswer) {
@@ -1047,7 +1074,7 @@ class AudioManager {
                 break;
             case 'touch':
                 if (note.isMine) {
-                    key = includeAnswer ? 'answer' : '';
+                    key = (includeAnswer && allowMineAnswer) ? 'answer' : '';
                     break;
                 }
                 key = 'touch';
@@ -1327,7 +1354,7 @@ class AudioManager {
     }
 
     /**
-     * 設定是否啟用非遊玩模擬模式的預渲染音效播放
+     * 設定是否啟用預渲染音效播放（非模擬模式渲染完整音效，模擬模式僅渲染 answer 音效）
      */
     setUseRenderedSfx(enabled) {
         const next = Boolean(enabled);
@@ -1354,20 +1381,24 @@ class AudioManager {
     }
 
     /**
-     * 檢查目前是否可使用預渲染音效（非 Play 模式且已完成當前狀態渲染）
+     * 檢查目前是否可使用預渲染音效
+     * @param {'full'|'answerOnly'|null} [expectedMode=null]
      */
-    isRenderedSfxReady() {
-        return !this.isPlayMode &&
-            Boolean(this.useRenderedSfx) &&
-            !this.renderedSfxDirty &&
-            (this.renderedSfxBuffer !== null || this._renderedSfxEmpty);
+    isRenderedSfxReady(expectedMode = null) {
+        if (!Boolean(this.useRenderedSfx) || this.renderedSfxDirty) return false;
+        if (this.renderedSfxBuffer === null && !this._renderedSfxEmpty) return false;
+        if (expectedMode === 'answerOnly') {
+            return this._renderedSfxMode === 'answerOnly';
+        }
+        return !this.isPlayMode && this._renderedSfxMode === 'full';
     }
 
     /**
-     * 確保非遊玩模擬模式下的預渲染音效已針對當前譜面與設定完成混音
+     * 確保預渲染音效已針對當前譜面、設定與模式（full / answerOnly）完成混音
      */
-    ensureRenderedSfx({ notes = [], settings = {}, clockBpm = 60 } = {}) {
-        if (this.isPlayMode || !this.useRenderedSfx || !this.ctx) {
+    ensureRenderedSfx({ notes = [], settings = {}, clockBpm = 60, answerOnly = false } = {}) {
+        const isAnswerOnly = Boolean(answerOnly);
+        if ((!isAnswerOnly && this.isPlayMode) || !this.useRenderedSfx || !this.ctx) {
             return false;
         }
         if (!this.sfxBuffersReady && this.bufferMap.size === 0) {
@@ -1376,17 +1407,22 @@ class AudioManager {
 
         const safeNotes = Array.isArray(notes) ? notes : [];
         const playHoldEnd = settings?.playHoldEnd !== false;
-        const readyBeat = Boolean(settings?.readyBeat);
-        const effBpm = (readyBeat && clockBpm > 0) ? Number(clockBpm) : 0;
+        const readyBeat = isAnswerOnly ? false : Boolean(settings?.readyBeat);
+        const effBpm = (!isAnswerOnly && readyBeat && clockBpm > 0) ? Number(clockBpm) : 0;
+        const minePlayAnswer = Boolean(settings?.minePlayAnswer);
+        const mode = isAnswerOnly ? 'answerOnly' : 'full';
 
         if (
             !this.renderedSfxDirty &&
+            this._renderedSfxMode === mode &&
             this._renderedSfxKey &&
+            this._renderedSfxKey.mode === mode &&
             this._renderedSfxKey.notes === safeNotes &&
             this._renderedSfxKey.noteCount === safeNotes.length &&
             this._renderedSfxKey.playHoldEnd === playHoldEnd &&
             this._renderedSfxKey.readyBeat === readyBeat &&
             this._renderedSfxKey.clockBpm === effBpm &&
+            this._renderedSfxKey.minePlayAnswer === minePlayAnswer &&
             this._renderedSfxKey.sfxVersion === this._sfxVersion
         ) {
             return this.renderedSfxBuffer !== null || this._renderedSfxEmpty;
@@ -1398,6 +1434,7 @@ class AudioManager {
             clockBpm,
             audioManager: this,
             sampleRate: this.ctx.sampleRate,
+            answerOnly: isAnswerOnly,
             createBuffer: typeof this.ctx.createBuffer === 'function'
                 ? (ch, len, sr) => this.ctx.createBuffer(ch, len, sr)
                 : undefined,
@@ -1405,14 +1442,17 @@ class AudioManager {
 
         this.renderedSfxBuffer = result.buffer;
         this.renderedSfxOriginTime = result.originTime || 0;
+        this._renderedSfxMode = mode;
         this._renderedSfxEmpty = !result.buffer && result.eventCount === 0 && result.longEventCount === 0;
         this.renderedSfxDirty = false;
         this._renderedSfxKey = {
+            mode,
             notes: safeNotes,
             noteCount: safeNotes.length,
             playHoldEnd,
             readyBeat,
             clockBpm: effBpm,
+            minePlayAnswer,
             sfxVersion: this._sfxVersion,
         };
 
@@ -1422,9 +1462,10 @@ class AudioManager {
     /**
      * 以指定 globalTime 播放預渲染音效（支援與 BGM 同 AudioContext 時間錨點樣本級對齊）
      */
-    playRenderedSfx(globalTime = 0, { startAtCtxTime = null } = {}) {
+    playRenderedSfx(globalTime = 0, { startAtCtxTime = null, allowInPlayMode = false } = {}) {
         this.stopRenderedSfx();
-        if (this.isPlayMode || !this.useRenderedSfx || !this.ctx || !this.renderedSfxBuffer) {
+        const allowedInCurrentMode = !this.isPlayMode || (allowInPlayMode && this._renderedSfxMode === 'answerOnly');
+        if (!allowedInCurrentMode || !this.useRenderedSfx || !this.ctx || !this.renderedSfxBuffer) {
             return;
         }
 

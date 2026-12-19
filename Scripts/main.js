@@ -56,8 +56,11 @@ import {
 } from './helper.js';
 import { SimaiLogicControler } from './core/simaiLogicControler.js';
 import { SimPlayCheckController } from './core/simplayCheckController.js';
+import { ImpossibleCheckController } from './core/impossibleDetector.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
 import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './renderer.js';
+import { clearGlobalSpriteCaches } from './render/simaiRenderer.js';
+import { clearSpectrogramCanvasCache } from './core/audioSpectrogram.js';
 import { simaiDecode } from './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
 import { t, setLang, getLangSetting, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
@@ -305,7 +308,7 @@ const applySimplayCheckMode = (enabled) => {
         buttonEl: simplayCheckBtn,
         resize,
     });
-    if (!next && playbackEngine?.isPlaying) {
+    if (playbackEngine?.isPlaying) {
         playbackEngine.syncRenderedSfx();
     }
     if (typeof draw === 'function') {
@@ -423,6 +426,13 @@ let lastCursorIndex = -1;
 let visualCtx = null;
 let errors = [], errorPositions = [], errorItems = [];
 let warnings = [], warningPositions = [], warningPositionsConst = [], warningItems = [];
+let isDecodeParsing = false;
+let isImpossibleParsing = false;
+const impossibleCheckController = new ImpossibleCheckController((busy) => {
+    isImpossibleParsing = busy;
+    refreshParsingIndicator();
+});
+let impossibleItems = [], impossiblePositions = [];
 let decodedTags = [];
 let cachedChartSnapshot = null;
 let playScoreRes = buildPlayScoreRes();
@@ -1063,12 +1073,13 @@ timebaseButton.addEventListener('input', function () {
 
 function updateGridDivisionVisibility() {
     const isVis = isVisualMode();
+    const isEditorCollapsed = editorContainer?.dataset?.hidden === 'true';
     if (visualToolModeBtn) {
         visualToolModeBtn.style.display = isVis ? '' : 'none';
     }
     if (visualToolBarEl) {
-        visualToolBarEl.style.display = isVis ? 'flex' : 'none';
-        if (!isVis) {
+        visualToolBarEl.style.display = (isVis && !isEditorCollapsed) ? 'flex' : 'none';
+        if (!isVis || isEditorCollapsed) {
             VisualSubMenu.hideAllPalettes();
         }
     }
@@ -1343,6 +1354,7 @@ const modifierSubMenu = new VisualSubMenu({
     iconContainerEl: currentModifierIcon,
     defaultValue: 'none',
     highlightNonDefault: false,
+    autoActivateRadio: () => settings.visualToolMode !== 'edit',
     onToggle: (isOpen) => {
         if (isOpen) syncModifierPaletteIcons();
     },
@@ -1355,11 +1367,6 @@ const modifierSubMenu = new VisualSubMenu({
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
-        const modifierRadio = document.getElementById('tool-mode-modifier');
-        if (modifierRadio && !modifierRadio.checked) {
-            modifierRadio.checked = true;
-            modifierRadio.dispatchEvent(new Event('change'));
-        }
         saveSettingsDebounce();
     }
 });
@@ -2042,6 +2049,7 @@ function applyAudioSettings(s) {
     if (s.SfxVolume !== undefined) audioManager.setSFXVolume(s.SfxVolume);
     if (s.sfxVolumes) audioManager.setSFXVolumes(s.sfxVolumes);
     if (s.useRenderedSfx !== undefined) audioManager.setUseRenderedSfx(Boolean(s.useRenderedSfx));
+    if (s.minePlayAnswer !== undefined) audioManager.setMinePlayAnswer(Boolean(s.minePlayAnswer));
 }
 
 function applyPopupBackdropBlur(val = settings?.popupBackdropBlur) {
@@ -2464,25 +2472,88 @@ function applyDecodeResult(result, simaiDataValue) {
     warningPositionsConst = warningPositions;
     warningItems = syntaxCheckEnabled ? (result.warningItems || []) : [];
 
-    updateDiagnosticBadge(errors.length, warnings.length);
+    clearImpossibleDiagnostics({ redraw: false });
+    updateDiagnosticBadge(errors.length, warnings.length, impossibleItems.length);
     if (visualEditorRenderer && typeof visualEditorRenderer.remapSelection === 'function') {
         visualEditorRenderer.remapSelection(notes);
     }
     draw();
     // 立即以 Worker/同步解析出的最新 errorPositions / warningPositions 重新繪製編輯器紅/橘底線
     applyHighlight(editorInput.value, true);
+    runImpossibleCheckIfEnabled(notes);
     eventBus.emit(EVENTS.CHART_DECODED, {
         difficulty: nowDifficulty,
         noteCount: Array.isArray(notes) ? notes.length : 0
     });
 }
 
-function updateDiagnosticBadge(errCount, warnCount) {
+function clearImpossibleDiagnostics({ redraw = false } = {}) {
+    impossibleCheckController.cancel();
+    const hadAny = impossibleItems.length > 0 || impossiblePositions.length > 0;
+    impossibleItems = [];
+    impossiblePositions = [];
+    if (redraw) {
+        updateDiagnosticBadge(errors.length, warnings.length, 0);
+        if (hadAny) {
+            applyHighlight(editorInput.value, true);
+        }
+    }
+}
+
+function runImpossibleCheckIfEnabled(targetNotes = notes, options = {}) {
+    if (!settings.enableImpossibleCheck) {
+        clearImpossibleDiagnostics({ redraw: Boolean(options.redrawOnDisable) });
+        return;
+    }
+    if (!Array.isArray(targetNotes) || targetNotes.length === 0) {
+        clearImpossibleDiagnostics({ redraw: true });
+        return;
+    }
+    const activeRenderer = renderer || simPlayCheckController.getActiveRenderer();
+    const unlockHoldLock = (Number(nowDifficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
+    impossibleCheckController.schedule(
+        targetNotes,
+        {
+            renderer: activeRenderer,
+            settings,
+            unlockHoldLock,
+            delayMs: options.immediate ? 0 : 120,
+        },
+        (res) => {
+            if (!settings.enableImpossibleCheck || targetNotes !== notes) return;
+            impossibleItems = res.items || [];
+            impossiblePositions = res.positions || [];
+            updateDiagnosticBadge(errors.length, warnings.length, impossibleItems.length);
+            applyHighlight(editorInput.value, true);
+        }
+    );
+}
+
+let lastBadgeCounts = { err: 0, warn: 0, impossible: 0 };
+
+/**
+ * 依「譜面解析中」與「無理檢測中」狀態更新徽章上的解析中提示
+ */
+function refreshParsingIndicator() {
     if (!warnEl) return;
+    const parsingGroup = warnEl.querySelector('.parsingGroup');
+    const busy = isDecodeParsing || isImpossibleParsing;
+    if (parsingGroup) {
+        parsingGroup.style.display = busy ? 'inline-flex' : 'none';
+    }
+    const { err, warn, impossible } = lastBadgeCounts;
+    warnEl.style.visibility = (busy || err > 0 || warn > 0 || impossible > 0) ? 'visible' : 'hidden';
+}
+
+function updateDiagnosticBadge(errCount, warnCount, impossibleCount = impossibleItems.length) {
+    if (!warnEl) return;
+    lastBadgeCounts = { err: errCount, warn: warnCount, impossible: impossibleCount };
     const errGroup = warnEl.querySelector('.errGroup');
     const warnGroup = warnEl.querySelector('.warnGroup');
+    const impossibleGroup = warnEl.querySelector('.impossibleGroup');
     const errCountEl = warnEl.querySelector('.errCount');
     const warnCountEl = warnEl.querySelector('.warnCount');
+    const impossibleCountEl = warnEl.querySelector('.impossibleCount');
 
     if (errGroup && errCountEl) {
         errGroup.style.display = errCount > 0 ? 'inline-flex' : 'none';
@@ -2492,9 +2563,13 @@ function updateDiagnosticBadge(errCount, warnCount) {
         warnGroup.style.display = warnCount > 0 ? 'inline-flex' : 'none';
         warnCountEl.textContent = warnCount;
     }
+    if (impossibleGroup && impossibleCountEl) {
+        impossibleGroup.style.display = impossibleCount > 0 ? 'inline-flex' : 'none';
+        impossibleCountEl.textContent = impossibleCount;
+    }
 
     warnEl.classList.toggle('has-error', errCount > 0);
-    warnEl.style.visibility = (errCount > 0 || warnCount > 0) ? 'visible' : 'hidden';
+    refreshParsingIndicator();
 }
 
 function escapeDiagHtml(str) {
@@ -2514,14 +2589,66 @@ function formatDiagnosticItem(item, fallbackText) {
     return t(item.code, params);
 }
 
+function getSnippetAtCommaIndex(text, commaIndex) {
+    if (!text || typeof commaIndex !== 'number' || !Number.isFinite(commaIndex) || commaIndex < 0) return '';
+    const start = findCommaCharIndex(text, commaIndex);
+    const next = findCommaCharIndex(text, commaIndex + 1);
+    const end = next > start ? next : text.length;
+    return text.slice(start, end).replace(/,\s*$/, '').replace(/\s+/g, ' ').trim();
+}
+
+function getDiagnosticDisplayParts(item, fallbackText, errpos, level, editorText) {
+    let reason = '';
+    if (level === 'impossible' && item?.reasonCode) {
+        reason = t(item.reasonCode, item.reasonParams || {});
+    } else {
+        reason = formatDiagnosticItem(item, fallbackText);
+    }
+
+    let snippet = item?.snippet !== undefined
+        ? String(item.snippet).replace(/\s+/g, ' ').trim()
+        : '';
+    if (!snippet && typeof errpos === 'number' && Number.isFinite(errpos)) {
+        snippet = getSnippetAtCommaIndex(editorText, errpos);
+    }
+    if (!snippet && item?.params) {
+        snippet = String(
+            item.params.slide
+            ?? item.params.note
+            ?? item.params.tag
+            ?? item.params.value
+            ?? ''
+        ).replace(/\s+/g, ' ').trim();
+    }
+    if (!snippet) {
+        snippet = '—';
+    }
+    return { reason, snippet };
+}
+
 /**
  * 譜面解析進入點：支援 Web Worker 背景非同步解析與主線程同步降級
  */
+let decodeParseSeq = 0;
 const getres = async (simaiDataValue, options = {}) => {
     renderer?.clearJudgeEffects();
     renderer?.clearHitEffects();
 
     const decodeOpts = { enableSyntaxCheck: settings.enableSyntaxCheck !== false, ...options };
+    const myDecodeSeq = ++decodeParseSeq;
+    isDecodeParsing = true;
+    refreshParsingIndicator();
+    try {
+        return await getresInner(simaiDataValue, options, decodeOpts);
+    } finally {
+        if (myDecodeSeq === decodeParseSeq) {
+            isDecodeParsing = false;
+            refreshParsingIndicator();
+        }
+    }
+};
+
+const getresInner = async (simaiDataValue, options, decodeOpts) => {
 
     // 若指定同步或 Worker 不可用，直接同步解析 (維持最高相容性)
     if (options.sync || !decodeWorkerManager.isAvailable()) {
@@ -2554,31 +2681,57 @@ const getres = async (simaiDataValue, options = {}) => {
 };
 
 warnEl.addEventListener('click', () => {
+    const editorText = editorInput?.value || '';
     const buildDiagnosticRows = (items, fallbackList, posList, level, emptyKey) => {
         const len = Math.max(items.length, fallbackList.length);
         if (len === 0) {
-            return `<div class="diagnostic-empty">${escapeDiagHtml(t(emptyKey))}</div>`;
+            return `<div class="diagnostic-empty"><span class="material-symbols-outlined" translate="no">check_circle</span><span>${escapeDiagHtml(t(emptyKey))}</span></div>`;
         }
         const rows = [];
+        const cls = level === 'error'
+            ? 'warning-item is-error'
+            : (level === 'impossible' ? 'warning-item is-impossible' : 'warning-item is-warning');
         for (let i = 0; i < len; i++) {
             const item = items[i];
             const errpos = item?.errpos !== undefined ? item.errpos : posList[i];
-            const text = escapeDiagHtml(formatDiagnosticItem(item, fallbackList[i]));
-            const cls = level === 'error' ? 'warning-item is-error' : 'warning-item is-warning';
-            if (errpos !== undefined && errpos !== null) {
-                rows.push(`<div class="${cls} is-clickable" data-errpos="${errpos}">• ${text}</div>`);
+            const timeVal = (typeof item?.time === 'number' && Number.isFinite(item.time)) ? item.time : null;
+            const { reason, snippet } = getDiagnosticDisplayParts(item, fallbackList[i], errpos, level, editorText);
+            const titleText = escapeDiagHtml(snippet && snippet !== '—' ? `${reason}\n${snippet}` : reason);
+            const bodyHtml = `<div class="diag-row-body"><div class="diag-row-reason">${escapeDiagHtml(reason)}</div><div class="diag-row-snippet">${escapeDiagHtml(snippet)}</div></div>`;
+            const hasPos = errpos !== undefined && errpos !== null;
+            const dataAttrs = [
+                hasPos ? `data-errpos="${errpos}"` : '',
+                timeVal !== null ? `data-time="${timeVal}"` : '',
+            ].filter(Boolean).join(' ');
+            if (hasPos || timeVal !== null) {
+                rows.push(`<div class="${cls} is-clickable" ${dataAttrs} title="${titleText}">${bodyHtml}</div>`);
             } else {
-                rows.push(`<div class="${cls}">• ${text}</div>`);
+                rows.push(`<div class="${cls}" title="${titleText}">${bodyHtml}</div>`);
             }
         }
         return rows.join('');
     };
 
-    const defaultTab = errors.length > 0 ? 'error' : 'warning';
+    const showImpossibleTab = Boolean(settings.enableImpossibleCheck) || impossibleItems.length > 0;
+    const defaultTab = errors.length > 0
+        ? 'error'
+        : (warnings.length > 0 ? 'warning' : (showImpossibleTab ? 'impossible' : 'warning'));
     const errorsTabLabel = escapeDiagHtml(t('popup.warning.errorsTab', { count: errors.length }));
     const warningsTabLabel = escapeDiagHtml(t('popup.warning.warningsTab', { count: warnings.length }));
+    const impossibleTabLabel = escapeDiagHtml(t('popup.warning.impossibleTab', { count: impossibleItems.length }));
     const errorRowsHTML = buildDiagnosticRows(errorItems, errors, errorPositions, 'error', 'popup.warning.emptyErrors');
     const warningRowsHTML = buildDiagnosticRows(warningItems, warnings, warningPositionsConst, 'warning', 'popup.warning.emptyWarnings');
+    const impossibleRowsHTML = buildDiagnosticRows(impossibleItems, [], impossiblePositions, 'impossible', 'popup.warning.emptyImpossible');
+
+    const impossibleTabBtnHTML = showImpossibleTab
+        ? `<button type="button" class="pm-tab-btn diagnostic-tab is-impossible${defaultTab === 'impossible' ? ' pm-tab-btn--active' : ''}" data-tab="impossible" role="tab" aria-selected="${defaultTab === 'impossible'}">` +
+          `<span class="material-symbols-outlined impossibleIcon" translate="no">shield_question</span>` +
+          `<span>${impossibleTabLabel}</span>` +
+          `</button>`
+        : '';
+    const impossiblePanelHTML = showImpossibleTab
+        ? `<div class="diagnostic-panel${defaultTab === 'impossible' ? ' active' : ''}" data-panel="impossible" role="tabpanel">${impossibleRowsHTML}</div>`
+        : '';
 
     const contentHTML =
         `<div class="diagnostic-popup">` +
@@ -2591,17 +2744,19 @@ warnEl.addEventListener('click', () => {
         `<span class="material-symbols-outlined warnIcon" translate="no">warning</span>` +
         `<span>${warningsTabLabel}</span>` +
         `</button>` +
+        impossibleTabBtnHTML +
         `</div>` +
         `<div class="diagnostic-tab-panels">` +
         `<div class="diagnostic-panel${defaultTab === 'error' ? ' active' : ''}" data-panel="error" role="tabpanel">${errorRowsHTML}</div>` +
         `<div class="diagnostic-panel${defaultTab === 'warning' ? ' active' : ''}" data-panel="warning" role="tabpanel">${warningRowsHTML}</div>` +
+        impossiblePanelHTML +
         `</div>` +
         `</div>`;
 
     const popupCtx = popupWindow({
         title: t('popup.warning.title'),
         content: contentHTML,
-        width: 380,
+        width: showImpossibleTab ? 440 : 380,
     });
 
     popupCtx.elements.content.addEventListener('click', (e) => {
@@ -2628,6 +2783,14 @@ warnEl.addEventListener('click', () => {
                 editorInput.selectionStart = charIdx;
                 editorInput.selectionEnd = charIdx;
                 editorInput.focus();
+            }
+            const targetTime = parseFloat(item.dataset.time);
+            if (Number.isFinite(targetTime)) {
+                seekToTime(targetTime);
+                if (simPlayCheckController.enabled) {
+                    simPlayCheckController.onSeekOrReset(globalTime, audioManager, { forceReset: true });
+                    draw();
+                }
             }
             popupCtx.close();
         }
@@ -2855,6 +3018,17 @@ function animateEditorContainer(visible) {
         return;
     }
 
+    // 編輯器已處於收合狀態且無進行中動畫時，避免再次觸發「顯示後滑出」
+    if (!visible && !interruptedEditorTransform && editorContainer.style.display === 'none') {
+        setElementDisplay(editorContainer, false);
+        editorContainer.style.transform = '';
+        if (panelSplitter) {
+            setElementDisplay(panelSplitter, false);
+            panelSplitter.style.transform = '';
+        }
+        return;
+    }
+
     setElementDisplay(editorContainer, true);
     if (panelSplitter) {
         setElementDisplay(panelSplitter, true);
@@ -2904,6 +3078,7 @@ function animateEditorContainer(visible) {
             setElementDisplay(editorContainer, false);
         }
         editorContainer.style.transform = '';
+        draw();
     };
 
     if (panelSplitter) {
@@ -3023,7 +3198,10 @@ const applyMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
 
 const normalizeMiniPreviewPosition = (pos) => (pos === 'top' ? 'top' : 'bottom');
 
-function syncMiniPreviewLayout({ isVisual = isVisualMode(), isPlayHidden = (hideButton?.dataset.hidden === 'true') } = {}) {
+function syncMiniPreviewLayout({
+    isVisual = (isVisualMode() && editorContainer?.dataset?.hidden !== 'true'),
+    isPlayHidden = (hideButton?.dataset.hidden === 'true')
+} = {}) {
     const isTop = normalizeMiniPreviewPosition(settings?.miniPreviewPosition) === 'top';
     const clampedH = applyMiniPreviewHeight(settings?.miniPreviewHeight);
     const shouldHidePreview = isPlayHidden || isVisual || settings?.showMiniPreview === false;
@@ -3101,7 +3279,10 @@ const setEditorCss = (visible = null) => {
         if (hideButton.dataset.hidden !== 'true') {
             const prevDisplay = previewContainer.style.display;
             const prevIsTop = Boolean(miniPreviewDock?.classList.contains('is-top'));
-            const { isTop, clampedH, shouldHidePreview } = syncMiniPreviewLayout({ isVisual: isVisualMode(), isPlayHidden: false });
+            const { isTop, clampedH, shouldHidePreview } = syncMiniPreviewLayout({
+                isVisual: (isVisualMode() && editorContainer?.dataset?.hidden !== 'true'),
+                isPlayHidden: false
+            });
             if (prevDisplay !== previewContainer.style.display || prevIsTop !== isTop || (!shouldHidePreview && prevMiniHeight !== `${clampedH}px`)) {
                 resize();
             }
@@ -3117,6 +3298,7 @@ const setEditorCss = (visible = null) => {
     // 必須在修改 body class、canvas display 與 playControls 高度前擷取畫布目前幾何尺寸，供動畫 startFrame 使用
     const wasCanvasHidden = canvasContainer.style.display === 'none';
     const prevCanvasRect = !wasCanvasHidden ? canvasContainer.getBoundingClientRect() : null;
+    const wasEditorHidden = !editorContainer || editorContainer.style.display === 'none';
 
     if (visible) {
         setElementDisplay(editorInput, editorVisible);
@@ -3179,8 +3361,22 @@ const setEditorCss = (visible = null) => {
 
     updatePlaycontrol(visualVisible, !isHidden);
 
-    animateCanvasWidth(visible, prevCanvasRect, wasCanvasHidden);
-    animateEditorContainer(visible);
+    const stayCollapsed = !visible && wasEditorHidden && !currentEditorAnimation && !currentSplitterAnimation;
+    if (stayCollapsed) {
+        if (editorContainer) {
+            setElementDisplay(editorContainer, false);
+            editorContainer.style.transform = '';
+        }
+        if (panelSplitter) {
+            setElementDisplay(panelSplitter, false);
+            panelSplitter.style.transform = '';
+        }
+        applyCanvasContainerAspectRatio();
+        resize(true);
+    } else {
+        animateCanvasWidth(visible, prevCanvasRect, wasCanvasHidden);
+        animateEditorContainer(visible);
+    }
 };
 
 settingsButton.addEventListener('click', () => {
@@ -3596,7 +3792,10 @@ const onVisualApplyModifierToGroup = (notesList, modType) => {
         slideDelay: n.slideDelay
     }));
     visualEditorRenderer?.setPendingSelectionRemap?.(targets, { keepMenuOpen: false });
-    visualApplyModifierToNotes(list, modType);
+    const appliedCount = visualApplyModifierToNotes(list, modType);
+    if (!appliedCount) {
+        visualEditorRenderer?.setPendingSelectionRemap?.(null);
+    }
     draw();
 };
 
@@ -3735,7 +3934,8 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                     hideFloatingMenu();
                     openSlideEditorModal({
                         note,
-                        rawPart: props.part,
+                        rawPart: props.fullPart || props.part,
+                        initialBranchIndex: props.branchIndex ?? 0,
                         renderer,
                         settings,
                         images,
@@ -5208,16 +5408,23 @@ function updateCurrentNoteHighlight(force = false) {
 }
 
 function renderHighlightNow(text) {
-    const diagnosticRanges = settings.enableSyntaxCheck === false ? [] : [
-        ...errorPositions.map(index => {
-            const range = getNoteRangeAtIndex(index);
-            return { start: range.start, end: range.end, level: 'error' };
-        }),
-        ...warningPositions.map(index => {
-            const range = getNoteRangeAtIndex(index);
-            return { start: range.start, end: range.end, level: 'warning' };
-        })
-    ];
+    const diagnosticRanges = [];
+    if (settings.enableSyntaxCheck !== false) {
+        for (let i = 0; i < errorPositions.length; i++) {
+            const range = getNoteRangeAtIndex(errorPositions[i]);
+            diagnosticRanges.push({ start: range.start, end: range.end, level: 'error' });
+        }
+        for (let i = 0; i < warningPositions.length; i++) {
+            const range = getNoteRangeAtIndex(warningPositions[i]);
+            diagnosticRanges.push({ start: range.start, end: range.end, level: 'warning' });
+        }
+    }
+    if (settings.enableImpossibleCheck && impossiblePositions.length > 0) {
+        for (let i = 0; i < impossiblePositions.length; i++) {
+            const range = getNoteRangeAtIndex(impossiblePositions[i]);
+            diagnosticRanges.push({ start: range.start, end: range.end, level: 'impossible' });
+        }
+    }
     const warningKey = diagnosticRanges.map(r => `${r.level}:${r.start}:${r.end}`).join(',');
 
     // 若文字與錯誤/警告範圍完全未變，直接跳過 DOM 重構以杜絕不必要的 Reflow
@@ -6206,14 +6413,19 @@ function draw(dt = 0) {
     const playing = playbackEngine.isPlaying;
     const previewVisibleFlag = previewVisible();
     const isVisualModeFlag = isVisualMode();
-    const previewCanUseTiles = !isVisualModeFlag && previewVisibleFlag && Boolean(previewRender?.canUseNoteTiles?.(notes));
-    const visualHeight = isVisualModeFlag
-        ? (visualEditorRenderer?.getCanvasWH()?.height || 0)
-        : ((previewVisibleFlag && !previewCanUseTiles) ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
+    const isEditorCollapsed = editorContainer?.dataset?.hidden === 'true';
+    const isVisualEditorShown = isVisualModeFlag && !isEditorCollapsed;
+    const isEditorElementShown = Boolean(editorContainer && editorContainer.style.display !== 'none');
+    const previewActive = !isVisualEditorShown && previewVisibleFlag;
+    const previewCanUseTiles = previewActive && Boolean(previewRender?.canUseNoteTiles?.(notes));
+    const previewSpanHeight = (previewActive && !previewCanUseTiles) ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0;
+    const visualHeight = (isVisualModeFlag && isEditorElementShown)
+        ? Math.max(visualEditorRenderer?.getCanvasWH()?.height || 0, previewSpanHeight)
+        : previewSpanHeight;
 
     frameProfiler.start('1. logicGet');
     const isSimplayCheck = simPlayCheckController.enabled;
-    const useRenderedSfx = !isSimplayCheck && Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.());
+    const useRenderedSfx = !isSimplayCheck && Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.('full'));
     const logicResult = simaiLogicControler.get({
         renderer,
         globalTime,
@@ -6315,7 +6527,7 @@ function draw(dt = 0) {
     }
     frameProfiler.end('2. rendererDraw');
 
-    if ((!isVisualModeFlag || editorContainer.style.display === 'none') && previewVisibleFlag) {
+    if (previewActive) {
         frameProfiler.start('3. previewDraw');
         previewRender.drawFrame({
             globalTime,
@@ -6971,23 +7183,29 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'SfxVolume') audioManager?.setSFXVolume(value);
     if (key === 'sfxVolumes') {
         audioManager?.setSFXVolumes(value);
-        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+        if (playbackEngine?.isPlaying) {
             playbackEngine.syncRenderedSfx();
         }
     }
     if (key === 'playHoldEnd' || key === 'readyBeat') {
         audioManager?.invalidateRenderedSfx?.();
-        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+        if (playbackEngine?.isPlaying) {
+            playbackEngine.syncRenderedSfx();
+        }
+    }
+    if (key === 'minePlayAnswer') {
+        audioManager?.setMinePlayAnswer?.(Boolean(value));
+        if (playbackEngine?.isPlaying) {
             playbackEngine.syncRenderedSfx();
         }
     }
     if (key === 'useRenderedSfx') {
         const enabled = Boolean(value);
         audioManager?.setUseRenderedSfx?.(enabled);
-        if (playbackEngine?.isPlaying && !simPlayCheckController.enabled) {
+        if (playbackEngine?.isPlaying) {
             if (enabled) {
                 playbackEngine.syncRenderedSfx();
-            } else {
+            } else if (!simPlayCheckController.enabled) {
                 playbackEngine.resetNotesPlaybackState(globalTime);
             }
         }
@@ -7087,12 +7305,27 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
             warningPositions = [];
             warningPositionsConst = [];
             warningItems = [];
-            updateDiagnosticBadge(0, 0);
+            updateDiagnosticBadge(0, 0, impossibleItems.length);
             applyHighlight(editorInput.value);
         } else {
             getres(editorInput.value);
             applyHighlight(editorInput.value);
         }
+    }
+    if (key === 'enableImpossibleCheck') {
+        if (!value) {
+            clearImpossibleDiagnostics({ redraw: true });
+        } else {
+            runImpossibleCheckIfEnabled(notes, { immediate: true });
+        }
+    } else if (settings.enableImpossibleCheck && (
+        key === 'simplayTouchFirst' ||
+        key === 'simplayVirtualFinger' ||
+        key === 'simplayVirtualFingerRadius' ||
+        key === 'simplayUnlockHoldLock' ||
+        key === 'judgePolicy'
+    )) {
+        runImpossibleCheckIfEnabled(notes);
     }
 });
 
@@ -7150,13 +7383,70 @@ const flushPendingSaves = () => {
     }
 };
 
+let _wasTabHidden = false;
+let _canvasRecoveryRafId = null;
+
+const invalidateAllRenderCaches = () => {
+    try { clearGlobalSpriteCaches(); } catch (_) { }
+    try { clearSpectrogramCanvasCache(); } catch (_) { }
+    try { simPlayCheckController?.invalidateCaches?.(); } catch (_) { }
+    try { renderer?.invalidateCaches?.(); } catch (_) { }
+    try { previewRender?.invalidateCaches?.(); } catch (_) { }
+    try { visualEditorRenderer?.invalidateCaches?.(); } catch (_) { }
+};
+
+const scheduleCanvasRecovery = () => {
+    invalidateAllRenderCaches();
+    if (_canvasRecoveryRafId !== null) {
+        cancelAnimationFrame(_canvasRecoveryRafId);
+        _canvasRecoveryRafId = null;
+    }
+    _canvasRecoveryRafId = requestAnimationFrame(() => {
+        _canvasRecoveryRafId = null;
+        if (document.hidden) return;
+        // 在前景首幀再次清空並重建畫布變換與重繪，確保行動裝置 GPU 喚醒完成後不殘留已被系統回收的透明離屏畫布
+        invalidateAllRenderCaches();
+        try { updateVideoBackgroundDisplay?.(); } catch (_) { }
+        try {
+            if (typeof resize === 'function') {
+                resize(true);
+            } else if (typeof draw === 'function') {
+                draw(0);
+            }
+        } catch (_) { }
+    });
+};
+
 window.addEventListener('beforeunload', flushPendingSaves);
 window.addEventListener('pagehide', flushPendingSaves);
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-        flushPendingSaves();
+window.addEventListener('pageshow', (e) => {
+    if (e.persisted || _wasTabHidden) {
+        _wasTabHidden = false;
+        scheduleCanvasRecovery();
     }
 });
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        _wasTabHidden = true;
+        flushPendingSaves();
+        // 切到背景時主動釋放離屏畫布快取，降低行動裝置背景記憶體壓力並避免返回後讀到空白表面
+        invalidateAllRenderCaches();
+    } else if (_wasTabHidden) {
+        _wasTabHidden = false;
+        scheduleCanvasRecovery();
+    }
+});
+
+for (const cEl of [canvas, previewCanvas, visualEditor]) {
+    if (!cEl || typeof cEl.addEventListener !== 'function') continue;
+    cEl.addEventListener('contextlost', (e) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        invalidateAllRenderCaches();
+    });
+    cEl.addEventListener('contextrestored', () => {
+        scheduleCanvasRecovery();
+    });
+}
 
 eventBus.on(EVENTS.DATA_CLEARING, () => {
     saveMaidata.cancel();

@@ -58,25 +58,31 @@ function buildLongSoundSegments(longEventsForKey) {
 }
 
 /**
- * 收集非遊玩模擬模式下的譜面音效事件與長音效事件（時間座標為譜面 globalTime）。
+ * 收集譜面音效事件與長音效事件（時間座標為譜面 globalTime）。
+ * 支援一般模式（全音效）與模擬模式專用 answerOnly 模式（僅收集 answer 提示音）。
  * 不會修改任何傳入的 note 物件屬性。
  * @param {Object} params
  * @param {Array<Object>} params.notes
  * @param {Object} [params.settings]
  * @param {number} [params.clockBpm=60]
  * @param {Object} params.audioManager
+ * @param {boolean} [params.answerOnly=false]
  * @returns {{ sfxEvents: Array<Object>, longSoundEvents: Array<Object> }}
  */
-export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockBpm = 60, audioManager }) {
+export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockBpm = 60, audioManager, answerOnly = false }) {
     const sfxEvents = [];
     const longSoundEvents = [];
-    if (!audioManager || typeof audioManager.getSfxEventsForNote !== 'function') {
+    if (!audioManager) {
+        return { sfxEvents, longSoundEvents };
+    }
+    if (!answerOnly && typeof audioManager.getSfxEventsForNote !== 'function') {
         return { sfxEvents, longSoundEvents };
     }
 
     const sfxFrameSet = new Set();
     const maxVolLimit = audioManager.MAX_VOLUME_LIMIT ?? 1.0;
     const playHoldEnd = settings?.playHoldEnd !== false;
+    const minePlayAnswer = Boolean(settings?.minePlayAnswer);
 
     const pushDeduped = (ev) => {
         if (!ev || !ev.key || !Number.isFinite(ev.time)) return;
@@ -92,6 +98,37 @@ export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockB
             detune: Number(ev.detune) || 0,
         });
     };
+
+    if (answerOnly) {
+        const answerVol = clampVolume(audioManager.sfxVolumes?.answer ?? 1.0, maxVolLimit);
+        for (let i = 0; i < notes.length; i++) {
+            const note = notes[i];
+            if (!note || !Number.isFinite(note.time)) continue;
+            if (note.type === 'slide') continue;
+            if (note.isMine && !minePlayAnswer) continue;
+
+            pushDeduped({
+                key: 'answer',
+                time: note.time,
+                isMono: false,
+                volume: answerVol,
+                detune: 0,
+            });
+
+            const isHoldNote = (note.holdDuration > 0 || note.isHold || note.type === 'hold');
+            if (isHoldNote && (note.holdDuration ?? 0) > 0 && playHoldEnd) {
+                pushDeduped({
+                    key: 'answer',
+                    time: note.time + note.holdDuration,
+                    isMono: false,
+                    volume: answerVol,
+                    detune: 0,
+                });
+            }
+        }
+        sfxEvents.sort((a, b) => a.time - b.time);
+        return { sfxEvents, longSoundEvents };
+    }
 
     if (settings?.readyBeat) {
         const effectiveBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
@@ -120,6 +157,7 @@ export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockB
             const startEvents = audioManager.getSfxEventsForNote(note, startTargetT, {
                 isPlayMode: false,
                 startEffectPlayed: false,
+                minePlayAnswer,
             });
             for (const ev of startEvents) {
                 pushDeduped(ev);
@@ -136,6 +174,7 @@ export function collectNonPlayChartSfxEvents({ notes = [], settings = {}, clockB
                 isPlayMode: false,
                 startEffectPlayed: true,
                 holdEnd: true,
+                minePlayAnswer,
             });
             for (const ev of endEvents) {
                 pushDeduped(ev);
@@ -391,12 +430,14 @@ export function renderNonPlayChartSfx({
     sampleRate,
     maxDurationSec = DEFAULT_MAX_RENDER_DURATION_SEC,
     createBuffer,
+    answerOnly = false,
 }) {
     const { sfxEvents, longSoundEvents } = collectNonPlayChartSfxEvents({
         notes,
         settings,
         clockBpm,
         audioManager,
+        answerOnly,
     });
 
     if (sfxEvents.length === 0 && longSoundEvents.length === 0) {

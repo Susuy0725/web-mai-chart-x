@@ -1,13 +1,15 @@
 import { SimulatedPlayController } from '../engine/simplay.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
-import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
+    SIMPLAY_TICK_SEC,
     upperBound,
     prepareChartForPlayJudge,
     resetNotesForSeek,
-    triggerManualHit,
-    updateManualPlayState,
     evaluatePlayFrameScoreAndBuckets,
+    createSimplayScrubState,
+    resetSimplayScrubState,
+    syncSimplayScrubState,
+    stepSimplayLiveGrid,
 } from '../engine/judgeEngine.js';
 
 const SKIP_NOTE_RUNTIME_KEYS = new Set([
@@ -147,13 +149,15 @@ export function createSimplayAudioRecorder(audioManager, musicDelay = 0, { start
 }
 
 /**
- * 離線／預覽共用的遊玩模擬步進會話，統一驅動 SimulatedPlayController 與 judgeEngine。
+ * 離線／預覽共用的遊玩模擬步進會話，統一以 60Hz 絕對格線驅動 SimulatedPlayController 與 judgeEngine，
+ * 確保與即時播放、進度條拖曳及不同匯出 FPS 產生完全一致的可復現模擬結果。
  */
 export class SimplayVideoSession {
     constructor(notes, { playScoreRes = null, difficulty = 5, renderer = null } = {}) {
         this.simplay = new SimulatedPlayController();
         this.usedSensorsThisFrame = new Set();
         this.buckets = { slide: [], tapnhold: [], touch: [] };
+        this.scrubState = createSimplayScrubState();
         this.datas = { notes: cloneNotesForSimulation(notes) };
         this.playScoreRes = playScoreRes || buildPlayScoreRes();
         this.difficulty = difficulty;
@@ -164,6 +168,7 @@ export class SimplayVideoSession {
 
     reset(targetGlobalTime = -Infinity, { renderer = null } = {}) {
         const activeRenderer = renderer || this.renderer;
+        resetSimplayScrubState(this.scrubState);
         resetNotesForSeek(this.datas, targetGlobalTime, {
             usedSensorsThisFrame: this.usedSensorsThisFrame,
             simplayController: this.simplay,
@@ -173,84 +178,38 @@ export class SimplayVideoSession {
         activeRenderer?.clearHitEffects?.();
     }
 
-    step(globalTime, dt = 1 / 60, {
+    step(globalTime, dt = SIMPLAY_TICK_SEC, {
         renderer = null,
         settings = {},
         audioManager = null,
         playing = true,
         spawnEffects = true,
-        randomOffsetOverride = null,
     } = {}) {
         const activeRenderer = renderer || this.renderer;
         const notes = this.datas.notes;
-        const safeDt = Math.max(0.001, Number(dt) || (1 / 60));
 
         if (activeRenderer) {
             activeRenderer.isPlaying = Boolean(playing);
         }
 
         const spawnJudgeEffect = spawnEffects
-            ? ((note, res) => activeRenderer?.spawnJudgeEffect?.(note, res, globalTime))
+            ? ((note, res, t = globalTime) => activeRenderer?.spawnJudgeEffect?.(note, res, t))
             : (() => {});
+        const unlockHoldLock = (Number(this.difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
 
         if (playing) {
-            const forcePerfect = settings.simplayPerfect ?? true;
-            const maxOffset = Number(settings.randomOffset) || 0;
-            const touchFirst = ('simplayTouchFirst' in settings)
-                ? Boolean(settings.simplayTouchFirst)
-                : (settings.simplayUseButton === false);
-            const unlockHoldLock = (Number(this.difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
-
-            const stepOffset = (!forcePerfect && maxOffset > 0)
-                ? (typeof randomOffsetOverride === 'number'
-                    ? randomOffsetOverride
-                    : ((Math.random() - 0.5) * maxOffset * 2))
-                : 0;
-
-            this.simplay.update({
-                globalTime,
-                notes,
-                renderer: activeRenderer,
-                playing: true,
-                timeControlSliding: false,
-                onHit: (sensor, forceDiffSec = null) => {
-                    triggerManualHit(sensor, forceDiffSec, {
-                        datas: this.datas,
-                        globalTime,
-                        judgeNow: globalTime,
-                        audioNow: globalTime,
-                        playing: true,
-                        usedSensorsThisFrame: this.usedSensorsThisFrame,
-                        renderer: activeRenderer,
-                        audioManager,
-                        spawnJudgeEffect,
-                        judgePolicy: settings.judgePolicy ?? 'permissive',
-                        unlockHoldLock,
-                    });
-                },
-                forcePerfect,
-                randomOffset: stepOffset,
-                useButton: !touchFirst,
-                virtualFinger: isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger),
-                virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
-                unlockHoldLock,
-            });
-
-            updateManualPlayState({
-                globalTime,
-                visualGlobalTime: globalTime,
-                audioTime: globalTime,
+            stepSimplayLiveGrid({
                 datas: this.datas,
-                notes,
+                simplayController: this.simplay,
+                scrubState: this.scrubState,
+                targetJudgeTime: globalTime,
+                targetVisualTime: globalTime,
+                targetAudioTime: globalTime,
                 renderer: activeRenderer,
-                playing: true,
-                timeControlSliding: false,
-                dt: safeDt,
-                sensors: this.simplay.activeSensors,
-                audioManager,
                 settings,
-                isAuto: true,
-                simplayPerfect: false,
+                audioManager,
+                usedSensorsThisFrame: this.usedSensorsThisFrame,
+                unlockHoldLock,
                 spawnJudgeEffect,
             });
         } else {
@@ -258,10 +217,11 @@ export class SimplayVideoSession {
             this.simplay.virtualFingers.length = 0;
         }
 
+        const scoreNow = (playing && this.scrubState.hasSimulated) ? this.scrubState.lastSimTime : globalTime;
         const frameStats = evaluatePlayFrameScoreAndBuckets({
             datas: this.datas,
             globalTime,
-            scoreNow: globalTime,
+            scoreNow,
             audioNow: globalTime,
             playing: Boolean(playing),
             timeControlSliding: false,
@@ -298,58 +258,67 @@ export class SimplayVideoSession {
     }
 
     /**
-     * 供時間軸拖曳預覽使用：若時間回退或大幅跳躍，從目標前約 1.2 秒快速推進至目標時間，
-     * 讓預覽畫面也能即時呈現虛擬手指、感應區高亮、長按／滑條進度與最近判定。
+     * 供時間軸拖曳預覽使用：以與即時播放相同的絕對 60Hz 格線靜音還原目標時間點的虛擬手指、
+     * 感應區高亮、長按／滑條進度與最近判定。
      */
-    seekAndStepForPreview(globalTime, dt = 1 / 60, { renderer = null, settings = {} } = {}) {
+    seekAndStepForPreview(globalTime, dt = SIMPLAY_TICK_SEC, { renderer = null, settings = {} } = {}) {
         const activeRenderer = renderer || this.renderer;
-        const delta = globalTime - this.lastGlobalTime;
-        const isSmallForwardStep = delta >= 0 && delta <= 0.12 && this.lastGlobalTime !== -Infinity;
+        const unlockHoldLock = (Number(this.difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
+        const notes = this.datas.notes;
 
-        if (isSmallForwardStep) {
-            return this.step(globalTime, Math.max(1 / 120, delta || dt), {
-                renderer: activeRenderer,
-                settings,
-                audioManager: null,
-                playing: true,
-                spawnEffects: true,
-            });
+        if (activeRenderer) {
+            activeRenderer.isPlaying = true;
         }
 
-        const warmupLead = 1.2;
-        const simStep = 1 / 60;
-        const startSimTime = globalTime - warmupLead;
-        this.reset(startSimTime - 0.05, { renderer: activeRenderer });
-
-        let t = startSimTime;
-        let lastFrame = null;
-        let clearedWarmupFx = false;
-        while (t < globalTime - 1e-4) {
-            const spawnEffects = (globalTime - t) <= 0.45;
-            if (spawnEffects && !clearedWarmupFx) {
-                clearedWarmupFx = true;
-                activeRenderer?.clearHitEffects?.();
-            }
-            lastFrame = this.step(t, simStep, {
-                renderer: activeRenderer,
-                settings,
-                audioManager: null,
-                playing: true,
-                spawnEffects,
-                randomOffsetOverride: 0,
-            });
-            t += simStep;
-        }
-        if (!clearedWarmupFx) {
-            activeRenderer?.clearHitEffects?.();
-        }
-        return this.step(globalTime, simStep, {
+        syncSimplayScrubState({
+            datas: this.datas,
+            simplayController: this.simplay,
+            scrubState: this.scrubState,
+            targetJudgeTime: globalTime,
+            targetVisualTime: globalTime,
             renderer: activeRenderer,
             settings,
+            usedSensorsThisFrame: this.usedSensorsThisFrame,
+            unlockHoldLock,
+        });
+
+        const scoreNow = this.scrubState.hasSimulated ? this.scrubState.lastSimTime : globalTime;
+        const frameStats = evaluatePlayFrameScoreAndBuckets({
+            datas: this.datas,
+            globalTime,
+            scoreNow,
+            audioNow: globalTime,
+            playing: false,
+            timeControlSliding: true,
+            renderer: activeRenderer,
             audioManager: null,
-            playing: true,
-            spawnEffects: true,
-            randomOffsetOverride: 0,
-        }) || lastFrame;
+            settings,
+            playScoreRes: this.playScoreRes,
+            buckets: this.buckets,
+            maxSlideCount: settings.maxSlideCount ?? 500,
+            spawnJudgeEffect: (note, res, t = globalTime) => activeRenderer?.spawnJudgeEffect?.(note, res, t),
+        });
+
+        this.usedSensorsThisFrame.clear();
+        this.lastGlobalTime = globalTime;
+
+        let nowIndex = 0;
+        if (notes.length > 0 && notes[0] && globalTime < notes[0].time) {
+            nowIndex = 0;
+        } else if (this.datas._nonSlideTimes && this.datas._nonSlideTimes.length > 0) {
+            const nsIdx = upperBound(this.datas._nonSlideTimes, globalTime) - 1;
+            nowIndex = (nsIdx >= 0) ? this.datas._nonSlideIndexes[nsIdx] : 0;
+        }
+
+        return {
+            buckets: this.buckets,
+            playCombo: frameStats.playCombo,
+            playScore: frameStats.playScore,
+            playScoreMinus: frameStats.playScoreMinus,
+            noteQuantity: frameStats.noteQuantity,
+            nowIndex,
+            activeSensors: this.simplay.activeSensors,
+            virtualFingers: this.simplay.virtualFingers,
+        };
     }
 }

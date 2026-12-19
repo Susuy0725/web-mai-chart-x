@@ -9,13 +9,13 @@ import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_A
 import { syncBootPrefsFromSettings } from '../Scripts/core/bootCache.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
 import { SimaiRenderer } from '../Scripts/render/playRenderer.js';
+import { clearGlobalSpriteCaches } from '../Scripts/render/simaiRenderer.js';
 import { simaiDecode } from '../Scripts/decode.js';
 import { buildPlayScoreRes } from '../Scripts/core/noteScore.js';
 import { parseMaidata, disableNavigationGestures, loadAllImages, scaleBase, noteRefPos, touchRefPos, audioManager, debounce, popupWindow, simpleToast, formatCapsuleTime, clamp, imgNotExists } from '../Scripts/helper.js';
 import { parseCanvasAspectRatio, fitRectToAspectRatio } from '../Scripts/core/panelLayout.js';
 import { t, getLangSetting, onLanguageChange, setLang } from '../Scripts/i18n.js';
 import { SimulatedPlayController } from '../Scripts/engine/simplay.js';
-import { getSlideStepState, getSlideBranchPath } from '../Scripts/engine/slidetables.js';
 import { toggleSlideDebug, isSlideDebugEnabled, renderSlideDebugOverlay, updateSlideDebugPanel, setSlideDebugToggleCallback } from './slideDebug.js';
 import {
     shouldUseImmersiveFullscreenFallback,
@@ -40,8 +40,9 @@ import {
     evaluatePlayFrameScoreAndBuckets,
     createSimplayScrubState,
     resetSimplayScrubState,
-    computeSimplaySettingsSignature,
     syncSimplayScrubState,
+    stepSimplayLiveGrid,
+    updateComputerPlayState as engineUpdateComputerPlayState,
 } from '../Scripts/engine/judgeEngine.js';
 
 disableNavigationGestures();
@@ -88,6 +89,22 @@ let settings = {};
 let images;
 let renderer;
 
+function syncPlayRenderedSfx({ startAtCtxTime = null } = {}) {
+    if (!audioManager) return false;
+    const isSimMode = typeof getAutoPlayMode === 'function' && getAutoPlayMode() === 'simulate';
+    if (!playing || timeControlSliding || !isSimMode || !audioManager.useRenderedSfx) {
+        audioManager.stopRenderedSfx?.();
+        return false;
+    }
+    const notes = datas?.notes || [];
+    if (!audioManager.ensureRenderedSfx?.({ notes, settings, clockBpm: 60, answerOnly: true })) {
+        return false;
+    }
+    const audioNow = typeof getAudioGlobalTime === 'function' ? getAudioGlobalTime(globalTime) : globalTime;
+    audioManager.playRenderedSfx?.(audioNow, { startAtCtxTime, allowInPlayMode: true });
+    return true;
+}
+
 function applyAudioSettings(s) {
     if (!audioManager || !s) return;
     if (s.globalVolume !== undefined) audioManager.setGlobalVolume(s.globalVolume);
@@ -95,6 +112,8 @@ function applyAudioSettings(s) {
     if (s.SfxVolume !== undefined) audioManager.setSFXVolume(s.SfxVolume);
     if (s.sfxVolumes) audioManager.setSFXVolumes(s.sfxVolumes);
     if (s.playbackSpeed !== undefined) audioManager.setPlaybackRate(s.playbackSpeed);
+    if (s.useRenderedSfx !== undefined) audioManager.setUseRenderedSfx(Boolean(s.useRenderedSfx));
+    if (s.minePlayAnswer !== undefined) audioManager.setMinePlayAnswer(Boolean(s.minePlayAnswer));
 }
 
 images = await loadAllImages();
@@ -392,6 +411,7 @@ if (autoPlayBtn) {
         activePointers.clear();
         manualInputSensors.clear();
         updateAutoPlayUI();
+        syncPlayRenderedSfx();
         persistPlaySettings();
 
         simpleToast({ content: t(`settings.autoPlayOpts.${nextMode}`), type: 'info', timeout: 1000 });
@@ -514,9 +534,9 @@ window.addEventListener('keyup', (e) => {
     }
 });
 
-function spawnJudgeEffect(note, judgeResult) {
+function spawnJudgeEffect(note, judgeResult, time = globalTime) {
     if (!renderer) return;
-    renderer.spawnJudgeEffect(note, judgeResult, globalTime);
+    renderer.spawnJudgeEffect(note, judgeResult, time);
 }
 
 function resetNotesForSeek(targetGlobalTime, opts = {}) {
@@ -961,6 +981,7 @@ function getResult() {
         linkTouchGroups(datas.notes);
         preparePlayNotesIndex(datas);
         playScoreRes = calculatePlayScoreRes(datas);
+        audioManager?.invalidateRenderedSfx?.();
     }
 }
 
@@ -1045,6 +1066,7 @@ if (timeControl) {
                 bgmPausedByScrub = false;
                 audioManager.setPlaybackRate(speed);
                 audioManager.playBGM(realTime);
+                syncPlayRenderedSfx({ startAtCtxTime: audioManager.bgmStartTime ?? null });
             }
         } else {
             bgmPausedByScrub = false;
@@ -1065,6 +1087,7 @@ if (timeControl) {
             startTime = performance.now() - (pausedTime * 1000 / speed);
             audioManager.setPlaybackRate(speed);
             audioManager.playBGM(realTime);
+            syncPlayRenderedSfx({ startAtCtxTime: audioManager.bgmStartTime ?? null });
         }
     };
 
@@ -1136,6 +1159,7 @@ function play() {
 
     audioManager.setPlaybackRate(speed);
     audioManager.playBGM(realTime);
+    syncPlayRenderedSfx({ startAtCtxTime: audioManager.haveBGM() ? (audioManager.bgmStartTime ?? null) : null });
 }
 
 function restart() {
@@ -1183,6 +1207,8 @@ function restart() {
             n._headMiss = false;
             n._missReported = false;
             n._mineTouched = false;
+            n._mineHeadPassed = false;
+            n._mineBarsHidden = false;
             n._settledCommitted = false;
             n._simplayAutoCompleted = false;
             n._seekAutoCompleted = false;
@@ -1291,11 +1317,13 @@ const settingsSync = createSettingsSync({
             const val = settings[key];
             rendererPatch[key] = val;
             if (key === 'themeMode' || key === 'accentColor') needsTheme = true;
-            if (key === 'globalVolume' || key === 'musicVolume' || key === 'SfxVolume' || key === 'sfxVolumes') needsAudio = true;
+            if (key === 'globalVolume' || key === 'musicVolume' || key === 'SfxVolume' || key === 'sfxVolumes' || key === 'useRenderedSfx' || key === 'minePlayAnswer') needsAudio = true;
+            if (key === 'playHoldEnd') audioManager?.invalidateRenderedSfx?.();
             if (key === 'playbackSpeed') setPlaybackSpeed(val || 1, { skipSave: true });
             if (key === 'autoPlay') {
                 resetPlaySimulationState();
                 updateAutoPlayUI();
+                syncPlayRenderedSfx();
             }
             if (key === 'moviebrightness') needsBrightness = true;
             if (key === 'showBackgroundWhenPaused' || key === 'showCoverWhenPaused') needsPauseBg = true;
@@ -1305,6 +1333,7 @@ const settingsSync = createSettingsSync({
             if (key === 'adjustTiming') {
                 globalTime = realTime - musicDelay - getAdjustOffsetSec();
                 resetNotesForSeek(globalTime);
+                syncPlayRenderedSfx();
             }
             if (key === 'lang' && val !== getLangSetting()) setLang(val);
         }
@@ -1326,7 +1355,10 @@ const settingsSync = createSettingsSync({
             });
             syncBootPrefsFromSettings(settings);
         }
-        if (needsAudio) applyAudioSettings(settings);
+        if (needsAudio) {
+            applyAudioSettings(settings);
+            syncPlayRenderedSfx();
+        }
         if (needsBrightness) tryUpdateBackgroundBrightness();
         if (needsPauseBg && !playing) updatePauseBackgroundDisplay();
         if (needsCapsules) {
@@ -1363,8 +1395,64 @@ const flushPlaySettingsSave = () => {
         saveSettingsDebounce.flush();
     }
 };
+let _wasPlayTabHidden = false;
+let _playCanvasRecoveryRafId = null;
+
+const invalidatePlayRenderCaches = () => {
+    try { clearGlobalSpriteCaches(); } catch (_) { }
+    try { renderer?.invalidateCaches?.(); } catch (_) { }
+};
+
+const schedulePlayCanvasRecovery = () => {
+    invalidatePlayRenderCaches();
+    if (_playCanvasRecoveryRafId !== null) {
+        cancelAnimationFrame(_playCanvasRecoveryRafId);
+        _playCanvasRecoveryRafId = null;
+    }
+    _playCanvasRecoveryRafId = requestAnimationFrame(() => {
+        _playCanvasRecoveryRafId = null;
+        if (document.hidden) return;
+        invalidatePlayRenderCaches();
+        if (!playing) {
+            try { updatePauseBackgroundDisplay(); } catch (_) { }
+        }
+        try {
+            if (typeof resize === 'function') {
+                resize();
+            } else {
+                draw();
+            }
+        } catch (_) { }
+    });
+};
+
 window.addEventListener('beforeunload', flushPlaySettingsSave);
 window.addEventListener('pagehide', flushPlaySettingsSave);
+window.addEventListener('pageshow', (e) => {
+    if (e.persisted || _wasPlayTabHidden) {
+        _wasPlayTabHidden = false;
+        schedulePlayCanvasRecovery();
+    }
+});
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        _wasPlayTabHidden = true;
+        flushPlaySettingsSave();
+        invalidatePlayRenderCaches();
+    } else if (_wasPlayTabHidden) {
+        _wasPlayTabHidden = false;
+        schedulePlayCanvasRecovery();
+    }
+});
+if (canvas && typeof canvas.addEventListener === 'function') {
+    canvas.addEventListener('contextlost', (e) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        invalidatePlayRenderCaches();
+    });
+    canvas.addEventListener('contextrestored', () => {
+        schedulePlayCanvasRecovery();
+    });
+}
 
 function setPlaybackSpeed(speed, { skipSave = false } = {}) {
     typeof speed === 'string' && (speed = parseFloat(speed));
@@ -1382,6 +1470,7 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
         playStartTimestamp = performance.now();
         playStartRealTime = realTime;
         audioManager.playBGM(realTime);
+        syncPlayRenderedSfx({ startAtCtxTime: audioManager.haveBGM() ? (audioManager.bgmStartTime ?? null) : null });
     }
     if (gameBackgroundVideo && gameBackgroundVideo.src) {
         gameBackgroundVideo.playbackRate = speed;
@@ -1493,274 +1582,6 @@ function update() {
 
 // Slide 佇列共用 helper 已抽出至 Scripts/engine/judgeEngine.js
 
-/**
- * 電腦自動播放 (Computer Autoplay)
- * 就像譜面純播放展示一樣，無論如何全部音符結算為 CRITICAL_PERFECT (All Perfect)
- */
-function updateComputerPlayState({ globalTime, notes, renderer, playing, timeControlSliding, dt = 0.016 }) {
-    const compSensors = new Set();
-    if (!playing || timeControlSliding || !notes) return compSensors;
-
-    const audioNow = getAudioGlobalTime(globalTime);
-    const rt = datas?._playRuntime;
-    if (rt && globalTime < rt.lastStateTime - 0.05) {
-        rt.stateCursor = 0;
-        rt.stateActiveLongs.length = 0;
-        rt.stateLongSet.clear();
-    }
-
-    const handleNote = (note) => {
-        if (isNoteFinishedForPlayState(note, globalTime)) return;
-
-        const noteT = note.time - globalTime;
-        const noteType = note.type;
-        const isHold = (noteType === 'hold' || note.isHold || (noteType === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
-        const holdDuration = note.holdDuration ?? 0;
-        const slideDelay = note.slideDelay ?? 0;
-        const slideDuration = note.slideDuration ?? 0;
-
-        // 1. Tap & Star 音符 (非 Hold, 非 Slide, 非 Touch)
-        if (!isHold && noteType === 'tap') {
-            if (noteT <= 0) {
-                if (!note.triggered) {
-                    note.triggered = true;
-                    note.triggeredTime = note.time;
-                    note.judgeResult = makeCriticalPerfectResult(note);
-                    spawnJudgeEffect(note, note.judgeResult);
-                    if (!note.isMine) {
-                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
-                    }
-                    note._startEffectPlayed = true;
-                }
-                if (!note.isMine && -noteT <= 0.06) {
-                    compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
-                }
-            }
-        }
-        // 2. Touch 音符 (非 TouchHold)
-        else if (!isHold && noteType === 'touch') {
-            if (noteT <= 0) {
-                if (!note.triggered) {
-                    note.triggered = true;
-                    note.triggeredTime = note.time;
-                    note.judgeResult = makeCriticalPerfectResult(note);
-                    spawnJudgeEffect(note, note.judgeResult);
-                    if (!note.isMine) {
-                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
-                    }
-                    note._startEffectPlayed = true;
-
-                    if (!note.isMine && note.isHanabi && !note._hanabiSoundPlayed) {
-                        note._hanabiSoundPlayed = true;
-                        audioManager.queueSoundSingle('hanabi', audioNow);
-                        //renderer.triggerHanabiEffect(note, globalTime);
-                    }
-                }
-                if (!note.isMine && -noteT <= 0.06) {
-                    const normSensor = note._touchSensor || (note._touchSensor = (note.touchPos === 'C') ? 'C' : (note.touchPos + note.pos));
-                    compSensors.add(normSensor);
-                }
-            }
-        }
-        // 3. Hold & TouchHold 音符
-        else if (isHold) {
-            const rawSensor = noteType === 'touch' ? (note.touchPos + note.pos) : ('A' + note.pos);
-            const sensorId = (rawSensor === 'C1' || rawSensor === 'C2') ? 'C' : rawSensor;
-
-            if (note.isMine) {
-                if (globalTime >= note.time + holdDuration && !note.holdFinish) {
-                    note.triggered = true;
-                    note.triggeredTime = note.time + holdDuration;
-                    note.isHolding = false;
-                    note.holdFinish = true;
-                    note.judgeResult = makeCriticalPerfectResult(note);
-                    spawnJudgeEffect(note, note.judgeResult);
-                    note._startEffectPlayed = true;
-                }
-            } else if (noteT <= 0) {
-                // 起手觸發
-                if (!note.triggered) {
-                    note.triggered = true;
-                    note.triggeredTime = note.time;
-                    note.isHolding = true;
-                    note._holdPressed = true;
-                    note._headJudge = makeCriticalPerfectResult(note);
-                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
-                    note._startEffectPlayed = true;
-                }
-
-                // 長按期間
-                if (globalTime < note.time + holdDuration) {
-                    note.isHolding = true;
-                    compSensors.add(sensorId);
-                } else {
-                    note.isHolding = false;
-                    // 結束結算
-                    if (!note.holdFinish) {
-                        note.holdFinish = true;
-                        note.judgeResult = makeCriticalPerfectResult(note);
-                        spawnJudgeEffect(note, note.judgeResult);
-
-                        if (note.isHanabi && !note._hanabiSoundPlayed) {
-                            note._hanabiSoundPlayed = true;
-                            audioManager.queueSoundSingle('hanabi', audioNow);
-                            //renderer.triggerHanabiEffect(note, globalTime);
-                        }
-                    }
-                    if (-noteT - holdDuration <= 0.04) {
-                        compSensors.add(sensorId);
-                    }
-                }
-            }
-        }
-        // 4. Slide 音符
-        else if (noteType === 'slide') {
-            // A. 頭部 Tap/Star 點擊
-            const isHead = note.firstSlide || !note.prevSlide;
-            if (!note.isMine && isHead && noteT <= 0) {
-                if (!note.triggered) {
-                    note.triggered = true;
-                    note.headTriggered = true;
-                    note.triggeredTime = note.time;
-                    note._startEffectPlayed = true;
-                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
-                }
-                if (-noteT <= 0.06) {
-                    compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
-                }
-            }
-
-            // B. 劃軌軌跡推進與結算
-            const startTiming = note.time + slideDelay;
-            const endTiming = startTiming + slideDuration;
-
-            if (note.isMine) {
-                if (globalTime >= endTiming && !note.slideFinish) {
-                    note.slideProgress = 0;
-                    finishSlideNote(note);
-                    note.slideProgress = 0;
-                    note._slideJudged = true;
-                    note._judgeSettleTime = endTiming;
-                    note.judgeResult = makeCriticalPerfectResult(note);
-                    const isGroupPartEnd = note.lastSlide || !note.nextSlide;
-                    if (isGroupPartEnd) {
-                        note._judgeEffectSpawned = true;
-                        spawnJudgeEffect(note, note.judgeResult);
-                    }
-                }
-            } else if (globalTime >= startTiming) {
-                note.slideStart = true;
-                const p = slideDuration > 0 ? Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration)) : 1;
-                note.slideProgress = p;
-
-                // Slide 啟動音效：第一個步驟剛完成時播放
-                const leader = note.chainLeader || note;
-                const firstStepRatio = 1 / Math.max(2, (note._totalAreasCount || 4));
-                if (!leader._slideStartPlayed && !leader.isMine && (p >= firstStepRatio || slideDuration === 0)) {
-                    leader._slideStartPlayed = true;
-                    audioManager.queueSound(leader, audioNow, { includeAnswer: false });
-                    const chainList = leader.chainList || [leader];
-                    for (let k = 0; k < chainList.length; k++) {
-                        chainList[k]._slideStartPlayed = true;
-                        chainList[k]._startEffectPlayed = true;
-                    }
-                }
-
-                // 滑動過程中的感應區反饋：僅在劃軌期間以及到達終點後的短暫停留窗口內高亮，逾期徹底放手不殘留
-                const touchHoldEnd = (note.lastSlide || !note.nextSlide) ? 0.08 : 0.02;
-                if (globalTime <= endTiming + touchHoldEnd) {
-                    ensureNoteSlideQueues(note, renderer, true);
-                    const fullQueues = note._fullJudgeQueues && note._fullJudgeQueues.length > 0
-                        ? note._fullJudgeQueues
-                        : (note._fullJudgeQueue ? [note._fullJudgeQueue] : []);
-                    if (fullQueues.length > 0) {
-                        const branchCount = fullQueues.length;
-                        for (let b = 0; b < branchCount; b++) {
-                            const fullQ = fullQueues[b];
-                            if (!fullQ || fullQ.length === 0) continue;
-                            const bPath = getSlideBranchPath(note, b, branchCount);
-                            const { curIdx } = getSlideStepState(fullQ, bPath, p);
-                            const curArea = fullQ[curIdx];
-                            if (curArea && curArea.areas) {
-                                for (let s = 0; s < curArea.areas.length; s++) {
-                                    compSensors.add(curArea.areas[s]);
-                                }
-                            }
-                        }
-                    } else {
-                        const currentPos = (p >= 1) ? (note.slideEnd || note.pos) : note.pos;
-                        compSensors.add('A' + currentPos);
-                    }
-                }
-
-                // 到達結尾時刻，結算劃軌
-                if (globalTime >= endTiming) {
-                    note.slideProgress = 1.0;
-                    if (!note.slideFinish) {
-                        finishSlideNote(note);
-                        note._slideJudged = true;
-                        note._judgeSettleTime = endTiming;
-                        note.judgeResult = makeCriticalPerfectResult(note);
-                        const isGroupPartEnd = note.lastSlide || !note.nextSlide;
-                        if (isGroupPartEnd) {
-                            spawnJudgeEffect(note, note.judgeResult);
-                            if (note.isBreak && !note._endEffectPlayed) {
-                                note._startEffectPlayed = true;
-                                audioManager.queueSound(note, audioNow, { includeAnswer: false, grade: 'CRITICAL_PERFECT' });
-                                note._endEffectPlayed = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    };
-
-    if (rt && datas?._isSorted !== false) {
-        for (let idx = rt.stateActiveLongs.length - 1; idx >= 0; idx--) {
-            const ln = rt.stateActiveLongs[idx];
-            if (isNoteFinishedForPlayState(ln, globalTime)) {
-                rt.stateLongSet.delete(ln);
-                rt.stateActiveLongs.splice(idx, 1);
-            } else {
-                handleNote(ln);
-            }
-        }
-
-        let canAdvance = true;
-        const notesLength = notes.length;
-        for (let i = rt.stateCursor; i < notesLength; i++) {
-            const note = notes[i];
-            const noteT = note.time - globalTime;
-            if (noteT > 0.5) break;
-
-            handleNote(note);
-
-            if (canAdvance) {
-                if (isNoteFinishedForPlayState(note, globalTime)) {
-                    rt.stateCursor = i + 1;
-                } else if (noteT < -0.65) {
-                    if (!rt.stateLongSet.has(note)) {
-                        rt.stateLongSet.add(note);
-                        rt.stateActiveLongs.push(note);
-                    }
-                    rt.stateCursor = i + 1;
-                } else {
-                    canAdvance = false;
-                }
-            }
-        }
-        rt.lastStateTime = globalTime;
-    } else {
-        for (let i = 0; i < notes.length; i++) {
-            if (notes[i].time - globalTime > 0.5) break;
-            handleNote(notes[i]);
-        }
-    }
-
-    return compSensors;
-}
-
 function updateManualPlayState({ globalTime: judgeTime, notes, renderer, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
     engineUpdateManualPlayState({
         globalTime: judgeTime,
@@ -1804,62 +1625,42 @@ function draw() {
     if (autoMode === 'computer') {
         // 電腦模式：就像譜面播放展示一樣，無論如何 All Perfect
         resetPlaySimulationState();
-        const compSensors = updateComputerPlayState({ globalTime, notes, renderer, playing, timeControlSliding, dt });
+        const compSensors = engineUpdateComputerPlayState({
+            globalTime,
+            audioTime: getAudioGlobalTime(globalTime),
+            datas,
+            notes,
+            renderer,
+            playing,
+            timeControlSliding,
+            audioManager,
+            settings,
+            spawnJudgeEffect,
+        });
         activeSensors = new Set(compSensors);
         for (const s of manualInputSensors) {
             activeSensors.add(s);
         }
     } else if (isSimMode) {
-        // 模擬模式：支援即時播放以及拖動進度條／暫停定格時的固定步進與局部回溯模擬
+        // 模擬模式：即時播放與拖動／暫停一律共用 60Hz 絕對格線模擬，確保跨幀率／跨倍速穩定復現相同結果
         const unlockHoldLock = isHoldLockUnlocked('simulate');
-        const settingsSig = computeSimplaySettingsSignature(settings, unlockHoldLock);
 
         if (isLivePlayback) {
-            const needsSyncBeforeLive = !simplayScrubState.hasSimulated
-                || simplayScrubState.lastNotesRef !== notes
-                || simplayScrubState.lastSettingsSig !== settingsSig
-                || judgeNow < simplayScrubState.lastSimTime - 0.05
-                || (judgeNow - simplayScrubState.lastSimTime) > 0.35;
-
-            if (needsSyncBeforeLive) {
-                syncSimplayScrubState({
-                    datas,
-                    simplayController: simulatedPlayController,
-                    scrubState: simplayScrubState,
-                    targetJudgeTime: judgeNow,
-                    targetVisualTime: globalTime,
-                    renderer,
-                    settings,
-                    usedSensorsThisFrame,
-                    unlockHoldLock,
-                });
-            } else {
-                simulatedPlayController.update({
-                    globalTime: judgeNow,
-                    notes,
-                    renderer,
-                    playing: true,
-                    timeControlSliding: false,
-                    onHit: triggerManualHit,
-                    forcePerfect: settings.simplayPerfect ?? true,
-                    randomOffset: (Math.random() - 0.5) * (settings.randomOffset ?? 0) * 2,
-                    useButton: !(settings.simplayTouchFirst ?? false),
-                    virtualFinger: isSimplayVirtualFingerEnabled(settings.simplayVirtualFinger),
-                    virtualFingerRadius: settings.simplayVirtualFingerRadius ?? 3.6,
-                    unlockHoldLock,
-                });
-                activeSensors = new Set(simulatedPlayController.activeSensors);
-                for (const s of manualInputSensors) {
-                    activeSensors.add(s);
-                }
-                updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing: true, timeControlSliding: false, dt, sensors: activeSensors });
-
-                simplayScrubState.lastSimTime = judgeNow;
-                simplayScrubState.lastVisualTime = globalTime;
-                simplayScrubState.lastSettingsSig = settingsSig;
-                simplayScrubState.lastNotesRef = notes;
-                simplayScrubState.hasSimulated = true;
-            }
+            stepSimplayLiveGrid({
+                datas,
+                simplayController: simulatedPlayController,
+                scrubState: simplayScrubState,
+                targetJudgeTime: judgeNow,
+                targetVisualTime: globalTime,
+                targetAudioTime: audioNow,
+                renderer,
+                settings,
+                audioManager,
+                usedSensorsThisFrame,
+                unlockHoldLock,
+                spawnJudgeEffect,
+                extraSensors: manualInputSensors,
+            });
         } else {
             syncSimplayScrubState({
                 datas,
@@ -1874,11 +1675,9 @@ function draw() {
             });
         }
 
-        if (!activeSensors) {
-            activeSensors = new Set(simulatedPlayController.activeSensors);
-            for (const s of manualInputSensors) {
-                activeSensors.add(s);
-            }
+        activeSensors = new Set(simulatedPlayController.activeSensors);
+        for (const s of manualInputSensors) {
+            activeSensors.add(s);
         }
     } else {
         // 手動模式：使用玩家鍵盤/觸控實時按壓 Sensor
@@ -1895,10 +1694,15 @@ function draw() {
         nowIndex = (nsIdx >= 0) ? datas._nonSlideIndexes[nsIdx] : 0;
     }
 
+    const scoreNow = (isSimMode && simplayScrubState.hasSimulated)
+        ? simplayScrubState.lastSimTime
+        : ((autoMode === 'computer') ? globalTime : judgeNow);
+    const skipAnswerAudio = isSimMode && Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.('answerOnly'));
+
     const frameStats = evaluatePlayFrameScoreAndBuckets({
         datas,
         globalTime,
-        scoreNow: (autoMode === 'computer') ? globalTime : judgeNow,
+        scoreNow,
         audioNow,
         getAudioGlobalTime,
         playing: isLivePlayback,
@@ -1910,6 +1714,7 @@ function draw() {
         buckets,
         maxSlideCount,
         spawnJudgeEffect,
+        skipAnswerAudio,
     });
     playCombo = frameStats.playCombo;
     playScore = frameStats.playScore;
@@ -2071,7 +1876,11 @@ function openSettings(initialTab = 0) {
         resize,
         setPlaybackSpeed,
         getAutoPlayMode,
-        resetPlaySimulation: () => resetPlaySimulationState(),
+        resetPlaySimulation: () => {
+            resetPlaySimulationState();
+            syncPlayRenderedSfx();
+        },
+        syncPlayRenderedSfx,
         updateAutoPlayUI,
         updateOutlineUI,
         applyThemeSettings,
@@ -2081,6 +1890,7 @@ function openSettings(initialTab = 0) {
         resetNotesForAdjustTiming: () => {
             globalTime = realTime - musicDelay - getAdjustOffsetSec();
             resetNotesForSeek(globalTime);
+            syncPlayRenderedSfx();
             draw();
         },
         updatePlayCapsules,
@@ -2112,6 +1922,7 @@ function openSettings(initialTab = 0) {
                 accentColor: settings.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
             applyAudioSettings(settings);
+            syncPlayRenderedSfx();
             setPlaybackSpeed(settings.playbackSpeed || 1, { skipSave: true });
             toggleSlideDebug(false);
             if (renderer) renderer.settings = settings;

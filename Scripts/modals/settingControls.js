@@ -246,7 +246,15 @@ export function createSettingRow(labelText, element, options = {}) {
         text.className = 'popup-setting-text';
         populateLabelWithTooltip(text, labelText, tooltipText);
 
-        wrapper.appendChild(text);
+        if (element._resetBtn) {
+            const header = document.createElement('div');
+            header.className = 'popup-setting-range-header';
+            header.appendChild(text);
+            header.appendChild(element._resetBtn);
+            wrapper.appendChild(header);
+        } else {
+            wrapper.appendChild(text);
+        }
         wrapper.appendChild(element);
         row.appendChild(wrapper);
         return row;
@@ -324,10 +332,15 @@ export function createSettingRow(labelText, element, options = {}) {
  * @param {Function} [onInputCallback]
  * @param {Object} [options={}]
  * @param {string} [options.suffix=''] 顯示於數值後的單位字元（例如 '%'）
+ * @param {number} [options.defaultValue] 預設值；提供時會在滑桿右側顯示還原預設按鈕
+ * @param {string} [options.resetTitle] 還原預設按鈕提示文字
  * @returns {HTMLDivElement}
  */
 export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onInputCallback, options = {}) {
     const suffix = options.suffix || '';
+    const hasDefault = options.defaultValue !== undefined && options.defaultValue !== null && !Number.isNaN(parseFloat(options.defaultValue));
+    const defaultNum = hasDefault ? parseFloat(options.defaultValue) : NaN;
+    const defaultEpsilon = Math.max(1e-6, Math.abs(step) * 0.001);
     const wrap = document.createElement('div');
     wrap.className = 'popup-setting-range-wrap';
 
@@ -349,6 +362,27 @@ export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onI
         return num.toFixed(precision);
     };
 
+    let resetBtn = null;
+    if (hasDefault) {
+        resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'popup-setting-kb-icon-btn popup-setting-range-reset-btn';
+        const resetLabel = options.resetTitle || t('keybindings.resetBtn') || '還原預設';
+        resetBtn.title = resetLabel;
+        resetBtn.setAttribute('aria-label', resetLabel);
+        resetBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">restart_alt</span>';
+        resetBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (resetBtn.disabled) return;
+            input.value = String(defaultNum);
+            updateVisuals();
+            const finalNum = parseFloat(input.value);
+            if (onInputCallback && !isNaN(finalNum)) onInputCallback(finalNum);
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+
     const updateVisuals = () => {
         const formatted = formatVal(input.value);
         valSpan.textContent = suffix ? `${formatted}${suffix}` : formatted;
@@ -357,6 +391,11 @@ export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onI
         const curVal = parseFloat(input.value);
         const pct = (maxNum <= minNum) ? 0 : Math.max(0, Math.min(100, ((curVal - minNum) / (maxNum - minNum)) * 100));
         input.style.setProperty('--range-pct', `${pct}%`);
+        if (resetBtn) {
+            const isAtDefault = !Number.isNaN(curVal) && Math.abs(curVal - defaultNum) < defaultEpsilon;
+            resetBtn.hidden = isAtDefault;
+            resetBtn.disabled = isAtDefault;
+        }
     };
 
     updateVisuals();
@@ -471,8 +510,10 @@ export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onI
         updateVisuals();
     };
 
+    wrap._resetBtn = resetBtn;
     wrap.appendChild(input);
     wrap.appendChild(valSpan);
+    if (resetBtn) wrap.appendChild(resetBtn);
     return wrap;
 }
 

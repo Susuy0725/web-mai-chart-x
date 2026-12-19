@@ -628,7 +628,7 @@ export function openSettingsModal(options = {}) {
                     try {
                         commitSetting(targetRef, targetKey, val, item);
                     } catch (err) { }
-                }, item.rangeOptions);
+                }, { ...(item.rangeOptions || {}), defaultValue: item.def });
             }
             // --- C2. 處理單一 Color ---
             else if (item.type === 'color') {
@@ -677,7 +677,7 @@ export function openSettingsModal(options = {}) {
                             if (item.apply) item.apply(targetRef[targetKey]);
                             if (saveSettingsDebounce) saveSettingsDebounce();
                         } catch (e) { }
-                    }, item.rangeOptions);
+                    }, { ...(item.rangeOptions || {}), defaultValue: subDefault });
 
                     el._subRefs[subKey] = subSlider;
 

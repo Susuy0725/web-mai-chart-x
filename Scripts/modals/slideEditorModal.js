@@ -473,7 +473,7 @@ function ensureSlideEditorStyles() {
 
         .sem-container {
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
             height: 100%;
             min-height: 0;
             width: 100%;
@@ -487,44 +487,72 @@ function ensureSlideEditorStyles() {
             overflow: hidden;
         }
 
-        /* 頂部固定預覽窗容器 (不隨下方操作區滾動) */
+        /* 左側固定預覽窗容器 (不隨右側設定區滾動) */
         .sem-preview-sticky {
-            flex-shrink: 0;
+            flex: 0 0 320px;
+            width: 320px;
+            height: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             background: var(--popup-content-bg, #11141c);
-            border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
-            padding: 8px 0 10px 0;
+            border-right: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
+            padding: 16px;
             margin: 0;
             position: relative;
             z-index: 10;
-            width: 100%;
             box-sizing: border-box;
         }
 
         .sem-preview-canvas {
             display: block;
-            width: 250px;
-            height: 250px;
+            width: 270px;
+            height: 270px;
             border-radius: 50%;
             background: #000;
             box-shadow: var(--ui-shadow-floating, 0 4px 20px rgba(0, 0, 0, 0.65));
         }
 
-        /* 獨立可滾動操作內容區 (限制於預覽窗下方滾動，絕不穿透溢出) */
+        /* 右側獨立可滾動設定內容區 */
         .sem-scroll-body {
             flex: 1 1 auto;
+            min-width: 0;
             min-height: 0;
+            height: 100%;
             overflow-y: auto;
             overflow-x: hidden;
             -webkit-overflow-scrolling: touch;
             display: flex;
             flex-direction: column;
             gap: 12px;
-            padding: 12px 14px 16px 14px;
+            padding: 14px 16px 18px 16px;
             box-sizing: border-box;
+        }
+
+        @media (max-width: 720px) {
+            .sem-container {
+                flex-direction: column;
+            }
+
+            .sem-preview-sticky {
+                flex: 0 0 auto;
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
+                padding: 8px 0 10px 0;
+            }
+
+            .sem-preview-canvas {
+                width: 220px;
+                height: 220px;
+            }
+
+            .sem-scroll-body {
+                height: auto;
+                padding: 12px 14px 16px 14px;
+            }
         }
 
         /* 語法與區間導覽列 */
@@ -1150,26 +1178,27 @@ function ensureSlideEditorStyles() {
  * @param {Object} options
  * @param {Object} options.note 音符物件
  * @param {string} options.rawPart 音符文字 (如 1>2-3<4[4:1])
+ * @param {number} [options.initialBranchIndex=0] 初始選取的分支索引
  * @param {Object} [options.renderer] 主渲染器實例
  * @param {Object} [options.settings] 全域設定
  * @param {Object} [options.images] 貼圖資源
  * @param {Function} options.onApply 套用回呼 (newSlideString) => void
  */
-export function openSlideEditorModal({ note, rawPart = '', renderer, settings = {}, images, onApply }) {
+export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 0, renderer, settings = {}, images, onApply }) {
     ensureSlideEditorStyles();
 
     const initialLane = note?.pos || 1;
     const slideData = parseSlideString(rawPart, initialLane);
-    let activeBranchIndex = 0; // 當前正在編輯的分支索引
+    let activeBranchIndex = Math.max(0, Math.min(slideData.branches.length - 1, Number(initialBranchIndex) || 0)); // 當前正在編輯的分支索引
     let activeSegIndex = 0;    // 當前正在編輯的區間索引
 
     const container = document.createElement('div');
     container.className = 'sem-container';
 
-    // 建立頂部固定的預覽畫布
+    // 建立左側固定的預覽畫布
     const previewSticky = document.createElement('div');
     previewSticky.className = 'sem-preview-sticky';
-    previewSticky.innerHTML = `<canvas class="sem-preview-canvas" id="sem-preview-canvas" width="500" height="500"></canvas>`;
+    previewSticky.innerHTML = `<canvas class="sem-preview-canvas" id="sem-preview-canvas" width="540" height="540"></canvas>`;
     container.appendChild(previewSticky);
 
     const scrollBody = document.createElement('div');
@@ -1199,7 +1228,8 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
         }
 
         const dpr = window.devicePixelRatio || 1;
-        previewRenderer.resize(250, 250, dpr, true);
+        const size = Math.round(previewCanvas.clientWidth) || 270;
+        previewRenderer.resize(size, size, dpr, true);
     }
 
     /**
@@ -1211,7 +1241,8 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
         const previewCanvas = container.querySelector('#sem-preview-canvas');
         if (previewCanvas) {
             const dpr = window.devicePixelRatio || 1;
-            previewRenderer.resize(250, 250, dpr, true);
+            const size = Math.round(previewCanvas.clientWidth) || 270;
+            previewRenderer.resize(size, size, dpr, true);
         }
 
         // 確保解碼時每個分支都有有效時長以利 simaiDecode 正確解碼
@@ -1875,9 +1906,10 @@ export function openSlideEditorModal({ note, rawPart = '', renderer, settings = 
     modalInstance = popupWindow({
         title: t('slideEditorModal.title'),
         customContent: container,
-        width: 500,
-        height: 680,
-        maxHeight: '90vh',
+        width: 860,
+        maxWidth: '94vw',
+        height: 580,
+        maxHeight: '88vh',
         whenOpen: () => {
             const customWrapper = container.parentElement;
             const bodyElem = customWrapper?.parentElement;

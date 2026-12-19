@@ -592,11 +592,11 @@
 
                         <!-- 效果附加工具 -->
                         <input type="radio" id="tool-mode-modifier" name="visualTool" value="modifier"
-                            data-i18n-aria-label="visualToolbar.toolModifier" aria-label="套用效果" style="display: none;">
+                            data-i18n-aria-label="visualToolbar.toolModifier" aria-label="音符效果" style="display: none;">
                         <label for="tool-mode-modifier" id="toolModifierLabel" tabindex="0"
                             class="switch-item tool-modifier-item sub-menu-trigger"
                             data-i18n-aria-label="visualToolbar.toolModifier"
-                            data-i18n-title="visualToolbar.toolModifier" aria-label="套用效果" title="套用效果">
+                            data-i18n-title="visualToolbar.toolModifier" aria-label="音符效果" title="音符效果">
                             <span class="trigger-icon-slot" id="currentModifierIcon">
                                 <span class="material-symbols-outlined mod-block-icon" translate="no"
                                     style="font-size: 20px;">block</span>
@@ -990,6 +990,10 @@
             </div>
             <div class="warnbtn" role="button" tabindex="0" data-i18n-aria-label="popup.warning.btnAriaLabel"
                 data-i18n-title="popup.warning.btnTitle" aria-label="譜面錯誤與警告資訊" title="語法錯誤與警告">
+                <span class="parsingGroup" style="display: none;" role="status">
+                    <span class="parsingSpinner" aria-hidden="true"></span>
+                    <span class="parsingText" data-i18n="popup.warning.parsing">解析中</span>
+                </span>
                 <span class="errGroup" style="display: none;">
                     <span class="material-symbols-outlined errIcon" translate="no">dangerous</span>
                     <span class="errCount">0</span>
@@ -997,6 +1001,10 @@
                 <span class="warnGroup" style="display: none;">
                     <span class="material-symbols-outlined warnIcon" translate="no">warning</span>
                     <span class="warnCount">0</span>
+                </span>
+                <span class="impossibleGroup" style="display: none;">
+                    <span class="material-symbols-outlined impossibleIcon" translate="no">shield_question</span>
+                    <span class="impossibleCount">0</span>
                 </span>
             </div>
         </div>

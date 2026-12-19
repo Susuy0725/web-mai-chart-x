@@ -885,6 +885,39 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
             pushWarning('decode.warning.emptySplitNote', {}, 'Empty note detected in split', { errpos: noteCommaIndex });
         }
 
+        // 以斜線分隔的同位置音符重疊（例如 "3/3"、"3/3h"、"1/1-5"、"A1/A1"），與省略斜線的 "33" 同樣視為重疊。
+        // 僅 Slide 軌跡（非星頭）允許互相疊合；共用同一星頭位置的多條 Slide 視為同一星頭，不算重疊。
+        // 無頭/隱藏星頭 Slide（星頭含 '?' 或 '!'，且未與 '@' 衝突）不產生星頭音符，亦不算重疊。
+        if (splitr.length > 1) {
+            const seenSlots = new Map();
+            for (const item of splitr) {
+                const touchHead = item.match(/^([ABCDE])(\d?)/);
+                let slot;
+                let isSlideHead = false;
+                if (touchHead) {
+                    slot = touchHead[1] === 'C' ? 'C' : touchHead[1] + touchHead[2];
+                } else if (/^[1-8](?!\d)/.test(item)) {
+                    slot = item.charAt(0);
+                    const slideIdx = item.search(REGEX_SLIDE_SYMBOL);
+                    if (slideIdx !== -1) {
+                        const headPart = item.slice(0, slideIdx);
+                        if ((headPart.includes('?') || headPart.includes('!')) && !headPart.includes('@')) {
+                            continue;
+                        }
+                        isSlideHead = true;
+                    }
+                } else {
+                    continue;
+                }
+                const prevIsSlideHead = seenSlots.get(slot);
+                if (prevIsSlideHead !== undefined && !(prevIsSlideHead && isSlideHead)) {
+                    pushWarning('decode.warning.overlappingNotePosition', { note: raw }, `Overlapping note position: "${raw}"`, { errpos: noteCommaIndex });
+                    break;
+                }
+                seenSlots.set(slot, isSlideHead);
+            }
+        }
+
         // Handle shorthand double tap e.g. "11" or "22"
         if (splitr.length === 1 && !isNaN(splitr[0]) && splitr[0].length === 2) {
             const s = splitr[0];
@@ -1377,7 +1410,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
 /**
  * 執行完整的全量解析並建構 Block 快取清單
  */
-function executeFullDecode(raw, splitParts, baseOffset, options) {
+function executeFullDecode(raw, splitParts, baseOffset, options, hasTrailingTerminator = false) {
     const notes = [];
     const tags = [];
     let firstBpm = null;
@@ -1430,6 +1463,19 @@ function executeFullDecode(raw, splitParts, baseOffset, options) {
         currentState = block.stateOut;
         if (firstBpm === null && currentState.firstBpm !== null) {
             firstBpm = currentState.firstBpm;
+        }
+    }
+
+    if (!hasTrailingTerminator && splitParts.length > 0) {
+        const lastIdx = splitParts.length - 1;
+        const lastBlock = blocks[lastIdx];
+        if (lastBlock && lastBlock.notes.length > 0) {
+            pushWarning(
+                'decode.warning.missingTrailingComma',
+                {},
+                'Missing trailing comma after note',
+                { errpos: lastIdx }
+            );
         }
     }
 
@@ -1576,7 +1622,8 @@ export function simaiDecode(data = "", baseOffset = true, options = {}) {
 
     const { parts: splitParts, unclosed } = splitChartByComma(raw);
     const lastPart = splitParts[splitParts.length - 1];
-    if ((raw.endsWith(',') && lastPart === '') || (raw.endsWith('E') && lastPart === 'E')) {
+    const hasTrailingTerminator = (raw.endsWith(',') && lastPart === '') || (raw.endsWith('E') && lastPart === 'E');
+    if (hasTrailingTerminator) {
         splitParts.pop();
     }
     _sp = splitParts;
@@ -1591,5 +1638,5 @@ export function simaiDecode(data = "", baseOffset = true, options = {}) {
         }
     }
 
-    return executeFullDecode(raw, splitParts, baseOffset, options);
+    return executeFullDecode(raw, splitParts, baseOffset, options, hasTrailingTerminator);
 }

@@ -455,6 +455,7 @@
       "enableVideo": "Enable Background Video",
       "rotateStars": "Rotating Stars",
       "slideArrowHideBySensor": "Hide Slide Arrows by Sensor",
+      "majdataMineSlide": "Majdata Mine Slide Mode",
       "showOutline": "Show Judgment Line",
       "showTapHold": "Show Tap / Hold",
       "showTouch": "Show Touch",
@@ -467,11 +468,13 @@
       "SfxVolume": "SFX Volume",
       "sfxVolumes": "Individual SFX Volume",
       "playHoldEnd": "Play Hold end SFX",
+      "minePlayAnswer": "Play Answer SFX for Mine Notes",
       "readyBeat": "Play Prep Beats",
-      "useRenderedSfx": "Pre-rendered Playback SFX (Non-Simulation)",
+      "useRenderedSfx": "Pre-rendered Playback SFX",
       "autocomplete": "Editor Bracket Autocomplete",
       "editorAutocomplete": "Editor Syntax Autocomplete",
       "enableSyntaxCheck": "Enable Syntax Check",
+      "enableImpossibleCheck": "Enable Impossible Note Detection",
       "maxSlideCount": "Max Onscreen Slides",
       "inputDebounceTime": "Editor Refresh Rate (ms)",
       "showUI": "Show FPS Interface",
@@ -940,7 +943,10 @@
       "emptyErrors": "No errors",
       "emptyWarnings": "No warnings",
       "btnTitle": "Errors & Warnings",
-      "btnAriaLabel": "Chart errors and warnings"
+      "btnAriaLabel": "Chart errors and warnings",
+      "impossibleTab": "Impossible ({count})",
+      "emptyImpossible": "No potentially impossible patterns detected",
+      "parsing": "Parsing"
     },
     "chartInfo": {
       "title": "Project Info",
@@ -1403,7 +1409,7 @@
     "zoomOut": "Zoom Out",
     "gridDivision": "Grid Division",
     "toolPlace": "Place Note",
-    "toolModifier": "Apply Effect",
+    "toolModifier": "Note Effect",
     "toolSelect": "Select Tool",
     "toolBoxSelect": "Box Select Tool",
     "toolEraser": "Eraser",
@@ -1485,6 +1491,7 @@
     "touchNoBreak": "Touch notes do not support Break effect",
     "fireworkTouchOnly": "Firework effect is only for Touch notes",
     "slideNoEx": "Slide tracks do not support EX effect",
+    "touchNoEx": "Touch notes do not support EX effect",
     "modRemoved": "Removed {mod} effect from {target}",
     "modApplied": "Applied {mod} effect to {target}",
     "targetTrack": "Track",
@@ -1665,12 +1672,13 @@
       "notImplementedSlideType": "Not implemented slide type \"{type}\", defaulting to straight line",
       "emptyBacktickNote": "Empty note detected in backticks \"`\"",
       "emptySplitNote": "Empty note detected in split \"/\"",
-      "overlappingNotePosition": "Overlapping note position: \"{note}\"",
-      "invalidNotePosition": "Invalid note position: \"{note}\" (must be 1–8)",
-      "invalidTouchPosition": "Invalid touch position: \"{note}\" (must be 1–8)",
-      "invalidNoteFormat": "Invalid note format: \"{note}\"",
-      "invalidCharacters": "Invalid character(s) \"{chars}\" detected in note \"{note}\"",
-      "invalidTapBrackets": "Invalid brackets in tap note \"{note}\"",
+      "overlappingNotePosition": "Overlapping note position",
+      "missingTrailingComma": "Missing trailing comma after note",
+      "invalidNotePosition": "Invalid note position (must be 1–8)",
+      "invalidTouchPosition": "Invalid touch position (must be 1–8)",
+      "invalidNoteFormat": "Invalid note format",
+      "invalidCharacters": "Invalid character(s) \"{chars}\" detected",
+      "invalidTapBrackets": "Tap note should not contain duration brackets",
       "breakInTouch": "Break flag \"b\" is not allowed in touch notes",
       "redundantStarOnSlide": "Slide already has a star; flag \"$\" is unnecessary",
       "starInTouch": "Star flag \"$\" is not allowed in touch notes",
@@ -1678,7 +1686,7 @@
       "multipleHanabi": "Multiple Hanabi flags \"f\" detected",
       "hanabiNotAllowed": "Hanabi flag \"f\" is only allowed in touch notes",
       "holdInSlide": "Hold flag \"h\" is not allowed in slide notes",
-      "invalidHoldFormat": "Invalid format in hold note \"{note}\"",
+      "invalidHoldFormat": "Invalid hold note format",
       "invalidHoldDuration": "Invalid hold duration: {reason}",
       "starFlagNotAllowed": "Flag \"{flag}\" is not allowed in non-slide notes",
       "atFlagConflict": "Star flag \"@\" cannot be combined with \"?\" or \"!\"",
@@ -1689,7 +1697,7 @@
       "invalidSlideTimeBrackets": "Invalid or empty time brackets in slide note",
       "missingSlideType": "Missing slide type in slide note",
       "invalidSlideDuration": "Invalid slide duration: {reason}",
-      "illegalSlidePath": "Illegal slide path \"{slide}\"",
+      "illegalSlidePath": "Illegal slide path",
       "invalidSlidePositions": "Invalid slide positions"
     },
     "timeError": {
@@ -1710,6 +1718,22 @@
       "invalidHoldBpm": "Invalid hold BPM value \"{value}\"",
       "invalidHoldSeconds": "Invalid hold seconds value \"{value}\"",
       "invalidHoldDuration": "Invalid hold duration format \"{value}\""
+    }
+  },
+  "impossible": {
+    "itemFormat": "{note}: {reason}",
+    "reason": {
+      "sameLaneOverlap": "Overlapping notes on the same lane and timing",
+      "holdLock": "Blocked by an active Hold on the same lane (Hold lock)",
+      "illegalSlidePath": "Illegal slide path",
+      "mineSlideTriggered": "Mine Slide may be triggered by overlapping input ({grade})",
+      "mineTriggered": "Mine note may be triggered by overlapping input ({grade})",
+      "slideMiss": "Slide cannot be completed in time ({grade})",
+      "slideEarlyTrigger": "Slide may collide with tail or trigger early ({grade})",
+      "slideLateFinish": "Slide completion delayed or interfered ({grade})",
+      "holdMiss": "Hold cannot be triggered or held properly ({grade})",
+      "holdRelease": "Hold interrupted during sustain ({grade})",
+      "noteMiss": "Note cannot be judged properly ({grade})"
     }
   }
 }

@@ -257,21 +257,24 @@ export class PlaybackEngine {
     syncRenderedSfx({ startAtCtxTime = null } = {}) {
         if (!this._isPlaying || this.timeControlSliding) return false;
         const am = this.audioManager;
-        if (!am || am.isPlayMode || !am.useRenderedSfx) return false;
-        if (this.opts.getIsSimplayCheck?.()) return false;
+        if (!am || !am.useRenderedSfx) return false;
+        const isSimplayCheck = Boolean(this.opts.getIsSimplayCheck?.());
+        if (am.isPlayMode && !isSimplayCheck) return false;
 
         const settings = this.opts.getSettings?.() || {};
         const notes = this.opts.getNotes?.() || [];
         const clockBpm = this.opts.getClockBpm?.() || 60;
 
-        if (!am.ensureRenderedSfx?.({ notes, settings, clockBpm })) {
+        if (!am.ensureRenderedSfx?.({ notes, settings, clockBpm, answerOnly: isSimplayCheck })) {
             return false;
         }
 
-        am.clearSoundQueue?.();
-        am.stopAllScheduledSounds?.();
-        am.stopAllLongSounds?.();
-        am.playRenderedSfx?.(this.globalTime, { startAtCtxTime });
+        if (!isSimplayCheck) {
+            am.clearSoundQueue?.();
+            am.stopAllScheduledSounds?.();
+            am.stopAllLongSounds?.();
+        }
+        am.playRenderedSfx?.(this.globalTime, { startAtCtxTime, allowInPlayMode: isSimplayCheck });
         return true;
     }
 

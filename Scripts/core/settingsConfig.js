@@ -74,6 +74,7 @@ export const defaultSettings = {
     lockSplitRatio: false, // 鎖定面板比例
     lockMiniPreviewHeight: false, // 鎖定預覽軌道高度
     slideArrowHideBySensor: true, // 滑星依感應器消失
+    majdataMineSlide: false, // Majdata mine slide 模式（讓 mine slide 與一般 slide 一樣隨時間消失）
     showOutline: true, // 顯示判定線
     showTapHold: true, // 顯示 Tap / Hold
     showTouch: true, // 顯示 Touch / TouchHold
@@ -95,8 +96,9 @@ export const defaultSettings = {
     previewTagOpacity: 1,
     previewBpmLineOpacity: 1,
     // Sound & Playback
-    useRenderedSfx: false, // 非遊玩模擬模式播放時改用預渲染音效
+    useRenderedSfx: false, // 播放時改用預渲染音效（模擬模式下僅渲染 answer 音效）
     playHoldEnd: true,
+    minePlayAnswer: false, // mine 音符播放 answer 音效
     readyBeat: false,
     playbackSpeed: 1, // 播放速度，1 是正常速度
     seekStepSeconds: 5, // 快捷鍵前後跳轉秒數 (Ctrl+← / Ctrl+→)
@@ -125,6 +127,7 @@ export const defaultSettings = {
     autocomplete: true, // 編輯器自動補齊括號
     editorAutocomplete: true, // 編輯器語法自動補全選單
     enableSyntaxCheck: true, // 啟用語法檢查
+    enableImpossibleCheck: false, // 開啟無理檢測（譜面解析完成時自動檢測並標出可能無理的配置）
     cursorFollow: true, // 游標跟隨
     highlightCurrentNote: true, // 根據進度高亮目前音符
     editorAutoScroll: true, // 播放時編輯器自動捲動
@@ -238,6 +241,12 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.slideArrowHideBySensor',
                 def: defaultSettings.slideArrowHideBySensor ?? true
+            },
+            {
+                id: 'majdataMineSlide',
+                type: 'checkbox',
+                label: 'settings.items.majdataMineSlide',
+                def: defaultSettings.majdataMineSlide ?? false
             },
             {
                 id: 'showOutline',
@@ -718,6 +727,12 @@ export const settingsConfig = [
                 def: defaultSettings.playHoldEnd ?? true
             },
             {
+                id: 'minePlayAnswer',
+                type: 'checkbox',
+                label: 'settings.items.minePlayAnswer',
+                def: defaultSettings.minePlayAnswer ?? false
+            },
+            {
                 id: 'readyBeat',
                 type: 'checkbox',
                 label: 'settings.items.readyBeat',
@@ -744,6 +759,9 @@ export const settingsConfig = [
             },
             {
                 id: 'enableSyntaxCheck', type: 'checkbox', label: 'settings.items.enableSyntaxCheck', def: defaultSettings.enableSyntaxCheck ?? true
+            },
+            {
+                id: 'enableImpossibleCheck', type: 'checkbox', label: 'settings.items.enableImpossibleCheck', def: defaultSettings.enableImpossibleCheck ?? false
             },
             {
                 id: 'cursorFollow', type: 'checkbox', label: 'settings.items.cursorFollow', def: defaultSettings.cursorFollow ?? true

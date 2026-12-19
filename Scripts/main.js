@@ -1074,12 +1074,13 @@ timebaseButton.addEventListener('input', function () {
 
 function updateGridDivisionVisibility() {
     const isVis = isVisualMode();
+    const isEditorCollapsed = editorContainer?.dataset?.hidden === 'true';
     if (visualToolModeBtn) {
         visualToolModeBtn.style.display = isVis ? '' : 'none';
     }
     if (visualToolBarEl) {
-        visualToolBarEl.style.display = isVis ? 'flex' : 'none';
-        if (!isVis) {
+        visualToolBarEl.style.display = (isVis && !isEditorCollapsed) ? 'flex' : 'none';
+        if (!isVis || isEditorCollapsed) {
             VisualSubMenu.hideAllPalettes();
         }
     }
@@ -3022,6 +3023,17 @@ function animateEditorContainer(visible) {
         return;
     }
 
+    // 編輯器已處於收合狀態且無進行中動畫時，避免再次觸發「顯示後滑出」
+    if (!visible && !interruptedEditorTransform && editorContainer.style.display === 'none') {
+        setElementDisplay(editorContainer, false);
+        editorContainer.style.transform = '';
+        if (panelSplitter) {
+            setElementDisplay(panelSplitter, false);
+            panelSplitter.style.transform = '';
+        }
+        return;
+    }
+
     setElementDisplay(editorContainer, true);
     if (panelSplitter) {
         setElementDisplay(panelSplitter, true);
@@ -3071,6 +3083,7 @@ function animateEditorContainer(visible) {
             setElementDisplay(editorContainer, false);
         }
         editorContainer.style.transform = '';
+        draw();
     };
 
     if (panelSplitter) {
@@ -3190,7 +3203,10 @@ const applyMiniPreviewHeight = (rawHeight = settings.miniPreviewHeight) => {
 
 const normalizeMiniPreviewPosition = (pos) => (pos === 'top' ? 'top' : 'bottom');
 
-function syncMiniPreviewLayout({ isVisual = isVisualMode(), isPlayHidden = (hideButton?.dataset.hidden === 'true') } = {}) {
+function syncMiniPreviewLayout({
+    isVisual = (isVisualMode() && editorContainer?.dataset?.hidden !== 'true'),
+    isPlayHidden = (hideButton?.dataset.hidden === 'true')
+} = {}) {
     const isTop = normalizeMiniPreviewPosition(settings?.miniPreviewPosition) === 'top';
     const clampedH = applyMiniPreviewHeight(settings?.miniPreviewHeight);
     const shouldHidePreview = isPlayHidden || isVisual || settings?.showMiniPreview === false;
@@ -3268,7 +3284,10 @@ const setEditorCss = (visible = null) => {
         if (hideButton.dataset.hidden !== 'true') {
             const prevDisplay = previewContainer.style.display;
             const prevIsTop = Boolean(miniPreviewDock?.classList.contains('is-top'));
-            const { isTop, clampedH, shouldHidePreview } = syncMiniPreviewLayout({ isVisual: isVisualMode(), isPlayHidden: false });
+            const { isTop, clampedH, shouldHidePreview } = syncMiniPreviewLayout({
+                isVisual: (isVisualMode() && editorContainer?.dataset?.hidden !== 'true'),
+                isPlayHidden: false
+            });
             if (prevDisplay !== previewContainer.style.display || prevIsTop !== isTop || (!shouldHidePreview && prevMiniHeight !== `${clampedH}px`)) {
                 resize();
             }
@@ -3284,6 +3303,7 @@ const setEditorCss = (visible = null) => {
     // 必須在修改 body class、canvas display 與 playControls 高度前擷取畫布目前幾何尺寸，供動畫 startFrame 使用
     const wasCanvasHidden = canvasContainer.style.display === 'none';
     const prevCanvasRect = !wasCanvasHidden ? canvasContainer.getBoundingClientRect() : null;
+    const wasEditorHidden = !editorContainer || editorContainer.style.display === 'none';
 
     if (visible) {
         setElementDisplay(editorInput, editorVisible);
@@ -3346,8 +3366,22 @@ const setEditorCss = (visible = null) => {
 
     updatePlaycontrol(visualVisible, !isHidden);
 
-    animateCanvasWidth(visible, prevCanvasRect, wasCanvasHidden);
-    animateEditorContainer(visible);
+    const stayCollapsed = !visible && wasEditorHidden && !currentEditorAnimation && !currentSplitterAnimation;
+    if (stayCollapsed) {
+        if (editorContainer) {
+            setElementDisplay(editorContainer, false);
+            editorContainer.style.transform = '';
+        }
+        if (panelSplitter) {
+            setElementDisplay(panelSplitter, false);
+            panelSplitter.style.transform = '';
+        }
+        applyCanvasContainerAspectRatio();
+        resize(true);
+    } else {
+        animateCanvasWidth(visible, prevCanvasRect, wasCanvasHidden);
+        animateEditorContainer(visible);
+    }
 };
 
 settingsButton.addEventListener('click', () => {
@@ -6390,10 +6424,15 @@ function draw(dt = 0) {
     const playing = playbackEngine.isPlaying;
     const previewVisibleFlag = previewVisible();
     const isVisualModeFlag = isVisualMode();
-    const previewCanUseTiles = !isVisualModeFlag && previewVisibleFlag && Boolean(previewRender?.canUseNoteTiles?.(notes));
-    const visualHeight = isVisualModeFlag
-        ? (visualEditorRenderer?.getCanvasWH()?.height || 0)
-        : ((previewVisibleFlag && !previewCanUseTiles) ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0);
+    const isEditorCollapsed = editorContainer?.dataset?.hidden === 'true';
+    const isVisualEditorShown = isVisualModeFlag && !isEditorCollapsed;
+    const isEditorElementShown = Boolean(editorContainer && editorContainer.style.display !== 'none');
+    const previewActive = !isVisualEditorShown && previewVisibleFlag;
+    const previewCanUseTiles = previewActive && Boolean(previewRender?.canUseNoteTiles?.(notes));
+    const previewSpanHeight = (previewActive && !previewCanUseTiles) ? ((previewRender?.getCanvasWH()?.width || 0) / 2) : 0;
+    const visualHeight = (isVisualModeFlag && isEditorElementShown)
+        ? Math.max(visualEditorRenderer?.getCanvasWH()?.height || 0, previewSpanHeight)
+        : previewSpanHeight;
 
     frameProfiler.start('1. logicGet');
     const isSimplayCheck = simPlayCheckController.enabled;
@@ -6499,7 +6538,7 @@ function draw(dt = 0) {
     }
     frameProfiler.end('2. rendererDraw');
 
-    if ((!isVisualModeFlag || editorContainer.style.display === 'none') && previewVisibleFlag) {
+    if (previewActive) {
         frameProfiler.start('3. previewDraw');
         previewRender.drawFrame({
             globalTime,

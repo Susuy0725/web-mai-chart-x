@@ -417,6 +417,29 @@
     margin: 0;
 }
 
+.popup-setting-range-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 22px;
+    width: 100%;
+}
+
+.popup-setting-range-reset-btn {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+}
+
+.popup-setting-range-reset-btn .material-symbols-outlined {
+    font-size: 14px;
+}
+
+.popup-setting-range-reset-btn[hidden] {
+    display: none;
+}
+
 /* --- 自訂核取方塊 (Custom Styled Checkbox) --- */
 .popup-setting-checkbox {
     appearance: none;

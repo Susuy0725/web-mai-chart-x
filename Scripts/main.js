@@ -3596,7 +3596,10 @@ const onVisualApplyModifierToGroup = (notesList, modType) => {
         slideDelay: n.slideDelay
     }));
     visualEditorRenderer?.setPendingSelectionRemap?.(targets, { keepMenuOpen: false });
-    visualApplyModifierToNotes(list, modType);
+    const appliedCount = visualApplyModifierToNotes(list, modType);
+    if (!appliedCount) {
+        visualEditorRenderer?.setPendingSelectionRemap?.(null);
+    }
     draw();
 };
 
@@ -3735,7 +3738,8 @@ const onVisualSelectionChange = (selectedNotes, meta = {}) => {
                     hideFloatingMenu();
                     openSlideEditorModal({
                         note,
-                        rawPart: props.part,
+                        rawPart: props.fullPart || props.part,
+                        initialBranchIndex: props.branchIndex ?? 0,
                         renderer,
                         settings,
                         images,

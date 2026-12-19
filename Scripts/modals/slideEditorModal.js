@@ -1150,17 +1150,18 @@ function ensureSlideEditorStyles() {
  * @param {Object} options
  * @param {Object} options.note 音符物件
  * @param {string} options.rawPart 音符文字 (如 1>2-3<4[4:1])
+ * @param {number} [options.initialBranchIndex=0] 初始選取的分支索引
  * @param {Object} [options.renderer] 主渲染器實例
  * @param {Object} [options.settings] 全域設定
  * @param {Object} [options.images] 貼圖資源
  * @param {Function} options.onApply 套用回呼 (newSlideString) => void
  */
-export function openSlideEditorModal({ note, rawPart = '', renderer, settings = {}, images, onApply }) {
+export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 0, renderer, settings = {}, images, onApply }) {
     ensureSlideEditorStyles();
 
     const initialLane = note?.pos || 1;
     const slideData = parseSlideString(rawPart, initialLane);
-    let activeBranchIndex = 0; // 當前正在編輯的分支索引
+    let activeBranchIndex = Math.max(0, Math.min(slideData.branches.length - 1, Number(initialBranchIndex) || 0)); // 當前正在編輯的分支索引
     let activeSegIndex = 0;    // 當前正在編輯的區間索引
 
     const container = document.createElement('div');

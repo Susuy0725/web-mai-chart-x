@@ -1332,14 +1332,21 @@ export function createVisualNoteCallbacks(ctx) {
                 origType = 'tap';
             }
 
-            // 1. 拿著相同種類音符點擊：套用或移除效果（none 清空效果；break/ex/mine/firework 疊加至現有音符，保留原有時長與軌道）
+            // 1. 拿著相同種類音符點擊：none 不更動（不清空現有效果）；其他效果疊加至現有音符，保留原有時長與軌道
             if (origType === effectiveType) {
+                if (selectedModifier === 'none') {
+                    return;
+                }
                 const modFlag = selectedModifier === 'ex' ? 'x'
                     : (selectedModifier === 'break' ? 'b'
                         : (selectedModifier === 'mine' ? 'm'
                             : (selectedModifier === 'firework' ? 'f' : '')));
                 if (modFlag === 'f' && !(origType === 'touch' || origType === 'touchhold')) {
                     simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
+                    return;
+                }
+                if (modFlag === 'x' && (origType === 'touch' || origType === 'touchhold')) {
+                    simpleToast({ content: t('visualEditor.touchNoEx'), type: 'warning', timeout: 1500 });
                     return;
                 }
 
@@ -1608,6 +1615,8 @@ export function createVisualNoteCallbacks(ctx) {
         const rawData = getRawData();
         const items = [];
         const seenKeys = new Set();
+        let skippedNonTouchFw = false;
+        let skippedTouchEx = false;
 
         for (const note of list) {
             if (!note) continue;
@@ -1640,7 +1649,14 @@ export function createVisualNoteCallbacks(ctx) {
             const peeled = peelNoteStructure(branches[targetBranchIdx]);
 
             // 相容性判定
-            if (targetFlag === 'f' && !peeled.isTouch) continue;
+            if (targetFlag === 'f' && !peeled.isTouch) {
+                skippedNonTouchFw = true;
+                continue;
+            }
+            if (targetFlag === 'x' && peeled.isTouch) {
+                skippedTouchEx = true;
+                continue;
+            }
             if (peeled.type === 'slide') {
                 const isExplicitHead = (note.hitPart === 'head');
                 const applyToHead = (targetFlag === 'x') || (isExplicitHead && targetFlag !== '');
@@ -1652,8 +1668,10 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         if (items.length === 0) {
-            if (targetFlag === 'f') {
+            if (targetFlag === 'f' && skippedNonTouchFw) {
                 simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
+            } else if (targetFlag === 'x' && skippedTouchEx) {
+                simpleToast({ content: t('visualEditor.touchNoEx'), type: 'warning', timeout: 1500 });
             }
             return 0;
         }
@@ -1757,6 +1775,10 @@ export function createVisualNoteCallbacks(ctx) {
                                    selectedModifier === 'mine' ? 'm' :
                                    selectedModifier === 'firework' ? 'f' : '';
                 if (!targetFlag) return;
+                if (targetFlag === 'x') {
+                    simpleToast({ content: t('visualEditor.touchNoEx'), type: 'warning', timeout: 1500 });
+                    return;
+                }
 
                 // 同時間所有 Touch 皆已具備該旗標時才全面移除，否則統一套用
                 const allHaveFlag = touchItems.every(item => item.peeled.flags.has(targetFlag));
@@ -1818,6 +1840,10 @@ export function createVisualNoteCallbacks(ctx) {
                 // 相容性防呆校驗 (參考 decode.js)
                 if (targetFlag === 'f' && !peeled.isTouch) {
                     simpleToast({ content: t('visualEditor.fireworkTouchOnly'), type: 'warning', timeout: 1500 });
+                    return;
+                }
+                if (targetFlag === 'x' && peeled.isTouch) {
+                    simpleToast({ content: t('visualEditor.touchNoEx'), type: 'warning', timeout: 1500 });
                     return;
                 }
 
@@ -1902,9 +1928,9 @@ export function createVisualNoteCallbacks(ctx) {
 
         const originalPart = parts[partIndex];
         const clean = stripLeadingTags(originalPart);
-        const targetBranch = (note.type === 'slide' && clean.includes('*'))
-            ? clean.split('*')[findSlideStarBranchIndex(clean, note)]
-            : clean;
+        const hasStarBranches = (note.type === 'slide' && clean.includes('*'));
+        const branchIndex = hasStarBranches ? findSlideStarBranchIndex(clean, note) : 0;
+        const targetBranch = hasStarBranches ? clean.split('*')[branchIndex] : clean;
 
         const bracketMatch = targetBranch.match(/\[([^\]]*)\]/);
         const duration = bracketMatch ? bracketMatch[1] : null;
@@ -1918,6 +1944,8 @@ export function createVisualNoteCallbacks(ctx) {
 
         return {
             part: targetBranch,
+            fullPart: clean,
+            branchIndex,
             duration,
             slidePattern,
             isSlide,
@@ -1956,7 +1984,7 @@ export function createVisualNoteCallbacks(ctx) {
         let branchToken = branches[targetBranchIdx];
 
         if (fullSlideString !== undefined && fullSlideString !== null) {
-            branchToken = fullSlideString;
+            nextClean = fullSlideString;
         } else {
             if (duration !== undefined && duration !== null) {
                 const rawDur = duration.replace(/[\[\]]/g, '');
@@ -1988,13 +2016,13 @@ export function createVisualNoteCallbacks(ctx) {
                     branchToken = branchToken.replace(REGEX_SLIDE_SYM, slidePattern);
                 }
             }
-        }
 
-        if (hasStarBranches) {
-            branches[targetBranchIdx] = branchToken;
-            nextClean = branches.join('*');
-        } else {
-            nextClean = branchToken;
+            if (hasStarBranches) {
+                branches[targetBranchIdx] = branchToken;
+                nextClean = branches.join('*');
+            } else {
+                nextClean = branchToken;
+            }
         }
 
         const newPart = prefix + nextClean;

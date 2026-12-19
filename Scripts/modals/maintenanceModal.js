@@ -343,7 +343,7 @@ export async function openExportSelectionModal() {
     });
 
     if (projects.length === 0 && settingsCount === 0) {
-        simpleToast({ content: t('popup.maintenance.noExportData'), type: 'warn' });
+        simpleToast({ content: t('popup.maintenance.noExportData'), type: 'warning' });
         return;
     }
 
@@ -615,7 +615,7 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     const { hasSettings, settingsCount, projects } = inspection;
 
     if (projects.length === 0 && !hasSettings) {
-        simpleToast({ content: t('popup.maintenance.emptyZip'), type: 'warn' });
+        simpleToast({ content: t('popup.maintenance.emptyZip'), type: 'warning' });
         options.onCancel?.();
         return;
     }

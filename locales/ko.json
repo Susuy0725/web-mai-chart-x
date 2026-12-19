@@ -319,8 +319,6 @@
     "noProjectToReload": "다시 불러올 프로젝트를 찾을 수 없습니다",
     "projectReloadFailed": "프로젝트를 다시 불러오지 못했습니다",
     "playDefaultsRestored": "플레이 설정을 기본값으로 복원했습니다.",
-    "slideDebugOpened": "슬라이드 판정 디버그 패널을 열었습니다.",
-    "slideDebugClosed": "슬라이드 판정 디버그 패널을 닫았습니다.",
     "loadingAssetsWait": "소재 로딩 중, 잠시만 기다려주세요...",
     "needBgm": "먼저 음악을 가져와 주세요",
     "cropSuccess": "재생 위치 이전의 오디오를 잘랐습니다",
@@ -346,10 +344,8 @@
     "projectCreated": "새 프로젝트를 만들었습니다",
     "parseError": "채보를 분석하지 못했습니다. 형식이 올바른지 확인해 주세요",
     "invalidPlaybackSpeed": "올바른 재생 속도를 입력해 주세요",
-    "setPlaybackSpeed": "재생 속도를 설정했습니다: {speed}x",
     "resetPlaybackSpeed": "재생 속도 초기화",
     "settingsSaved": "설정을 저장했습니다",
-    "panelRatioReset": "패널 비율을 초기화했습니다",
     "restoreSaved": "설정을 기본값으로 복원했습니다",
     "noAudioFile": "오디오 파일을 찾을 수 없습니다",
     "tagReadSuccess": "태그를 성공적으로 읽었습니다: {title}",
@@ -366,11 +362,11 @@
     "majdataPlayFailed": "재생 실패",
     "majdataProtocolMismatch": "프로토콜 버전이 일치하지 않습니다",
     "videoSaved": "배경 영상을 저장했습니다",
+    "videoSaveFailed": "배경 영상 저장에 실패했습니다",
     "videoImportSuccess": "영상에서 배경 영상과 음악을 가져왔습니다",
+    "videoImportFailed": "영상에서 가져오지 못했습니다",
     "mediabunnyMissing": "Mediabunny가 로드되지 않아 녹화할 수 없습니다",
     "saved": "저장했습니다!",
-    "undoSuccess": "채보 변경을 실행 취소했습니다",
-    "redoSuccess": "채보 변경을 다시 실행했습니다",
     "projectSwitched": "프로젝트를 전환했습니다: {name}",
     "projectDeleted": "프로젝트를 삭제했습니다",
     "durationError": "종료 시간은 시작 시간보다 늦어야 합니다",
@@ -391,7 +387,10 @@
     "swPreparing": "리소스 다운로드 준비 중...",
     "swDownloading": "업데이트 다운로드 중",
     "swApplyUpdate": "클릭하여 업데이트 적용",
-    "storageQuotaExceeded": "로컬 저장소 용량이 가득 차 일부 데이터를 IndexedDB에 저장할 수 없습니다. 캐시를 정리하거나 사용하지 않는 프로젝트를 삭제하세요."
+    "storageQuotaExceeded": "로컬 저장소 용량이 가득 차 일부 데이터를 IndexedDB에 저장할 수 없습니다. 캐시를 정리하거나 사용하지 않는 프로젝트를 삭제하세요.",
+    "skinLoadFailed": "스킨을 불러오지 못했습니다: {error}",
+    "projectLoadFailed": "프로젝트를 불러오지 못했습니다: {error}",
+    "easterEggUnlocked": "✨ 비밀 설정 \"???\"이(가) 잠금 해제되었습니다!"
   },
   "quickPanel": {
     "middle": "취소",
@@ -1381,7 +1380,7 @@
     "lock": "패널 비율 잠금"
   },
   "skinChange": {
-    "restart": "모양이 적용되었으며 다음 시작 시 적용됩니다."
+    "applied": "모양이 적용되었습니다"
   },
   "common": {
     "apply": "적용",
@@ -1588,7 +1587,6 @@
   "keybindings": {
     "searchPlaceholder": "작업 이름 또는 단축키 검색...",
     "resetAll": "모두 기본값으로 복원",
-    "resetAllDone": "모든 단축키가 기본값으로 복원되었습니다",
     "recording": "새 단축키를 누르세요... (Esc 취소)",
     "unbound": "미설정",
     "modified": "사용자 지정",

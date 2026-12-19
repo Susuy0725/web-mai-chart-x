@@ -382,9 +382,10 @@ export function initFileHandlers(ctx) {
                         editorBackgroundVideo.style.display = 'none';
                     }
                     projSet('background_video', file).then(() => {
-                        simpleToast({ content: '已儲存背景影片', type: 'success' });
+                        simpleToast({ content: t('toast.videoSaved'), type: 'success' });
                     }).catch((error) => {
                         console.error('儲存背景影片失敗:', error);
+                        simpleToast({ content: t('toast.videoSaveFailed'), type: 'error' });
                     });
                     applyMovieBrightness(settings.moviebrightness);
                 }
@@ -406,15 +407,27 @@ export function initFileHandlers(ctx) {
                         editorBackgroundVideo.src = URL.createObjectURL(file);
                         editorBackgroundVideo.style.display = 'none';
                     }
-                    await projSet('background_video', file);
+                    try {
+                        await projSet('background_video', file);
 
-                    const url = URL.createObjectURL(file);
-                    await audioManager.setBackgroundMusic(url, file);
-                    setEndtime(getEndTime());
-                    await projSet('resource_bgm', file);
-                    applyMovieBrightness(settings.moviebrightness);
+                        const url = URL.createObjectURL(file);
+                        const previousBgm = audioManager.bgmBuffer;
+                        const previousBgmFile = audioManager.bgmFile;
+                        await audioManager.setBackgroundMusic(url, file);
+                        // setBackgroundMusic 內部會吞掉解碼錯誤，以緩衝區是否更換判斷成敗
+                        if (audioManager.bgmBuffer === previousBgm) {
+                            audioManager.bgmFile = previousBgmFile;
+                            throw new Error('無法從影片解碼音訊');
+                        }
+                        setEndtime(getEndTime());
+                        await projSet('resource_bgm', file);
+                        applyMovieBrightness(settings.moviebrightness);
 
-                    simpleToast({ content: t('toast.videoImportSuccess'), type: 'success' });
+                        simpleToast({ content: t('toast.videoImportSuccess'), type: 'success' });
+                    } catch (error) {
+                        console.error('從影片匯入失敗:', error);
+                        simpleToast({ content: t('toast.videoImportFailed'), type: 'error' });
+                    }
                 }
             };
             input.click();

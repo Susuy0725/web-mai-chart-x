@@ -319,8 +319,6 @@
     "noProjectToReload": "找不到可重新載入的專案",
     "projectReloadFailed": "重新載入專案失敗",
     "playDefaultsRestored": "遊玩設定已還原為預設值。",
-    "slideDebugOpened": "已開啟滑軌判定除錯面板。",
-    "slideDebugClosed": "已關閉滑軌判定除錯面板。",
     "loadingAssetsWait": "素材載入中，請稍候...",
     "needBgm": "請先匯入音樂",
     "cropSuccess": "音訊已自播放頭裁剪",
@@ -346,10 +344,8 @@
     "projectCreated": "已建立新專案",
     "parseError": "解析譜面失敗，請檢查格式是否正確",
     "invalidPlaybackSpeed": "請輸入有效的播放速度",
-    "setPlaybackSpeed": "已設定播放速度：{speed}x",
     "resetPlaybackSpeed": "重置播放速度",
     "settingsSaved": "設定已儲存",
-    "panelRatioReset": "已還原面板比例",
     "restoreSaved": "已還原為預設值",
     "noAudioFile": "找不到音訊檔案",
     "tagReadSuccess": "成功讀取標籤：{title}",
@@ -366,11 +362,11 @@
     "majdataPlayFailed": "播放失敗",
     "majdataProtocolMismatch": "協議版本不相符",
     "videoSaved": "已儲存背景影片",
+    "videoSaveFailed": "背景影片儲存失敗",
     "videoImportSuccess": "已從影片匯入背景影片與音樂",
+    "videoImportFailed": "從影片匯入失敗",
     "mediabunnyMissing": "Mediabunny 未載入，無法錄製",
     "saved": "已儲存！",
-    "undoSuccess": "復原譜面變更",
-    "redoSuccess": "重作譜面變更",
     "projectSwitched": "已切換至專案：{name}",
     "projectDeleted": "已刪除專案",
     "durationError": "結束時間需大於開始時間",
@@ -391,7 +387,10 @@
     "swPreparing": "準備下載新版本資源...",
     "swDownloading": "正在下載更新",
     "swApplyUpdate": "點擊以套用更新",
-    "storageQuotaExceeded": "本機儲存空間已滿，部分資料無法寫入 IndexedDB。請清理快取或刪除不需要的專案。"
+    "storageQuotaExceeded": "本機儲存空間已滿，部分資料無法寫入 IndexedDB。請清理快取或刪除不需要的專案。",
+    "skinLoadFailed": "外觀載入失敗：{error}",
+    "projectLoadFailed": "載入專案失敗：{error}",
+    "easterEggUnlocked": "✨ 神秘設定「???」已解鎖！"
   },
   "quickPanel": {
     "middle": "取消",
@@ -1381,7 +1380,7 @@
     "lock": "鎖定面板比例"
   },
   "skinChange": {
-    "restart": "外觀已套用，將在下次啟動時生效"
+    "applied": "外觀已套用"
   },
   "common": {
     "apply": "套用",
@@ -1588,7 +1587,6 @@
   "keybindings": {
     "searchPlaceholder": "搜尋動作名稱或快速鍵...",
     "resetAll": "全部還原預設",
-    "resetAllDone": "已將所有快速鍵還原為預設值",
     "recording": "請按下快速鍵... (Esc 取消)",
     "unbound": "未設定",
     "modified": "已自訂",

@@ -227,7 +227,6 @@ export function openSettingsModal(options = {}) {
             syncValue();
             renderConflictBanner();
             renderList();
-            simpleToast({ content: t('keybindings.resetAllDone'), type: 'info', timeout: 1500 });
         });
 
         toolbarEl.appendChild(searchInput);

@@ -1126,7 +1126,6 @@ if (simplayCheckBtn) {
         applySimplayCheckMode(nextVal);
         saveSettingsDebounce();
         eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'simplayCheckMode', value: nextVal, source: 'toolbar' });
-        simpleToast({ content: t(`settings.autoPlayOpts.${nextVal ? 'simulate' : 'computer'}`), type: 'info', timeout: 1000 });
     };
     simplayCheckBtn.addEventListener('click', handleSimplayToggle);
     simplayCheckBtn.addEventListener('keydown', (e) => {
@@ -5529,7 +5528,7 @@ eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
 // UI 控制按鈕綁定
 playButton.addEventListener('click', () => {
     if (!isImagesLoaded) {
-        simpleToast({ content: t('toast.loadingAssetsWait') || '素材載入中，請稍候...', type: 'warning' });
+        simpleToast({ content: t('toast.loadingAssetsWait') || '素材載入中，請稍候...', type: 'info' });
         return;
     }
     playbackEngine.toggle();
@@ -5635,7 +5634,6 @@ if (speedControlButton && speedPopover) {
 
     speedPopoverReset?.addEventListener('click', () => {
         setPlaybackSpeed(1);
-        simpleToast({ content: t('toast.resetPlaybackSpeed'), type: 'success', timeout: 1800 });
     });
 
     if (speedPopoverInput) {
@@ -5665,7 +5663,6 @@ if (speedControlButton && speedPopover) {
             }
             setPlaybackSpeed(speed);
             speedPopoverInput.value = formatSpeedPopoverValue(settings.playbackSpeed);
-            simpleToast({ content: t('toast.setPlaybackSpeed', { speed: settings.playbackSpeed }), type: 'success', timeout: 1800 });
         });
     }
 
@@ -6234,12 +6231,10 @@ const KEYBINDING_HANDLERS = {
     'playback.speedUp': () => {
         const sp = Math.min(2.0, (settings.playbackSpeed || 1) + 0.25);
         setPlaybackSpeed(sp);
-        simpleToast({ content: t('toast.setPlaybackSpeed', { speed: sp.toFixed(2) }), type: 'success', timeout: 1800 });
     },
     'playback.speedDown': () => {
         const sp = Math.max(0.25, (settings.playbackSpeed || 1) - 0.25);
         setPlaybackSpeed(sp);
-        simpleToast({ content: t('toast.setPlaybackSpeed', { speed: sp.toFixed(2) }), type: 'success', timeout: 1800 });
     },
     'playback.seekBackward': () => {
         const rawStep = Number(settings.seekStepSeconds);
@@ -6266,17 +6261,11 @@ const KEYBINDING_HANDLERS = {
     'edit.undo': () => {
         if (undoStack.length > 0) {
             undoButton.click();
-            if (document.activeElement === editorInput) {
-                simpleToast({ content: t('toast.undoSuccess'), type: 'info', timeout: 1200 });
-            }
         }
     },
     'edit.redo': () => {
         if (redoStack.length > 0) {
             redoButton.click();
-            if (document.activeElement === editorInput) {
-                simpleToast({ content: t('toast.redoSuccess'), type: 'info', timeout: 1200 });
-            }
         }
     },
     'edit.format': () => handleFormatDocument(editorInput, { simpleToast, t }),
@@ -6950,14 +6939,22 @@ window.getNoteRangeAtIndex = getNoteRangeAtIndex;
 window.getCharOffsetAtIndex = getCharOffsetAtIndex;
 
 let currentSkin = settings?.skin || 'Default';
+let pendingSkin = null;
 let isSwitchingSkin = false;
 
 export async function switchSkin(newSkin) {
-    if (!newSkin || (newSkin === currentSkin && !isSwitchingSkin)) return;
-    if (isSwitchingSkin) return;
+    if (!newSkin) return;
+    // 載入途中再次切換時只記下最後一次選擇，等目前這次結束後套用
+    if (isSwitchingSkin) {
+        pendingSkin = newSkin;
+        return;
+    }
+    if (newSkin === currentSkin) return;
     isSwitchingSkin = true;
     try {
         const newImages = await loadAllImages(null, newSkin);
+        // 選擇已被後續切換取代時，不套用這批圖片
+        if (pendingSkin && pendingSkin !== newSkin) return;
         extensionOverrideRegistry.refreshImagesBase(newImages);
         images = newImages;
         currentSkin = newSkin;
@@ -6971,19 +6968,22 @@ export async function switchSkin(newSkin) {
         refreshTouchToolbarIcons(newImages);
         draw();
         simpleToast({
-            content: t('skinChange.restart') || 'Skin changed successfully',
+            content: t('skinChange.applied'),
             type: 'success',
             timeout: 2000
         });
     } catch (err) {
         console.error('Failed to switch skin:', err);
         simpleToast({
-            content: 'Failed to load skin: ' + err.message,
+            content: t('toast.skinLoadFailed', { error: err.message }),
             type: 'error',
             timeout: 3000
         });
     } finally {
         isSwitchingSkin = false;
+        const next = pendingSkin;
+        pendingSkin = null;
+        if (next) switchSkin(next);
     }
 }
 window.switchSkin = switchSkin;

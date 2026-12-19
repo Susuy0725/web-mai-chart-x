@@ -319,8 +319,6 @@
     "noProjectToReload": "再読み込みできるプロジェクトが見つかりません",
     "projectReloadFailed": "プロジェクトの再読み込みに失敗しました",
     "playDefaultsRestored": "プレイ設定を初期値に戻しました。",
-    "slideDebugOpened": "スライド判定のデバッグパネルを開きました。",
-    "slideDebugClosed": "スライド判定のデバッグパネルを閉じました。",
     "loadingAssetsWait": "素材を読み込み中、しばらくお待ちください...",
     "needBgm": "先に楽曲を読み込んでください",
     "cropSuccess": "再生ヘッドより前の音声を切り取りました",
@@ -346,10 +344,8 @@
     "projectCreated": "新規プロジェクトを作成しました",
     "parseError": "譜面の解析に失敗しました。フォーマットを確認してください。",
     "invalidPlaybackSpeed": "有効な再生速度を入力してください",
-    "setPlaybackSpeed": "再生速度を {speed}x に設定しました",
     "resetPlaybackSpeed": "再生速度をリセットしました",
     "settingsSaved": "設定を保存しました",
-    "panelRatioReset": "パネル割合を復元しました",
     "restoreSaved": "設定を初期値に戻しました",
     "noAudioFile": "音声ファイルが見つかりません",
     "tagReadSuccess": "タグの読み込みに成功: {title}",
@@ -366,11 +362,11 @@
     "majdataPlayFailed": "再生に失敗しました",
     "majdataProtocolMismatch": "プロトコルバージョンが一致しません",
     "videoSaved": "背景動画を保存しました",
+    "videoSaveFailed": "背景動画の保存に失敗しました",
     "videoImportSuccess": "動画から背景動画と音声をインポートしました",
+    "videoImportFailed": "動画からのインポートに失敗しました",
     "mediabunnyMissing": "Mediabunnyが読み込まれていないため、録画できません",
     "saved": "保存しました！",
-    "undoSuccess": "譜面の変更を元に戻しました",
-    "redoSuccess": "譜面の変更をやり直しました",
     "projectSwitched": "プロジェクトを切り替えました: {name}",
     "projectDeleted": "プロジェクトを削除しました",
     "durationError": "終了時間は開始時間より後である必要があります",
@@ -391,7 +387,10 @@
     "swPreparing": "リソースのダウンロードを準備中...",
     "swDownloading": "アップデートをダウンロード中",
     "swApplyUpdate": "クリックして更新を適用",
-    "storageQuotaExceeded": "ローカルストレージの容量上限に達したため、一部のデータを IndexedDB に保存できませんでした。キャッシュや不要なプロジェクトを削除してください。"
+    "storageQuotaExceeded": "ローカルストレージの容量上限に達したため、一部のデータを IndexedDB に保存できませんでした。キャッシュや不要なプロジェクトを削除してください。",
+    "skinLoadFailed": "スキンの読み込みに失敗しました：{error}",
+    "projectLoadFailed": "プロジェクトの読み込みに失敗しました：{error}",
+    "easterEggUnlocked": "✨ 隠し設定「???」がアンロックされました！"
   },
   "quickPanel": {
     "middle": "キャンセル",
@@ -1381,7 +1380,7 @@
     "lock": "パネル分割比率をロック"
   },
   "skinChange": {
-    "restart": "スキンが適用されました！次回起動時に有効になります"
+    "applied": "スキンを適用しました"
   },
   "common": {
     "apply": "適用",
@@ -1588,7 +1587,6 @@
   "keybindings": {
     "searchPlaceholder": "操作名やキーを検索...",
     "resetAll": "すべて初期値に戻す",
-    "resetAllDone": "すべてのショートカットを初期設定に戻しました",
     "recording": "キーを入力... (Esc でキャンセル)",
     "unbound": "未設定",
     "modified": "変更済み",

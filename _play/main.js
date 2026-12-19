@@ -413,8 +413,6 @@ if (autoPlayBtn) {
         updateAutoPlayUI();
         syncPlayRenderedSfx();
         persistPlaySettings();
-
-        simpleToast({ content: t(`settings.autoPlayOpts.${nextMode}`), type: 'info', timeout: 1000 });
     });
 }
 onLanguageChange(updateAutoPlayUI);
@@ -475,7 +473,6 @@ window.addEventListener('keydown', (e) => {
                 let sp = (settings.playbackSpeed || 1) - 0.25;
                 if (sp <= 0.25) sp = 0.25;
                 setPlaybackSpeed(sp);
-                simpleToast({ content: t('toast.setPlaybackSpeed', { speed: sp.toFixed(2) }), type: 'success', timeout: 1800 });
                 return;
             }
             case 'p': {
@@ -483,7 +480,6 @@ window.addEventListener('keydown', (e) => {
                 let sp = (settings.playbackSpeed || 1) + 0.25;
                 if (sp >= 2.0) sp = 2.0;
                 setPlaybackSpeed(sp);
-                simpleToast({ content: t('toast.setPlaybackSpeed', { speed: sp.toFixed(2) }), type: 'success', timeout: 1800 });
                 return;
             }
             case 'd': {
@@ -491,7 +487,6 @@ window.addEventListener('keydown', (e) => {
                 const nextState = toggleSlideDebug();
                 settings.slideDebug = nextState;
                 persistPlaySettings();
-                simpleToast({ content: t(nextState ? 'toast.slideDebugOpened' : 'toast.slideDebugClosed'), type: 'info', timeout: 1200 });
                 return;
             }
         }
@@ -709,7 +704,6 @@ playbackSpeedInput.addEventListener('change', () => {
         return;
     }
     setPlaybackSpeed(speed);
-    simpleToast({ content: t('toast.setPlaybackSpeed', { speed: settings.playbackSpeed.toFixed(2) }), type: 'success', timeout: 1800 });
 });
 playbackSpeedInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') speedControlButton.focus();
@@ -718,7 +712,6 @@ playbackSpeedInput.addEventListener('keydown', (event) => {
 if (playbackSpeedBtn) {
     playbackSpeedBtn.addEventListener('click', () => {
         setPlaybackSpeed(1);
-        simpleToast({ content: t('toast.resetPlaybackSpeed'), type: 'success', timeout: 1800 });
     });
 }
 
@@ -727,7 +720,6 @@ if (playbackSpeedAddBtn) {
         let sp = (settings.playbackSpeed || 1) + 0.25;
         if (sp >= 2.0) sp = 2.0;
         setPlaybackSpeed(sp);
-        simpleToast({ content: t('toast.setPlaybackSpeed', { speed: sp.toFixed(2) }), type: 'success', timeout: 1800 });
     });
 }
 
@@ -736,7 +728,6 @@ if (playbackSpeedMinusBtn) {
         let sp = (settings.playbackSpeed || 1) - 0.25;
         if (sp <= 0.25) sp = 0.25;
         setPlaybackSpeed(sp);
-        simpleToast({ content: t('toast.setPlaybackSpeed', { speed: sp.toFixed(2) }), type: 'success', timeout: 1800 });
     });
 }
 
@@ -746,7 +737,6 @@ if (slideDebugBtn) {
         const nextState = toggleSlideDebug();
         settings.slideDebug = nextState;
         persistPlaySettings();
-        simpleToast({ content: t(nextState ? 'toast.slideDebugOpened' : 'toast.slideDebugClosed'), type: 'info', timeout: 1200 });
     });
 }
 
@@ -1842,7 +1832,7 @@ async function loadProject(projectId) {
         return proj;
     } catch (err) {
         console.error('載入專案失敗:', err);
-        simpleToast({ content: '載入專案失敗：' + (err.message || err), type: 'error' });
+        simpleToast({ content: t('toast.projectLoadFailed', { error: err.message || err }), type: 'error' });
         return null;
     }
 }

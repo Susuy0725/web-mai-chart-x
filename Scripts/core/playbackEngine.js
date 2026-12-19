@@ -296,7 +296,7 @@ export class PlaybackEngine {
         if (!isImagesLoaded) {
             this.opts.simpleToast?.({
                 content: this.opts.t?.('toast.loadingAssetsWait') || '素材載入中，請稍候...',
-                type: 'warning'
+                type: 'info'
             });
             return;
         }

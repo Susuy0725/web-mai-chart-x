@@ -319,8 +319,6 @@
     "noProjectToReload": "No project available to reload",
     "projectReloadFailed": "Failed to reload project",
     "playDefaultsRestored": "Play settings restored to their defaults.",
-    "slideDebugOpened": "Slide judgement debugger opened.",
-    "slideDebugClosed": "Slide judgement debugger closed.",
     "loadingAssetsWait": "Loading assets, please wait...",
     "needBgm": "Please load music first",
     "cropSuccess": "Audio cropped from playhead",
@@ -346,10 +344,8 @@
     "projectCreated": "New project created",
     "parseError": "Failed to parse chart. Please check format.",
     "invalidPlaybackSpeed": "Please enter a valid playback speed",
-    "setPlaybackSpeed": "Playback speed set to: {speed}x",
     "resetPlaybackSpeed": "Playback speed reset",
     "settingsSaved": "Settings saved",
-    "panelRatioReset": "Panel ratio restored",
     "restoreSaved": "Settings restored to defaults",
     "noAudioFile": "Audio file not found",
     "tagReadSuccess": "Tag read successfully: {title}",
@@ -366,11 +362,11 @@
     "majdataPlayFailed": "Playback failed",
     "majdataProtocolMismatch": "Protocol version mismatch",
     "videoSaved": "Background video saved",
+    "videoSaveFailed": "Failed to save background video",
     "videoImportSuccess": "Imported background video and audio from video",
+    "videoImportFailed": "Failed to import from video",
     "mediabunnyMissing": "Mediabunny not loaded, cannot record",
     "saved": "Saved!",
-    "undoSuccess": "Undo chart changes",
-    "redoSuccess": "Redo chart changes",
     "projectSwitched": "Switched to project: {name}",
     "projectDeleted": "Project deleted",
     "durationError": "End time must be greater than start time",
@@ -391,7 +387,10 @@
     "swPreparing": "Preparing to download assets...",
     "swDownloading": "Downloading update",
     "swApplyUpdate": "Click to apply update",
-    "storageQuotaExceeded": "Local storage quota exceeded. Some data could not be saved to IndexedDB. Please clear cache or remove unused projects."
+    "storageQuotaExceeded": "Local storage quota exceeded. Some data could not be saved to IndexedDB. Please clear cache or remove unused projects.",
+    "skinLoadFailed": "Failed to load skin: {error}",
+    "projectLoadFailed": "Failed to load project: {error}",
+    "easterEggUnlocked": "✨ Secret setting \"???\" unlocked!"
   },
   "quickPanel": {
     "middle": "Cancel",
@@ -1381,7 +1380,7 @@
     "lock": "Lock Panel Split Ratio"
   },
   "skinChange": {
-    "restart": "The appearance has been applied and will take effect on the next startup"
+    "applied": "Appearance applied"
   },
   "common": {
     "apply": "Apply",
@@ -1588,7 +1587,6 @@
   "keybindings": {
     "searchPlaceholder": "Search actions or keys...",
     "resetAll": "Reset All",
-    "resetAllDone": "All shortcuts have been reset to defaults",
     "recording": "Press shortcut... (Esc to cancel)",
     "unbound": "Unbound",
     "modified": "Custom",

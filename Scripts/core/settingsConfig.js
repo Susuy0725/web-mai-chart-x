@@ -2,7 +2,7 @@ import { getCurrentLang, getLangSetting, setLang, getAvailableLanguages, detectD
 import { eventBus, EVENTS } from './eventBus.js';
 import { openExportSelectionModal, openImportSelectionModal } from '../modals/maintenanceModal.js';
 import { openResourceManager } from '../modals/resourceManagerModal.js';
-import { simpleToast, defaultSyntaxColors, applySyntaxColors } from '../helper.js';
+import { defaultSyntaxColors, applySyntaxColors } from '../helper.js';
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './themeManager.js';
 import { normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from './settingNormalizers.js';
 
@@ -850,7 +850,6 @@ export const settingsConfig = [
                 btnText: 'popup.reset',
                 onClick: () => {
                     eventBus.emit(EVENTS.LAYOUT_RESET);
-                    simpleToast({ content: t('toast.panelRatioReset'), type: 'info', timeout: 1500 });
                 }
             },
             { type: 'header', label: 'settings.sections.externalConnection' },

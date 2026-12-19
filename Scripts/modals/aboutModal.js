@@ -154,7 +154,7 @@ export function openAboutModal() {
             setEasterEggUnlocked(true);
 
             simpleToast({
-              content: '✨ 神秘設定「???」已解鎖！',
+              content: t('toast.easterEggUnlocked'),
               type: 'success',
               timeout: 3000
             });

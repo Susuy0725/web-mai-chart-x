@@ -927,7 +927,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
             }
             const p1 = parseInt(s.charAt(0)), p2 = parseInt(s.charAt(1));
             if (p1 < 1 || p1 > 8 || p2 < 1 || p2 > 8) {
-                pushWarning('decode.warning.invalidNotePosition', { note: s }, `Invalid note position: "${s}"`, { errpos: noteCommaIndex });
+                pushError('decode.warning.invalidNotePosition', { note: s }, `Invalid note position: "${s}"`, { errpos: noteCommaIndex });
                 continue;
             }
             commaNotes.push({
@@ -968,7 +968,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
             const touchMatch = noteStr.match(REGEX_TOUCH_MATCH);
 
             if (!(posMatch || touchMatch)) {
-                pushWarning('decode.warning.invalidNoteFormat', { note: noteStr }, `Invalid note format: "${noteStr}"`, { errpos: noteCommaIndex });
+                pushError('decode.warning.invalidNoteFormat', { note: noteStr }, `Invalid note format: "${noteStr}"`, { errpos: noteCommaIndex });
                 continue;
             }
 
@@ -982,7 +982,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 .replace(REGEX_VALID_FLAGS, '');
 
             if (tempCheck.length > 0) {
-                pushWarning('decode.warning.invalidCharacters', { chars: tempCheck, note: noteStr }, `Invalid character(s) "${tempCheck}" detected in note "${noteStr}"`, { errpos: noteCommaIndex });
+                pushError('decode.warning.invalidCharacters', { chars: tempCheck, note: noteStr }, `Invalid character(s) "${tempCheck}" detected in note "${noteStr}"`, { errpos: noteCommaIndex });
                 continue;
             }
 
@@ -995,7 +995,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     touchPos = touchMatch[1];
                     pos = parseInt(touchMatch[2]);
                     if (pos < 1 || pos > 8) {
-                        pushWarning('decode.warning.invalidTouchPosition', { note: noteStr }, `Invalid touch position: "${noteStr}"`, { errpos: noteCommaIndex });
+                        pushError('decode.warning.invalidTouchPosition', { note: noteStr }, `Invalid touch position: "${noteStr}"`, { errpos: noteCommaIndex });
                         continue;
                     }
                 }
@@ -1004,7 +1004,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
             } else {
                 pos = parseInt(posMatch[0]);
                 if (pos < 1 || pos > 8) {
-                    pushWarning('decode.warning.invalidNotePosition', { note: noteStr }, `Invalid note position: "${noteStr}"`, { errpos: noteCommaIndex });
+                    pushError('decode.warning.invalidNotePosition', { note: noteStr }, `Invalid note position: "${noteStr}"`, { errpos: noteCommaIndex });
                     continue;
                 }
                 tapCounts++;
@@ -1108,7 +1108,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     const durationStr = match[1].trim();
                     const holdRes = parseHoldTime(durationStr, nowBpm);
                     if (holdRes.time < 0 || isNaN(holdRes.time) || !isFinite(holdRes.time)) {
-                        pushWarning(
+                        pushError(
                             'decode.warning.invalidHoldDuration',
                             { reason: holdRes.error || 'Invalid hold syntax' },
                             holdRes.error || 'Invalid hold syntax in note',
@@ -1187,7 +1187,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     const timeValues = timeMatches.map(m => m.slice(1, -1));
                     const residue = slidePart.replace(REGEX_BRACKET_CONTENT, '');
                     if (residue.includes('[') || residue.includes(']')) {
-                        pushWarning('decode.warning.invalidSlideTimeBrackets', {}, 'Invalid or empty time brackets in slide note', { errpos: noteCommaIndex });
+                        pushError('decode.warning.invalidSlideTimeBrackets', {}, 'Invalid or empty time brackets in slide note', { errpos: noteCommaIndex });
                         continue;
                     }
 
@@ -1259,7 +1259,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     for (let j = 0; j < timeValues.length; j++) {
                         const slideRes = parseSlideTime(timeValues[j], nowBpm);
                         if (slideRes.time < 0 || isNaN(slideRes.time) || !isFinite(slideRes.time)) {
-                            pushWarning(
+                            pushError(
                                 'decode.warning.invalidSlideDuration',
                                 { reason: slideRes.error || 'Invalid slide duration' },
                                 slideRes.error || 'Invalid time format in slide note',

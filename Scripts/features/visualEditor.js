@@ -1305,7 +1305,7 @@ export function createVisualNoteCallbacks(ctx) {
             return clean.startsWith(String(lane));
         });
 
-        const selectedModifier = 'none';
+        const selectedModifier = settings?.visualSelectedModifier || 'none';
         const effectiveType = selectedType === 'break' ? 'tap' : selectedType;
 
         const modChar = (selectedModifier === 'ex') ? 'x' :
@@ -1497,7 +1497,7 @@ export function createVisualNoteCallbacks(ctx) {
         }
 
         const settings = getSettings();
-        const selectedModifier = 'none';
+        const selectedModifier = settings?.visualSelectedModifier || 'none';
         const gridDiv = settings.gridDivision || 4;
         const tickPeriod = (240 / currentBpm) / gridDiv;
 
@@ -1746,8 +1746,10 @@ export function createVisualNoteCallbacks(ctx) {
         const parts = splitAndExpandSegmentParts(segment);
         const settings = getSettings();
         const toolMode = settings?.visualToolMode;
+        const isModifierAction = toolMode === 'modifier'
+            || (toolMode === 'edit' && (settings?.visualSelectedModifier || 'none') !== 'none');
 
-        if (toolMode === 'modifier' && isTouch) {
+        if (isModifierAction && isTouch) {
             const touchItems = [];
             parts.forEach((p, idx) => {
                 const clean = stripLeadingTags(p);
@@ -1808,7 +1810,7 @@ export function createVisualNoteCallbacks(ctx) {
 
         let nextClean = clean;
 
-        if (toolMode === 'modifier') {
+        if (isModifierAction) {
             const selectedModifier = settings?.visualSelectedModifier || 'none';
             const hasStarBranches = ((note.type === 'slide' || Boolean(note.isStar)) && clean.includes('*'));
             const branches = hasStarBranches ? clean.split('*') : [clean];

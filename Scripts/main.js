@@ -1355,6 +1355,7 @@ const modifierSubMenu = new VisualSubMenu({
     iconContainerEl: currentModifierIcon,
     defaultValue: 'none',
     highlightNonDefault: false,
+    autoActivateRadio: () => settings.visualToolMode !== 'edit',
     onToggle: (isOpen) => {
         if (isOpen) syncModifierPaletteIcons();
     },
@@ -1367,11 +1368,6 @@ const modifierSubMenu = new VisualSubMenu({
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
-        const modifierRadio = document.getElementById('tool-mode-modifier');
-        if (modifierRadio && !modifierRadio.checked) {
-            modifierRadio.checked = true;
-            modifierRadio.dispatchEvent(new Event('change'));
-        }
         saveSettingsDebounce();
     }
 });

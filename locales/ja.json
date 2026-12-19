@@ -1667,6 +1667,7 @@
       "emptyBacktickNote": "バッククォート \"`\" 区切り内に空のノーツがあります",
       "emptySplitNote": "スラッシュ \"/\" 区切り内に空のノーツがあります",
       "overlappingNotePosition": "ノーツ位置が重複しています：\"{note}\"",
+      "missingTrailingComma": "ノーツ末尾にカンマがありません",
       "invalidNotePosition": "無効なノーツ位置：\"{note}\"（1〜8を指定してください）",
       "invalidTouchPosition": "無効なタッチ位置：\"{note}\"（1〜8を指定してください）",
       "invalidNoteFormat": "無効なノーツ形式：\"{note}\"",

@@ -1667,6 +1667,7 @@
       "emptyBacktickNote": "Empty note detected in backticks \"`\"",
       "emptySplitNote": "Empty note detected in split \"/\"",
       "overlappingNotePosition": "Overlapping note position: \"{note}\"",
+      "missingTrailingComma": "Missing trailing comma after note",
       "invalidNotePosition": "Invalid note position: \"{note}\" (must be 1–8)",
       "invalidTouchPosition": "Invalid touch position: \"{note}\" (must be 1–8)",
       "invalidNoteFormat": "Invalid note format: \"{note}\"",

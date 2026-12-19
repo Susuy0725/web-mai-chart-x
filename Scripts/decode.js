@@ -1377,7 +1377,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
 /**
  * 執行完整的全量解析並建構 Block 快取清單
  */
-function executeFullDecode(raw, splitParts, baseOffset, options) {
+function executeFullDecode(raw, splitParts, baseOffset, options, hasTrailingTerminator = false) {
     const notes = [];
     const tags = [];
     let firstBpm = null;
@@ -1430,6 +1430,19 @@ function executeFullDecode(raw, splitParts, baseOffset, options) {
         currentState = block.stateOut;
         if (firstBpm === null && currentState.firstBpm !== null) {
             firstBpm = currentState.firstBpm;
+        }
+    }
+
+    if (!hasTrailingTerminator && splitParts.length > 0) {
+        const lastIdx = splitParts.length - 1;
+        const lastBlock = blocks[lastIdx];
+        if (lastBlock && lastBlock.notes.length > 0) {
+            pushWarning(
+                'decode.warning.missingTrailingComma',
+                {},
+                'Missing trailing comma after note',
+                { errpos: lastIdx }
+            );
         }
     }
 
@@ -1576,7 +1589,8 @@ export function simaiDecode(data = "", baseOffset = true, options = {}) {
 
     const { parts: splitParts, unclosed } = splitChartByComma(raw);
     const lastPart = splitParts[splitParts.length - 1];
-    if ((raw.endsWith(',') && lastPart === '') || (raw.endsWith('E') && lastPart === 'E')) {
+    const hasTrailingTerminator = (raw.endsWith(',') && lastPart === '') || (raw.endsWith('E') && lastPart === 'E');
+    if (hasTrailingTerminator) {
         splitParts.pop();
     }
     _sp = splitParts;
@@ -1591,5 +1605,5 @@ export function simaiDecode(data = "", baseOffset = true, options = {}) {
         }
     }
 
-    return executeFullDecode(raw, splitParts, baseOffset, options);
+    return executeFullDecode(raw, splitParts, baseOffset, options, hasTrailingTerminator);
 }

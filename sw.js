@@ -139,7 +139,6 @@ const ASSETS = [
     './_play/index.html',
     './_play/manifest.webmanifest',
     './_play/main.css',
-    './_play/Styles/main.css',
     './_play/Styles/playControls.css',
     './_play/Styles/settings.css',
     './_play/Styles/popup.css',

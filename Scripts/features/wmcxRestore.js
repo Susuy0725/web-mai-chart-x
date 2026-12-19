@@ -12,25 +12,7 @@ import { projectCreate, projectList, idbSetProject, idbSet } from '../indexDB.js
 import { t, getLangSetting, setLang } from '../i18n.js';
 import { normalizeBootLang, syncBootPrefsFromSettings } from '../core/bootCache.js';
 import { applyThemeSettings, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../core/themeManager.js';
-
-/**
- * 解析 maidata.txt 內容為鍵值物件
- * @param {string} raw 
- * @returns {object}
- */
-export function parseMaidata(raw) {
-    if (!raw || typeof raw !== 'string') return {};
-    const maidata = {};
-    raw.split('&').forEach(part => {
-        const idx = part.indexOf('=');
-        if (idx > 0) {
-            const key = part.slice(0, idx).trim();
-            const value = part.slice(idx + 1).trim();
-            if (key) maidata[key] = value;
-        }
-    });
-    return maidata;
-}
+import { parseMaidata } from '../render/renderPrimitives.js';
 
 /**
  * 快速預覽並檢測 ZIP 檔案結構（不解壓大二進制檔）

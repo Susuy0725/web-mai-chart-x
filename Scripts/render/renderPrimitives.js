@@ -88,18 +88,20 @@ export function easeInBack(x) {
     return c3 * x * x * x - c1 * x * x;
 }
 
+/**
+ * 解析 maidata.txt 內容為鍵值物件。
+ * 僅以第一個等號分隔鍵與值，值內的其餘等號須完整保留。
+ * @param {string} raw
+ * @returns {Object<string, string>}
+ */
 export function parseMaidata(raw) {
-    if (!raw) {
-        console.warn("empty rawdata!");
-        return {};
-    }
-    console.log("Parsing Maidata...");
+    if (!raw || typeof raw !== 'string') return {};
     const maidata = {};
-    raw.split("&").forEach(part => {
-        const [key, value] = part.split("=");
-        if (key && value) {
-            maidata[key] = value.trim();
-        }
+    raw.split('&').forEach(part => {
+        const idx = part.indexOf('=');
+        if (idx <= 0) return;
+        const key = part.slice(0, idx).trim();
+        if (key) maidata[key] = part.slice(idx + 1).trim();
     });
     return maidata;
 }

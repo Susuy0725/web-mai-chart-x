@@ -780,19 +780,6 @@ export async function videoRender(audioManager, canvas, renderer, {
                 slicedAudio = await resampleAudioBuffer(slicedAudio, 44100);
 
                 if (introDuration > 0) {
-                    const padAudioBufferFront = (buf, frontSeconds) => {
-                        if (!buf || frontSeconds <= 0) return buf;
-                        const sr = buf.sampleRate;
-                        const padSamples = Math.floor(frontSeconds * sr);
-                        const newLen = buf.length + padSamples;
-                        const nb = new AudioBuffer({ length: newLen, numberOfChannels: buf.numberOfChannels, sampleRate: sr });
-                        for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-                            const dst = nb.getChannelData(ch);
-                            const src = buf.getChannelData(ch);
-                            dst.set(src, padSamples);
-                        }
-                        return nb;
-                    };
                     slicedAudio = padAudioBufferFront(slicedAudio, introDuration);
 
                     // 🔴 在 0.0 秒處 (影片 Intro 動畫登場點) 混入 track_start.wav 音效

@@ -630,6 +630,9 @@ export function cleanupSimaiDivisions(rawData, dataIndexToTime = null, defaultBp
                             newSegs.push(segText);
                             if (newTimesSlice && times[g] !== undefined) newTimesSlice.push(times[g]);
                         }
+                        if (runEnd < effectiveEnd && !states[runEnd].hasSplitTag) {
+                            raw[runEnd] = replaceSegmentSplitTag(raw[runEnd], String(D));
+                        }
                         raw.splice(i, runLen, ...newSegs);
                         if (times) times.splice(i, runLen, ...newTimesSlice);
                         changed = true;

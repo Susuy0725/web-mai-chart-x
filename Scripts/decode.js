@@ -887,6 +887,7 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
 
         // 以斜線分隔的同位置音符重疊（例如 "3/3"、"3/3h"、"1/1-5"、"A1/A1"），與省略斜線的 "33" 同樣視為重疊。
         // 僅 Slide 軌跡（非星頭）允許互相疊合；共用同一星頭位置的多條 Slide 視為同一星頭，不算重疊。
+        // 無頭/隱藏星頭 Slide（星頭含 '?' 或 '!'，且未與 '@' 衝突）不產生星頭音符，亦不算重疊。
         if (splitr.length > 1) {
             const seenSlots = new Map();
             for (const item of splitr) {
@@ -897,7 +898,14 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     slot = touchHead[1] === 'C' ? 'C' : touchHead[1] + touchHead[2];
                 } else if (/^[1-8](?!\d)/.test(item)) {
                     slot = item.charAt(0);
-                    isSlideHead = Boolean(item.match(REGEX_SLIDE_SYMBOL));
+                    const slideIdx = item.search(REGEX_SLIDE_SYMBOL);
+                    if (slideIdx !== -1) {
+                        const headPart = item.slice(0, slideIdx);
+                        if ((headPart.includes('?') || headPart.includes('!')) && !headPart.includes('@')) {
+                            continue;
+                        }
+                        isSlideHead = true;
+                    }
                 } else {
                     continue;
                 }

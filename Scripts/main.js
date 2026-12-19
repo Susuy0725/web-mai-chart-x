@@ -360,7 +360,6 @@ const manageResourcesButton = getButton("manageResources", "utility");
 const undoButton = getButton("undo", "utility");
 const redoButton = getButton("redo", "utility");
 const helpBasicButton = getButton("helpBasic", "utility");
-const helpShortcutsButton = getButton("helpShortcuts", "utility");
 const changelogButton = getButton("changelog", "utility");
 const aboutButton = getButton("about", "utility");
 const fullscreenButton = getButton("fullscreen", "utility");
@@ -3535,12 +3534,6 @@ updateUndoRedoUI();
 if (helpBasicButton) {
     helpBasicButton.addEventListener('click', () => {
         openHelpModal('basic');
-    });
-}
-
-if (helpShortcutsButton) {
-    helpShortcutsButton.addEventListener('click', () => {
-        openHelpModal('shortcuts');
     });
 }
 

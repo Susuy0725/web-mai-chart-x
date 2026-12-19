@@ -2265,6 +2265,93 @@
     border-radius: 4px;
 }
 
+/* --- 新手指南：功能卡片與主題頁 (Beginner's Guide) --- */
+.guide-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 0 8px;
+}
+
+.guide-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 12px 14px;
+    border: none;
+    border-radius: var(--popup-radius-lg);
+    background: var(--popup-surface);
+    color: var(--popup-text-main);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    box-sizing: border-box;
+}
+
+.guide-card:hover,
+.guide-card:focus-visible {
+    background: var(--popup-surface-hover);
+    outline: none;
+}
+
+.guide-card:active {
+    background: var(--popup-surface-active);
+}
+
+.help-dialog-content .guide-card-icon {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--popup-radius-md);
+    background: var(--popup-surface-active);
+    color: var(--popup-text-sub);
+}
+
+.help-dialog-content .guide-card-icon .material-symbols-outlined {
+    font-size: 24px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    color: inherit;
+}
+
+.guide-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.guide-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--popup-title-color);
+}
+
+.guide-section-title {
+    margin: 14px 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--popup-title-color);
+}
+
+.help-dialog-content .guide-section-title:first-child {
+    margin-top: 0;
+}
+
+.guide-card-desc {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--popup-text-sub);
+}
+
 .code-highlight {
     background: var(--popup-surface);
     color: var(--popup-text-main);

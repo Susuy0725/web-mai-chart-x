@@ -110,8 +110,7 @@
     "visualToolModeEdit": "編集 ✏️",
     "visualToolModeSelect": "選択 ↖️",
     "help": "ヘルプ",
-    "helpBasic": "基本操作",
-    "helpShortcuts": "ショートカット",
+    "helpBasic": "ビギナーズガイド",
     "changelog": "更新履歴",
     "about": "このアプリについて",
     "gotoPlay": "Playを起動する",
@@ -499,7 +498,6 @@
       "fatFinger": "タッチ判定範囲を広げる",
       "fatFingerRadius": "タッチ判定の半径",
       "fatFingerRadii": "エリア別タッチ拡張半径",
-      "slideIllegalRed": "無効なスライド軌道を赤色で表示する",
       "minimumBrightness": "最低輝度",
       "sensorHighlight": "反応中のセンサーを強調表示する",
       "slideDebug": "スライド判定のデバッグパネルを表示する（Ctrl+D）",
@@ -1179,18 +1177,98 @@
     },
     "help": {
       "title": "ヘルプガイド",
-      "basicTab": "基本操作",
-      "basicTitle": "編集＆ファイル操作",
-      "basicItems": [
-        "<b>読み込み＆新規作成</b>: 左上の <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> メニューから「ファイル」をクリックして、新規プロジェクトの作成、フォルダの読み込み、またはZIPアーカイブの読み込みを行います。",
-        "<b>ダウンロード</b>: 左上の <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> メニューから「ファイル > ダウンロード」をクリックして、プロジェクトを圧縮パッケージとしてダウンロードします。",
-        "<b>パネル分割＆全画面表示</b>: 中央の分割線をドラッグして左右の比率を変更します。左端までドラッグするとプレビューを非表示にし、エディタを全画面化します。",
-        "<b>ノーツフラグ切替</b>: メニューの「Break (bk) 切替/追加」または「EX (ex) 切替/追加」で、選択範囲または全テキストのノーツフラグをまとめて切り替えます。",
-        "<b>ボトムバー</b>: <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> で非表示にし、<span class=\"material-symbols-outlined\" translate=\"no\">text_select_move_forward_character</span> でエディタにフォーカスします。",
-        "<b>自動保存</b>: プロジェクトは自動的に保存されます。または、<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span> を押して手動で保存することもできます。"
+      "basicTab": "ビギナーズガイド",
+      "guideCards": [
+        {
+          "title": "制作を始める",
+          "desc": "譜面の編集方法を知る",
+          "items": [
+            "<b>新規作成と読み込み</b>：左上の <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> メインメニューの「プロジェクトマネージャー」から、新規作成やフォルダー・ZIP の読み込みができます。プロジェクトを開いたあとは、<span class=\"code-highlight\">プロジェクトデータ</span> から個別にファイルを読み込めます。",
+            "<b>編集モード</b>：テキスト編集（Simai）とトラック編集（視覚化）を切り替えられます。",
+            "<b>編集メニュー</b>：<span class=\"material-symbols-outlined\" translate=\"no\">edit</span> に元に戻す／やり直し、回転と反転、ノーツ属性（Break・EX の切り替え／追加）、検索と置換、分割変換、ドキュメント整形があります。",
+            "<b>パネル分割</b>：中央の分割線をドラッグして左右の比率を調整します。左端までドラッグするとプレビューを隠してエディターを全幅表示します。"
+          ]
+        },
+        {
+          "title": "音楽と動画を追加",
+          "desc": "素材を取り込みリズムを合わせる",
+          "items": [
+            "<b>素材の追加</b>：<span class=\"code-highlight\">プロジェクトデータ &gt; 楽曲を追加</span>、<span class=\"code-highlight\">動画を追加</span>。<span class=\"code-highlight\">動画からインポート</span> で動画の音声を直接取り出せます。",
+            "<b>BPM とオフセットの設定</b>：楽曲を追加すると BPM／遅延の測定ウィンドウを開くか尋ねられます。<span class=\"code-highlight\">ツール &gt; 音声とBPM</span> からいつでも開けます。",
+            "<b>微調整</b>：ツールバーの「オフセット」で音楽と譜面のずれを調整できます。"
+          ]
+        },
+        {
+          "title": "プレビューとチェック",
+          "desc": "試聴、ジャンプ、プレイシミュレーション",
+          "items": [
+            "<b>再生操作</b>：<span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> で再生／一時停止。隣のボタンで最初から再生や速度変更ができます。",
+            "<b>カーソルと再生位置</b>：<span class=\"code-highlight\">編集 &gt; カーソルと再生位置</span> で互いの位置に移動できます。",
+            "<b>プレイシミュレーション</b>：再生コントロールバーの「プレイシミュレーション」をオンにすると、疑似ジェスチャーとセンサー領域のハイライトで Slide の衝突や配置を確認できます。",
+            "<b>プレビューのポップアウト</b>：<span class=\"code-highlight\">ツール &gt; ポップアウトプレビュー</span> でプレビューを別ウィンドウに移せます。"
+          ]
+        },
+        {
+          "title": "保存と出力",
+          "desc": "プロジェクトの保存、動画の録画",
+          "items": [
+            "<b>保存</b>：プロジェクトは自動保存されます。<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span> で手動保存もできます。",
+            "<b>ダウンロード</b>：<span class=\"code-highlight\">プロジェクトデータ &gt; ダウンロード</span> でプロジェクトを圧縮ファイルとして保存できます。",
+            "<b>動画の録画</b>：<span class=\"code-highlight\">ツール &gt; 動画を録画</span> で譜面を動画として出力できます。",
+            "<b>プロジェクト情報</b>：<span class=\"code-highlight\">プロジェクトデータ &gt; プロジェクト情報</span> で曲名、作者、難易度などを編集できます。"
+          ]
+        },
+        {
+          "title": "効率化と拡張",
+          "desc": "クイックパネル、ショートカット、拡張機能",
+          "items": [
+            "<b>クイックパネル</b>：設定で有効にしたあと、<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span> を押したままマウスを目的の機能（上下／左右反転、回転、180度回転、やり直し、元に戻す、カーソルノーツへジャンプ）へ動かし、キーを離します。",
+            "<b>ズーム</b>：<span class=\"code-highlight\">Ctrl</span> + マウスホイールでエディターとプレビューの流速を拡大縮小します。",
+            "<b>拡張機能</b>：<span class=\"material-symbols-outlined\" translate=\"no\">extension</span> から拡張機能を管理・利用できます。"
+          ]
+        },
+        {
+          "title": "画面ボタン",
+          "desc": "上部ツールバーと下部再生バー",
+          "sections": [
+            {
+              "heading": "上部ツールバー",
+              "items": [
+                "<b>ツールバーを収納</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 上部のツールバーを隠して編集エリアを広げます。収納中に現れる展開ボタンをクリックすると元に戻ります。",
+                "<b>エディターパネルを折りたたみ</b>：譜面の編集エリアを隠してプレビューだけを残します。成果の確認に集中したいときに便利です。もう一度クリックすると戻ります。",
+                "<b>全画面表示</b>：ブラウザの全画面表示を切り替えます。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">menu</span> メインメニュー</b>：プロジェクトデータ（プロジェクトマネージャー、プロジェクト情報、楽曲を追加、動画を追加、動画からインポート、maidataを読み込む、ダウンロード）、ツール（動画を録画、音声とBPM、ポップアウトプレビュー）、Play へ移動、設定。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">edit</span> 編集</b>：元に戻す／やり直し、回転と反転（時計回り、反時計回り、180度、上下反転、左右反転）、ノーツ属性（Break・EX の切り替えや追加）、カーソルと再生位置の相互移動、検索と置換、分割変換、ドキュメント整形。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">extension</span> 拡張機能</b>：有効な拡張機能の一覧を表示し、管理画面でインストール・無効化・削除ができます。",
+                "<b>ヘルプ</b>：ビギナーズガイド（このページ）、ショートカット一覧、変更履歴、バージョン情報。",
+                "<b>編集モード</b>：Simai のテキスト編集とトラック（ビジュアル）編集を切り替えます。",
+                "<b>難易度</b>：編集中の譜面の難易度を切り替えます。U•TA•GE、Re:MASTER、MASTER、EXPERT、ADVANCED、BASIC、EASY の七種類があります。",
+                "<b>オフセット</b>：譜面と音楽のずれを秒単位で調整します。数値は直接入力できます。",
+                "<b>拍子</b>：現在の拍子を設定します。分子と分母をそれぞれ入力します。"
+              ]
+            },
+            {
+              "heading": "下部再生バー",
+              "items": [
+                "<b>シークバー</b>：ドラッグして曲の任意の位置へ移動します。",
+                "<b>先頭に戻す</b>：<span class=\"material-symbols-outlined\" translate=\"no\">skip_previous</span> 再生位置を先頭に戻します。",
+                "<b>停止</b>：<span class=\"material-symbols-outlined\" translate=\"no\">stop</span> 再生を停止します。",
+                "<b>再生 ／ 一時停止</b>：<span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> 再生を開始、または一時停止します。",
+                "<b>再生速度</b>：パネルを開くと、<span class=\"material-symbols-outlined\" translate=\"no\">remove</span>／<span class=\"material-symbols-outlined\" translate=\"no\">add</span> で 0.25 倍ずつ変更できます。倍率を直接入力したり、リセットで 1.00 倍に戻したりもできます。",
+                "<b>プレイシミュレーション</b>：<span class=\"material-symbols-outlined\" translate=\"no\">computer</span> をオンにすると、疑似ジェスチャーとセンサー領域のハイライトで Slide の衝突や配置を確認できます。",
+                "<b>再生バーを折りたたみ</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> でバー全体を隠してスペースを確保します。隠した後は <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> で再表示できます。",
+                "<b>プレビューの仕切り</b>：<span class=\"material-symbols-outlined\" translate=\"no\">vertical_align_top</span> でプレビュートラックを上下に切り替えます。ドラッグで高さを調整し、ダブルクリックで初期値に戻ります。<span class=\"material-symbols-outlined\" translate=\"no\">lock_open</span> で高さを固定して誤操作を防ぎ、サムネイル横の <span class=\"material-symbols-outlined\" translate=\"no\">add</span>／<span class=\"material-symbols-outlined\" translate=\"no\">remove</span> で拡大・縮小します。"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "よく使うショートカット",
+          "desc": "再生・編集の操作に使うキー",
+          "dynamicShortcuts": true
+        }
       ],
       "shortcutTab": "ショートカット",
-      "shortcutTitle": "主なショートカットキー",
       "shortcutItems": [
         "<b>再生 / 一時停止</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Space</span>。",
         "<b>最初から再生</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Backspace</span>。",
@@ -1235,7 +1313,7 @@
       "importDesc": "ここで以前エクスポートしたバックアップをインポートできます。\n後から設定画面でインポートすることも可能です。",
       "importBackup": "バックアップをインポート",
       "welcomeTitle": "ようこそ",
-      "confirm": "確定"
+      "startUse": "はじめる"
     },
     "legalUpdate": {
       "titleInitial": "規約とプライバシーポリシーの確認",

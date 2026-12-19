@@ -110,8 +110,7 @@
     "visualToolModeEdit": "편집 ✏️",
     "visualToolModeSelect": "선택 ↖️",
     "help": "도움말",
-    "helpBasic": "기본 조작",
-    "helpShortcuts": "단축키",
+    "helpBasic": "초보자 가이드",
     "changelog": "변경 내역",
     "about": "정보",
     "gotoPlay": "Play 열기",
@@ -499,7 +498,6 @@
       "fatFinger": "터치 판정 영역 확대",
       "fatFingerRadius": "터치 판정 반경",
       "fatFingerRadii": "영역별 터치 확장 반경",
-      "slideIllegalRed": "유효하지 않은 슬라이드 경로를 빨간색으로 표시",
       "minimumBrightness": "최저 밝기",
       "sensorHighlight": "입력이 감지된 센서 강조",
       "slideDebug": "슬라이드 판정 디버그 패널 표시(Ctrl+D)",
@@ -1179,18 +1177,98 @@
     },
     "help": {
       "title": "도움말",
-      "basicTab": "기본 조작",
-      "basicTitle": "편집 및 파일 조작",
-      "basicItems": [
-        "<b>파일 읽기 및 새로 만들기</b>: 왼쪽 상단 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 메뉴의 「파일」에서 새 프로젝트를 만들거나 폴더 또는 ZIP 압축 파일을 읽을 수 있습니다",
-        "<b>다운로드</b>: 왼쪽 상단 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 메뉴에서 「파일 > 다운로드」를 선택하면 프로젝트를 압축 파일로 다운로드할 수 있습니다",
-        "<b>패널 분할 및 Snap 전체 화면</b>: 중앙 분할선을 드래그하여 좌우 비율을 조정할 수 있습니다. 왼쪽 끝까지 드래그하면 미리보기 영역을 숨기고 편집기를 전체 화면으로 확장할 수 있습니다.",
-        "<b>노트 플래그 전환</b>: 「Break 전환/추가 (bk)」 또는 「EX 전환/추가 (ex)」 메뉴를 사용하여 선택 영역 또는 전체 노트의 플래그를 일괄 전환할 수 있습니다.",
-        "<b>하단 기능 표시줄</b>: <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span>으로 이 표시줄을 숨기고, <span class=\"material-symbols-outlined\" translate=\"no\">text_select_move_forward_character</span>로 편집기에 포커스할 수 있습니다",
-        "<b>프로젝트는 자동 저장되며 <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span>로도 저장할 수 있습니다</b>"
+      "basicTab": "초보자 가이드",
+      "guideCards": [
+        {
+          "title": "창작 시작",
+          "desc": "채보 편집 방법 알아보기",
+          "items": [
+            "<b>새로 만들기와 열기</b>: 왼쪽 위 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 메인 메뉴의 \"프로젝트 관리자\"에서 새 프로젝트를 만들거나 폴더·ZIP을 불러올 수 있습니다. 프로젝트를 연 뒤에는 <span class=\"code-highlight\">프로젝트 데이터</span>에서 파일을 개별로 불러올 수 있습니다.",
+            "<b>편집 모드</b>: 텍스트 편집(Simai)과 트랙 편집(시각화)을 전환할 수 있습니다.",
+            "<b>편집 메뉴</b>: <span class=\"material-symbols-outlined\" translate=\"no\">edit</span>에 실행 취소/다시 실행, 회전과 반전, 노트 속성(Break·EX 전환/추가), 찾기 및 바꾸기, 분할 변환, 문서 서식이 있습니다.",
+            "<b>패널 분할</b>: 중앙 분할선을 끌어 좌우 비율을 조절하고, 왼쪽 끝까지 끌면 미리보기를 숨기고 편집기를 전체로 펼칩니다."
+          ]
+        },
+        {
+          "title": "음악과 영상 추가",
+          "desc": "소재를 가져와 박자 맞추기",
+          "items": [
+            "<b>소재 추가</b>: <span class=\"code-highlight\">프로젝트 데이터 &gt; 음악 추가</span>, <span class=\"code-highlight\">영상 추가</span>. <span class=\"code-highlight\">영상에서 가져오기</span>로 영상의 오디오를 바로 추출할 수 있습니다.",
+            "<b>BPM과 오프셋 설정</b>: 음악을 추가하면 BPM/지연 측정 창을 열지 묻습니다. <span class=\"code-highlight\">기능/도구 &gt; 오디오 및 BPM</span>에서 언제든 열 수 있습니다.",
+            "<b>미세 조정</b>: 도구 모음의 \"오프셋\"으로 음악과 채보의 시간 차이를 조정합니다."
+          ]
+        },
+        {
+          "title": "미리보기와 점검",
+          "desc": "들어보기, 이동, 플레이 시뮬레이션",
+          "items": [
+            "<b>재생 제어</b>: <span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span>로 재생/일시정지하며, 옆 버튼으로 처음부터 재생과 속도 조절을 할 수 있습니다.",
+            "<b>커서 및 재생 헤드</b>: <span class=\"code-highlight\">편집 &gt; 커서 및 재생 헤드</span>로 서로의 위치로 이동할 수 있습니다.",
+            "<b>플레이 시뮬레이션</b>: 재생 컨트롤 바의 \"플레이 시뮬레이션\"을 켜면 모의 제스처와 센서 영역 강조로 Slide 충돌과 배치를 점검할 수 있습니다.",
+            "<b>미리보기 분리</b>: <span class=\"code-highlight\">기능/도구 &gt; 미리보기 팝업</span>으로 미리보기를 별도 창으로 옮길 수 있습니다."
+          ]
+        },
+        {
+          "title": "저장과 내보내기",
+          "desc": "프로젝트 저장, 영상 녹화",
+          "items": [
+            "<b>저장</b>: 프로젝트는 자동 저장되며, <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span>로 직접 저장할 수도 있습니다.",
+            "<b>다운로드</b>: <span class=\"code-highlight\">프로젝트 데이터 &gt; 다운로드</span>로 프로젝트를 압축 파일로 내려받을 수 있습니다.",
+            "<b>영상 녹화</b>: <span class=\"code-highlight\">기능/도구 &gt; 영상 녹화</span>로 채보를 영상으로 출력할 수 있습니다.",
+            "<b>프로젝트 정보</b>: <span class=\"code-highlight\">프로젝트 데이터 &gt; 프로젝트 정보</span>에서 곡명, 제작자, 난이도 등을 편집할 수 있습니다."
+          ]
+        },
+        {
+          "title": "효율과 확장",
+          "desc": "빠른 패널, 단축키, 확장 프로그램",
+          "items": [
+            "<b>빠른 패널</b>: 설정에서 켠 뒤 <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span>를 누른 채 원하는 기능(상하/좌우 반전, 회전, 180도 회전, 다시 실행, 실행 취소, 커서 노트로 이동) 쪽으로 마우스를 움직이고 키를 놓습니다.",
+            "<b>확대/축소</b>: <span class=\"code-highlight\">Ctrl</span> + 마우스 휠로 편집기와 미리보기 흐름 속도를 확대/축소합니다.",
+            "<b>확장 프로그램</b>: <span class=\"material-symbols-outlined\" translate=\"no\">extension</span>에서 확장 프로그램을 관리하고 사용할 수 있습니다."
+          ]
+        },
+        {
+          "title": "화면 버튼",
+          "desc": "상단 도구 모음과 하단 재생 바",
+          "sections": [
+            {
+              "heading": "상단 도구 모음",
+              "items": [
+                "<b>도구 모음 접기</b>: <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 상단 도구 모음을 숨겨 편집 영역을 넓힙니다. 접힌 뒤 나타나는 펼치기 버튼을 누르면 다시 표시됩니다.",
+                "<b>편집기 패널 접기</b>: 채보 편집 영역을 숨기고 미리보기만 남깁니다. 결과 확인에 집중할 때 유용하며, 다시 누르면 복원됩니다.",
+                "<b>전체 화면</b>: 브라우저의 전체 화면 모드를 전환합니다.",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 메인 메뉴</b>: 프로젝트 데이터(프로젝트 관리자, 프로젝트 정보, 음악 추가, 영상 추가, 영상에서 가져오기, maidata 읽기, 다운로드), 도구(영상 녹화, 오디오 및 BPM, 미리보기 팝업), Play로 이동, 설정.",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">edit</span> 편집</b>: 실행 취소와 다시 실행, 회전과 반전(시계 방향, 반시계 방향, 180도, 상하 반전, 좌우 반전), 노트 속성(Break·EX 전환 또는 추가), 커서와 재생 헤드 상호 이동, 찾기 및 바꾸기, 분할 변환, 문서 서식.",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">extension</span> 확장 프로그램</b>: 활성화된 확장 프로그램 목록을 보고, 관리 화면에서 설치·비활성화·제거할 수 있습니다.",
+                "<b>도움말</b>: 초보자 가이드(이 페이지), 단축키 목록, 변경 로그, 정보.",
+                "<b>편집 모드</b>: Simai 텍스트 편집과 트랙(시각화) 편집 사이를 전환합니다.",
+                "<b>난이도</b>: 편집 중인 채보의 난이도를 전환합니다. U•TA•GE, Re:MASTER, MASTER, EXPERT, ADVANCED, BASIC, EASY 일곱 가지가 있습니다.",
+                "<b>오프셋</b>: 채보와 음악 사이의 시간 차이를 초 단위로 조정합니다. 값을 직접 입력할 수 있습니다.",
+                "<b>박자</b>: 현재 박자를 설정합니다. 분자와 분모를 따로 입력합니다."
+              ]
+            },
+            {
+              "heading": "하단 재생 바",
+              "items": [
+                "<b>진행 막대</b>: 드래그해서 곡의 원하는 지점으로 이동합니다.",
+                "<b>처음으로</b>: <span class=\"material-symbols-outlined\" translate=\"no\">skip_previous</span> 재생 위치를 처음으로 되돌립니다.",
+                "<b>정지</b>: <span class=\"material-symbols-outlined\" translate=\"no\">stop</span> 재생을 멈춥니다.",
+                "<b>재생 ／ 일시정지</b>: <span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> 재생을 시작하거나 일시정지합니다.",
+                "<b>재생 속도</b>: 패널을 펼친 뒤 <span class=\"material-symbols-outlined\" translate=\"no\">remove</span>/<span class=\"material-symbols-outlined\" translate=\"no\">add</span> 로 0.25배씩 조절합니다. 배율을 직접 입력하거나 초기화를 눌러 1.00배로 되돌릴 수 있습니다.",
+                "<b>플레이 시뮬레이션</b>: <span class=\"material-symbols-outlined\" translate=\"no\">computer</span> 를 켜면 모의 제스처와 센서 영역 강조로 Slide 충돌과 배치를 확인할 수 있습니다.",
+                "<b>재생 바 접기</b>: <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> 로 바 전체를 숨겨 공간을 확보합니다. 숨긴 뒤에는 <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 를 눌러 다시 펼칩니다.",
+                "<b>미리보기 구분선</b>: <span class=\"material-symbols-outlined\" translate=\"no\">vertical_align_top</span> 로 미리보기 트랙을 위·아래로 전환합니다. 드래그로 높이를 조절하고 더블클릭하면 기본값으로 돌아갑니다. <span class=\"material-symbols-outlined\" translate=\"no\">lock_open</span> 로 높이를 고정해 실수로 움직이는 것을 막고, 축소판 옆의 <span class=\"material-symbols-outlined\" translate=\"no\">add</span>/<span class=\"material-symbols-outlined\" translate=\"no\">remove</span> 로 확대·축소합니다."
+              ]
+            }
+          ]
+        },
+        {
+          "title": "자주 쓰는 단축키",
+          "desc": "재생과 편집을 위한 키보드 단축키",
+          "dynamicShortcuts": true
+        }
       ],
       "shortcutTab": "단축키",
-      "shortcutTitle": "주요 단축키",
       "shortcutItems": [
         "<b>재생 / 일시정지</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Space</span>.",
         "<b>처음부터 시작</b>: <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Backspace</span>.",
@@ -1235,7 +1313,7 @@
       "importDesc": "이전에 내보낸 백업 파일을 여기서 가져올 수 있으며,\n추후 설정에서도 가져올 수 있습니다.",
       "importBackup": "백업 파일 가져오기",
       "welcomeTitle": "환영합니다",
-      "confirm": "확인"
+      "startUse": "시작하기"
     },
     "legalUpdate": {
       "titleInitial": "약관 및 개인정보처리방침 확인",

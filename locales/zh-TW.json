@@ -110,8 +110,7 @@
     "visualToolModeEdit": "編輯 ✏️",
     "visualToolModeSelect": "選擇 ↖️",
     "help": "說明",
-    "helpBasic": "基礎操作",
-    "helpShortcuts": "快速鍵",
+    "helpBasic": "新手指南",
     "changelog": "變更日誌",
     "about": "關於",
     "gotoPlay": "開啟Play",
@@ -499,7 +498,6 @@
       "fatFinger": "擴大觸控判定範圍",
       "fatFingerRadius": "觸控判定半徑",
       "fatFingerRadii": "各感應區觸控外擴半徑",
-      "slideIllegalRed": "以紅色標示異常滑軌",
       "minimumBrightness": "最低亮度",
       "sensorHighlight": "標示觸發中的感應器",
       "slideDebug": "顯示滑軌判定除錯面板（Ctrl+D）",
@@ -1179,18 +1177,98 @@
     },
     "help": {
       "title": "幫助說明",
-      "basicTab": "基礎操作",
-      "basicTitle": "編輯與檔案操作",
-      "basicItems": [
-        "<b>檔案讀取與新建</b>：點擊左上角 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span>選單中「檔案」來新建專案、讀取資料夾或 ZIP 壓縮檔",
-        "<b>下載</b>：點擊左上角 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span>選單中「檔案 > 下載」可以將專案以壓縮形式下載下來",
-        "<b>面板分割與 Snap 滿版</b>：拖曳中央分割線調整左右比例；向左拖動到底可隱藏預覽區並全展開編輯器。",
-        "<b>音符旗標切換</b>：透過選單「切換/加入 Break (bk)」或「EX (ex)」可快速批次切換選取範圍或全文音符旗標。",
-        "<b>底部功能列</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span>隱藏此列、<span class=\"material-symbols-outlined\" translate=\"no\">text_select_move_forward_character</span>聚焦至編輯區",
-        "<b>專案擁有自動保存功能、也可以<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span>保存</b>"
+      "basicTab": "新手指南",
+      "guideCards": [
+        {
+          "title": "開始創作",
+          "desc": "了解如何編輯譜面",
+          "items": [
+            "<b>新建與讀取</b>：點擊左上角 <span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 主選單的「專案總管」，可新建專案或讀取資料夾、ZIP 壓縮檔；開啟專案後，在 <span class=\"code-highlight\">專案資料</span> 選單中可單獨載入檔案。",
+            "<b>編輯模式</b>：可在「Simai」文字編輯與「視覺化」軌道編輯之間切換。",
+            "<b>編輯選單</b>：<span class=\"material-symbols-outlined\" translate=\"no\">edit</span> 內有復原／重作、旋轉與反轉、音符屬性（切換／加入 Break、EX）、尋找與取代、切分轉換與格式化文件。",
+            "<b>面板分割</b>：拖曳中央分割線調整左右比例；向左拖動到底可隱藏預覽區並全展開編輯器。"
+          ]
+        },
+        {
+          "title": "加入音樂與影片",
+          "desc": "匯入素材並對齊節奏",
+          "items": [
+            "<b>加入素材</b>：<span class=\"code-highlight\">專案資料 &gt; 加入音樂</span>、<span class=\"code-highlight\">加入影片</span>；也能用 <span class=\"code-highlight\">從影片匯入</span> 直接取出影片音訊。",
+            "<b>設定 BPM 與偏移</b>：加入音樂後可依提示開啟「測量BPM/延遲」視窗，也可隨時從 <span class=\"code-highlight\">功能/工具 &gt; 音訊與變速</span> 開啟。",
+            "<b>微調對齊</b>：工具列的「偏移」可調整音樂與譜面的時間差。"
+          ]
+        },
+        {
+          "title": "預覽與檢查",
+          "desc": "試聽、跳轉與模擬遊玩",
+          "items": [
+            "<b>播放控制</b>：<span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> 播放／暫停，旁邊的按鈕可從頭開始與加減速播放。",
+            "<b>游標與播放頭</b>：<span class=\"code-highlight\">編輯 &gt; 游標與播放頭</span> 可讓游標與播放頭互相定位。",
+            "<b>遊玩模擬</b>：開啟播放控制列的「遊玩模擬」，可透過模擬手勢與感應區高亮檢查 Slide 撞尾與配置。",
+            "<b>預覽彈出</b>：<span class=\"code-highlight\">功能/工具 &gt; 預覽彈出</span> 可將預覽移到獨立視窗。"
+          ]
+        },
+        {
+          "title": "儲存與輸出",
+          "desc": "保存專案、錄製影片",
+          "items": [
+            "<b>保存</b>：專案具備自動保存功能，也可以按 <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">S</span> 手動保存。",
+            "<b>下載</b>：<span class=\"code-highlight\">專案資料 &gt; 下載</span> 可將專案以壓縮檔形式下載。",
+            "<b>錄製影片</b>：<span class=\"code-highlight\">功能/工具 &gt; 錄製影片</span> 可將譜面輸出為影片。",
+            "<b>專案資訊</b>：<span class=\"code-highlight\">專案資料 &gt; 專案資訊</span> 可編輯曲名、作者與難度等資料。"
+          ]
+        },
+        {
+          "title": "效率與擴充",
+          "desc": "快速面板、快速鍵與擴充程式",
+          "items": [
+            "<b>快速面板</b>：在設定開啟後，按住 <span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Shift</span> 並將滑鼠移向欲執行的功能（上下／左右反轉、旋轉、180度旋轉、重作、復原、跳轉至游標音符），再放開按鍵。",
+            "<b>縮放</b>：<span class=\"code-highlight\">Ctrl</span> + 滑鼠滾輪 縮放編輯器與預覽軸流速。",
+            "<b>擴充程式</b>：<span class=\"material-symbols-outlined\" translate=\"no\">extension</span> 可管理並使用擴充程式。"
+          ]
+        },
+        {
+          "title": "畫面按鈕",
+          "desc": "認識上方功能列與下方播放列",
+          "sections": [
+            {
+              "heading": "上方功能列",
+              "items": [
+                "<b>收納工具列</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 隱藏上方工具列，讓編輯區更寬敞；收納後會出現展開按鈕，點擊即可恢復。",
+                "<b>收合編輯器面板</b>：隱藏譜面編輯區，只保留預覽，適合專注檢視成果；再次點擊即可恢復。",
+                "<b>全螢幕</b>：切換瀏覽器的全螢幕模式。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">menu</span> 主選單</b>：專案資料（專案總管、專案資訊、加入音樂、加入影片、從影片匯入、讀取 maidata、下載）；功能/工具（錄製影片、音訊與變速、預覽彈出）；前往 Play；設定。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">edit</span> 編輯</b>：復原與重作、旋轉與反轉（順時針、逆時針、180 度、上下反轉、左右反轉）、音符屬性（切換或加入 Break、EX）、游標與播放頭互相定位、尋找與取代、切分轉換、格式化文件。",
+                "<b><span class=\"material-symbols-outlined\" translate=\"no\">extension</span> 擴充程式</b>：列出已啟用的擴充程式，並可進入管理頁面安裝、停用或移除。",
+                "<b>說明</b>：新手指南、快速鍵清單、變更日誌與關於資訊。",
+                "<b>編輯模式</b>：在 Simai 文字編輯與視覺化軌道編輯之間切換。",
+                "<b>難度</b>：切換目前編輯的譜面難度，共七種（U•TA•GE、Re:MASTER、MASTER、EXPERT、ADVANCED、BASIC、EASY）。",
+                "<b>偏移</b>：調整譜面相對於音樂的時間差（秒），數值可直接輸入。",
+                "<b>拍號</b>：設定目前的拍號，分子與分母可分別輸入。"
+              ]
+            },
+            {
+              "heading": "下方播放列",
+              "items": [
+                "<b>進度條</b>：拖曳即可跳到曲中任意時間點。",
+                "<b>重設至開頭</b>：<span class=\"material-symbols-outlined\" translate=\"no\">skip_previous</span> 將播放位置回到開頭。",
+                "<b>停止</b>：<span class=\"material-symbols-outlined\" translate=\"no\">stop</span> 停止播放。",
+                "<b>播放 ／ 暫停</b>：<span class=\"material-symbols-outlined\" translate=\"no\">play_arrow</span> 開始或暫停播放。",
+                "<b>播放速度</b>：展開面板後，<span class=\"material-symbols-outlined\" translate=\"no\">remove</span>／<span class=\"material-symbols-outlined\" translate=\"no\">add</span> 每次增減 0.25 倍，也可直接輸入倍率，或按重置回到 1.00 倍。",
+                "<b>遊玩模擬</b>：<span class=\"material-symbols-outlined\" translate=\"no\">computer</span> 開啟後會以模擬手勢與感應區高亮，檢查 Slide 撞尾與配置。",
+                "<b>收合播放列</b>：<span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_down</span> 收起整列以留出空間，收起後點 <span class=\"material-symbols-outlined\" translate=\"no\">keyboard_arrow_up</span> 即可展開。",
+                "<b>預覽分隔線</b>：<span class=\"material-symbols-outlined\" translate=\"no\">vertical_align_top</span> 切換預覽軌道在上或在下；拖曳可調整高度，雙擊恢復預設；<span class=\"material-symbols-outlined\" translate=\"no\">lock_open</span> 鎖定高度，避免誤拖；縮圖旁的 <span class=\"material-symbols-outlined\" translate=\"no\">add</span>／<span class=\"material-symbols-outlined\" translate=\"no\">remove</span> 可縮放縮圖。"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "常用快速鍵",
+          "desc": "播放、編輯與操作的鍵盤快捷鍵",
+          "dynamicShortcuts": true
+        }
       ],
       "shortcutTab": "快速鍵",
-      "shortcutTitle": "常用快速鍵",
       "shortcutItems": [
         "<b>播放 / 暫停</b>：<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Space</span>。",
         "<b>從頭開始</b>：<span class=\"code-highlight\">Ctrl</span><span class=\"code-highlight\">Backspace</span>。",
@@ -1235,7 +1313,7 @@
       "importDesc": "可以在這裡匯入之前匯出的備份包，\n也能夠之後在設定中匯入",
       "importBackup": "匯入備份包",
       "welcomeTitle": "歡迎使用",
-      "confirm": "確定"
+      "startUse": "開始使用"
     },
     "legalUpdate": {
       "titleInitial": "條款與隱私權政策確認",

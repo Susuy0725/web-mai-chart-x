@@ -73,7 +73,6 @@ export const defaultSettings = {
     canvasSnapped: false, // Canvas 是否被 snap 隱藏
     lockSplitRatio: false, // 鎖定面板比例
     lockMiniPreviewHeight: false, // 鎖定預覽軌道高度
-    slideIllegalRed: false,
     slideArrowHideBySensor: true, // 滑星依感應器消失
     majdataMineSlide: false, // Majdata mine slide 模式（讓 mine slide 與一般 slide 一樣隨時間消失）
     showOutline: true, // 顯示判定線
@@ -248,12 +247,6 @@ export const settingsConfig = [
                 type: 'checkbox',
                 label: 'settings.items.majdataMineSlide',
                 def: defaultSettings.majdataMineSlide ?? false
-            },
-            {
-                id: 'slideIllegalRed',
-                type: 'checkbox',
-                label: 'settings.items.slideIllegalRed',
-                def: defaultSettings.slideIllegalRed ?? false
             },
             {
                 id: 'showOutline',

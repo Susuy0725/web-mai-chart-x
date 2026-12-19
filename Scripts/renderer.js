@@ -390,6 +390,17 @@ export class SimaiVisualEditor {
         return [note];
     }
 
+    _applyModifierToClickedNote(note) {
+        if (!note) return;
+        const mod = this.settings?.visualSelectedModifier || 'none';
+        if (this._isOnCollapsedCrossTrack(note) && typeof this.onApplyModifierToGroup === 'function') {
+            const targets = this._getCollapsedTrackNotes(note);
+            this.onApplyModifierToGroup(targets, mod);
+        } else if (typeof this.onChangeNote === 'function') {
+            this.onChangeNote(note);
+        }
+    }
+
     _isOnCollapsedCrossTrack(note) {
         if (!note) return false;
         const isTouch = this._isTouchNote(note);
@@ -3224,6 +3235,7 @@ export class SimaiVisualEditor {
                 );
                 const isHoldTool = Boolean(!isClickedSameHold && ((selectedType === 'hold' && !isTouchTargetLane) || (selectedType === 'touchhold' && isTouchTargetLane)));
 
+                const activeMod = this.settings?.visualSelectedModifier || 'none';
                 if (isDraggableEditNote) {
                     e.stopPropagation();
                     this.markerPressed = true;
@@ -3233,6 +3245,10 @@ export class SimaiVisualEditor {
                         placeTime: clickPlaceTime,
                         isHoldTool
                     });
+                } else if (clickedNote !== null && activeMod !== 'none') {
+                    e.stopPropagation();
+                    this.modifierClickedGroup = false;
+                    this.modifierClickedNote = clickedNote;
                 } else if (laneToUse !== null) {
                     this.markerPressed = true;
                     if (!isTouch) {
@@ -3535,7 +3551,10 @@ export class SimaiVisualEditor {
                     if (typeof this.onCancelTrackScroll === 'function') {
                         this.onCancelTrackScroll(e.pointerId);
                     }
-                    if (dragState.placeLane !== null) {
+                    const activeMod = this.settings?.visualSelectedModifier || 'none';
+                    if (dragState.anchorNote && activeMod !== 'none') {
+                        this._applyModifierToClickedNote(dragState.anchorNote);
+                    } else if (dragState.placeLane !== null) {
                         if (dragState.isHoldTool) {
                             this.holdAnchor = { lane: dragState.placeLane, startTime: dragState.placeTime };
                         } else if (this.onPlaceNote) {
@@ -3604,14 +3623,18 @@ export class SimaiVisualEditor {
                 if (this.modifierClickedGroup && this.selectedNotes.size > 0 && typeof this.onApplyModifierToGroup === 'function') {
                     this.onApplyModifierToGroup(Array.from(this.selectedNotes), this.settings?.visualSelectedModifier || 'none');
                 } else if (this.modifierClickedNote) {
-                    if (this._isOnCollapsedCrossTrack(this.modifierClickedNote) && typeof this.onApplyModifierToGroup === 'function') {
-                        const targets = this._getCollapsedTrackNotes(this.modifierClickedNote);
-                        this.onApplyModifierToGroup(targets, this.settings?.visualSelectedModifier || 'none');
-                    } else if (this.onChangeNote) {
-                        this.onChangeNote(this.modifierClickedNote);
-                    }
+                    this._applyModifierToClickedNote(this.modifierClickedNote);
                 }
                 this.modifierClickedGroup = false;
+                this.modifierClickedNote = null;
+                if (!this._isLoopActive()) {
+                    this._upd();
+                }
+                return;
+            }
+
+            if (this.editMode === 'edit' && this.modifierClickedNote) {
+                this._applyModifierToClickedNote(this.modifierClickedNote);
                 this.modifierClickedNote = null;
                 if (!this._isLoopActive()) {
                     this._upd();
@@ -4252,9 +4275,12 @@ export class SimaiVisualEditor {
             } else if (this.editMode === 'modifier') {
                 this.canvas.style.cursor = (hoveredNote !== null || (this.hasMultiGroupSelection() && this._hitTestSelectionGroup(this.mouseX, this.mouseY))) ? 'pointer' : 'default';
             } else {
+                const activeMod = this.settings?.visualSelectedModifier || 'none';
                 const isDraggableHover = Boolean(hoveredNote && !(hoveredNote.type === 'slide' && hoveredNote.hitPart === 'track'));
                 if (isDraggableHover) {
                     this.canvas.style.cursor = 'move';
+                } else if (hoveredNote && activeMod !== 'none') {
+                    this.canvas.style.cursor = 'pointer';
                 } else if (this.hoverLane !== null) {
                     this.canvas.style.cursor = 'crosshair';
                 } else {

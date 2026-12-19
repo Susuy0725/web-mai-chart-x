@@ -946,7 +946,8 @@
       "btnAriaLabel": "譜面のエラーと警告情報",
       "impossibleTab": "無理候補 ({count})",
       "emptyImpossible": "無理配置の可能性がある箇所は検出されませんでした",
-      "parsing": "解析中"
+      "parsing": "解析中",
+      "impossibleDisabled": "無理配置検出はオフです。設定で有効にしてください"
     },
     "chartInfo": {
       "title": "プロジェクト情報",
@@ -1645,19 +1646,19 @@
   },
   "decode": {
     "error": {
-      "unclosedBpmTag": "BPMタグ \"(\" が閉じられていないため、以降の拍区切りとタイミングが崩れます",
+      "unclosedBpmTag": "BPMタグ \"(\" 未閉じ：以降のタイミングが崩れます",
       "invalidBpm": "無効な BPM 値 \"({value})\"",
-      "misplacedBpmTag": "BPMタグ \"{tag}\" の位置が不正です：小節の先頭に記述してください（\",\" の記述漏れはありませんか？）",
+      "misplacedBpmTag": "BPM \"{tag}\" は小節先頭に（\",\" 漏れ？）",
       "unmatchedParen": "対応する \"(\" がない余分な \")\" があります",
-      "unclosedSplitTag": "拍分割タグ \"{\" が閉じられていないため、以降の拍分割とタイミングが崩れます",
+      "unclosedSplitTag": "拍分割 \"{\" 未閉じ：以降のタイミングが崩れます",
       "invalidSplitDuration": "無効な分割時間 \"{{value}}\"",
       "invalidSplitValue": "無効な拍分割値 \"{{value}}\"",
-      "misplacedSplitTag": "拍分割タグ \"{tag}\" の位置が不正です：小節の先頭に記述してください（\",\" の記述漏れはありませんか？）",
+      "misplacedSplitTag": "拍分割 \"{tag}\" は小節先頭に（\",\" 漏れ？）",
       "unmatchedBrace": "対応する \"{\" がない余分な \"}\" があります",
-      "unclosedBracket": "時間指定の角括弧 \"[\" が閉じられていないため、以降のカンマが正しく分割されません",
+      "unclosedBracket": "\"[\" 未閉じ：以降のカンマが分割されません",
       "unclosedPropertyTag": "プロパティタグ \"{tag}\" が閉じられていません",
-      "invalidPropertyTag": "無効なプロパティタグ <{tag}>：{reason}",
-      "misplacedPropertyTag": "プロパティタグ \"{tag}\" の位置が不正です：ノーツグループの先頭にのみ記述できます"
+      "invalidPropertyTag": "{reason}",
+      "misplacedPropertyTag": "タグ \"{tag}\" はノーツグループ先頭のみ可"
     },
     "propError": {
       "empty": "プロパティタグが空です",
@@ -1665,7 +1666,7 @@
       "invalidSizeValue": "無効な SIZE 値 \"{value}\"",
       "invalidSizeTuple": "無効な SIZE タプル値 \"{value}\"",
       "invalidSizeFormat": "無効な SIZE 形式 \"{value}\"",
-      "invalidColorFormat": "無効な COLOR 形式（6桁または8桁の16進数が必要）：\"{value}\"",
+      "invalidColorFormat": "COLORは6桁か8桁の16進数が必要：\"{value}\"",
       "unknown": "不明なプロパティタグ \"{tag}\""
     },
     "warning": {
@@ -1687,16 +1688,16 @@
       "hanabiNotAllowed": "花火指定 \"f\" はタッチノーツでのみ使用できます",
       "holdInSlide": "スライドノーツにホールド指定 \"h\" は使用できません",
       "invalidHoldFormat": "ホールドノーツの形式が無効です",
-      "invalidHoldDuration": "無効なホールド時間：{reason}",
+      "invalidHoldDuration": "{reason}",
       "starFlagNotAllowed": "\"{flag}\" 指定はスライド以外のノーツでは使用できません",
       "atFlagConflict": "\"@\"（始点非表示）は \"?\" や \"!\" と併用できません",
       "contradictoryHeadFlags": "\"!\" と \"?\" を同時に指定することはできません",
-      "breakFlagPosition": "ブレイク指定 \"b\" をこの位置に書くことは推奨されません。スライド区間の末尾に記述してください",
-      "mineFlagPosition": "地雷指定 \"m\" をこの位置に書くことは推奨されません。スライド区間の末尾に記述してください",
+      "breakFlagPosition": "ブレイク \"b\" はスライド区間の末尾を推奨",
+      "mineFlagPosition": "地雷 \"m\" はスライド区間の末尾を推奨",
       "missingSlideTime": "スライドの時間指定 [...] がありません",
       "invalidSlideTimeBrackets": "スライドの時間括弧が無効または空です",
       "missingSlideType": "スライドの種類が指定されていません",
-      "invalidSlideDuration": "無効なスライド時間：{reason}",
+      "invalidSlideDuration": "{reason}",
       "illegalSlidePath": "不正なスライド軌道",
       "invalidSlidePositions": "無効なスライド始点または終点です"
     },
@@ -1726,7 +1727,7 @@
       "sameLaneOverlap": "同時刻・同位置にノーツが重複しています",
       "holdLock": "進行中のHoldと同一レーンで競合（ホールド拘束無理）",
       "illegalSlidePath": "不正なスライド経路",
-      "mineSlideTriggered": "Mineスライドが重複入力で誤爆する可能性（{grade}）",
+      "mineSlideTriggered": "Mineスライドが重複入力で誤爆の恐れ（{grade}）",
       "mineTriggered": "Mineノーツが重複入力で誤爆する可能性（{grade}）",
       "slideMiss": "スライドが時間内に完了できません（{grade}）",
       "slideEarlyTrigger": "スライドの巻き込み・早期完了の可能性（{grade}）",

@@ -946,7 +946,8 @@
       "btnAriaLabel": "譜面錯誤與警告資訊",
       "impossibleTab": "無理 ({count})",
       "emptyImpossible": "目前沒有偵測到無理的配置",
-      "parsing": "解析中"
+      "parsing": "解析中",
+      "impossibleDisabled": "無理檢測未開啟，請至設定開啟"
     },
     "chartInfo": {
       "title": "專案資訊",
@@ -1647,16 +1648,16 @@
     "error": {
       "unclosedBpmTag": "BPM 標籤 \"(\" 未閉合，將影響後續所有逗號分拍與時間軸",
       "invalidBpm": "無效的 BPM 數值 \"({value})\"",
-      "misplacedBpmTag": "誤置的 BPM 標籤 \"{tag}\"：BPM 標籤必須位於小節開頭（是否遺漏逗號 \",\"？）",
+      "misplacedBpmTag": "BPM 標籤 \"{tag}\" 須在小節開頭（漏了 \",\"？）",
       "unmatchedParen": "多餘或未成對的右括號 \")\"",
       "unclosedSplitTag": "分拍標籤 \"{\" 未閉合，將影響後續所有逗號分拍與時間軸",
       "invalidSplitDuration": "無效的分拍時長 \"{{value}}\"",
       "invalidSplitValue": "無效的分拍數值 \"{{value}}\"",
-      "misplacedSplitTag": "誤置的分拍標籤 \"{tag}\"：分拍標籤必須位於小節開頭（是否遺漏逗號 \",\"？）",
+      "misplacedSplitTag": "分拍標籤 \"{tag}\" 須在小節開頭（漏了 \",\"？）",
       "unmatchedBrace": "多餘或未成對的右大括號 \"}\"",
       "unclosedBracket": "時長中括號 \"[\" 未閉合，將導致後續逗號無法正確切分",
       "unclosedPropertyTag": "屬性標籤 \"{tag}\" 未閉合",
-      "invalidPropertyTag": "無效的屬性標籤 <{tag}>：{reason}",
+      "invalidPropertyTag": "{reason}",
       "misplacedPropertyTag": "誤置的屬性標籤 \"{tag}\"：屬性標籤必須位於音符群組開頭"
     },
     "propError": {
@@ -1665,7 +1666,7 @@
       "invalidSizeValue": "無效的 SIZE 數值 \"{value}\"",
       "invalidSizeTuple": "無效的 SIZE 元組數值 \"{value}\"",
       "invalidSizeFormat": "無效的 SIZE 格式 \"{value}\"",
-      "invalidColorFormat": "無效的 COLOR 格式（需為 6 或 8 位十六進位）：\"{value}\"",
+      "invalidColorFormat": "COLOR 需為 6 或 8 位十六進位：\"{value}\"",
       "unknown": "未知的屬性標籤 \"{tag}\""
     },
     "warning": {
@@ -1687,7 +1688,7 @@
       "hanabiNotAllowed": "煙火標記 \"f\" 僅適用於 Touch 音符",
       "holdInSlide": "Slide 音符不支援 Hold 標記 \"h\"",
       "invalidHoldFormat": "Hold 音符格式無效",
-      "invalidHoldDuration": "無效的 Hold 時長：{reason}",
+      "invalidHoldDuration": "{reason}",
       "starFlagNotAllowed": "非滑星音符不支援 \"{flag}\" 標記",
       "atFlagConflict": "\"@\"（無頭滑星）不可與 \"?\" 或 \"!\" 同時使用",
       "contradictoryHeadFlags": "同時使用 \"!\" 與 \"?\" 標記互相矛盾",
@@ -1696,7 +1697,7 @@
       "missingSlideTime": "滑星缺少時長格式 [...]",
       "invalidSlideTimeBrackets": "滑星時長中括號格式無效或為空",
       "missingSlideType": "滑星音符缺少路徑類型",
-      "invalidSlideDuration": "無效的滑星時長：{reason}",
+      "invalidSlideDuration": "{reason}",
       "illegalSlidePath": "不合法的滑星路徑",
       "invalidSlidePositions": "無效的滑星起點或終點位置"
     },

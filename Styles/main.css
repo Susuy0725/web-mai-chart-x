@@ -683,10 +683,23 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 }
 
 .diagnostic-tab-panels {
-    max-height: 55dvh;
+    /* 單列高度：原因與片段兩行文字 + 上下內距 18px、行距 2px、邊框 2px */
+    --diag-row-height: calc(13px * 1.4 + 12px * 1.35 + 22px);
+    /* 固定顯示 4.5 項（含 4 個 8px 間距與頂部 2px 內距），矮螢幕仍以 55dvh 為上限 */
+    height: min(calc(var(--diag-row-height) * 4.5 + 34px), 55dvh);
+    box-sizing: border-box;
     overflow-y: auto;
-    padding: 2px 4px 2px 0;
+    padding: 2px 0;
     scrollbar-width: thin;
+    /* 固定預留捲軸空間，切換分頁時寬度不跳動 */
+    scrollbar-gutter: stable;
+}
+
+/* 佔位捲軸移入彈窗的 10px 右側留白，讓清單左右與分頁列切齊、置中內容不偏移 */
+@media (hover: hover) and (pointer: fine) {
+    .diagnostic-tab-panels {
+        margin-right: -10px;
+    }
 }
 
 .diagnostic-panel {
@@ -700,9 +713,15 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     animation: diagFadeIn .18s ease;
 }
 
+/* 空清單提示於固定高度內垂直置中 */
+.diagnostic-panel.active:has(> .diagnostic-empty) {
+    height: 100%;
+    justify-content: center;
+}
+
 @keyframes diagFadeIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .diagnostic-empty {
@@ -720,6 +739,10 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     font-size: 32px;
     color: #4ade80;
     opacity: .85;
+}
+
+.diagnostic-empty.is-disabled .material-symbols-outlined {
+    color: #888;
 }
 
 .warning-item {

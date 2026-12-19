@@ -2712,26 +2712,19 @@ warnEl.addEventListener('click', () => {
         return rows.join('');
     };
 
-    const showImpossibleTab = Boolean(settings.enableImpossibleCheck) || impossibleItems.length > 0;
+    const impossibleEnabled = Boolean(settings.enableImpossibleCheck);
     const defaultTab = errors.length > 0
         ? 'error'
-        : (warnings.length > 0 ? 'warning' : (showImpossibleTab ? 'impossible' : 'warning'));
+        : (warnings.length > 0 ? 'warning' : (impossibleEnabled ? 'impossible' : 'warning'));
     const errorsTabLabel = escapeDiagHtml(t('popup.warning.errorsTab', { count: errors.length }));
     const warningsTabLabel = escapeDiagHtml(t('popup.warning.warningsTab', { count: warnings.length }));
     const impossibleTabLabel = escapeDiagHtml(t('popup.warning.impossibleTab', { count: impossibleItems.length }));
     const errorRowsHTML = buildDiagnosticRows(errorItems, errors, errorPositions, 'error', 'popup.warning.emptyErrors');
     const warningRowsHTML = buildDiagnosticRows(warningItems, warnings, warningPositionsConst, 'warning', 'popup.warning.emptyWarnings');
-    const impossibleRowsHTML = buildDiagnosticRows(impossibleItems, [], impossiblePositions, 'impossible', 'popup.warning.emptyImpossible');
-
-    const impossibleTabBtnHTML = showImpossibleTab
-        ? `<button type="button" class="pm-tab-btn diagnostic-tab is-impossible${defaultTab === 'impossible' ? ' pm-tab-btn--active' : ''}" data-tab="impossible" role="tab" aria-selected="${defaultTab === 'impossible'}">` +
-          `<span class="material-symbols-outlined impossibleIcon" translate="no">shield_question</span>` +
-          `<span>${impossibleTabLabel}</span>` +
-          `</button>`
-        : '';
-    const impossiblePanelHTML = showImpossibleTab
-        ? `<div class="diagnostic-panel${defaultTab === 'impossible' ? ' active' : ''}" data-panel="impossible" role="tabpanel">${impossibleRowsHTML}</div>`
-        : '';
+    // 無理分頁常駐顯示；檢測未開啟時以提示取代「沒有偵測到」，避免誤認為已通過檢測
+    const impossibleRowsHTML = impossibleEnabled
+        ? buildDiagnosticRows(impossibleItems, [], impossiblePositions, 'impossible', 'popup.warning.emptyImpossible')
+        : `<div class="diagnostic-empty is-disabled"><span class="material-symbols-outlined" translate="no">shield_question</span><span>${escapeDiagHtml(t('popup.warning.impossibleDisabled'))}</span></div>`;
 
     const contentHTML =
         `<div class="diagnostic-popup">` +
@@ -2744,19 +2737,22 @@ warnEl.addEventListener('click', () => {
         `<span class="material-symbols-outlined warnIcon" translate="no">warning</span>` +
         `<span>${warningsTabLabel}</span>` +
         `</button>` +
-        impossibleTabBtnHTML +
+        `<button type="button" class="pm-tab-btn diagnostic-tab is-impossible${defaultTab === 'impossible' ? ' pm-tab-btn--active' : ''}" data-tab="impossible" role="tab" aria-selected="${defaultTab === 'impossible'}">` +
+        `<span class="material-symbols-outlined impossibleIcon" translate="no">shield_question</span>` +
+        `<span>${impossibleTabLabel}</span>` +
+        `</button>` +
         `</div>` +
         `<div class="diagnostic-tab-panels">` +
         `<div class="diagnostic-panel${defaultTab === 'error' ? ' active' : ''}" data-panel="error" role="tabpanel">${errorRowsHTML}</div>` +
         `<div class="diagnostic-panel${defaultTab === 'warning' ? ' active' : ''}" data-panel="warning" role="tabpanel">${warningRowsHTML}</div>` +
-        impossiblePanelHTML +
+        `<div class="diagnostic-panel${defaultTab === 'impossible' ? ' active' : ''}" data-panel="impossible" role="tabpanel">${impossibleRowsHTML}</div>` +
         `</div>` +
         `</div>`;
 
     const popupCtx = popupWindow({
         title: t('popup.warning.title'),
         content: contentHTML,
-        width: showImpossibleTab ? 440 : 380,
+        width: 440,
     });
 
     popupCtx.elements.content.addEventListener('click', (e) => {

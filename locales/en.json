@@ -946,7 +946,8 @@
       "btnAriaLabel": "Chart errors and warnings",
       "impossibleTab": "Impossible ({count})",
       "emptyImpossible": "No potentially impossible patterns detected",
-      "parsing": "Parsing"
+      "parsing": "Parsing",
+      "impossibleDisabled": "Impossible note detection is off. Turn it on in Settings."
     },
     "chartInfo": {
       "title": "Project Info",
@@ -1645,19 +1646,19 @@
   },
   "decode": {
     "error": {
-      "unclosedBpmTag": "Unclosed BPM tag \"(\" breaks subsequent beat splitting and timing",
+      "unclosedBpmTag": "Unclosed BPM \"(\" breaks later timing",
       "invalidBpm": "Invalid BPM value \"({value})\"",
-      "misplacedBpmTag": "Misplaced BPM tag \"{tag}\": BPM tags must only appear at the start of a comma block (missing \",\"?)",
+      "misplacedBpmTag": "BPM \"{tag}\" must start a block (missing \",\"?)",
       "unmatchedParen": "Unexpected closing \")\" outside a BPM tag",
-      "unclosedSplitTag": "Unclosed split tag \"{\" breaks subsequent beat division and timing",
+      "unclosedSplitTag": "Unclosed split \"{\" breaks later timing",
       "invalidSplitDuration": "Invalid split duration \"{{value}}\"",
       "invalidSplitValue": "Invalid split value \"{{value}}\"",
-      "misplacedSplitTag": "Misplaced split tag \"{tag}\": split tags must only appear at the start of a comma block (missing \",\"?)",
+      "misplacedSplitTag": "Split \"{tag}\" must start a block (missing \",\"?)",
       "unmatchedBrace": "Unexpected closing \"}\" outside a split tag",
-      "unclosedBracket": "Unclosed duration bracket \"[\" swallows subsequent commas",
+      "unclosedBracket": "Unclosed \"[\" swallows later commas",
       "unclosedPropertyTag": "Unclosed property tag \"{tag}\"",
-      "invalidPropertyTag": "Invalid property tag <{tag}>: {reason}",
-      "misplacedPropertyTag": "Misplaced property tag \"{tag}\": property tags must only appear at the beginning of the note group"
+      "invalidPropertyTag": "{reason}",
+      "misplacedPropertyTag": "Tag \"{tag}\" must start the note group"
     },
     "propError": {
       "empty": "Empty property tag",
@@ -1665,11 +1666,11 @@
       "invalidSizeValue": "Invalid SIZE value \"{value}\"",
       "invalidSizeTuple": "Invalid SIZE tuple values \"{value}\"",
       "invalidSizeFormat": "Invalid SIZE format \"{value}\"",
-      "invalidColorFormat": "Invalid COLOR format (must be 6 or 8 hex digits): \"{value}\"",
+      "invalidColorFormat": "COLOR needs 6 or 8 hex digits: \"{value}\"",
       "unknown": "Unknown property tag \"{tag}\""
     },
     "warning": {
-      "notImplementedSlideType": "Not implemented slide type \"{type}\", defaulting to straight line",
+      "notImplementedSlideType": "Unsupported slide \"{type}\", using straight line",
       "emptyBacktickNote": "Empty note detected in backticks \"`\"",
       "emptySplitNote": "Empty note detected in split \"/\"",
       "overlappingNotePosition": "Overlapping note position",
@@ -1687,16 +1688,16 @@
       "hanabiNotAllowed": "Hanabi flag \"f\" is only allowed in touch notes",
       "holdInSlide": "Hold flag \"h\" is not allowed in slide notes",
       "invalidHoldFormat": "Invalid hold note format",
-      "invalidHoldDuration": "Invalid hold duration: {reason}",
+      "invalidHoldDuration": "{reason}",
       "starFlagNotAllowed": "Flag \"{flag}\" is not allowed in non-slide notes",
       "atFlagConflict": "Star flag \"@\" cannot be combined with \"?\" or \"!\"",
       "contradictoryHeadFlags": "Using \"!\" and \"?\" at the same time is contradictory",
-      "breakFlagPosition": "Not recommended to place break flag \"b\" here; place it at the end of the slide segment",
-      "mineFlagPosition": "Not recommended to place mine flag \"m\" here; place it at the end of the slide segment",
+      "breakFlagPosition": "Better put break \"b\" at slide segment end",
+      "mineFlagPosition": "Better put mine \"m\" at slide segment end",
       "missingSlideTime": "Missing slide duration format [...]",
       "invalidSlideTimeBrackets": "Invalid or empty time brackets in slide note",
       "missingSlideType": "Missing slide type in slide note",
-      "invalidSlideDuration": "Invalid slide duration: {reason}",
+      "invalidSlideDuration": "{reason}",
       "illegalSlidePath": "Illegal slide path",
       "invalidSlidePositions": "Invalid slide positions"
     },
@@ -1710,7 +1711,7 @@
       "invalidBeatRatioFormat": "Invalid beat ratio format \"{value}\"",
       "invalidBeatRatioValues": "Invalid beat ratio values \"{value}\"",
       "emptySlideDuration": "Empty slide duration format",
-      "multipleDoubleHash": "Invalid slide timing format with multiple \"##\": \"{value}\"",
+      "multipleDoubleHash": "Multiple \"##\" not allowed: \"{value}\"",
       "invalidSlideDelay": "Invalid slide delay value \"{value}\"",
       "missingMoveAfterDoubleHash": "Missing move duration after \"##\"",
       "emptyHoldDuration": "Empty hold duration format",
@@ -1726,12 +1727,12 @@
       "sameLaneOverlap": "Overlapping notes on the same lane and timing",
       "holdLock": "Blocked by an active Hold on the same lane (Hold lock)",
       "illegalSlidePath": "Illegal slide path",
-      "mineSlideTriggered": "Mine Slide may be triggered by overlapping input ({grade})",
-      "mineTriggered": "Mine note may be triggered by overlapping input ({grade})",
+      "mineSlideTriggered": "Overlap may trigger Mine Slide ({grade})",
+      "mineTriggered": "Overlap may trigger Mine note ({grade})",
       "slideMiss": "Slide cannot be completed in time ({grade})",
       "slideEarlyTrigger": "Slide may collide with tail or trigger early ({grade})",
       "slideLateFinish": "Slide completion delayed or interfered ({grade})",
-      "holdMiss": "Hold cannot be triggered or held properly ({grade})",
+      "holdMiss": "Hold cannot be triggered or held ({grade})",
       "holdRelease": "Hold interrupted during sustain ({grade})",
       "noteMiss": "Note cannot be judged properly ({grade})"
     }

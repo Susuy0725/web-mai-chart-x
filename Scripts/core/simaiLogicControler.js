@@ -762,6 +762,74 @@ export class SimaiLogicControler {
         return this._result;
     }
 
+    /**
+     * 依目前時間排程單一音符的起始音、結束音與 Touch Hold 蓄力音。
+     * 使用位置參數，避免逐音符逐幀配置物件。
+     */
+    _updateNoteAudio(note, noteT, skipT, globalTime, playing, timeControlSliding, settings, audioManager) {
+        const noteType = note.type;
+        const lookAhead = 0.1; // 100ms 前瞻
+        const startTargetT = note.time + (note.slideDelay ?? 0);
+        const startNoteT = startTargetT - globalTime;
+        const endTargetT = note.time + skipT;
+        const endNoteT = endTargetT - globalTime;
+
+        if (playing && !timeControlSliding) {
+            // Riser 邏輯
+            if (noteType === "touch" && note.holdDuration > 0) {
+                const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
+                const noteId = `riser_${note.pos}_${note.time}`;
+                if (isInsideHold && !note._riserActive) {
+                    audioManager.startLongSound(noteId, 'touchHold_riser', -noteT);
+                    note._riserActive = true;
+                } else if (!isInsideHold && note._riserActive) {
+                    audioManager.stopLongSound(noteId);
+                    note._riserActive = false;
+                }
+            }
+
+            // 開始音效 (含前瞻，僅在 [-0.05, lookAhead] 視窗內發聲)
+            if (startNoteT > lookAhead) {
+                note._startEffectPlayed = false;
+            } else if (startNoteT >= -0.05) {
+                if (!note._startEffectPlayed) {
+                    if (!(noteType === "slide" && !note.firstSlide)) {
+                        audioManager.queueSound(note, startTargetT);
+                    }
+                    note._startEffectPlayed = true;
+                }
+            } else {
+                note._startEffectPlayed = true;
+            }
+
+            // 結束音效 (含前瞻，僅在 [-0.05, lookAhead] 視窗內發聲)
+            if (endNoteT > lookAhead) {
+                note._endEffectPlayed = false;
+            } else if (endNoteT >= -0.05) {
+                if (!note._endEffectPlayed) {
+                    const shouldPlayEndSound =
+                        (noteType === "slide" && note.lastSlide && note.isBreak) ||
+                        note.isHanabi ||
+                        (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
+                    if (shouldPlayEndSound) {
+                        audioManager.queueSound(note, endTargetT, { holdEnd: true });
+                    }
+                    note._endEffectPlayed = true;
+                }
+            } else {
+                note._endEffectPlayed = true;
+            }
+        } else {
+            // 倒帶、拖動或暫停時重置狀態
+            note._startEffectPlayed = !(startNoteT > lookAhead);
+            note._endEffectPlayed = !(endNoteT > lookAhead);
+            if (note.time - globalTime > 0 && note._riserActive) {
+                audioManager.stopLongSound(`riser_${note.pos}_${note.time}`);
+                note._riserActive = false;
+            }
+        }
+    }
+
     _processWindowNote(note, noteIdx) {
         const wctx = this._winCtx;
         const {
@@ -793,70 +861,7 @@ export class SimaiLogicControler {
 
         // 音效和狀態管理
         if (!skipAudioQueue) {
-            const lookAhead = 0.1;
-            const startTargetT = note.time + (note.slideDelay ?? 0);
-            const startNoteT = startTargetT - globalTime;
-            const endTargetT = note.time + skipT;
-            const endNoteT = endTargetT - globalTime;
-
-            if (playing && !timeControlSliding) {
-                if (noteType === "touch" && note.holdDuration > 0) {
-                    const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
-                    const noteId = `riser_${note.pos}_${note.time}`;
-                    if (isInsideHold && !note._riserActive) {
-                        audioManager.startLongSound(noteId, 'touchHold_riser', -noteT);
-                        note._riserActive = true;
-                    } else if (!isInsideHold && note._riserActive) {
-                        audioManager.stopLongSound(noteId);
-                        note._riserActive = false;
-                    }
-                }
-
-                if (startNoteT > lookAhead) {
-                    note._startEffectPlayed = false;
-                } else if (startNoteT >= -0.05) {
-                    if (!note._startEffectPlayed) {
-                        if (!(noteType === "slide" && !note.firstSlide)) {
-                            audioManager.queueSound(note, startTargetT);
-                        }
-                        note._startEffectPlayed = true;
-                    }
-                } else {
-                    note._startEffectPlayed = true;
-                }
-
-                if (endNoteT > lookAhead) {
-                    note._endEffectPlayed = false;
-                } else if (endNoteT >= -0.05) {
-                    if (!note._endEffectPlayed) {
-                        const shouldPlayEndSound =
-                            (noteType === "slide" && note.lastSlide && note.isBreak) ||
-                            note.isHanabi ||
-                            (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
-                        if (shouldPlayEndSound) {
-                            audioManager.queueSound(note, endTargetT, { holdEnd: true });
-                        }
-                        note._endEffectPlayed = true;
-                    }
-                } else {
-                    note._endEffectPlayed = true;
-                }
-            } else {
-                if (startNoteT > lookAhead) {
-                    note._startEffectPlayed = false;
-                } else {
-                    note._startEffectPlayed = true;
-                }
-                if (endNoteT > lookAhead) {
-                    note._endEffectPlayed = false;
-                } else {
-                    note._endEffectPlayed = true;
-                }
-                if (note.time - globalTime > 0 && note._riserActive) {
-                    audioManager.stopLongSound(`riser_${note.pos}_${note.time}`);
-                    note._riserActive = false;
-                }
-            }
+            this._updateNoteAudio(note, noteT, skipT, globalTime, playing, timeControlSliding, settings, audioManager);
         }
 
         // 繪製可見性判斷（依各音符實際 speedCoeff / touchSpeedCoeff 推算出現視窗，避免慢速 hi-speed 突然閃現）
@@ -1024,76 +1029,7 @@ export class SimaiLogicControler {
 
             // 音效和狀態管理
             if (!skipAudioQueue) {
-                const lookAhead = 0.1; // 100ms look-ahead
-                const startTargetT = note.time + (note.slideDelay ?? 0);
-                const startNoteT = startTargetT - globalTime;
-                const endTargetT = note.time + skipT;
-                const endNoteT = endTargetT - globalTime;
-
-                if (playing && !timeControlSliding) {
-                    // Riser 邏輯
-                    if (noteType === "touch" && note.holdDuration > 0) {
-                        const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
-                        const noteId = `riser_${note.pos}_${note.time}`;
-                        if (isInsideHold && !note._riserActive) {
-                            audioManager.startLongSound(noteId, 'touchHold_riser', -noteT);
-                            note._riserActive = true;
-                        } else if (!isInsideHold && note._riserActive) {
-                            audioManager.stopLongSound(noteId);
-                            note._riserActive = false;
-                        }
-                    }
-
-                    // 開始音效 (含前瞻，僅在 [-0.05, lookAhead] 視窗內發聲)
-                    if (startNoteT > lookAhead) {
-                        note._startEffectPlayed = false;
-                    } else if (startNoteT >= -0.05) {
-                        if (!note._startEffectPlayed) {
-                            if (!(noteType === "slide" && !note.firstSlide)) {
-                                audioManager.queueSound(note, startTargetT);
-                            }
-                            note._startEffectPlayed = true;
-                        }
-                    } else {
-                        note._startEffectPlayed = true;
-                    }
-
-                    // 結束音效 (含前瞻，僅在 [-0.05, lookAhead] 視窗內發聲)
-                    if (endNoteT > lookAhead) {
-                        note._endEffectPlayed = false;
-                    } else if (endNoteT >= -0.05) {
-                        if (!note._endEffectPlayed) {
-                            const shouldPlayEndSound =
-                                (noteType === "slide" && note.lastSlide && note.isBreak) ||
-                                note.isHanabi ||
-                                (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false);
-                            if (shouldPlayEndSound) {
-                                audioManager.queueSound(note, endTargetT, { holdEnd: true });
-                            }
-                            note._endEffectPlayed = true;
-                        }
-                    } else {
-                        note._endEffectPlayed = true;
-                    }
-                } else {
-                    // 倒帶、拖動或暫停時重置狀態
-                    if (startNoteT > lookAhead) {
-                        note._startEffectPlayed = false;
-                    } else {
-                        note._startEffectPlayed = true;
-                    }
-                    if (endNoteT > lookAhead) {
-                        note._endEffectPlayed = false;
-                    } else {
-                        note._endEffectPlayed = true;
-                    }
-                    if (note.time - globalTime > 0) {
-                        if (note._riserActive) {
-                            audioManager.stopLongSound(`riser_${note.pos}_${note.time}`);
-                            note._riserActive = false;
-                        }
-                    }
-                }
+                this._updateNoteAudio(note, noteT, skipT, globalTime, playing, timeControlSliding, settings, audioManager);
             }
 
             // 繪製可見性判斷（快速提前剔除過期或太遠的音符，避免不必要的 timeFunction 三次多項式計算）

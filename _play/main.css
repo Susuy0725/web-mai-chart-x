@@ -342,8 +342,9 @@ body {
     opacity: 0.4;
 }
 
-#playControls .controlsContainer {
-    gap: clamp(4px, calc(5vw - 18px), 20px);
+#playControls .controlButton[data-buttonAction="autoPlay"] {
+    position: absolute;
+    right: 8px;
 }
 
 #playControls.hide {

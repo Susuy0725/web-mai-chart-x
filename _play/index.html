@@ -29,11 +29,11 @@
             href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap">
     </noscript>
 
-    <link rel="stylesheet" href="Styles/playControls.css">
+    <link rel="stylesheet" href="../Styles/playControls.css">
     <link rel="stylesheet" href="main.css">
-    <link rel="stylesheet" href="Styles/settings.css">
-    <link rel="stylesheet" href="Styles/popup.css">
-    <link rel="stylesheet" href="Styles/drive.css">
+    <link rel="stylesheet" href="../Styles/settings.css">
+    <link rel="stylesheet" href="../Styles/popup.css">
+    <link rel="stylesheet" href="../Styles/drive.css">
 </head>
 
 <body>
@@ -65,11 +65,6 @@
                 <select id="playDifficulty" data-i18n-aria-label="menu.changeDifficulty" aria-label="難度"
                     disabled></select>
             </label>
-            <button type="button" class="splitter-toolbar-btn" data-buttonAction="autoPlay" data-autoplay="computer"
-                data-i18n-title="settings.autoPlayOpts.computer" data-i18n-aria-label="settings.items.autoPlay"
-                title="自動" aria-label="遊玩模式">
-                <span class="material-symbols-outlined" translate="no">computer</span>
-            </button>
             <button type="button" class="splitter-toolbar-btn" data-buttonAction="settings"
                 data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="設定" aria-label="設定">
                 <span class="material-symbols-outlined" translate="no">settings</span>
@@ -152,6 +147,11 @@
                             keyboard_arrow_down
                         </span>
                     </div>
+                    <button type="button" class="controlButton" data-buttonAction="autoPlay" data-autoplay="computer"
+                        data-i18n-title="settings.autoPlayOpts.computer" data-i18n-aria-label="settings.items.autoPlay"
+                        title="自動" aria-label="遊玩模式">
+                        <span class="material-symbols-outlined" translate="no">computer</span>
+                    </button>
                     <!-- <div class="controlButton" data-buttonAction="slideDebug" title="滑軌除錯" role="button" tabindex="0" aria-label="滑軌除錯">
                         <span class="material-symbols-outlined" translate="no">
                             bug_report
@@ -171,4 +171,4 @@
     <script type="module" src="main.js"></script>
 </body>
 
-</html>
+</html>

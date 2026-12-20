@@ -1332,11 +1332,8 @@ export function createVisualNoteCallbacks(ctx) {
                 origType = 'tap';
             }
 
-            // 1. 拿著相同種類音符點擊：none 不更動（不清空現有效果）；其他效果疊加至現有音符，保留原有時長與軌道
+            // 1. 拿著相同種類音符點擊：套用或移除效果（none 清空效果；break/ex/mine/firework 疊加至現有音符，保留原有時長與軌道）
             if (origType === effectiveType) {
-                if (selectedModifier === 'none') {
-                    return;
-                }
                 const modFlag = selectedModifier === 'ex' ? 'x'
                     : (selectedModifier === 'break' ? 'b'
                         : (selectedModifier === 'mine' ? 'm'
@@ -1746,8 +1743,7 @@ export function createVisualNoteCallbacks(ctx) {
         const parts = splitAndExpandSegmentParts(segment);
         const settings = getSettings();
         const toolMode = settings?.visualToolMode;
-        const isModifierAction = toolMode === 'modifier'
-            || (toolMode === 'edit' && (settings?.visualSelectedModifier || 'none') !== 'none');
+        const isModifierAction = toolMode === 'modifier' || toolMode === 'edit';
 
         if (isModifierAction && isTouch) {
             const touchItems = [];

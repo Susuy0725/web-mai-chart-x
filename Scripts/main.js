@@ -1094,7 +1094,7 @@ function setGridDivisionUI(val, { save = false } = {}) {
     if (!isNaN(numVal) && numVal > 0 && numVal <= 384) {
         settings.gridDivision = numVal;
         syncGridDivMenuSelection(numVal);
-        if (settings.visualSelectedTiming !== 'bpm') {
+        if (settings.visualLayerMode === 'bpm' && settings.visualSelectedTiming !== 'bpm') {
             divisionSubMenu?.setValue('custom', true);
         }
         if (save) {
@@ -1354,7 +1354,7 @@ const modifierSubMenu = new VisualSubMenu({
     iconContainerEl: currentModifierIcon,
     defaultValue: 'none',
     highlightNonDefault: false,
-    autoActivateRadio: () => settings.visualToolMode !== 'edit',
+    autoActivateRadio: false,
     onToggle: (isOpen) => {
         if (isOpen) syncModifierPaletteIcons();
     },
@@ -1367,7 +1367,16 @@ const modifierSubMenu = new VisualSubMenu({
     },
     onSelect: (modType) => {
         settings.visualSelectedModifier = modType;
+        if (settings.visualToolMode !== 'edit') {
+            settings.visualToolMode = 'edit';
+            setVisualToolUI('edit');
+            if (visualToolModeSelect) visualToolModeSelect.value = 'edit';
+            if (visualEditorRenderer && typeof visualEditorRenderer.setEditMode === 'function') {
+                visualEditorRenderer.setEditMode('edit', { preserveSelection: true });
+            }
+        }
         saveSettingsDebounce();
+        draw();
     }
 });
 

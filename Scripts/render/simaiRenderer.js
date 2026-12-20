@@ -421,6 +421,24 @@ const HANABI_UNIT_SECTORS = Array.from({ length: 15 }, (_, sIdx) => {
     return { cos0: Math.cos(a0), sin0: Math.sin(a0), cos1: Math.cos(a1), sin1: Math.sin(a1) };
 });
 
+let _hanabiDotSprites = null;
+function getHanabiDotSprites(createCanvas = null) {
+    if (_hanabiDotSprites) return _hanabiDotSprites;
+    const size = 48;
+    const r = size * 0.5;
+    _hanabiDotSprites = RICH_HANABI_COLOR_DATA.map((col) => {
+        const c = createHanabiCacheCanvas(size, createCanvas);
+        if (!c) return null;
+        const g = c.getContext('2d');
+        g.fillStyle = col.dotBright;
+        g.beginPath();
+        g.arc(r, r, r - 0.5, 0, TWO_PI);
+        g.fill();
+        return c;
+    });
+    return _hanabiDotSprites;
+}
+
 function createHanabiCacheCanvas(size, createCanvas = null) {
     return createWorkCanvas(size, size, createCanvas);
 }
@@ -935,6 +953,8 @@ export class SimaiRenderer {
         this._colorCache?.clear();
         this._touchOrbCache?.clear();
         this._hanabiSparkleCache?.clear();
+        this._hanabiDotLayer = null;
+        this._hanabiDotLayerCtx = null;
         this._sensorPointCache?.clear();
         if (this._introBlobImgCache?._url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
             try { URL.revokeObjectURL(this._introBlobImgCache._url); } catch (_) { }
@@ -2336,7 +2356,9 @@ export class SimaiRenderer {
         const img = (isBreak ? this.images.StarEffect : this.images.HexEffect) || this.images.HexEffect || this.images.StarEffect;
         if (!img) return;
 
-        const titimg = this.getMemoizedTintedImage(img, 0.5, "#fffb00");
+        const colorHex = resolveJudgeColorHex(judge, '#fffb00');
+        const titimg = this.getMemoizedTintedImage(img, 1, colorHex);
+        if (!titimg) return;
 
         const base = this.settings.noteBaseSize;
         const centerSize = base * 2.32598 * Math.pow(p, 0.531406);
@@ -2785,23 +2807,115 @@ export class SimaiRenderer {
                     }
                 }
 
+                const dotSprites = getHanabiDotSprites(this._createCanvas);
+                const layerExtent = 110;
+                const layerHalfExtent = layerExtent * 0.5;
+                const unitPx = Math.max(2, this._p || 2);
+                const desiredSize = Math.min(1024, Math.max(256, Math.ceil(layerExtent * unitPx)));
+                let dotLayer = this._hanabiDotLayer;
+                let lctx = this._hanabiDotLayerCtx;
+                if (!dotLayer) {
+                    dotLayer = createHanabiCacheCanvas(desiredSize, this._createCanvas);
+                    lctx = dotLayer ? dotLayer.getContext('2d') : null;
+                    this._hanabiDotLayer = dotLayer;
+                    this._hanabiDotLayerCtx = lctx;
+                } else if (dotLayer.width < desiredSize || dotLayer.width > desiredSize + 128) {
+                    dotLayer.width = desiredSize;
+                    dotLayer.height = desiredSize;
+                }
+                const layerSize = dotLayer ? dotLayer.width : desiredSize;
+
                 ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
                 ctx.globalAlpha = dotPhaseAlpha * 0.35;
 
-                for (let cIdx = 0; cIdx < 5; cIdx++) {
-                    const bucket = HANABI_GRID_BUCKETS[cIdx];
-                    if (bucket.length === 0) continue;
+                if (dotLayer && lctx) {
+                    const layerScale = layerSize / layerExtent;
+                    const layerCenter = layerSize * 0.5;
+                    lctx.setTransform(1, 0, 0, 1, 0, 0);
+                    lctx.clearRect(0, 0, layerSize, layerSize);
+                    lctx.setTransform(layerScale, 0, 0, layerScale, layerCenter, layerCenter);
+                    lctx.globalCompositeOperation = 'source-over';
+                    lctx.globalAlpha = 1;
 
-                    ctx.fillStyle = RICH_HANABI_COLOR_DATA[cIdx].dotBright;
-                    ctx.beginPath();
-                    for (let k = 0; k < bucket.length; k += 3) {
-                        const dx = bucket[k];
-                        const dy = bucket[k + 1];
-                        const ds = bucket[k + 2];
-                        const d2 = ds * 2;
-                        ctx.rect(dx - ds, dy - ds, d2, d2);
+                    // 先以不透明繪製圓點至離屏層，避免同色圓點重疊區域雙重疊加變亮
+                    for (let cIdx = 0; cIdx < 5; cIdx++) {
+                        const bucket = HANABI_GRID_BUCKETS[cIdx];
+                        if (bucket.length === 0) continue;
+
+                        const sprite = dotSprites[cIdx];
+                        if (sprite) {
+                            for (let k = 0; k < bucket.length; k += 3) {
+                                const dx = bucket[k];
+                                const dy = bucket[k + 1];
+                                const ds = bucket[k + 2];
+                                const d2 = ds * 2;
+                                lctx.drawImage(sprite, dx - ds, dy - ds, d2, d2);
+                            }
+                        } else {
+                            lctx.fillStyle = RICH_HANABI_COLOR_DATA[cIdx].dotBright;
+                            lctx.beginPath();
+                            for (let k = 0; k < bucket.length; k += 3) {
+                                const dx = bucket[k];
+                                const dy = bucket[k + 1];
+                                const ds = bucket[k + 2];
+                                const d2 = ds * 2;
+                                lctx.rect(dx - ds, dy - ds, d2, d2);
+                            }
+                            lctx.fill();
+                        }
                     }
-                    ctx.fill();
+
+                    // 依與背景扇形完全一致的旋轉角度與三角扇瓣裁切點陣層
+                    const rotOffset = tOffset * TWO_PI;
+                    const cosRot = Math.cos(rotOffset);
+                    const sinRot = Math.sin(rotOffset);
+                    lctx.globalCompositeOperation = 'destination-in';
+                    lctx.fillStyle = '#000';
+                    lctx.beginPath();
+                    for (let sIdx = 0; sIdx < 15; sIdx++) {
+                        const sec = HANABI_UNIT_SECTORS[sIdx];
+                        lctx.moveTo(0, 0);
+                        lctx.lineTo((sec.cos0 * cosRot - sec.sin0 * sinRot) * rayRadius, (sec.cos0 * sinRot + sec.sin0 * cosRot) * rayRadius);
+                        lctx.lineTo((sec.cos1 * cosRot - sec.sin1 * sinRot) * rayRadius, (sec.cos1 * sinRot + sec.sin1 * cosRot) * rayRadius);
+                        lctx.closePath();
+                    }
+                    lctx.fill();
+
+                    if (innerHole > 0.5) {
+                        lctx.globalCompositeOperation = 'destination-out';
+                        lctx.beginPath();
+                        lctx.arc(0, 0, innerHole, 0, TWO_PI);
+                        lctx.fill();
+                    }
+
+                    ctx.drawImage(dotLayer, -layerHalfExtent, -layerHalfExtent, layerExtent, layerExtent);
+                } else {
+                    for (let cIdx = 0; cIdx < 5; cIdx++) {
+                        const bucket = HANABI_GRID_BUCKETS[cIdx];
+                        if (bucket.length === 0) continue;
+
+                        const sprite = dotSprites[cIdx];
+                        if (sprite) {
+                            for (let k = 0; k < bucket.length; k += 3) {
+                                const dx = bucket[k];
+                                const dy = bucket[k + 1];
+                                const ds = bucket[k + 2];
+                                const d2 = ds * 2;
+                                ctx.drawImage(sprite, dx - ds, dy - ds, d2, d2);
+                            }
+                        } else {
+                            ctx.fillStyle = RICH_HANABI_COLOR_DATA[cIdx].dotBright;
+                            ctx.beginPath();
+                            for (let k = 0; k < bucket.length; k += 3) {
+                                const dx = bucket[k];
+                                const dy = bucket[k + 1];
+                                const ds = bucket[k + 2];
+                                const d2 = ds * 2;
+                                ctx.rect(dx - ds, dy - ds, d2, d2);
+                            }
+                            ctx.fill();
+                        }
+                    }
                 }
             }
         }

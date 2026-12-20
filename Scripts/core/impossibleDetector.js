@@ -4,7 +4,7 @@
  *
  * 設計重點：
  * 1. 全程操作淺拷貝後的獨立音符副本，絕不污染主編輯器與播放器使用中的 notes 狀態。
- * 2. 以固定 60Hz 整數格線 (SIMPLAY_TICK_SEC) 執行確定性模擬（forcePerfect: true, randomOffset: 0），
+ * 2. 以固定 60Hz 整數格線 (SIMPLAY_TICK_SEC) 執行確定性模擬（assist: false 取得真實判定、randomOffset: 0），
  *    並自動跳過無音符的長靜音區間；同時以時間分片 (time-slicing) 非同步推進，避免阻塞輸入與渲染。
  * 3. 結合靜態配置分析（同鍵同拍重疊、Hold 鍵鎖、不合法滑星路徑）與真實判定結果（Slide 撞尾／提前觸發、
  *    Slide 無法完成、Mine 遭重疊觸發、Hold／Tap／Touch 漏判），精準定位每一處可能無理的 errpos 與時間點。
@@ -404,6 +404,7 @@ function createImpossibleSimContext(notes, {
             virtualFinger,
             virtualFingerRadius,
             unlockHoldLock,
+            assist: false,
         });
 
         updateManualPlayState({

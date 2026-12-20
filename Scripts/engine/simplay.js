@@ -1,5 +1,5 @@
 import { noteRefPos, touchRefPos } from '../core/chartGeometry.js';
-import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
+import { getSlideJudgeQueue, getSlideStepState, getSlideStepThresholds, getSlideBranchPath } from './slidetables.js';
 
 /**
  * 確保 note 的判定隊列 (judgeQueues) 已正確建立
@@ -50,6 +50,7 @@ export class SimulatedPlayController {
         this._slideCircleSensorsMap = new WeakMap();
         this._slideCutoffCache = new WeakMap();
         this._slideOffsetMap = new WeakMap();
+        this._slidePaceMap = new WeakMap();
         this._simulatTouchDuration = 0.06;
         this._notesRef = null;
         this._scanCursor = 0;
@@ -69,6 +70,7 @@ export class SimulatedPlayController {
         this._slideCircleSensorsMap = new WeakMap();
         this._slideCutoffCache = new WeakMap();
         this._slideOffsetMap = new WeakMap();
+        this._slidePaceMap = new WeakMap();
         this._notesRef = null;
         this._scanCursor = 0;
         this._activeHolds.length = 0;
@@ -173,6 +175,33 @@ export class SimulatedPlayController {
         return queue;
     }
 
+    /**
+     * 無輔助模式的劃星步調：每格最多前進一個判定區，避免手指在兩次取樣之間跨過整區。
+     * 跟不上星星時只會晚到，是否仍在容許範圍由判定引擎決定。
+     * @returns {number} 手指在該段星星上的時間位置（秒）
+     */
+    _paceSlideFinger(note, slideT, arriveEndTime, globalTime) {
+        const pace = this._slidePaceMap.get(note);
+        if (!pace) {
+            this._slidePaceMap.set(note, { fingerT: 0, globalTime, arrived: false });
+            return 0;
+        }
+        const dt = Math.max(0, globalTime - pace.globalTime);
+        if (pace.arrived) {
+            pace.fingerT += dt;
+        } else {
+            const fullQ = note._fullJudgeQueue;
+            const path = getSlideBranchPath(note);
+            const { curIdx } = getSlideStepState(fullQ, path, pace.fingerT / arriveEndTime);
+            const nextAreaProgress = getSlideStepThresholds(fullQ, path)[curIdx + 1] ?? 1;
+            // 微量補正避免浮點誤差讓手指停在界線前
+            pace.fingerT = Math.min(slideT, arriveEndTime, nextAreaProgress * arriveEndTime + 1e-9);
+            pace.arrived = pace.fingerT >= arriveEndTime;
+        }
+        pace.globalTime = globalTime;
+        return pace.fingerT;
+    }
+
     update({
         globalTime,
         notes = [],
@@ -186,7 +215,9 @@ export class SimulatedPlayController {
         virtualFinger = true,
         virtualFingerRadius = 3.6,
         unlockHoldLock = false,
+        assist = true, // 示範用輔助：擊打誤差歸零、Slide 逾時自動補完；無理檢測須關閉以取得真實判定
     }) {
+        const hitDiffOverride = (lateSec) => (assist ? (forcePerfect ? 0 : lateSec + randomOffset) : null);
         this.activeSensors.clear();
         this.virtualFingers.length = 0;
         this.slideQueue.length = 0;
@@ -196,6 +227,7 @@ export class SimulatedPlayController {
             this._notesRef = notes;
             this._slideCircleSensorsMap = new WeakMap();
             this._slideOffsetMap = new WeakMap();
+            this._slidePaceMap = new WeakMap();
             this._scanCursor = 0;
             this._activeHolds.length = 0;
             this._activeHoldSet.clear();
@@ -266,7 +298,7 @@ export class SimulatedPlayController {
                             : isOuterOccupied;
 
                         if (!isOccupiedByHolding || unlockHoldLock) {
-                            onHit(sensorId, forcePerfect ? 0 : -noteT + randomOffset);
+                            onHit(sensorId, hitDiffOverride(-noteT));
                         }
                     }
                 }
@@ -306,7 +338,7 @@ export class SimulatedPlayController {
                     }
                 }
                 if (!note.triggered && noteT <= 0 && -noteT <= holdEnd && onHit) {
-                    onHit(sensorId, forcePerfect ? 0 : -noteT + randomOffset);
+                    onHit(sensorId, hitDiffOverride(-noteT));
                 }
                 if (note.triggered && !note.holdFinish && note.isHolding && globalTime < note.time + (note.holdDuration ?? 0)) {
                     if (isTouch) {
@@ -358,7 +390,9 @@ export class SimulatedPlayController {
                     if (note.slideFinish) {
                         return;
                     }
-                    if (note.prevSlide && !note.prevSlide.slideFinish) {
+                    // 無輔助時只要手指已滑到前段終點就接續下一段，前段是否完成交由判定引擎決定
+                    if (note.prevSlide && !note.prevSlide.slideFinish
+                        && (assist || !this._slidePaceMap.get(note.prevSlide)?.arrived)) {
                         return;
                     }
 
@@ -372,13 +406,16 @@ export class SimulatedPlayController {
                             this._slideOffsetMap.set(offsetKey, slideOffset);
                         }
                     }
-                    const effectiveSlideT = slideT - slideOffset;
 
                     const queues = ensureSlideJudgeQueues(note, renderer);
                     const isGroupPartEnd = note.lastSlide || !note.nextSlide;
                     const tableConst = note.tableConst ?? 0.18;
                     const arriveEndTime = Math.max(0.001, isGroupPartEnd ? (slideDuration * (1 - tableConst)) : slideDuration);
                     const touchHoldEnd = isGroupPartEnd ? 0.08 : 0.02;
+                    const starSlideT = slideT - slideOffset;
+                    const effectiveSlideT = (assist || starSlideT < 0)
+                        ? starSlideT
+                        : this._paceSlideFinger(note, starSlideT, arriveEndTime, globalTime);
 
                     if (effectiveSlideT >= 0 && effectiveSlideT <= arriveEndTime + touchHoldEnd) {
                         this.slideQueue.push(note);
@@ -563,7 +600,7 @@ export class SimulatedPlayController {
                         }
                     }
 
-                    if (effectiveSlideT >= arriveEndTime + touchHoldEnd && !note.slideFinish) {
+                    if (assist && effectiveSlideT >= arriveEndTime + touchHoldEnd && !note.slideFinish) {
                         let hadRemaining = false;
                         for (let b = 0; b < queues.length; b++) {
                             if (queues[b].length > 0) {
@@ -595,7 +632,7 @@ export class SimulatedPlayController {
         for (let sIdx = this._activeSlides.length - 1; sIdx >= 0; sIdx--) {
             const sn = this._activeSlides[sIdx];
             const sOff = !forcePerfect ? Math.max(0, this._slideOffsetMap.get(sn.chainLeader || sn) || 0) : 0;
-            const sEnd = sn.time + (sn.slideDelay ?? 0) + (sn.slideDuration ?? 0) + ((sn.lastSlide || !sn.nextSlide) ? 0.08 : 0.02) + sOff + 0.1;
+            const sEnd = sn.time + (sn.slideDelay ?? 0) + (sn.slideDuration ?? 0) + ((sn.lastSlide || !sn.nextSlide) ? 0.08 : 0.02) + sOff + (assist ? 0.1 : 0.7); // 無輔助時保留到判定窗結束，讓晚到的手指滑完
             if (sn.slideFinish || sn.isMine || globalTime > sEnd) {
                 this._activeSlideSet.delete(sn);
                 this._activeSlides.splice(sIdx, 1);

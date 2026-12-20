@@ -832,7 +832,6 @@ class AudioManager {
 
     /**
      * Hold 結尾音效：正解音 + 依最終判定調整的判定音（MISS 不播判定音；地雷 Hold 不走此分支）
-     * Break Hold 尾判改用一般 judge（CP 時額外加播 break 提示音），不使用 judge_break。
      */
     _getHoldEndSfxEvents(note, targetTime, { isPlay, includeAnswer, grade: optGrade, detune: optDetune }) {
         const events = [];
@@ -849,15 +848,16 @@ class AudioManager {
         if (grade === 'MISS') return events;
 
         const detune = !isPlay ? 0 : (typeof optDetune === 'number' ? optDetune : (this.GRADE_DETUNE[grade] ?? 0));
-        if (note.isBreak && grade === 'CRITICAL_PERFECT') {
+        // 無論 Ex 或 Break 尾判僅播放 judge 音效不含 break 或改為 judge_ex
+        /* if (note.isBreak && grade === 'CRITICAL_PERFECT') {
             push('break', true);
         }
         if (note.isEx) {
             push('judge_ex', false, detune);
-        } else {
-            const key = (isPlay && grade === 'GREAT') ? 'judge_great' : (isPlay && grade === 'GOOD') ? 'judge_good' : 'judge';
-            push(key, false, detune);
-        }
+        } else {*/
+        const key = (isPlay && grade === 'GREAT') ? 'judge_great' : (isPlay && grade === 'GOOD') ? 'judge_good' : 'judge';
+        push(key, false, detune);
+        //}
         return events;
     }
 
@@ -990,6 +990,7 @@ class AudioManager {
                 );
                 events.push({ key, time: targetTime, isMono, volume: vol });
             }
+            console.log(events);
             return events;
         }
 

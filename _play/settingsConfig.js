@@ -2,6 +2,7 @@ import { defaultSettings, PLAY_DEFAULT_OVERRIDES, getSettingsItemById } from '..
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
 
 export const PLAY_SETTING_KEYS = [
+    'skin',
     'speed',
     'slideSpeed',
     'touchSpeed',
@@ -90,6 +91,7 @@ export function createPlaySettingsConfig({
     getAutoPlayMode,
     resetPlaySimulation,
     syncPlayRenderedSfx,
+    switchSkin,
     updateAutoPlayUI,
     updateOutlineUI,
     applyThemeSettings,
@@ -237,6 +239,13 @@ export function createPlaySettingsConfig({
                     },
                 }),
                 { type: 'header', label: 'settings.sections.appearanceAndNotes' },
+                shared('skin', {
+                    def: playDefaults.skin || 'Default',
+                    apply: (val) => {
+                        setRendererSetting('skin', val, false);
+                        switchSkin?.(val);
+                    },
+                }),
                 shared('rotateStars', {
                     apply: (val) => setRendererSetting('rotateStars', val),
                 }),

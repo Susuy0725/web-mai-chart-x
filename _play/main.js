@@ -116,17 +116,18 @@ function applyAudioSettings(s) {
     if (s.minePlayAnswer !== undefined) audioManager.setMinePlayAnswer(Boolean(s.minePlayAnswer));
 }
 
-images = await loadAllImages();
-if (audioManager && audioManager.soundFiles) {
-    for (const key in audioManager.soundFiles) {
-        audioManager.soundFiles[key] = new URL(`../${audioManager.soundFiles[key].replace(/^\.\//, '')}`, import.meta.url).href;
+const audioInitPromise = (async () => {
+    if (audioManager && audioManager.soundFiles) {
+        for (const key in audioManager.soundFiles) {
+            audioManager.soundFiles[key] = new URL(`../${audioManager.soundFiles[key].replace(/^\.\//, '')}`, import.meta.url).href;
+        }
+        try {
+            await audioManager.init();
+        } catch (err) {
+            console.warn('音效載入失敗:', err);
+        }
     }
-    try {
-        await audioManager.init();
-    } catch (err) {
-        console.warn('音效載入失敗:', err);
-    }
-}
+})();
 
 let savedSettings = await idbGet('simai_settings');
 if (!savedSettings || savedSettings === '{}') {
@@ -159,6 +160,47 @@ setSlideDebugToggleCallback((state) => {
     settings.slideDebug = state;
     persistPlaySettings();
 });
+
+let currentSkin = settings.skin || 'Default';
+let isSwitchingSkin = false;
+let pendingSkin = null;
+
+async function switchSkin(newSkin) {
+    const targetSkin = (typeof newSkin === 'string' && newSkin) ? newSkin : 'Default';
+    if (isSwitchingSkin) {
+        pendingSkin = targetSkin;
+        return;
+    }
+    if (targetSkin === currentSkin) return;
+    isSwitchingSkin = true;
+    try {
+        let skinToLoad = targetSkin;
+        while (skinToLoad && skinToLoad !== currentSkin) {
+            pendingSkin = null;
+            const newImages = await loadAllImages(null, skinToLoad);
+            if (pendingSkin && pendingSkin !== skinToLoad) {
+                skinToLoad = pendingSkin;
+                continue;
+            }
+            clearGlobalSpriteCaches();
+            images = newImages;
+            currentSkin = skinToLoad;
+            if (renderer) renderer.setImages(newImages);
+            draw();
+            skinToLoad = (pendingSkin && pendingSkin !== currentSkin) ? pendingSkin : null;
+        }
+    } catch (err) {
+        console.error('切換 Play 皮膚失敗:', err);
+    } finally {
+        isSwitchingSkin = false;
+    }
+}
+
+const [, initialImages] = await Promise.all([
+    audioInitPromise,
+    loadAllImages(null, currentSkin),
+]);
+images = initialImages;
 renderer = new SimaiRenderer(canvas, settings);
 renderer.setImages(images);
 
@@ -1337,6 +1379,9 @@ const settingsSync = createSettingsSync({
         if (renderEffect?.needsResize || Object.prototype.hasOwnProperty.call(rendererPatch, 'canvasAspectRatio')) {
             needsResize = true;
         }
+        if (renderEffect?.needsSkinReload || changedKeys.includes('skin')) {
+            switchSkin(settings.skin || 'Default');
+        }
 
         if (needsTheme) {
             applyThemeSettings({
@@ -1871,6 +1916,7 @@ function openSettings(initialTab = 0) {
             syncPlayRenderedSfx();
         },
         syncPlayRenderedSfx,
+        switchSkin,
         updateAutoPlayUI,
         updateOutlineUI,
         applyThemeSettings,
@@ -1916,6 +1962,7 @@ function openSettings(initialTab = 0) {
             setPlaybackSpeed(settings.playbackSpeed || 1, { skipSave: true });
             toggleSlideDebug(false);
             if (renderer) renderer.settings = settings;
+            switchSkin(settings.skin || 'Default');
             updateOutlineUI();
             updatePlayCapsules();
             updateTimeControlUI(true);

@@ -269,6 +269,8 @@ function makeJudgeTestResult() {
     };
 }
 
+const manualHitEffects = [];
+
 function spawnConfiguredJudgeEffect(posOverride = null) {
     if (!activeRenderer) return;
     const note = makeJudgeTestNote();
@@ -278,7 +280,22 @@ function spawnConfiguredJudgeEffect(posOverride = null) {
         note.endTangent = noteRefPos[posOverride - 1]?.rot ?? 0;
     }
     const res = makeJudgeTestResult();
+    const decay = settings.effectDecayTime || 0.4;
     activeRenderer.isPlaying = true;
+    if (debugState.pinJudgeEffect) {
+        const hitNoteT = -((((performance.now() * 0.001) % decay) * 0.98) + 0.001);
+        activeRenderer.queueHitEffect(note.pos, hitNoteT, res, noteRefPos[note.pos - 1].x, noteRefPos[note.pos - 1].y, noteRefPos[note.pos - 1].rot);
+    } else {
+        manualHitEffects.push({
+            kind: 'hit',
+            pos: note.pos,
+            judge: res,
+            x: noteRefPos[note.pos - 1].x,
+            y: noteRefPos[note.pos - 1].y,
+            rot: noteRefPos[note.pos - 1].rot,
+            triggerTime: debugState.globalTime - 0.02,
+        });
+    }
     activeRenderer.spawnJudgeEffect(note, res, debugState.globalTime);
 }
 
@@ -317,6 +334,23 @@ function renderNow() {
 
     if (debugState.pinJudgeEffect) {
         spawnConfiguredJudgeEffect();
+    }
+    if (manualHitEffects.length > 0) {
+        const decay = settings.effectDecayTime || 0.4;
+        for (let i = manualHitEffects.length - 1; i >= 0; i--) {
+            const eff = manualHitEffects[i];
+            const noteT = eff.triggerTime - debugState.globalTime;
+            if (noteT < -decay) {
+                manualHitEffects.splice(i, 1);
+                continue;
+            }
+            if (noteT > 0.05) continue;
+            if (eff.kind === 'touch') {
+                r.queueTouchEffect(noteT, eff.judge, eff.x, eff.y, eff.rot);
+            } else {
+                r.queueHitEffect(eff.pos, noteT, eff.judge, eff.x, eff.y, eff.rot);
+            }
+        }
     }
     if (debugState.useMockVirtualFingers) {
         spawnConfiguredVirtualFingers();
@@ -484,6 +518,7 @@ function createDebugPanel() {
     panel.querySelector('#dbgStepFwdBtn').addEventListener('click', () => stepFrames(1));
     panel.querySelector('#dbgResetTimeBtn').addEventListener('click', () => {
         debugState.globalTime = 0;
+        manualHitEffects.length = 0;
         resetSlideRuntimeForScrub();
         if (activeRenderer) activeRenderer.clearJudgeEffects();
         syncTimeControls();
@@ -802,16 +837,35 @@ function createDebugPanel() {
         });
         secJudge.querySelector('#dbgBurstHitBtn').addEventListener('click', () => {
             if (!activeRenderer) return;
+            const triggerTime = debugState.globalTime - 0.02;
+            const res = makeJudgeTestResult();
             for (let p = 1; p <= 8; p++) {
-                activeRenderer.queueHitEffect(p, -0.02, makeJudgeTestResult());
+                manualHitEffects.push({
+                    kind: 'hit',
+                    pos: p,
+                    judge: res,
+                    x: null,
+                    y: null,
+                    rot: null,
+                    triggerTime,
+                });
             }
             const cPos = touchRefPos.C?.[0] || { x: 0, y: 0 };
-            activeRenderer.queueTouchEffect(-0.02, makeJudgeTestResult(), cPos.x, cPos.y, 0);
+            manualHitEffects.push({
+                kind: 'touch',
+                pos: null,
+                judge: res,
+                x: cPos.x,
+                y: cPos.y,
+                rot: 0,
+                triggerTime,
+            });
             renderNow();
             refreshDiagnostics();
         });
         secJudge.querySelector('#dbgClearFxBtn').addEventListener('click', () => {
             debugState.pinJudgeEffect = false;
+            manualHitEffects.length = 0;
             const pinEl = secJudge.querySelector('#dbgPinJudge');
             if (pinEl) pinEl.checked = false;
             activeRenderer?.clearJudgeEffects?.();
@@ -957,7 +1011,7 @@ function createDebugPanel() {
         hitSel.className = 'dbg-field';
         hitSel.innerHTML = `<span>打擊特效模式 richHitEffect</span>
             <select class="dbg-select">
-                ${['wmcx', 'simple', 'off'].map(v => `<option value="${v}" ${settings.richHitEffect === v ? 'selected' : ''}>${v}</option>`).join('')}
+                ${['wmcx', 'standard', 'off'].map(v => `<option value="${v}" ${settings.richHitEffect === v ? 'selected' : ''}>${v}</option>`).join('')}
             </select>`;
         hitSel.querySelector('select').addEventListener('change', (e) => {
             settings.richHitEffect = e.target.value;

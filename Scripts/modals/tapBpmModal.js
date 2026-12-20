@@ -461,7 +461,7 @@ export function openTapBpm(options = {}) {
     spanCountInput.className = 'popup-input popup-tap-span-count-input';
 
     const spanUnitSelect = document.createElement('select');
-    spanUnitSelect.className = 'popup-select popup-tap-span-unit-select';
+    spanUnitSelect.className = 'popup-setting-dropdown';
     spanUnitSelect.innerHTML = `
         <option value="measure">${t('popup.tapBpm.unitMeasure')}</option>
         <option value="beat">${t('popup.tapBpm.unitBeat')}</option>

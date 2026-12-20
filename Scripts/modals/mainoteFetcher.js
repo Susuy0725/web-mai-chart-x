@@ -103,7 +103,7 @@ export async function openMainoteFetcher({
         lbl.className = 'popup-field-label';
         lbl.textContent = label;
         const select = document.createElement('select');
-        select.className = 'popup-select';
+        select.className = 'popup-setting-dropdown popup-setting-dropdown-block';
 
         options.forEach(opt => {
             const el = document.createElement('option');

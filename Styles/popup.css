@@ -1163,11 +1163,6 @@
     text-align: center;
 }
 
-.popup-tap-span-count-row .popup-tap-span-unit-select {
-    width: auto;
-    padding: 4px 8px;
-}
-
 .popup-tap-span-result {
     margin-left: auto;
     font-family: 'mono', monospace, sans-serif;
@@ -1847,7 +1842,6 @@
 }
 
 .popup-input,
-.popup-select,
 .popup-textarea {
     width: 100%;
     box-sizing: border-box;
@@ -1863,7 +1857,6 @@
 }
 
 .popup-input:focus,
-.popup-select:focus,
 .popup-textarea:focus {
     border-color: var(--popup-accent);
     box-shadow: 0 0 0 2px var(--popup-accent-glow);
@@ -1873,10 +1866,6 @@
 .popup-input::placeholder,
 .popup-textarea::placeholder {
     color: var(--popup-text-muted);
-}
-
-.popup-select {
-    cursor: pointer;
 }
 
 /* --- 卡片與項目列表系統 (Cards & List Items) --- */
@@ -3087,10 +3076,6 @@
         border-radius: 6px 6px 0 0;
     }
 
-    select::picker-icon {
-        transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
     select:open::picker-icon {
         transform: rotate(180deg);
     }
@@ -3198,6 +3183,13 @@
     select option:checked:hover {
         background-color: color-mix(in srgb, var(--accent-color, #4499ee) 45%, transparent);
         color: var(--ui-text, #ffffff);
+    }
+
+    /* 禁用選項：灰掉且不回應 hover（須排在 hover 規則之後才能覆蓋） */
+    select option:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        background-color: transparent;
     }
 
     select.difficulty-select option {

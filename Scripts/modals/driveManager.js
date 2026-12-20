@@ -333,7 +333,7 @@ export function buildDriveTab(ctx) {
 
     // (B-1) 專案範圍篩選下拉選單 (全部/我的/與我共享)
     const filterSelect = document.createElement('select');
-    filterSelect.className = 'drive-filter-select';
+    filterSelect.className = 'popup-setting-dropdown';
     filterSelect.title = t('a11y.filterScope');
 
     const optAll = document.createElement('option');

@@ -127,24 +127,21 @@ export function openSubdivisionModal({
     const banner = document.createElement('div');
     banner.className = 'popup-card subdiv-banner';
 
-    const scopeLabel = document.createElement('span');
+    const scopeLabel = document.createElement('label');
     scopeLabel.className = 'subdiv-banner-label';
+    scopeLabel.htmlFor = 'subdiv-scope-select';
     scopeLabel.textContent = t('subdivision.scope');
 
-    const scopeSegmented = document.createElement('div');
-    scopeSegmented.className = 'popup-segmented subdiv-segmented';
-    if (hasSelection) {
-        scopeSegmented.innerHTML = `
-            <button type="button" class="popup-segmented-btn subdiv-segment-btn ${scope === 'selection' ? 'active' : ''}" data-scope="selection">${t('subdivision.scopeSelection')}</button>
-            <button type="button" class="popup-segmented-btn subdiv-segment-btn ${scope === 'all' ? 'active' : ''}" data-scope="all">${t('subdivision.scopeAll')}</button>
-        `;
-    } else {
-        scopeSegmented.innerHTML = `
-            <button type="button" class="popup-segmented-btn subdiv-segment-btn active" data-scope="all">${t('subdivision.scopeAll')}</button>
-        `;
-    }
+    const scopeSelect = document.createElement('select');
+    scopeSelect.id = 'subdiv-scope-select';
+    scopeSelect.className = 'popup-setting-dropdown';
+    scopeSelect.innerHTML = `
+        <option value="selection" ${hasSelection ? '' : 'disabled'}>${t('subdivision.scopeSelection')}</option>
+        <option value="all">${t('subdivision.scopeAll')}</option>
+    `;
+    scopeSelect.value = scope;
 
-    banner.append(scopeLabel, scopeSegmented);
+    banner.append(scopeLabel, scopeSelect);
 
     // 倍率設定區
     const configSection = document.createElement('div');
@@ -207,7 +204,7 @@ export function openSubdivisionModal({
             <div class="subdiv-convert-row">
                 <label for="subdiv-scale-select" class="subdiv-banner-label">${t('subdivision.scaleLabel')}</label>
                 <div class="subdiv-field-group">
-                    <select id="subdiv-scale-select" class="popup-select subdiv-select">
+                    <select id="subdiv-scale-select" class="popup-setting-dropdown">
                         <option value="2x" ${scalePreset === '2x' ? 'selected' : ''}>${t('subdivision.scale2x')}</option>
                         <option value="4x" ${scalePreset === '4x' ? 'selected' : ''}>${t('subdivision.scale4x')}</option>
                         <option value="1/2" ${scalePreset === '1/2' ? 'selected' : ''}>${t('subdivision.scaleHalf')}</option>
@@ -289,14 +286,8 @@ export function openSubdivisionModal({
         return Math.min(64, parsed);
     }
 
-    container.addEventListener('click', (e) => {
-        const scopeBtn = e.target.closest('[data-scope]');
-        if (!scopeBtn) return;
-
-        scope = scopeBtn.dataset.scope;
-        container.querySelectorAll('[data-scope]').forEach(b => b.classList.remove('active'));
-        scopeBtn.classList.add('active');
-
+    scopeSelect.addEventListener('change', () => {
+        scope = scopeSelect.value;
         restoreHeader = (scope === 'selection');
         renderOptionsUI();
         updatePreview();

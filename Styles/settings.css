@@ -511,6 +511,13 @@
     max-width: 140px;
     transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
     height: 30px;
+    align-items: center;
+}
+
+/* 表單欄位用：撐滿整列 */
+.popup-setting-dropdown.popup-setting-dropdown-block {
+    width: 100%;
+    max-width: none;
 }
 
 .popup-setting-dropdown:hover {

@@ -1665,7 +1665,11 @@ export const createLabeledInput1 = ({
         input.placeholder = labelText;
     }
 
-    input.style.cssText = "border:1px solid #333;border-radius:4px;background:#111;color:#fff;font-size:12px;resize:vertical;padding:8px;box-sizing:border-box;";
+    if (type === 'select') {
+        input.className = 'popup-setting-dropdown popup-setting-dropdown-block';
+    } else {
+        input.style.cssText = "border:1px solid #333;border-radius:4px;background:#111;color:#fff;font-size:12px;resize:vertical;padding:8px;box-sizing:border-box;";
+    }
 
     const handleChange = () => {
         let newValue = input.value;

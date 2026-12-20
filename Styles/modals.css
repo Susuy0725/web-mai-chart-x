@@ -149,8 +149,10 @@
     box-sizing: border-box;
 }
 
-.subdiv-banner {
+/* 雙類別提高權重，避免被 .popup-card 的直向排列覆蓋 */
+.popup-card.subdiv-banner {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
@@ -162,11 +164,6 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--popup-text-sub);
-}
-
-.subdiv-segment-btn {
-    padding: 5px 12px;
-    font-size: 12px;
 }
 
 .subdiv-section {
@@ -190,12 +187,6 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-}
-
-.subdiv-select {
-    width: auto;
-    padding: 5px 8px;
-    font-size: 13px;
 }
 
 .subdiv-fraction-group {

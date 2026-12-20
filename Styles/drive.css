@@ -241,8 +241,11 @@
     font-family: inherit;
     display: flex;
     align-items: center;
+    justify-content: center;
     padding: 6px 12px;
     height: 32px;
+    min-width: 32px;
+    box-sizing: border-box;
     background: transparent;
     color: var(--popup-text-main, #ffffff);
     border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.16));
@@ -254,7 +257,7 @@
 }
 
 .drive-refresh-btn {
-    padding: 3px 5px;
+    padding: 0 6px;
     display: inline-flex;
     justify-content: center;
 }
@@ -332,23 +335,23 @@
 }
 
 .drive-badge--synced {
-    background: #1b5e20;
-    color: #a5d6a7;
-    border: 1px solid rgba(165, 214, 167, 0.2);
+    background: var(--popup-success);
+    color: #ffffff;
+    border: none;
 }
 
 .drive-badge--cloud {
-    background: #0d47a1;
-    color: #90caf9;
-    border: 1px solid rgba(144, 202, 249, 0.2);
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
+    border: none;
 }
 
 /* 唯讀標籤：位於尚未關聯本地（或已同步本地）下方 */
 .drive-badge--readonly {
     top: 28px;
-    background: #e65100;
-    color: #ffe0b2;
-    border: 1px solid rgba(255, 224, 178, 0.3);
+    background: #d97706;
+    color: #ffffff;
+    border: none;
 }
 
 .drive-file-card-body {
@@ -489,8 +492,7 @@
     grid-column: 1 / -1;
 }
 
-.drive-loading,
-.drive-empty-msg {
+.drive-loading {
     grid-column: 1 / -1;
     text-align: center;
     color: var(--popup-text-muted, #888888);
@@ -784,4 +786,21 @@
         min-height: 0 !important;
         flex: 1 1 auto;
     }
+}
+
+/* 專案總管選擇區樣式 (一般視窗與全螢幕頁面適配) */
+.project-manager-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    align-items: start;
+    grid-auto-rows: max-content;
+    gap: 10px;
+    height: 310px;
+    min-height: 310px;
+    max-height: 310px;
+    overflow-y: auto;
+    overscroll-behavior: none;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
 }

@@ -70,10 +70,6 @@
     transition: border-color 0.2s;
 }
 
-.chart-info-img-wrapper:hover {
-    box-shadow: 0 0 0 3px var(--popup-accent-glow, rgba(68, 153, 238, 0.28));
-}
-
 .chart-info-img-wrapper:hover::after {
     border-color: var(--accent-color, #4499ee);
 }

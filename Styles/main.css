@@ -2128,12 +2128,10 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 .findbar-input-wrap:focus-within {
     background: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.11));
     border-color: var(--accent-color);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color, #4499ee) 22%, transparent);
 }
 
 .findbar-input-wrap.is-invalid {
     border-color: var(--diag-error-text, #ff5c5c);
-    box-shadow: 0 0 0 2px color-mix(in srgb, #ef4444 22%, transparent);
 }
 
 .findbar-input {
@@ -3020,22 +3018,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     padding-right: 4px;
 }
 
-.ext-empty-state {
+.ext-empty-grid {
     grid-column: 1 / -1;
-    text-align: center;
-    padding: 36px 16px;
-    color: var(--popup-text-sub, rgba(255, 255, 255, 0.65));
-}
-
-.ext-empty-title {
-    margin: 0 0 6px;
-    font-size: 15px;
-    color: var(--popup-text-main, rgba(255, 255, 255, 0.9));
-}
-
-.ext-empty-hint {
-    margin: 0;
-    font-size: 13px;
 }
 
 .ext-card {
@@ -3103,24 +3087,25 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 .ext-status-badge {
     font-size: 11px;
     padding: 2px 8px;
+    border: none;
     border-radius: 9999px;
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .ext-status-badge.is-active {
-    background: var(--popup-accent-glow, rgba(68, 153, 238, 0.22));
-    color: var(--popup-accent-hover, #8cc5ff);
+    background: var(--popup-success);
+    color: #ffffff;
 }
 
 .ext-status-badge.is-inactive {
-    background: var(--popup-surface-active, rgba(255, 255, 255, 0.1));
-    color: var(--popup-text-sub, rgba(255, 255, 255, 0.7));
+    background: var(--popup-surface-active);
+    color: var(--popup-text-main);
 }
 
 .ext-status-badge.is-error {
-    background: var(--popup-danger-bg, rgba(212, 49, 57, 0.25));
-    color: var(--popup-danger, #ff8a90);
+    background: var(--popup-danger);
+    color: #ffffff;
 }
 
 .ext-card-error {
@@ -3348,8 +3333,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 .ext-status-badge.is-update {
-    background: var(--popup-success-bg, rgba(80, 200, 120, 0.2));
-    color: var(--popup-success, #7ee29a);
+    background: var(--popup-success);
+    color: #ffffff;
 }
 
 .ext-repo-tab-root {
@@ -3375,12 +3360,11 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 .ext-repo-cache-notice {
-    font-size: 12px;
-    color: var(--toast-warning, #ffb86c);
-    background: rgba(255, 184, 108, 0.1);
-    border: 1px solid rgba(255, 184, 108, 0.28);
-    border-radius: var(--popup-radius-md, 6px);
     padding: 6px 10px;
+}
+
+.ext-repo-cache-notice[hidden] {
+    display: none;
 }
 
 .ext-repo-empty {
@@ -3434,28 +3418,18 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 2px 8px;
+    border: none;
     border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, var(--accent-color, #4499ee) 40%, transparent);
-    background: color-mix(in srgb, var(--accent-color, #4499ee) 14%, transparent);
-    color: var(--popup-accent, #9ce0ff);
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
     font-size: 11.5px;
     font-family: inherit;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color 0.15s ease;
 }
 
 .ext-repo-resolved-chip:hover {
-    background: color-mix(in srgb, var(--accent-color, #4499ee) 22%, transparent);
-    border-color: color-mix(in srgb, var(--accent-color, #4499ee) 60%, transparent);
-}
-
-.ext-repo-resolved-kbd {
-    font-size: 10.5px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.16));
-    background: var(--popup-surface, rgba(255, 255, 255, 0.06));
-    color: var(--popup-text-muted, rgba(255, 255, 255, 0.65));
+    background: var(--popup-accent-hover);
 }
 
 .ext-repo-manage-list {

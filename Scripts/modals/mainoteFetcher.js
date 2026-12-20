@@ -394,8 +394,7 @@ export async function openMainoteFetcher({
 
             const diffPopupCtx = popupWindow({
                 title: `${group.title} ${group.chartType ? `[${group.chartType}]` : ''}`,
-                customContent: diffListContainer,
-                buttons: [{ text: t('popup.close'), hideOnClick: true }]
+                customContent: diffListContainer
             });
         };
 
@@ -607,7 +606,6 @@ export async function openMainoteFetcher({
         resultPopupCtx = popupWindow({
             title: t('popup.fetchMainote.searchResults', { count: result.length }),
             customContent: wrapper,
-            buttons: [{ text: t('popup.close'), hideOnClick: true }],
             width: '92%',
             maxWidth: 720,
         });
@@ -619,7 +617,6 @@ export async function openMainoteFetcher({
 
     mainctx = popupWindow({
         title: t('popup.fetchMainote.title'),
-        customContent: container,
-        buttons: [{ text: t('popup.close'), hideOnClick: true }]
+        customContent: container
     });
 }

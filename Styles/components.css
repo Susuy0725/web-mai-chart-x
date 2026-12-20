@@ -1,0 +1,992 @@
+/* ==========================================================================
+   Shared UI Components & Design Tokens - Web mai Chart
+   全站共用設計 Token、高頻 UI 元件、原生下拉選單與共用捲軸樣式
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. 彈窗、通知與分層設計 Token
+   -------------------------------------------------------------------------- */
+:root {
+    --window-padding: 16px;
+    --popup-backdrop-blur: 6px;
+    --sw-complete-color: rgb(93, 207, 109);
+    --popup-padding-border: #222;
+    --popup-background: #1a1a1a;
+    --popup-surface: #111;
+    --popup-surface-hover: color-mix(in srgb, var(--accent-color, #4499ee) 1%, #222);
+    --popup-surface-active: #333;
+    --popup-border: rgba(255, 255, 255, 0.08);
+    --popup-border-light: rgba(255, 255, 255, 0.15);
+    --popup-text-main: #d0d0d0;
+    --popup-text-sub: #bbb;
+    --popup-text-muted: #555;
+    --popup-title-color: #f0f0f0;
+    --popup-button-bg: #202020;
+    --popup-button-border: #404040;
+    --popup-button-hover-bg: #333333;
+    --popup-button-hover-border: #555555;
+    --popup-content-bg: #151515;
+    --popup-page-bg: #121216;
+    --popup-radius-sm: 4px;
+    --popup-radius-md: 6px;
+    --popup-radius-lg: 10px;
+    --popup-accent: var(--accent-color, #4499ee);
+    --popup-accent-hover: color-mix(in srgb, var(--accent-color, #4499ee) 78%, #ffffff);
+    --popup-accent-glow: color-mix(in srgb, var(--accent-color, #4499ee) 26%, transparent);
+    --popup-danger: #ef4444;
+    --popup-danger-bg: rgba(239, 68, 68, 0.15);
+    --popup-danger-hover: #dc2626;
+    --popup-success: #10b981;
+    --popup-success-bg: rgba(16, 185, 129, 0.15);
+    --popup-success-hover: #059669;
+
+    --toast-info: #00bbff;
+    --toast-error: #ff4444;
+    --toast-success: #00ffcc;
+    --toast-warning: #ffcc00;
+
+    --z-base: 0;
+    --z-toolbar: 30;
+    --z-menu: 120;
+    --z-modal: 2000;
+    --z-overlay: 3000;
+    --z-tooltip: 3100;
+    --z-toast: 3200;
+}
+
+:root[data-theme="light"] {
+    --popup-padding-border: color-mix(in srgb, var(--accent-color, #4499ee) 5%, #efefef);
+    --popup-background: color-mix(in srgb, var(--accent-color, #4499ee) 1%, #f7f7f7);
+    --popup-surface: color-mix(in srgb, var(--accent-color, #4499ee) 1%, #f5f5f5);
+    --popup-surface-hover: color-mix(in srgb, var(--accent-color, #4499ee) 3%, #e8e8e8);
+    --popup-surface-active: color-mix(in srgb, var(--accent-color, #4499ee) 14%, #efefef);
+    --popup-border: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #e0e0e0);
+    --popup-border-light: rgba(15, 23, 42, 0.18);
+    --popup-text-main: color-mix(in srgb, var(--accent-color, #4499ee) 16%, #434343);
+    --popup-text-sub: #555555;
+    --popup-text-muted: #666666;
+    --popup-title-color: color-mix(in srgb, var(--accent-color, #4499ee) 20%, #2b2b2b);
+    --popup-button-bg: color-mix(in srgb, var(--accent-color, #4499ee) 1%, #f5f5f5);
+    --popup-button-border: color-mix(in srgb, var(--accent-color, #4499ee) 5%, #dddddd);
+    --popup-button-hover-bg: color-mix(in srgb, var(--accent-color, #4499ee) 5%, #e2e2e2);
+    --popup-button-hover-border: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d2d2d2);
+    --popup-content-bg: color-mix(in srgb, var(--accent-color, #4499ee) 2%, #e8e8e8);
+    --popup-page-bg: color-mix(in srgb, var(--accent-color, #4499ee) 1%, #f7f7f7);
+    --popup-accent-hover: color-mix(in srgb, var(--accent-color, #4499ee) 84%, #000000);
+    --popup-accent-glow: color-mix(in srgb, var(--accent-color, #4499ee) 24%, transparent);
+    --popup-danger: #dc2626;
+    --popup-danger-bg: rgba(220, 38, 38, 0.12);
+    --popup-danger-hover: #b91c1c;
+    --popup-success: #059669;
+    --popup-success-bg: rgba(5, 150, 105, 0.12);
+    --popup-success-hover: #047857;
+
+    --toast-info: #0284c7;
+    --toast-error: #dc2626;
+    --toast-success: #059669;
+    --toast-warning: #d97706;
+}
+
+/* 彈窗內通用表單元素 */
+.popup-form-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+    width: 100%;
+    min-width: 250px;
+}
+
+.popup-form-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* ==========================================================================
+   4. 通用彈窗元件系統 (Unified Popup Design System)
+   ========================================================================== */
+
+/* --- 按鈕系統 (Buttons) --- */
+.popup-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--popup-text-main);
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border-light);
+    border-radius: var(--popup-radius-md);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.popup-btn:hover:not(:disabled) {
+    background: var(--popup-surface-hover);
+    border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.25));
+}
+
+.popup-btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.popup-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.popup-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+}
+
+.popup-btn-primary {
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
+    font-weight: 600;
+    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.2));
+}
+
+.popup-btn-primary:hover:not(:disabled) {
+    background: var(--popup-accent-hover);
+    border-color: var(--popup-border-light, rgba(255, 255, 255, 0.35));
+}
+
+.popup-btn-primary.popup-btn-flat,
+.popup-btn-primary.popup-btn-flat:hover:not(:disabled) {
+    border: none;
+    box-shadow: none;
+}
+
+.popup-btn-secondary {
+    background: var(--popup-surface);
+    border-color: var(--popup-border);
+}
+
+.popup-btn-danger {
+    background: var(--popup-danger-bg);
+    color: var(--popup-danger);
+    border: 1px solid color-mix(in srgb, var(--popup-danger) 35%, transparent);
+}
+
+.popup-btn-danger:hover:not(:disabled) {
+    background: var(--popup-danger);
+    color: #ffffff;
+    border-color: var(--popup-danger);
+}
+
+.popup-btn-success {
+    background: var(--popup-success-bg);
+    color: var(--popup-success);
+    border: 1px solid color-mix(in srgb, var(--popup-success) 35%, transparent);
+}
+
+.popup-btn-success:hover:not(:disabled) {
+    background: var(--popup-success);
+    color: #ffffff;
+    border-color: var(--popup-success);
+}
+
+.popup-btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--popup-text-sub);
+}
+
+.popup-btn-ghost:hover:not(:disabled) {
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
+}
+
+.popup-btn-sm {
+    padding: 4px 8px;
+    font-size: 11.5px;
+    border-radius: var(--popup-radius-sm);
+}
+
+.popup-pill-add-btn {
+    border: 1px solid var(--popup-button-border);
+    background: var(--popup-button-bg);
+    color: var(--popup-title-color);
+    padding: 5px 12px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.popup-pill-add-btn:hover:not(:disabled) {
+    background: var(--popup-button-hover-bg);
+    border-color: var(--popup-button-hover-border);
+    color: var(--popup-title-color);
+}
+
+.popup-pill-add-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    border-color: var(--popup-border);
+}
+
+.popup-pill-add-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+}
+
+/* --- 表單控制項系統 (Form Controls) --- */
+.popup-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.popup-field-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--popup-text-sub);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.popup-field-hint {
+    font-size: 11px;
+    color: var(--popup-text-muted);
+}
+
+.popup-input,
+.popup-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--popup-surface);
+    color: var(--popup-text-main);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md);
+    padding: 7px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.popup-input:focus,
+.popup-textarea:focus {
+    border-color: var(--popup-accent);
+    outline: 1px solid var(--popup-accent);
+    outline-offset: -1px;
+    background: var(--popup-surface-hover);
+}
+
+.popup-input::placeholder,
+.popup-textarea::placeholder {
+    color: var(--popup-text-muted);
+}
+
+/* --- 卡片與項目列表系統 (Cards & List Items) --- */
+.popup-card {
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md);
+    padding: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.popup-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.popup-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md);
+    gap: 10px;
+    box-sizing: border-box;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.popup-list-item:hover {
+    background: var(--popup-surface-hover);
+    border-color: var(--popup-border-light);
+}
+
+.popup-list-item.active {
+    background: rgba(68, 153, 238, 0.1);
+    border-color: var(--popup-accent);
+}
+
+.popup-list-item-title {
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--popup-text-main);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.popup-list-item-sub {
+    font-size: 11px;
+    color: var(--popup-text-muted);
+    display: block;
+    margin-top: 2px;
+}
+
+.popup-list-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+/* --- 徽章系統 (Badges) --- */
+.popup-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border: none;
+    border-radius: var(--popup-radius-sm);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.3px;
+}
+
+.popup-badge-accent {
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
+}
+
+.popup-badge-success {
+    background: var(--popup-success);
+    color: #ffffff;
+}
+
+.popup-badge-danger {
+    background: var(--popup-danger);
+    color: #ffffff;
+}
+
+.popup-badge-muted {
+    background: var(--popup-surface-active);
+    color: var(--popup-text-main);
+}
+
+.popup-badge-warning {
+    background: var(--toast-warning);
+    color: #111827;
+}
+
+:root[data-theme="light"] .popup-badge-warning {
+    color: #ffffff;
+}
+
+/* --- 分段切換控制項 (Segmented Control) --- */
+.popup-segmented {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 3px;
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md, 6px);
+    box-sizing: border-box;
+}
+
+.popup-segmented-btn {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border: none;
+    border-radius: var(--popup-radius-sm, 4px);
+    background: transparent;
+    color: var(--popup-text-sub);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.popup-segmented-btn:hover:not(:disabled) {
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
+}
+
+.popup-segmented-btn.active,
+.popup-segmented-btn[aria-pressed="true"] {
+    background: var(--accent-color, #4499ee);
+    color: var(--accent-contrast-text, #ffffff);
+}
+
+.popup-segmented-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+}
+
+.popup-segmented-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* --- 共用空狀態 (Empty State) --- */
+.popup-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--popup-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.popup-empty-title {
+    margin: 0;
+    color: var(--popup-text-sub);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.popup-empty-hint {
+    margin: 0;
+    color: var(--popup-text-muted);
+    font-size: 12px;
+}
+
+/* --- 共用提示框 (Callout / Notice) --- */
+.popup-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--popup-radius-md, 6px);
+    border: 1px solid var(--popup-border);
+    background: var(--popup-surface);
+    color: var(--popup-text-sub);
+    font-size: 12px;
+    line-height: 1.5;
+    box-sizing: border-box;
+}
+
+.popup-callout-info {
+    border-color: var(--popup-border);
+    background: var(--popup-surface);
+    color: var(--popup-text-main);
+}
+
+.popup-callout-warning {
+    border-color: var(--popup-border);
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
+}
+
+.popup-callout-danger {
+    border-color: var(--popup-border);
+    background: var(--popup-surface-hover);
+    color: var(--popup-danger);
+}
+
+.popup-callout-success {
+    border-color: var(--popup-border);
+    background: var(--popup-surface-hover);
+    color: var(--popup-success);
+}
+
+/* --- 行內鍵帽與程式碼標籤 (Kbd / Inline Code) --- */
+.popup-kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--popup-radius-sm, 4px);
+    border: 1px solid var(--popup-border);
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
+    font-family: 'mono', 'Consolas', monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* --- 小型刪除按鈕 (Chip Delete Button) --- */
+.popup-chip-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--popup-text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.popup-chip-del:hover {
+    background: var(--popup-danger-bg);
+    color: var(--popup-danger);
+}
+
+.popup-chip-del:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 1px;
+}
+
+/* --- 原生折疊區塊 (Disclosure) --- */
+.popup-disclosure {
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md, 6px);
+    background: var(--popup-surface);
+    overflow: hidden;
+}
+
+.popup-disclosure-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    color: var(--popup-text-main);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+
+.popup-disclosure-summary::-webkit-details-marker {
+    display: none;
+}
+
+.popup-disclosure-summary::after {
+    content: "";
+    margin-left: auto;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--popup-text-sub);
+    border-bottom: 1.5px solid var(--popup-text-sub);
+    transform: rotate(-45deg);
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+}
+
+.popup-disclosure[open] > .popup-disclosure-summary::after {
+    transform: rotate(45deg);
+}
+
+.popup-disclosure-summary:hover {
+    background: var(--popup-surface-hover);
+}
+
+.popup-disclosure-summary:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: -2px;
+}
+
+@supports (interpolate-size: allow-keywords) {
+    .popup-disclosure {
+        interpolate-size: allow-keywords;
+    }
+
+    .popup-disclosure::details-content {
+        block-size: 0;
+        opacity: 0;
+        overflow: clip;
+        transition: block-size 0.22s ease, opacity 0.2s ease, content-visibility 0.22s allow-discrete;
+    }
+
+    .popup-disclosure[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+    }
+}
+
+/* --- 共用旋轉載入動畫 (Spinner) --- */
+@keyframes popup-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.popup-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: popup-spin 0.8s linear infinite;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .popup-disclosure::details-content {
+        transition: none;
+    }
+
+    .popup-spinner {
+        animation-duration: 2.4s;
+    }
+}
+
+/* --- 雙向時間範圍滑桿 (Dual Range Slider) --- */
+.dual-range-slider {
+    position: relative;
+    height: 24px;
+    margin: 8px 0 4px 0;
+}
+
+.dual-range-slider input[type=range] {
+    position: absolute;
+    width: 100%;
+    background: none;
+    pointer-events: none;
+    appearance: none;
+    -webkit-appearance: none;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+}
+
+.dual-range-slider input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--popup-accent);
+    cursor: pointer;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+    transition: transform 0.1s ease;
+}
+
+.dual-range-slider input[type=range]::-webkit-slider-thumb:active {
+    transform: scale(1.2);
+}
+
+/* --- 原生 select 圓角矩形選項容器 (Pure CSS base-select) --- */
+@supports (appearance: base-select) {
+
+    select,
+    .popup-setting-dropdown,
+    select::picker(select) {
+        appearance: base-select;
+    }
+
+    .utilityButton select {
+        padding: 2px 6px;
+        min-height: 0;
+        align-items: center;
+        gap: 6px;
+        border-radius: 6px 6px 0 0;
+    }
+
+    select:open::picker-icon {
+        transform: rotate(180deg);
+    }
+
+    .popup-setting-dropdown::picker-icon {
+        display: none;
+    }
+
+    select::picker(select) {
+        background-color: var(--main-color);
+        min-width: max(anchor-size(width), 135px);
+        box-sizing: border-box;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        box-shadow: var(--ui-shadow-menu, 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.6));
+        border: 1px solid var(--button-outline);
+        border-radius: 18px;
+        padding: 5px;
+        margin-block: 4px;
+        color: var(--ui-text, rgba(255, 255, 255, 0.92));
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        opacity: 0;
+        transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1), overlay 0.16s allow-discrete, display 0.16s allow-discrete;
+    }
+
+    select::picker(select)::-webkit-scrollbar {
+        width: var(--scrollbar-size);
+        height: var(--scrollbar-size);
+    }
+
+    select::picker(select)::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+        border-radius: var(--scrollbar-radius);
+    }
+
+    select::picker(select)::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb);
+        border: 2px solid transparent;
+        background-clip: content-box;
+        border-radius: var(--scrollbar-radius);
+    }
+
+    select::picker(select)::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
+    }
+
+    select:open::picker(select) {
+        opacity: 1;
+    }
+
+    @starting-style {
+        select:open::picker(select) {
+            opacity: 0;
+        }
+    }
+
+    select option {
+        padding: 0 8px 0 10px;
+        border: none;
+        outline: none;
+        width: 100%;
+        box-sizing: border-box;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 30px;
+        border-radius: 13px;
+        font-size: 13px;
+        font-weight: 400;
+        background: transparent;
+        color: var(--ui-text, rgba(255, 255, 255, 0.92));
+        cursor: pointer;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    select option+option {
+        margin-top: 2px;
+    }
+
+    select option::checkmark {
+        display: none;
+    }
+
+    select option:hover {
+        background-color: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
+        color: var(--ui-text, #ffffff);
+    }
+
+    select option:checked {
+        background-color: color-mix(in srgb, var(--accent-color, #4499ee) 32%, transparent);
+        color: var(--ui-text, #ffffff);
+    }
+
+    select option:checked:hover {
+        background-color: color-mix(in srgb, var(--accent-color, #4499ee) 45%, transparent);
+        color: var(--ui-text, #ffffff);
+    }
+
+    /* 禁用選項：灰掉且不回應 hover（須排在 hover 規則之後才能覆蓋） */
+    select option:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        background-color: transparent;
+    }
+
+    select.difficulty-select option {
+        gap: 10px;
+    }
+
+    select.difficulty-select option[data-has-data="true"]::after {
+        content: "";
+        width: 8px;
+        height: 8px;
+        flex-shrink: 0;
+        /* 以漸層繪製圓點：非整數縮放比例下，小尺寸的 border-radius 會因像素貼齊而變形 */
+        background: radial-gradient(circle closest-side, var(--accent-color, #4499ee) calc(100% - 0.5px), transparent);
+    }
+}
+
+/* 共用彈窗與設定滾動條樣式（主編輯器與遊玩端共用單一來源） */
+.popup-setting-sidebar,
+.popup-setting-content,
+.project-manager-grid,
+.popup-body,
+.popup-buttons,
+.popup-content,
+.popup-search-results,
+.popup-diff-list,
+.changelog-markdown,
+.resource-manager-modal,
+.chart-info-textarea,
+.popup-tap-scroll-body,
+.popup-tap-segments-list,
+.drive-file-grid,
+.tgm-scroll-body,
+.sem-scroll-body,
+.mm-project-list,
+.subdiv-preview-content,
+.popup-custom-content.has-content:has(.chart-info-container) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+
+    .popup-setting-sidebar,
+    .popup-setting-content,
+    .project-manager-grid,
+    .popup-body,
+    .popup-buttons,
+    .popup-content,
+    .popup-search-results,
+    .popup-diff-list,
+    .changelog-markdown,
+    .resource-manager-modal,
+    .chart-info-textarea,
+    .popup-tap-scroll-body,
+    .popup-tap-segments-list,
+    .drive-file-grid,
+    .tgm-scroll-body,
+    .sem-scroll-body,
+    .mm-project-list,
+    .subdiv-preview-content,
+    .popup-custom-content.has-content:has(.chart-info-container) {
+        scrollbar-width: auto;
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar,
+    .popup-setting-content::-webkit-scrollbar,
+    .project-manager-grid::-webkit-scrollbar,
+    .popup-body::-webkit-scrollbar,
+    .popup-buttons::-webkit-scrollbar,
+    .popup-content::-webkit-scrollbar,
+    .popup-search-results::-webkit-scrollbar,
+    .popup-diff-list::-webkit-scrollbar,
+    .changelog-markdown::-webkit-scrollbar,
+    .resource-manager-modal::-webkit-scrollbar,
+    .chart-info-textarea::-webkit-scrollbar,
+    .popup-tap-scroll-body::-webkit-scrollbar,
+    .popup-tap-segments-list::-webkit-scrollbar,
+    .drive-file-grid::-webkit-scrollbar,
+    .tgm-scroll-body::-webkit-scrollbar,
+    .sem-scroll-body::-webkit-scrollbar,
+    .mm-project-list::-webkit-scrollbar,
+    .subdiv-preview-content::-webkit-scrollbar,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar {
+        width: var(--scrollbar-size);
+        height: var(--scrollbar-size);
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar-track,
+    .popup-setting-content::-webkit-scrollbar-track,
+    .project-manager-grid::-webkit-scrollbar-track,
+    .popup-body::-webkit-scrollbar-track,
+    .popup-buttons::-webkit-scrollbar-track,
+    .popup-content::-webkit-scrollbar-track,
+    .popup-search-results::-webkit-scrollbar-track,
+    .popup-diff-list::-webkit-scrollbar-track,
+    .changelog-markdown::-webkit-scrollbar-track,
+    .resource-manager-modal::-webkit-scrollbar-track,
+    .chart-info-textarea::-webkit-scrollbar-track,
+    .popup-tap-scroll-body::-webkit-scrollbar-track,
+    .popup-tap-segments-list::-webkit-scrollbar-track,
+    .drive-file-grid::-webkit-scrollbar-track,
+    .tgm-scroll-body::-webkit-scrollbar-track,
+    .sem-scroll-body::-webkit-scrollbar-track,
+    .mm-project-list::-webkit-scrollbar-track,
+    .subdiv-preview-content::-webkit-scrollbar-track,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+        border-radius: var(--scrollbar-radius);
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar-thumb,
+    .popup-setting-content::-webkit-scrollbar-thumb,
+    .project-manager-grid::-webkit-scrollbar-thumb,
+    .popup-body::-webkit-scrollbar-thumb,
+    .popup-buttons::-webkit-scrollbar-thumb,
+    .popup-content::-webkit-scrollbar-thumb,
+    .popup-search-results::-webkit-scrollbar-thumb,
+    .popup-diff-list::-webkit-scrollbar-thumb,
+    .changelog-markdown::-webkit-scrollbar-thumb,
+    .resource-manager-modal::-webkit-scrollbar-thumb,
+    .chart-info-textarea::-webkit-scrollbar-thumb,
+    .popup-tap-scroll-body::-webkit-scrollbar-thumb,
+    .popup-tap-segments-list::-webkit-scrollbar-thumb,
+    .drive-file-grid::-webkit-scrollbar-thumb,
+    .tgm-scroll-body::-webkit-scrollbar-thumb,
+    .sem-scroll-body::-webkit-scrollbar-thumb,
+    .mm-project-list::-webkit-scrollbar-thumb,
+    .subdiv-preview-content::-webkit-scrollbar-thumb,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb);
+        border: 2px solid transparent;
+        background-clip: content-box;
+        border-radius: var(--scrollbar-radius);
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar-thumb:hover,
+    .popup-setting-content::-webkit-scrollbar-thumb:hover,
+    .project-manager-grid::-webkit-scrollbar-thumb:hover,
+    .popup-body::-webkit-scrollbar-thumb:hover,
+    .popup-buttons::-webkit-scrollbar-thumb:hover,
+    .popup-content::-webkit-scrollbar-thumb:hover,
+    .popup-search-results::-webkit-scrollbar-thumb:hover,
+    .popup-diff-list::-webkit-scrollbar-thumb:hover,
+    .changelog-markdown::-webkit-scrollbar-thumb:hover,
+    .resource-manager-modal::-webkit-scrollbar-thumb:hover,
+    .chart-info-textarea::-webkit-scrollbar-thumb:hover,
+    .popup-tap-scroll-body::-webkit-scrollbar-thumb:hover,
+    .popup-tap-segments-list::-webkit-scrollbar-thumb:hover,
+    .drive-file-grid::-webkit-scrollbar-thumb:hover,
+    .tgm-scroll-body::-webkit-scrollbar-thumb:hover,
+    .sem-scroll-body::-webkit-scrollbar-thumb:hover,
+    .mm-project-list::-webkit-scrollbar-thumb:hover,
+    .subdiv-preview-content::-webkit-scrollbar-thumb:hover,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
+    }
+}

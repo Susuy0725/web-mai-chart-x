@@ -634,7 +634,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
                         <span>${t('slideEditorModal.branchTitle')}</span>
                         <span class="popup-badge popup-badge-muted sem-branch-count-badge">${t('slideEditorModal.branchCount', { count: branchCount })}</span>
                     </div>
-                    <button type="button" class="sem-btn-add" id="sem-add-branch">
+                    <button type="button" class="popup-pill-add-btn" id="sem-add-branch">
                         <span>＋ ${t('slideEditorModal.addBranch')}</span>
                     </button>
                 </div>
@@ -664,7 +664,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
                         <span>${t('slideEditorModal.trackChain')}</span>
                         <span class="popup-badge popup-badge-muted sem-branch-count-badge">${t('slideEditorModal.segCount', { count: segCount })}</span>
                     </div>
-                    <button type="button" class="sem-btn-add" id="sem-add-seg" ${isAddDisabled ? 'disabled' : ''} title="${isAddDisabled ? t('slideEditorModal.cannotAddAfterW') : t('slideEditorModal.addSeg')}">
+                    <button type="button" class="popup-pill-add-btn" id="sem-add-seg" ${isAddDisabled ? 'disabled' : ''} title="${isAddDisabled ? t('slideEditorModal.cannotAddAfterW') : t('slideEditorModal.addSeg')}">
                         <span>＋ ${t('slideEditorModal.addSeg')}</span>
                     </button>
                 </div>

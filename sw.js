@@ -17,6 +17,7 @@ const ASSETS = [
     './terms.html',
     './Styles/main.css',
     './Styles/playControls.css',
+    './Styles/components.css',
     './Styles/popup.css',
     './Styles/modals.css',
     './Styles/drive.css',

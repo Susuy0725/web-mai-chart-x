@@ -274,7 +274,7 @@ export function openTouchGroupModal({
                     <div class="tgm-card-title-left">
                         <span>${t('touchGroupModal.noteList')}</span>
                     </div>
-                    <button type="button" class="tgm-btn-add" id="tgm-add-note-btn">
+                    <button type="button" class="popup-pill-add-btn" id="tgm-add-note-btn">
                         <span>＋ ${t('touchGroupModal.addNote')}</span>
                     </button>
                 </div>
@@ -294,7 +294,7 @@ export function openTouchGroupModal({
                             </div>
                         `;
                     }).join('')}
-                    ${touchNotes.length === 0 ? `<div style="color: var(--popup-text-muted, #64748b); font-size: 12px;">${t('touchGroupModal.emptyHint')}</div>` : ''}
+                    ${touchNotes.length === 0 ? `<div class="tgm-empty-hint">${t('touchGroupModal.emptyHint')}</div>` : ''}
                 </div>
             </div>
 

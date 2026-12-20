@@ -66,8 +66,6 @@ function attachUploadProgressToCard(card, task) {
         completedText: t('popup.drive.uploadSuccess'),
     });
 
-    // 專用 class：精緻底部浮層，絕不遮蔽封面
-    progressEl.classList.add('tp-wrapper--card-bottom');
     if (task.projectName) {
         progressEl.title = task.projectName;
     }

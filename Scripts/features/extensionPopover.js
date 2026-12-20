@@ -266,11 +266,6 @@ export function openExtensionPopover(options) {
             }
         });
     }
-    buttons.push({
-        text: t('extensions.close'),
-        hideOnClick: true
-    });
-
     currentExtensionId = extensionId;
     const popupCtx = popupWindow({
         title: title || extensionId,

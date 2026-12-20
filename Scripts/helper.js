@@ -647,7 +647,7 @@ export function popupWindow({
     const createBtn = (btn, ctx) => {
         const normalized = typeof btn === 'string' ? { text: btn } : btn;
         const button = document.createElement('button');
-        button.className = 'popup-button';
+        button.className = 'popup-btn popup-btn-secondary';
         button.innerText = normalized.text ?? '按鈕';
 
         button.disabled = !!normalized.disabled;
@@ -1607,94 +1607,6 @@ try {
 window.addEventListener('resize', () => updateBackgroundSquare(_cEl));
 // 初次更新
 setTimeout(() => updateBackgroundSquare(_cEl), 0);
-
-export const createLabeledInput1 = ({
-    value,
-    labelText,
-    type = 'text', // 現在支援 'text' | 'textarea' | 'select' | 'number' | 'range' | 'color' 等等
-    assign,
-    data = {},
-    ref = {},
-    options = []
-} = {}) => {
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = "display:flex;flex-direction:column;margin-bottom:6px;";
-
-    const label = document.createElement('label');
-    label.textContent = labelText;
-    label.style.cssText = "font-size:12px;color:#888;margin-bottom:2px;";
-
-    let input;
-    if (type === 'textarea') {
-        input = document.createElement('textarea');
-    } else if (type === 'select') {
-        input = document.createElement('select');
-        // 填充選項的邏輯保持你寫的，寫得很好
-        if (Array.isArray(options)) {
-            options.forEach(opt => {
-                const optionEl = document.createElement('option');
-                if (opt && typeof opt === 'object' && ('value' in opt || 'label' in opt)) {
-                    optionEl.value = opt.value != null ? String(opt.value) : String(opt.label ?? '');
-                    optionEl.textContent = opt.label != null ? String(opt.label) : String(opt.value ?? opt);
-                } else {
-                    optionEl.value = optionEl.textContent = String(opt);
-                }
-                input.appendChild(optionEl);
-            });
-        } else if (options && typeof options === 'object') {
-            Object.keys(options).forEach(k => {
-                const optionEl = document.createElement('option');
-                optionEl.value = k;
-                optionEl.textContent = options[k];
-                input.appendChild(optionEl);
-            });
-        }
-    } else {
-        input = document.createElement('input');
-        input.type = type; // 讓它能直接支援 number、color、range、checkbox 等原生類型！
-    }
-
-    if (type !== 'select') {
-        input.value = value ?? '';
-    } else {
-        if (value != null) input.value = String(value);
-    }
-
-    input.title = labelText;
-    if (type !== 'select' && type !== 'color' && type !== 'range') {
-        input.placeholder = labelText;
-    }
-
-    if (type === 'select') {
-        input.className = 'popup-setting-dropdown popup-setting-dropdown-block';
-    } else {
-        input.style.cssText = "border:1px solid #333;border-radius:4px;background:#111;color:#fff;font-size:12px;resize:vertical;padding:8px;box-sizing:border-box;";
-    }
-
-    const handleChange = () => {
-        let newValue = input.value;
-
-        // 貼心小優化：如果類型是數字，自動轉成數字型態再存進 data，免得以後計算還要 parseInt
-        if (type === 'number' || type === 'range') {
-            newValue = Number(newValue);
-        }
-
-        if (assign) data[assign] = newValue;
-    };
-
-    if (type === 'select') {
-        input.addEventListener('change', handleChange);
-    } else {
-        input.addEventListener('input', handleChange);
-    }
-
-    if (assign) ref[assign] = input;
-
-    wrapper.appendChild(label);
-    wrapper.appendChild(input);
-    return { wrapper, input };
-};
-
 
 const activeDebug = () => {
     const debugInfoEl = document.createElement('div');

@@ -93,7 +93,8 @@ export function openSettingsModal(options = {}) {
 
     const addTab = (label, categoryId = null) => {
         const index = tabs.length;
-        const tab = document.createElement('div');
+        const tab = document.createElement('button');
+        tab.type = 'button';
         tab.textContent = label;
         tab.className = 'popup-setting-tab';
         tab.addEventListener('click', () => switchTab(index));
@@ -234,7 +235,7 @@ export function openSettingsModal(options = {}) {
         panel.appendChild(toolbarEl);
 
         const conflictBanner = document.createElement('div');
-        conflictBanner.className = 'popup-setting-kb-conflict';
+        conflictBanner.className = 'popup-callout popup-callout-warning popup-setting-kb-conflict';
         conflictBanner.style.display = 'none';
         panel.appendChild(conflictBanner);
 
@@ -365,7 +366,7 @@ export function openSettingsModal(options = {}) {
                     triggerBtn.appendChild(plus);
                 }
                 const kbd = document.createElement('kbd');
-                kbd.className = 'popup-setting-kb-kbd';
+                kbd.className = 'popup-kbd';
                 kbd.textContent = part;
                 triggerBtn.appendChild(kbd);
             });
@@ -495,7 +496,7 @@ export function openSettingsModal(options = {}) {
 
             if (totalMatched === 0) {
                 const emptyEl = document.createElement('div');
-                emptyEl.className = 'popup-setting-kb-no-results';
+                emptyEl.className = 'popup-empty';
                 emptyEl.textContent = t('keybindings.noResults');
                 listEl.appendChild(emptyEl);
             }

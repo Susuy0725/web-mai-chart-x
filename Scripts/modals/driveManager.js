@@ -373,7 +373,7 @@ export function buildDriveTab(ctx) {
 
         if (displayFiles.length === 0) {
             const empty = document.createElement('div');
-            empty.className = 'drive-empty-msg';
+            empty.className = 'popup-empty pm-empty-grid';
             empty.textContent = t('popup.drive.empty');
             fileGrid.appendChild(empty);
             return;

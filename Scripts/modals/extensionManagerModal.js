@@ -431,7 +431,7 @@ function openManageReposModal(onChanged) {
     resolvedChip.className = 'ext-repo-resolved-chip';
 
     const resolvedTabHint = document.createElement('kbd');
-    resolvedTabHint.className = 'ext-repo-resolved-kbd';
+    resolvedTabHint.className = 'popup-kbd';
     resolvedTabHint.textContent = t('extensions.repoTabToFill');
 
     resolvedBar.append(resolvedLabel, resolvedChip, resolvedTabHint);
@@ -760,13 +760,7 @@ function openManageReposModal(onChanged) {
         customContent: body,
         width: 580,
         maxWidth: 660,
-        buttons: [
-            {
-                text: t('extensions.close'),
-                hideOnClick: true,
-                onclick: cancelPendingFetch
-            }
-        ]
+        onClose: cancelPendingFetch
     });
 }
 
@@ -828,8 +822,8 @@ function buildRepositoriesTab(onExtensionInstalled) {
 
     // 2. 離線快取或錯誤狀態提示列
     const noticeBar = document.createElement('div');
-    noticeBar.className = 'ext-repo-cache-notice';
-    noticeBar.style.display = 'none';
+    noticeBar.className = 'popup-callout popup-callout-warning ext-repo-cache-notice';
+    noticeBar.hidden = true;
 
     // 3. 尚未加入資料源時的引導視圖（參照 drive-not-signed-in）
     const emptyGuide = document.createElement('div');
@@ -941,10 +935,10 @@ function buildRepositoriesTab(onExtensionInstalled) {
         // WERP 8：離線快取或失敗狀態明確標示，避免誤導為即時更新結果
         const errorRepos = repos.filter((r) => r.lastError);
         if (errorRepos.length > 0) {
-            noticeBar.style.display = 'block';
+            noticeBar.hidden = false;
             noticeBar.textContent = t('extensions.repoCacheNotice', { count: errorRepos.length });
         } else {
-            noticeBar.style.display = 'none';
+            noticeBar.hidden = true;
         }
 
         const installedMap = await getInstalledMetaMap();
@@ -965,9 +959,9 @@ function buildRepositoriesTab(onExtensionInstalled) {
 
         if (entries.length === 0) {
             const emptyBox = document.createElement('div');
-            emptyBox.className = 'ext-empty-state';
+            emptyBox.className = 'popup-empty ext-empty-grid';
             const emptyMsg = document.createElement('p');
-            emptyMsg.className = 'ext-empty-title';
+            emptyMsg.className = 'popup-empty-title';
             emptyMsg.textContent = keyword
                 ? t('extensions.repoNoSearchResults')
                 : t('extensions.repoNoExtensions');
@@ -1166,15 +1160,15 @@ export function openExtensionManagerModal() {
 
         if (list.length === 0) {
             const emptyBox = document.createElement('div');
-            emptyBox.className = 'ext-empty-state';
+            emptyBox.className = 'popup-empty ext-empty-grid';
 
             const emptyTitle = document.createElement('p');
-            emptyTitle.className = 'ext-empty-title';
+            emptyTitle.className = 'popup-empty-title';
             emptyTitle.setAttribute('data-i18n', 'extensions.empty');
             emptyTitle.textContent = t('extensions.empty');
 
             const emptyHint = document.createElement('p');
-            emptyHint.className = 'ext-empty-hint';
+            emptyHint.className = 'popup-empty-hint';
             emptyHint.setAttribute('data-i18n', 'extensions.emptyHint');
             emptyHint.textContent = t('extensions.emptyHint');
 

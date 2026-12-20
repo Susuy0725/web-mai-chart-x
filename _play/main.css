@@ -378,9 +378,8 @@ body {
    Slide JudgeQueue Debugger Panel Styles
    ============================================================ */
 .controlsContainer .controlButton[data-buttonaction="slideDebug"].active {
-    color: #00e5ff;
-    background: rgba(0, 229, 255, 0.18);
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+    color: var(--accent-contrast-text, #ffffff);
+    background: var(--accent-color, #4499ee);
 }
 
 .slide-debug-panel {
@@ -555,24 +554,27 @@ body {
 }
 
 .meta-badge {
-    background: color-mix(in srgb, var(--popup-accent) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--popup-accent) 36%, transparent);
-    color: var(--popup-accent);
-    padding: 1px 4px;
+    background: var(--popup-accent);
+    border: none;
+    color: var(--accent-contrast-text, #ffffff);
+    padding: 1px 5px;
     border-radius: var(--popup-radius-sm, 4px);
     font-size: 11px;
+    font-weight: 600;
 }
 
 .meta-badge.mirror {
-    background: color-mix(in srgb, var(--toast-warning) 16%, transparent);
-    border-color: color-mix(in srgb, var(--toast-warning) 40%, transparent);
-    color: var(--toast-warning);
+    background: var(--toast-warning);
+    color: #111827;
+}
+
+:root[data-theme="light"] .meta-badge.mirror {
+    color: #ffffff;
 }
 
 .meta-badge.fallback {
-    background: var(--popup-danger-bg);
-    border-color: color-mix(in srgb, var(--popup-danger) 40%, transparent);
-    color: var(--popup-danger);
+    background: var(--popup-danger);
+    color: #ffffff;
 }
 
 .progress-bar-bg {
@@ -625,13 +627,13 @@ body {
 }
 
 .slide-debug-table tr.row-active {
-    background: color-mix(in srgb, var(--toast-warning) 16%, transparent);
-    box-shadow: inset 2px 0 0 var(--toast-warning);
+    background: var(--popup-surface-active);
 }
 
 .sensor-chip {
     display: inline-block;
     padding: 1px 5px;
+    border: none;
     border-radius: var(--popup-radius-sm, 4px);
     font-family: 'mono', 'Consolas', monospace;
     font-weight: 700;
@@ -641,98 +643,77 @@ body {
 }
 
 .sensor-chip.ring-A {
-    background: color-mix(in srgb, #ef4444 20%, transparent);
-    color: #f87171;
-    border: 1px solid color-mix(in srgb, #ef4444 40%, transparent);
+    background: #dc2626;
+    color: #ffffff;
 }
 
 .sensor-chip.ring-B {
-    background: color-mix(in srgb, #f59e0b 20%, transparent);
-    color: #fbbf24;
-    border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
+    background: #d97706;
+    color: #ffffff;
 }
 
 .sensor-chip.ring-C {
-    background: color-mix(in srgb, #c084fc 20%, transparent);
-    color: #d8b4fe;
-    border: 1px solid color-mix(in srgb, #c084fc 40%, transparent);
+    background: #7e22ce;
+    color: #ffffff;
 }
 
 .sensor-chip.ring-D {
-    background: color-mix(in srgb, #3b82f6 20%, transparent);
-    color: #93c5fd;
-    border: 1px solid color-mix(in srgb, #3b82f6 40%, transparent);
+    background: #2563eb;
+    color: #ffffff;
 }
 
 .sensor-chip.ring-E {
-    background: color-mix(in srgb, #10b981 20%, transparent);
-    color: #6ee7b7;
-    border: 1px solid color-mix(in srgb, #10b981 40%, transparent);
-}
-
-:root[data-theme="light"] .sensor-chip.ring-A {
-    color: #b91c1c;
-}
-
-:root[data-theme="light"] .sensor-chip.ring-B {
-    color: #b45309;
-}
-
-:root[data-theme="light"] .sensor-chip.ring-C {
-    color: #7e22ce;
-}
-
-:root[data-theme="light"] .sensor-chip.ring-D {
-    color: #1d4ed8;
-}
-
-:root[data-theme="light"] .sensor-chip.ring-E {
-    color: #047857;
+    background: #059669;
+    color: #ffffff;
 }
 
 .sensor-chip.active {
-    background: var(--popup-danger-bg);
-    color: var(--popup-danger);
-    border: 1px solid var(--popup-danger);
+    background: var(--popup-danger);
+    color: #ffffff;
 }
 
 .flag-chip {
     display: inline-block;
     font-size: 11px;
-    padding: 0 3px;
+    padding: 0 4px;
     border-radius: 2px;
     background: var(--popup-surface);
     color: var(--popup-text-muted);
 }
 
 .flag-chip.on {
-    background: var(--popup-success-bg);
-    color: var(--popup-success);
+    background: var(--popup-success);
+    color: #ffffff;
     font-weight: 700;
 }
 
 .flag-chip.off {
-    background: color-mix(in srgb, var(--popup-accent) 18%, transparent);
-    color: var(--popup-accent);
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
     font-weight: 700;
 }
 
 .status-badge {
     display: inline-block;
     font-size: 11px;
-    padding: 1px 4px;
+    padding: 1px 5px;
+    border: none;
     border-radius: var(--popup-radius-sm, 4px);
     font-weight: 700;
 }
 
 .status-badge.done {
-    background: var(--popup-success-bg);
-    color: var(--popup-success);
+    background: var(--popup-success);
+    color: #ffffff;
 }
 
 .status-badge.active {
-    background: color-mix(in srgb, var(--toast-warning) 20%, transparent);
-    color: var(--toast-warning);
+    background: var(--toast-warning);
+    color: #111827;
+}
+
+:root[data-theme="light"] .status-badge.active {
+    color: #ffffff;
 }
 
 .status-badge.pending {

@@ -323,13 +323,11 @@ dialog.wmc-welcome-overlay::backdrop {
     100% {
         transform: translateY(0);
         opacity: 0.85;
-        filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.2));
     }
 
     50% {
         transform: translateY(7px);
         opacity: 1;
-        filter: drop-shadow(0 5px 10px rgba(73, 238, 255, 0.5));
     }
 }
 
@@ -373,13 +371,11 @@ dialog.wmc-welcome-overlay::backdrop {
     100% {
         transform: translateX(0);
         opacity: 0.85;
-        filter: drop-shadow(2px 0 4px transparent);
     }
 
     50% {
         transform: translateX(7px);
         opacity: 1;
-        filter: drop-shadow(5px 0 10px var(--popup-accent-glow, rgba(73, 238, 255, 0.5)));
     }
 }
 

@@ -480,7 +480,7 @@ export async function openResourceManager() {
 
         // 頂部統計摘要與配額長條卡片
         const summaryCard = document.createElement('div');
-        summaryCard.className = 'resource-summary-card';
+        summaryCard.className = 'popup-card resource-summary-card';
 
         const summaryHeader = document.createElement('div');
         summaryHeader.className = 'resource-summary-header';
@@ -587,7 +587,7 @@ export async function openResourceManager() {
 
         // 持久化儲存狀態卡片（包含 Safari 7 天清除風險提示與手動請求按鈕）
         const persistenceCard = document.createElement('div');
-        persistenceCard.className = 'resource-persistence-card';
+        persistenceCard.className = 'popup-card resource-persistence-card';
 
         const persistenceHeader = document.createElement('div');
         persistenceHeader.className = 'resource-persistence-header';
@@ -623,7 +623,7 @@ export async function openResourceManager() {
         if (persistStatus.supported && persistStatus.canPersist && !persistStatus.persisted) {
             const enableBtn = document.createElement('button');
             enableBtn.type = 'button';
-            enableBtn.className = 'resource-persistence-enable-btn';
+            enableBtn.className = 'popup-btn popup-btn-primary popup-btn-flat resource-persistence-enable-btn';
             enableBtn.textContent = t('popup.resource.persistenceEnableBtn');
             enableBtn.addEventListener('click', async () => {
                 enableBtn.disabled = true;

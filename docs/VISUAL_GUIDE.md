@@ -1,6 +1,6 @@
 # Web mai Chart X 統一視覺指南
 
-本文件為專案唯一的前端視覺與介面設計規範，涵蓋主題架構、設計 Token、版面斷點、核心元件、遊戲畫布規範與既有樣式衝突修正清單。後續新增或調整任何介面與樣式時，均須以本文件為準。
+本文件為專案唯一的前端視覺與介面設計規範，涵蓋主題架構、設計 Token、版面斷點、核心元件、遊戲畫布規範與待漸進收斂項目。後續新增或調整任何介面與樣式時，均須以本文件為準。
 
 ---
 
@@ -25,6 +25,12 @@
 - 禁止在 JavaScript 中以 `style.cssText` 建立大片元件樣式，或以滑鼠事件手動賦值模擬 `:hover`。
 - 禁止在元件樣式中寫死以暗色背景為前提的色碼，所有前景、背景、邊框與狀態色須取自語意 Token。
 
+### 4. 視覺禁則
+
+- 禁止使用發光項目，包含彩色光暈、霓虹外發光與裝飾性彩色 `box-shadow`。
+- 禁止使用半透明底色搭配同色細描邊與有色文字的標籤或徽章；一律改用實心語意底色、無邊框與高對比文字。
+- 禁止使用單側彩色邊條元件，例如以 `border-left` 或 `border-top` 粗色條裝飾提示卡片、通知區塊或標題容器。
+
 ---
 
 ## 二、設計 Token 規範
@@ -42,7 +48,7 @@
 | `--main-color` | `#131313`，主介面框架底色 | 亮色混入 `#efefef` |
 | `--accent-color` | `#4499ee`，品牌與強調主色 | 使用者可自訂 Hex 色碼 |
 | `--accent-contrast-text` | `#ffffff`，強調色上文字色 | 依亮度自動切換 `#111827` 或 `#ffffff` |
-| `--button-outline` | `#2c2c2c`，按鈕與邊框描邊 Token | 亮色混入 `#d5d5d5`；階段二已修正原拼字錯誤 |
+| `--button-outline` | `#2c2c2c`，按鈕與邊框描邊 Token | 亮色混入 `#d5d5d5` |
 | `--timeline-color` | `rgb(212, 49, 57)`，播放頭與時間指示色 | 維持高辨識度對比 |
 | `--timeline-color-background` | `#222`，時間軸底軌色 | 須對應主題表面調整 |
 | `--ui-text` | 主文字色 | 禁止於亮色會出現白底白字的元件硬編碼 `#ffffff` |
@@ -53,7 +59,7 @@
 | `--ui-border` / `--ui-border-strong` | 基礎與強化邊框線色 | 用於面板分隔與控制項描邊 |
 | `--diag-error-text` / `--diag-warning-text` / `--diag-impossible-text` | 診斷清單語意色 | 診斷相關介面一律沿用，禁止另寫死色碼 |
 
-#### 彈窗與通知 Token，定義於 `Styles/popup.css`
+#### 彈窗與通知 Token，定義於 `Styles/components.css`
 
 | Token 名稱 | 用途 | 規則 |
 | --- | --- | --- |
@@ -121,8 +127,6 @@
 | 最高層提示氣泡 | `3100`；`--z-tooltip: 3100` | 設定項資訊 Tooltip 與需高於彈窗的瞬時提示 |
 | 通知浮層 | `3200`；`--z-toast: 3200` | `#hint-container` 內的 SimpleToast 通知，確保永遠位於遮罩之上 |
 
-共用元件基礎已於階段二擴充至 `Styles/popup.css`，後續階段請優先重用：`.popup-segmented` / `.popup-segmented-btn`、`.popup-empty`、`.popup-callout` 及其四種語意變體、`.popup-kbd`、`.popup-chip-del`、`.popup-disclosure` / `.popup-disclosure-summary`、`@keyframes popup-spin` 與 `.popup-spinner`。
-
 ### 5. 動畫與轉場時長
 
 - **微互動回饋**：按鈕底色、邊框、懸停與縮放採用 `120ms` 至 `150ms`。
@@ -161,6 +165,8 @@
 
 ## 四、核心元件與無障礙規範
 
+共用基礎元件集中於 `Styles/components.css`，新介面請優先重用：`.popup-segmented` / `.popup-segmented-btn`、`.popup-empty`、`.popup-callout` 及其四種語意變體、`.popup-kbd`、`.popup-chip-del`、`.popup-disclosure` / `.popup-disclosure-summary`、`@keyframes popup-spin` 與 `.popup-spinner`。
+
 ### 1. 按鈕階層
 
 - **彈窗與一般頁面按鈕**：一律採用 `.popup-btn` 搭配語意變體 `.popup-btn-primary`、`.popup-btn-secondary`、`.popup-btn-danger`、`.popup-btn-success`、`.popup-btn-ghost` 與尺寸變體 `.popup-btn-sm`。
@@ -178,8 +184,9 @@
 ### 3. 彈窗與通知
 
 - **彈窗容器**：一律透過 `Scripts/helper.js` 的 `popupWindow()` 建立，依內容自動歸類為 `popup-page` 或 `popup-dialog`。彈窗幾何尺寸應優先透過 CSS class 或自訂屬性傳遞，而非直接寫入內聯 `style`。
+- **彈窗底部按鈕區**：當彈窗標題列已提供關閉按鈕時，若該彈窗不涉及確認、儲存、套用等決策動作，禁止於底部按鈕區額外加入單獨的關閉按鈕，避免重複操作與浪費版面空間。
 - **通知系統**：一律使用右上角 `#hint-container` 的 SimpleToast 四狀態體系，隨彈窗開啟狀態自動調整頂部距離。
-- **狀態徽章**：統一使用 `.popup-badge` 及其語意變體，禁止於各頁面另外寫死暗底標籤色票。
+- **狀態徽章**：統一使用 `.popup-badge` 及其語意變體，須呈現為實心語意底色、無邊框與高對比文字，禁止改寫為半透明底加有色細框樣式，強調色底文字須取用 `--accent-contrast-text`，禁止於各頁面另外寫死暗底標籤色票。
 
 ### 4. 捲軸與鍵盤無障礙
 
@@ -211,35 +218,16 @@
 
 ---
 
-## 六、既有設計衝突盤點與分級修正清單
+## 六、待漸進收斂項目
 
-以下為建立本指南時盤點出的既有樣式與架構衝突。高優先級項目已於階段一完成修正，其餘中與低優先級項目請依排程分階段處理。
+以下項目目前尚存於程式碼中，配合後續功能維護或改版時逐步收斂；已完成之歷史修正紀錄可透過 Git 紀錄查詢。
 
-### 1. 高優先級
-
-| 問題 | 涉及檔案與行號 | 現象說明 | 修正狀態與備註 |
-| --- | --- | --- | --- |
-| 亮色陰影 Token 自覆寫 Bug | `Styles/main.css:87-90` | 亮色主題先定義淺色 `--ui-shadow-floating`，隨即於下一行重複宣告暗色陰影將其覆蓋，導致亮色模式浮動元件陰影過重 | 已修正：移除重複暗色宣告，恢復亮色淺陰影定義 |
-| `settings.css` 重複載入 | `index.html:214`、`_play/index.html:34`、`Styles/popup.css:7` | HTML 已以 `<link>` 載入，而 `popup.css` 又透過 `@import` 重複載入，造成重複解析與權重順序錯位 | 已修正：移除 `Styles/popup.css` 內的 `@import`，保留 HTML 顯式載入順序 |
-| 寫死色碼破壞亮色主題對比 | `Styles/welcome.css:95-105, 294-306, 325-351`、`Styles/main.css:642-683, 1829-1831, 3436-3439, 3524-3544`、`Styles/settings.css:1032-1081, 1669-1694`、`Styles/popup.css:810-824, 1897-1914`、`Styles/drive.css:443-456` | 全樣式表於 `:root` 與備援之外共 170 處寫死色碼，多數假設深色底，造成亮色主題文字過淺、白底白字或色系脫節 | 階段一已完成主要亮色失衡區段替換；階段二已刪除 `Styles/popup.css` 內舊版 `.sw-update-toast*` 死碼 |
-| 鍵盤焦點與無障礙覆蓋不全 | `.utilityButton`、`.controlButton`、`.palette-item`、`.ext-card-btn`、`.popup-close-btn` 與多處輸入框 | 缺少 `:focus-visible` 外框，部分元件僅寫 `outline: none` | 階段一已補齊五類主要按鈕 `:focus-visible` 外框；其餘輸入框於後續階段收斂 |
-
-### 2. 中優先級
-
-| 問題 | 涉及檔案與行號 | 現象說明 | 修正狀態與備註 |
-| --- | --- | --- | --- |
-| 彈窗內聯尺寸與行動端 `!important` 對抗 | `Scripts/helper.js`、`Styles/popup.css` | `popupWindow()` 直接寫入 `style.width`、`maxWidth`、`height`、`maxHeight`，迫使行動端斷點大量使用 `!important` 覆蓋 | 已修正：改用 `--popup-width`、`--popup-max-width`、`--popup-height`、`--popup-max-height` 與 `.has-content`，移除行動端寬高 `!important` |
-| JS 動態注入 `<style>` 充斥 `!important` | `Styles/modals.css`、`Scripts/modals/slideEditorModal.js`、`touchGroupModal.js`、`noteDurationModal.js`、`subdivisionModal.js`、`maintenanceModal.js` | 五個彈窗以動態注入 `<style>` 管理樣式並夾帶超過 70 處 `!important` 與 `:has()` 歸零規則 | 已修正：全數收編至 `Styles/modals.css` 並改用共用元件 class，全程零 `!important`；已同步加入 `index.html`、`_play/index.html` 與 `sw.js` |
-| JS 內嵌樣式繞過樣式表 | `Scripts/modals/projectManager.js`、`Scripts/features/visualEditor.js`、`Scripts/modals/maintenanceModal.js`、`Styles/drive.css` | `projectManager.js` 以 `style.cssText` 建立卡片並手動模擬 hover；其餘檔案內嵌固定灰階色碼與表單排版 | 已修正：全數改掛 `.drive-file-card`、`.drive-file-btn`、`.popup-empty`、`.ve-*`、`.mm-muted-hint` 等樣式表 class，並清除 `extensionManagerModal.js` 未定義的 `pm-*` class |
-| `z-index` 缺乏分層且極端跳躍 | `Styles/settings.css`、`Styles/welcome.css`、`Styles/popup.css`、`_play/main.css` | 數值自 `-1` 跳躍至 `100005`；多項浮層擠在 `99999` 與 `100000` 區間，`_play/main.css` 的 `999` 又會被後載入的 `2000` 蓋掉 | 已修正：核心浮層全面改用 `--z-modal`、`--z-overlay`、`--z-tooltip`、`--z-toast` 並移除 `_play/main.css` 無效覆寫 |
-
-### 3. 低優先級
-
-| 問題 | 涉及檔案與行號 | 現象說明 | 建議修正方向 |
-| --- | --- | --- | --- |
-| 同檔重複 selector 與屬性覆寫 | `Styles/main.css`、`Styles/drive.css`、`Styles/popup.css`、`Styles/settings.css` | `.utilityButton.expanded`、`.trigger-icon-slot`、`.modifier-text-btn`、`.drive-refresh-btn` 存在無效覆寫；下拉箭頭樣式橫跨兩檔互相遷就 | 階段二已清理前四項重複定義並刪除舊版殘留死碼；下拉箭頭整併留待後續階段 |
-| Token 拼字與備援值不一致 | `Styles/main.css`、`Styles/popup.css`、`Styles/playControls.css`、`_play/main.css`、`_test/main.css` | `--button-ouline` 漏字 `t`；註解殘留 `--top-utility-button-ouline`；`--popup-radius-lg` 實際為 `10px` 但備援寫 `12px` | 階段二已全數修正拼字、移除廢棄註解並統一備援值為 `10px` |
-| 視覺尺度高度發散 | 全域 `Styles/*.css` | 共混用 37 種 `border-radius`、30 種 `font-size` 與 48 種 `box-shadow`，全圓角混用 `500px`、`999px`、`9999px` | 階段四已將全圓角統一收斂為 `9999px` 並統一四處重複旋轉動畫為 `popup-spin`；字級與陰影可配合後續改版漸進收斂 |
-| 元件世代並存 | `.popup-btn` 與 `.popup-button`、核取方塊、表單輸入、捲軸與鍵帽 | 多套按鈕、輸入、核取方塊與捲軸同時存在，增加維護與學習成本 | 階段四已收斂 `.wmc-welcome-checkbox`、`.popup-form-input`/`select`、`.popup-search-btn`、跨界借用的 `popup-setting-kb-*` 與共用彈窗捲軸至 `popup.css` |
-| 子頁面與獨立頁面風格斷裂 | `_play/main.css`、`privacy.html`、`terms.html` | Slide 除錯面板採獨立螢光色且無亮色模式；隱私與條款頁僅跟隨系統深淺色且字體與主系統無關聯 | 已修正：Slide 除錯面板全面接入 `--popup-*`、`--accent-color`、`--toast-*` 並補齊亮色五環對比；隱私與條款頁讀取 `wmcx_boot_prefs` 主題與強調色，並統一字體與 `:focus-visible` |
-| HTML 大量內嵌 `style` 與 JS `.style` 操作 | `index.html` 約 29 處、`Scripts/main.js` 142 處、`Scripts/helper.js` 64 處 | 初始隱藏與動態版面大量使用內聯樣式，提高響應式覆寫與狀態衝突風險 | 保留為長期漸進收斂項目，後續功能改版時逐步改以 `hidden` 屬性、語意狀態 class 與 CSS 變數切換 |
+| 項目 | 涉及範圍 | 現況與收斂方向 |
+| --- | --- | --- |
+| 未 Token 化之高層級 `z-index` | `Styles/main.css`、`_play/main.css`、`_test/main.css` | 尚存 14 處 `z-index >= 1000` 未使用 `--z-*` Token，例如下拉選單 `1100` 至 `1150`、快速面板 `1500` 至 `1510`、除錯面板 `1000` 至 `1200`；後續應逐步對齊第二節分層表 |
+| 既有 `!important` 宣告 | `Styles/*.css` | 尚存 84 筆有效規則：`main.css` 51 筆、`drive.css` 15 筆、`popup.css` 9 筆、`settings.css` 5 筆、`chartInfo.css` 4 筆；禁止新增並配合改版逐步移除 |
+| 字級與陰影尺度發散 | 全域 `Styles/*.css` | 仍混用多組字級微調值與 `box-shadow` 表達式；後續改版時對齊標準字級階梯與兩階語意陰影 Token |
+| 下拉箭頭樣式跨檔耦合 | `Styles/components.css`、`Styles/settings.css` | 下拉箭頭樣式仍橫跨兩檔互相遷就；後續可收斂為單一來源 |
+| 剩餘輸入框焦點樣式 | 各彈窗與表單輸入元件 | 主要按鈕已補齊 `:focus-visible` 外框，其餘輸入框可於後續調整時逐步補齊 |
+| 舊式按鈕世代並存 | `.popup-button` 與 `.popup-btn` | 新功能一律使用 `.popup-btn`，既有頁面改版時逐步汰換 `.popup-button` |
+| HTML 內嵌 `style` 與 JS `.style` 操作 | `index.html`、`Scripts/main.js`、`Scripts/helper.js` | 初始隱藏與動態版面仍大量使用內聯樣式；後續逐步改以 `hidden` 屬性、語意狀態 class 與 CSS 變數切換 |

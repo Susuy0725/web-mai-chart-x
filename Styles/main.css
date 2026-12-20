@@ -19,7 +19,7 @@
     --accent-color: #4499ee;
     --accent-contrast-text: #ffffff;
     --main-color: #131313;
-    --button-ouline: #2c2c2c;
+    --button-outline: #2c2c2c;
     --timeline-color: rgb(212, 49, 57);
     --timeline-color-background: #222;
     --ui-text: #ffffff;
@@ -73,7 +73,7 @@
     --player-background: color-mix(in srgb, var(--accent-color, #4499ee) 2%, #dddddd);
     --preview-background: color-mix(in srgb, var(--accent-color, #4499ee) 5%, #eeeeee);
     --main-color: color-mix(in srgb, var(--accent-color, #4499ee) 0.8%, #efefef);
-    --button-ouline: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d5d5d5);
+    --button-outline: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d5d5d5);
     --timeline-color-background: color-mix(in srgb, var(--accent-color, #4499ee) 8%, #cccccc);
     --ui-text: color-mix(in srgb, var(--accent-color, #4499ee) 16%, #434343);
     --ui-text-secondary: rgba(43, 43, 43, 0.74);
@@ -85,9 +85,6 @@
     --ui-border: rgba(15, 23, 42, 0.1);
     --ui-border-strong: rgba(15, 23, 42, 0.2);
     --ui-shadow-floating: 0 6px 20px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.08);
-    --ui-shadow-floating:
-        0 3px 3px rgba(0, 0, 0, 0.4),
-        0 1px 1px rgba(0, 0, 0, 0.4);
     --ui-ripple-bg: rgba(15, 23, 42, 0.22);
     --splitter-line: color-mix(in srgb, var(--accent-color, #4499ee) 10%, #cccccc);
     --input-underline: #94a3b8;
@@ -386,7 +383,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 #miniPreviewContainer #mpzoomOut:hover,
 #miniPreviewContainer #mpzoomIn:hover {
     box-shadow: var(--ui-shadow-floating);
-    background: var(--button-ouline);
+    background: var(--button-outline);
 }
 
 .a {
@@ -623,11 +620,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     border-right-color: transparent;
     border-radius: 50%;
     opacity: 0.8;
-    animation: warnbtn-parsing-spin 0.8s linear infinite;
-}
-
-@keyframes warnbtn-parsing-spin {
-    to { transform: rotate(360deg); }
+    animation: popup-spin 0.8s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -641,15 +634,15 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 
 .warnbtn span.material-symbols-outlined {
     font-size: 13px;
-    color: #FE8D59;
+    color: var(--diag-warning-text, #FE8D59);
 }
 
 .warnbtn span.material-symbols-outlined.errIcon {
-    color: #ff5c5c;
+    color: var(--diag-error-text, #ff5c5c);
 }
 
 .warnbtn span.material-symbols-outlined.impossibleIcon {
-    color: #e879f9;
+    color: var(--diag-impossible-text, #e879f9);
 }
 
 .diagnostic-popup {
@@ -671,15 +664,15 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 }
 
 .diagnostic-tab .errIcon {
-    color: #ff5c5c;
+    color: var(--diag-error-text, #ff5c5c);
 }
 
 .diagnostic-tab .warnIcon {
-    color: #FE8D59;
+    color: var(--diag-warning-text, #FE8D59);
 }
 
 .diagnostic-tab .impossibleIcon {
-    color: #e879f9;
+    color: var(--diag-impossible-text, #e879f9);
 }
 
 .diagnostic-tab-panels {
@@ -897,7 +890,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     .utility-row-1 {
         position: relative;
         z-index: 10;
-        border-bottom: 1px solid var(--button-ouline);
+        border-bottom: 1px solid var(--button-outline);
         padding-bottom: 4px;
     }
 
@@ -935,10 +928,15 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     -webkit-user-select: none;
 }
 
+.utilityButton:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: -2px;
+}
+
 .utilitySeparator {
     width: 1px;
     height: 20px;
-    background-color: var(--button-ouline);
+    background-color: var(--button-outline);
     flex: none;
     margin: 0 1px;
 }
@@ -1579,7 +1577,6 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 
 .utilityButton.expanded {
     width: 100%;
-    height: 30px;
     border: none;
     padding: 0;
     height: var(--utility-hidden-height);
@@ -1618,7 +1615,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     -webkit-touch-callout: none;
     box-shadow: var(--ui-shadow-menu);
     z-index: 1100;
-    border: 1px solid var(--button-ouline);
+    border: 1px solid var(--button-outline);
     border-radius: 18px;
     padding: 5px;
     flex-direction: column;
@@ -1651,7 +1648,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     background-color: var(--main-color);
-    border: 1px solid var(--button-ouline);
+    border: 1px solid var(--button-outline);
     border-radius: 18px;
     padding: 5px;
     flex-direction: column;
@@ -1827,7 +1824,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 .utility-scroll-indicator:hover {
-    color: #ffffff;
+    color: var(--ui-text, #ffffff);
 }
 
 .utility-scroll-indicator .material-symbols-outlined {
@@ -1995,10 +1992,10 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     background: var(--main-color);
     border: 1px solid var(--ui-border, rgba(255, 255, 255, 0.08));
     border-radius: 9px;
-    padding: 6px 8px 6px 4px;
+    padding: 4px 8px 6px;
     box-shadow: var(--ui-shadow-floating);
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     align-items: stretch;
     gap: 4px;
     font-size: 12.5px;
@@ -2026,14 +2023,23 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     transition: none;
 }
 
+.findbar-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
 .findbar-grip {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    margin-right: auto;
     cursor: grab;
-    border-radius: 5px;
+    border-radius: 6px;
     transition: background-color 0.15s ease;
 }
 
@@ -2072,11 +2078,6 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     align-items: center;
     gap: 5px;
     min-width: 0;
-}
-
-.findbar-replace-spacer {
-    width: 26px;
-    flex-shrink: 0;
 }
 
 .findbar-icon-btn {
@@ -2268,10 +2269,6 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 
     .findbar-row {
         flex-wrap: wrap;
-    }
-
-    .findbar-replace-spacer {
-        display: none;
     }
 }
 
@@ -2499,33 +2496,6 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     pointer-events: none;
 }
 
-/* 純文字按鍵 (EX 與 FW，純文字無任何背景裝飾) */
-/* 觸發按鈕內部圖示插槽 */
-.trigger-icon-slot {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    pointer-events: none;
-}
-
-/* 純文字按鍵 (EX 與 FW，純文字無任何背景裝飾) */
-.modifier-text-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ui-text, #ffffff);
-    letter-spacing: 0.5px;
-    user-select: none;
-    pointer-events: none;
-    background: transparent;
-    border: none;
-    padding: 0;
-}
-
 /* 網格切分、效果文字與通用子選單純文字按鈕 */
 .palette-text-btn,
 .modifier-text-btn,
@@ -2742,7 +2712,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     animation: paletteSlideIn 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* 全域統一滾動條樣式 */
+/* 主編輯器與擴充商店滾動條樣式（彈窗共用滾動條已移至 Styles/popup.css） */
 .utilityDropdown-content,
 #extensionsMenuList,
 .editor-autocomplete-list,
@@ -2754,18 +2724,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 .visual-division-palette,
 .ext-card-grid,
 .ext-detail-scroll-body,
-.ext-repo-manage-list,
-.popup-setting-sidebar,
-.popup-setting-content,
-.project-manager-grid,
-.popup-body,
-.popup-buttons,
-.popup-content,
-.popup-search-results,
-.popup-diff-list,
-.changelog-markdown,
-.resource-manager-modal,
-.chart-info-textarea {
+.ext-repo-manage-list {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
@@ -2783,18 +2742,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     .visual-division-palette,
     .ext-card-grid,
     .ext-detail-scroll-body,
-    .ext-repo-manage-list,
-    .popup-setting-sidebar,
-    .popup-setting-content,
-    .project-manager-grid,
-    .popup-body,
-    .popup-buttons,
-    .popup-content,
-    .popup-search-results,
-    .popup-diff-list,
-    .changelog-markdown,
-    .resource-manager-modal,
-    .chart-info-textarea {
+    .ext-repo-manage-list {
         scrollbar-width: auto;
     }
 
@@ -2809,18 +2757,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     .visual-division-palette::-webkit-scrollbar,
     .ext-card-grid::-webkit-scrollbar,
     .ext-detail-scroll-body::-webkit-scrollbar,
-    .ext-repo-manage-list::-webkit-scrollbar,
-    .popup-setting-sidebar::-webkit-scrollbar,
-    .popup-setting-content::-webkit-scrollbar,
-    .project-manager-grid::-webkit-scrollbar,
-    .popup-body::-webkit-scrollbar,
-    .popup-buttons::-webkit-scrollbar,
-    .popup-content::-webkit-scrollbar,
-    .popup-search-results::-webkit-scrollbar,
-    .popup-diff-list::-webkit-scrollbar,
-    .changelog-markdown::-webkit-scrollbar,
-    .resource-manager-modal::-webkit-scrollbar,
-    .chart-info-textarea::-webkit-scrollbar {
+    .ext-repo-manage-list::-webkit-scrollbar {
         width: var(--scrollbar-size);
         height: var(--scrollbar-size);
     }
@@ -2836,18 +2773,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     .visual-division-palette::-webkit-scrollbar-track,
     .ext-card-grid::-webkit-scrollbar-track,
     .ext-detail-scroll-body::-webkit-scrollbar-track,
-    .ext-repo-manage-list::-webkit-scrollbar-track,
-    .popup-setting-sidebar::-webkit-scrollbar-track,
-    .popup-setting-content::-webkit-scrollbar-track,
-    .project-manager-grid::-webkit-scrollbar-track,
-    .popup-body::-webkit-scrollbar-track,
-    .popup-buttons::-webkit-scrollbar-track,
-    .popup-content::-webkit-scrollbar-track,
-    .popup-search-results::-webkit-scrollbar-track,
-    .popup-diff-list::-webkit-scrollbar-track,
-    .changelog-markdown::-webkit-scrollbar-track,
-    .resource-manager-modal::-webkit-scrollbar-track,
-    .chart-info-textarea::-webkit-scrollbar-track {
+    .ext-repo-manage-list::-webkit-scrollbar-track {
         background: var(--scrollbar-track);
         border-radius: var(--scrollbar-radius);
     }
@@ -2863,18 +2789,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     .visual-division-palette::-webkit-scrollbar-thumb,
     .ext-card-grid::-webkit-scrollbar-thumb,
     .ext-detail-scroll-body::-webkit-scrollbar-thumb,
-    .ext-repo-manage-list::-webkit-scrollbar-thumb,
-    .popup-setting-sidebar::-webkit-scrollbar-thumb,
-    .popup-setting-content::-webkit-scrollbar-thumb,
-    .project-manager-grid::-webkit-scrollbar-thumb,
-    .popup-body::-webkit-scrollbar-thumb,
-    .popup-buttons::-webkit-scrollbar-thumb,
-    .popup-content::-webkit-scrollbar-thumb,
-    .popup-search-results::-webkit-scrollbar-thumb,
-    .popup-diff-list::-webkit-scrollbar-thumb,
-    .changelog-markdown::-webkit-scrollbar-thumb,
-    .resource-manager-modal::-webkit-scrollbar-thumb,
-    .chart-info-textarea::-webkit-scrollbar-thumb {
+    .ext-repo-manage-list::-webkit-scrollbar-thumb {
         background-color: var(--scrollbar-thumb);
         border: 2px solid transparent;
         background-clip: content-box;
@@ -2892,18 +2807,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     .visual-division-palette::-webkit-scrollbar-thumb:hover,
     .ext-card-grid::-webkit-scrollbar-thumb:hover,
     .ext-detail-scroll-body::-webkit-scrollbar-thumb:hover,
-    .ext-repo-manage-list::-webkit-scrollbar-thumb:hover,
-    .popup-setting-sidebar::-webkit-scrollbar-thumb:hover,
-    .popup-setting-content::-webkit-scrollbar-thumb:hover,
-    .project-manager-grid::-webkit-scrollbar-thumb:hover,
-    .popup-body::-webkit-scrollbar-thumb:hover,
-    .popup-buttons::-webkit-scrollbar-thumb:hover,
-    .popup-content::-webkit-scrollbar-thumb:hover,
-    .popup-search-results::-webkit-scrollbar-thumb:hover,
-    .popup-diff-list::-webkit-scrollbar-thumb:hover,
-    .changelog-markdown::-webkit-scrollbar-thumb:hover,
-    .resource-manager-modal::-webkit-scrollbar-thumb:hover,
-    .chart-info-textarea::-webkit-scrollbar-thumb:hover {
+    .ext-repo-manage-list::-webkit-scrollbar-thumb:hover {
         background-color: var(--scrollbar-thumb-hover);
     }
 }
@@ -2954,6 +2858,11 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     background: var(--ui-active-bg, #484852);
     color: var(--ui-active-text, #ffffff);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.palette-item:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
 }
 
 /* 最底端展開/收納按鈕 */
@@ -3139,7 +3048,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     padding: 12px;
     border-radius: var(--popup-radius-lg, 10px);
     background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--popup-border, var(--button-ouline));
+    border: 1px solid var(--popup-border, var(--button-outline));
 }
 
 .ext-card-header {
@@ -3194,7 +3103,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 .ext-status-badge {
     font-size: 11px;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: 9999px;
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -3232,7 +3141,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 .ext-card-btn {
-    border: 1px solid var(--popup-border-light, var(--button-ouline));
+    border: 1px solid var(--popup-border-light, var(--button-outline));
     background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
     color: var(--popup-text-main, rgba(255, 255, 255, 0.92));
     border-radius: var(--popup-radius-md, 6px);
@@ -3250,6 +3159,11 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 .ext-card-btn.is-danger:hover {
     background: var(--timeline-color);
     border-color: var(--timeline-color);
+}
+
+.ext-card-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
 }
 
 .ext-perm-confirm {
@@ -3282,7 +3196,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     padding: 12px;
     border-radius: var(--popup-radius-md, 6px);
     background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--popup-border, var(--button-ouline));
+    border: 1px solid var(--popup-border, var(--button-outline));
 }
 
 .ext-detail-head {
@@ -3434,8 +3348,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 .ext-status-badge.is-update {
-    background: rgba(80, 200, 120, 0.2);
-    color: #7ee29a;
+    background: var(--popup-success-bg, rgba(80, 200, 120, 0.2));
+    color: var(--popup-success, #7ee29a);
 }
 
 .ext-repo-tab-root {
@@ -3520,10 +3434,10 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid rgba(102, 204, 255, 0.35);
-    background: rgba(102, 204, 255, 0.12);
-    color: #9ce0ff;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--accent-color, #4499ee) 40%, transparent);
+    background: color-mix(in srgb, var(--accent-color, #4499ee) 14%, transparent);
+    color: var(--popup-accent, #9ce0ff);
     font-size: 11.5px;
     font-family: inherit;
     cursor: pointer;
@@ -3531,8 +3445,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 }
 
 .ext-repo-resolved-chip:hover {
-    background: rgba(102, 204, 255, 0.22);
-    border-color: rgba(102, 204, 255, 0.6);
+    background: color-mix(in srgb, var(--accent-color, #4499ee) 22%, transparent);
+    border-color: color-mix(in srgb, var(--accent-color, #4499ee) 60%, transparent);
 }
 
 .ext-repo-resolved-kbd {
@@ -3540,7 +3454,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     padding: 1px 5px;
     border-radius: 4px;
     border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.16));
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--popup-surface, rgba(255, 255, 255, 0.06));
     color: var(--popup-text-muted, rgba(255, 255, 255, 0.65));
 }
 
@@ -3561,21 +3475,11 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     padding: 10px 12px;
     border-radius: var(--popup-radius-md, 6px);
     background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--popup-border, var(--button-ouline));
-}
-
-@keyframes ext-spin {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
+    border: 1px solid var(--popup-border, var(--button-outline));
 }
 
 .drive-refresh-btn .is-spinning {
-    animation: ext-spin 0.9s linear infinite;
+    animation: popup-spin 0.9s linear infinite;
 }
 
 @media (max-width: 440px) {

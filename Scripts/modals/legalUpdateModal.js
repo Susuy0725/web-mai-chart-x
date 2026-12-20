@@ -87,7 +87,7 @@ export function showLegalUpdateModal(options = {}) {
                 </div>
 
                 <label class="wmc-welcome-agreement-row wmc-legal-agree-row">
-                    <input type="checkbox" id="wmc-legal-agree-check" class="wmc-welcome-checkbox" />
+                    <input type="checkbox" id="wmc-legal-agree-check" class="popup-setting-checkbox" />
                     <span id="wmc-legal-agree-text">${t('popup.legalUpdate.agreeLabel')}</span>
                 </label>
 

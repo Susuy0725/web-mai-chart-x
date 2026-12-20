@@ -240,7 +240,7 @@
     white-space: pre-line;
     word-break: break-word;
     box-shadow: 0 6px 8px rgba(0, 0, 0, 0.35);
-    z-index: 100000;
+    z-index: var(--z-tooltip, 3100);
     pointer-events: none;
 }
 
@@ -310,7 +310,7 @@
             var(--accent-color, #4499ee) var(--range-pct, 0%),
             var(--range-track-unfilled) var(--range-pct, 0%),
             var(--range-track-unfilled) 100%);
-    border-radius: 999px;
+    border-radius: 9999px;
     outline: none;
     cursor: pointer;
     margin: 0;
@@ -361,13 +361,13 @@
 .popup-setting-range::-moz-range-track {
     height: 6px;
     background: transparent;
-    border-radius: 999px;
+    border-radius: 9999px;
 }
 
 .popup-setting-range::-moz-range-progress {
     height: 6px;
     background: var(--accent-color, #4499ee);
-    border-radius: 999px;
+    border-radius: 9999px;
 }
 
 .popup-setting-range-val {
@@ -1039,7 +1039,7 @@
     border-radius: 6px;
     background: rgba(255, 167, 38, 0.14);
     border: 1px solid rgba(255, 167, 38, 0.45);
-    color: #ffd180;
+    color: var(--toast-warning, #ffd180);
     font-size: 12px;
 }
 
@@ -1056,9 +1056,9 @@
 }
 
 .popup-setting-kb-conflict-btn {
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.22));
+    background: var(--popup-button-bg, rgba(255, 255, 255, 0.08));
+    color: var(--popup-text-main, #ffffff);
     border-radius: 4px;
     padding: 4px 10px;
     font-size: 11.5px;
@@ -1067,7 +1067,7 @@
 }
 
 .popup-setting-kb-conflict-btn:hover {
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.16));
 }
 
 .popup-setting-kb-conflict-btn.is-primary {
@@ -1250,33 +1250,6 @@
     color: var(--popup-text-muted, rgba(255, 255, 255, 0.5));
 }
 
-.help-shortcuts-toolbar {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 10px;
-}
-
-.help-customize-kb-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid color-mix(in srgb, var(--accent-color, #4499ee) 45%, transparent);
-    background: color-mix(in srgb, var(--accent-color, #4499ee) 16%, transparent);
-    color: var(--popup-accent, #90caf9);
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.help-customize-kb-btn:hover {
-    background: color-mix(in srgb, var(--accent-color, #4499ee) 28%, transparent);
-    border-color: var(--accent-color, #4499ee);
-    color: var(--popup-title-color, #ffffff);
-}
-
 .help-shortcut-category {
     margin: 12px 0 6px;
     font-size: 12px;
@@ -1430,7 +1403,7 @@
     height: 6px;
     background: rgba(255, 255, 255, 0.16);
     transform: translateY(-50%);
-    border-radius: 999px;
+    border-radius: 9999px;
 }
 
 .record-video-dual-highlight {
@@ -1439,7 +1412,7 @@
     height: 6px;
     background: var(--accent-color, #4499ee);
     transform: translateY(-50%);
-    border-radius: 999px;
+    border-radius: 9999px;
     box-shadow: 0 0 8px var(--popup-accent-glow, rgba(68, 153, 238, 0.35));
 }
 
@@ -1536,17 +1509,11 @@
     line-height: 1.4;
 }
 
-.resource-summary-badge {
-    font-size: 11.5px;
-    padding: 3px 8px;
-    flex-shrink: 0;
-}
-
 .resource-quota-bar {
     display: flex;
     width: 100%;
     height: 10px;
-    border-radius: 999px;
+    border-radius: 9999px;
     overflow: hidden;
     background: var(--popup-border-light, rgba(255, 255, 255, 0.12));
     gap: 1px;
@@ -1669,7 +1636,7 @@
 .resource-category-group {
     border-radius: 8px;
     border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.14));
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--popup-surface, rgba(255, 255, 255, 0.02));
     overflow: hidden;
 }
 
@@ -1690,7 +1657,7 @@
 }
 
 .resource-category-summary:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--popup-surface-hover, rgba(255, 255, 255, 0.05));
 }
 
 .resource-category-summary:focus-visible {

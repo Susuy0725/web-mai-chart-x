@@ -336,7 +336,6 @@
     display: flex;
     width: 40px;
     height: 40px;
-    /*border: 1px solid var(--top-utility-button-ouline);*/
     padding: 5px;
     color: var(--ui-text, white);
     font-size: 14px;
@@ -345,6 +344,11 @@
     justify-content: center;
     overflow: hidden;
     box-sizing: border-box;
+}
+
+.controlsContainer .controlButton:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
 }
 
 .controlsContainer .controlButton[data-buttonAction="hide"] {

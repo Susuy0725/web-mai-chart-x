@@ -15,200 +15,6 @@
 import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
 
-function ensureNoteDurationModalStyles() {
-    const styleId = 'wmc-note-duration-modal-styles';
-    let style = document.getElementById(styleId);
-    if (!style) {
-        style = document.createElement('style');
-        style.id = styleId;
-        document.head.appendChild(style);
-    }
-
-    style.textContent = `
-        .ndm-container {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            color: var(--popup-text-main, #e2e8f0);
-            font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
-            font-size: 13px;
-            max-width: 520px;
-            width: 100%;
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        .ndm-section-card {
-            background: var(--popup-surface, rgba(255, 255, 255, 0.035));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .ndm-section-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f1f5f9);
-        }
-
-        .ndm-section-title {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-text-sub, #94a3b8);
-        }
-
-        .ndm-tab-row {
-            display: flex;
-            gap: 4px;
-            background: var(--popup-background, rgba(0, 0, 0, 0.35));
-            padding: 3px;
-            border-radius: 8px;
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            width: fit-content;
-        }
-
-        .ndm-tab-btn {
-            border: none;
-            background: transparent;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 6px 14px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-            user-select: none;
-            -webkit-user-select: none;
-            outline: none;
-            white-space: nowrap;
-        }
-
-        .ndm-tab-btn:hover:not(.active) {
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .ndm-tab-btn.active {
-            background: var(--popup-accent, var(--accent-color, #49e)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: 0 2px 8px var(--popup-accent-glow, rgba(56, 189, 248, 0.25)) !important;
-        }
-
-        .ndm-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .ndm-field {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .ndm-label {
-            font-size: 12px;
-            color: var(--popup-text-sub, #94a3b8);
-            white-space: nowrap;
-        }
-
-        .ndm-input {
-            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.12));
-            background: var(--popup-background, rgba(0, 0, 0, 0.45));
-            border-radius: 6px;
-            color: var(--popup-text-main, #ffffff);
-            padding: 6px 8px;
-            font-size: 13px;
-            font-family: monospace;
-            text-align: center;
-            outline: none;
-            box-sizing: border-box;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        }
-
-        .ndm-input:focus {
-            border-color: var(--popup-accent, #38bdf8);
-            box-shadow: 0 0 0 2px var(--popup-accent-glow, rgba(56, 189, 248, 0.25));
-        }
-
-        .ndm-input::placeholder {
-            color: var(--popup-text-muted, #64748b);
-            font-size: 11px;
-        }
-
-        .ndm-checkbox-wrapper {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-            -webkit-user-select: none;
-            position: relative;
-            z-index: 2;
-        }
-
-        .ndm-checkbox {
-            appearance: auto;
-            -webkit-appearance: checkbox;
-            width: 17px !important;
-            height: 17px !important;
-            accent-color: var(--popup-accent, var(--accent-color, #49e)) !important;
-            cursor: pointer !important;
-            margin: 0 !important;
-            flex-shrink: 0 !important;
-            pointer-events: auto !important;
-        }
-
-        .ndm-checkbox-label {
-            cursor: pointer;
-            font-size: 13px;
-            color: var(--popup-text-main, #cbd5e1);
-            user-select: none;
-            -webkit-user-select: none;
-            line-height: 1;
-        }
-
-        .ndm-preview-card {
-            background: var(--popup-surface, rgba(0, 0, 0, 0.35));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 10px 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .ndm-preview-label {
-            font-size: 12px;
-            color: var(--popup-text-sub, #94a3b8);
-            font-weight: 500;
-        }
-
-        .ndm-preview-code {
-            font-family: monospace;
-            font-size: 14px;
-            font-weight: 700;
-            color: var(--popup-accent, #38bdf8);
-            background: var(--popup-accent-glow, rgba(56, 189, 248, 0.12));
-            padding: 3px 8px;
-            border-radius: 6px;
-            border: 1px solid color-mix(in srgb, var(--accent-color, #38bdf8) 28%, transparent);
-            letter-spacing: 0.5px;
-        }
-    `;
-}
-
 /**
  * 開啟音符時長修改彈窗
  * @param {Object} options
@@ -223,8 +29,6 @@ export function openNoteDurationModal({
     isSlide = false,
     onApply
 }) {
-    ensureNoteDurationModalStyles();
-
     // 初始狀態解析
     const cleanDur = currentDuration.replace(/[\[\]]/g, '').trim();
 
@@ -381,40 +185,40 @@ export function openNoteDurationModal({
         if (!state.isSlide) {
             // ==================== HOLD 介面 ====================
             const holdCard = document.createElement('div');
-            holdCard.className = 'ndm-section-card';
+            holdCard.className = 'popup-card ndm-section-card';
             holdCard.innerHTML = `
                 <div class="ndm-section-header">
                     <div class="ndm-section-title">
                         <span>${t('noteDurationModal.holdDuration')}</span>
                     </div>
-                    <div class="ndm-tab-row">
-                        <button type="button" class="ndm-tab-btn ${state.mode === 'beat' ? 'active' : ''}" data-action="set-mode-beat">${t('noteDurationModal.modeBeat')}</button>
-                        <button type="button" class="ndm-tab-btn ${state.mode === 'seconds' ? 'active' : ''}" data-action="set-mode-seconds">${t('noteDurationModal.modeSeconds')}</button>
+                    <div class="popup-segmented ndm-tab-row">
+                        <button type="button" class="popup-segmented-btn ndm-tab-btn ${state.mode === 'beat' ? 'active' : ''}" data-action="set-mode-beat">${t('noteDurationModal.modeBeat')}</button>
+                        <button type="button" class="popup-segmented-btn ndm-tab-btn ${state.mode === 'seconds' ? 'active' : ''}" data-action="set-mode-seconds">${t('noteDurationModal.modeSeconds')}</button>
                     </div>
                 </div>
 
                 ${state.mode === 'beat' ? `
                     <div class="ndm-row">
                         <div class="ndm-field">
-                            <input type="number" class="ndm-input" id="ndm-time" value="${state.time}" min="1" max="128" style="width: 60px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-time" value="${state.time}" min="1" max="128" style="width: 60px;">
                             <span class="ndm-label">${t('noteDurationModal.divisionTimes')}</span>
-                            <input type="number" class="ndm-input" id="ndm-beat" value="${state.beat}" min="1" max="512" style="width: 60px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-beat" value="${state.beat}" min="1" max="512" style="width: 60px;">
                             <span class="ndm-label">${t('noteDurationModal.beatCount')}</span>
                         </div>
                         <div class="ndm-field" style="margin-left: auto;">
                             <span class="ndm-label">${t('noteDurationModal.specifyBpm')}</span>
-                            <input type="number" class="ndm-input" id="ndm-hold-bpm" value="${state.holdBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-hold-bpm" value="${state.holdBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
                         </div>
                     </div>
                 ` : `
                     <div class="ndm-row">
                         <div class="ndm-field">
                             <span class="ndm-label">${t('noteDurationModal.durationSeconds')}</span>
-                            <input type="number" class="ndm-input" id="ndm-hold-seconds" value="${state.holdSeconds}" step="0.001" min="0.001" style="width: 100px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-hold-seconds" value="${state.holdSeconds}" step="0.001" min="0.001" style="width: 100px;">
                             <span>${t('noteDurationModal.secondsUnit')}</span>
                         </div>
                         <div class="ndm-checkbox-wrapper" style="margin-left: auto;">
-                            <input type="checkbox" id="ndm-hold-hash" class="ndm-checkbox" ${state.holdUseHash ? 'checked' : ''}>
+                            <input type="checkbox" id="ndm-hold-hash" class="popup-setting-checkbox ndm-checkbox" ${state.holdUseHash ? 'checked' : ''}>
                             <label for="ndm-hold-hash" class="ndm-checkbox-label">${t('noteDurationModal.useHash')}</label>
                         </div>
                     </div>
@@ -426,34 +230,34 @@ export function openNoteDurationModal({
             // ==================== SLIDE 介面 ====================
             // 1. 等候時間區塊
             const waitCard = document.createElement('div');
-            waitCard.className = 'ndm-section-card';
+            waitCard.className = 'popup-card ndm-section-card';
             waitCard.innerHTML = `
                 <div class="ndm-section-header">
                     <div class="ndm-section-title">
                         <span>${t('noteDurationModal.waitTime')}</span>
                     </div>
                     <div class="ndm-checkbox-wrapper">
-                        <input type="checkbox" id="ndm-slide-custom-wait" class="ndm-checkbox" ${state.useCustomWait ? 'checked' : ''}>
+                        <input type="checkbox" id="ndm-slide-custom-wait" class="popup-setting-checkbox ndm-checkbox" ${state.useCustomWait ? 'checked' : ''}>
                         <label for="ndm-slide-custom-wait" class="ndm-checkbox-label">${t('noteDurationModal.customWait')}</label>
                     </div>
                 </div>
 
                 <div id="ndm-wait-content" style="display: ${state.useCustomWait ? 'flex' : 'none'}; flex-direction: column; gap: 10px; margin-top: 4px;">
                     <div class="ndm-row">
-                        <div class="ndm-tab-row">
-                            <button type="button" class="ndm-tab-btn ${state.waitMode === 'seconds' ? 'active' : ''}" data-action="set-wait-mode-seconds">${t('noteDurationModal.specifySeconds')}</button>
-                            <button type="button" class="ndm-tab-btn ${state.waitMode === 'bpm' ? 'active' : ''}" data-action="set-wait-mode-bpm">${t('noteDurationModal.specifyBpmWait')}</button>
+                        <div class="popup-segmented ndm-tab-row">
+                            <button type="button" class="popup-segmented-btn ndm-tab-btn ${state.waitMode === 'seconds' ? 'active' : ''}" data-action="set-wait-mode-seconds">${t('noteDurationModal.specifySeconds')}</button>
+                            <button type="button" class="popup-segmented-btn ndm-tab-btn ${state.waitMode === 'bpm' ? 'active' : ''}" data-action="set-wait-mode-bpm">${t('noteDurationModal.specifyBpmWait')}</button>
                         </div>
 
                         <div class="ndm-field" id="ndm-wait-sec-field" style="margin-left: auto; display: ${state.waitMode === 'seconds' ? 'flex' : 'none'};">
                             <span class="ndm-label">${t('noteDurationModal.waitSeconds')}</span>
-                            <input type="number" class="ndm-input" id="ndm-slide-wait-sec" value="${state.waitSec}" step="0.1" min="0.01" style="width: 80px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-slide-wait-sec" value="${state.waitSec}" step="0.1" min="0.01" style="width: 80px;">
                             <span>${t('noteDurationModal.secondsUnit')}</span>
                         </div>
 
                         <div class="ndm-field" id="ndm-wait-bpm-field" style="margin-left: auto; display: ${state.waitMode === 'bpm' ? 'flex' : 'none'};">
                             <span class="ndm-label">${t('noteDurationModal.waitBpm')}</span>
-                            <input type="number" class="ndm-input" id="ndm-slide-wait-bpm" value="${state.slideWaitBpm}" step="0.1" style="width: 80px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-slide-wait-bpm" value="${state.slideWaitBpm}" step="0.1" style="width: 80px;">
                         </div>
                     </div>
                 </div>
@@ -462,36 +266,36 @@ export function openNoteDurationModal({
 
             // 2. 劃動時間區塊
             const tracingCard = document.createElement('div');
-            tracingCard.className = 'ndm-section-card';
+            tracingCard.className = 'popup-card ndm-section-card';
             tracingCard.innerHTML = `
                 <div class="ndm-section-header">
                     <div class="ndm-section-title">
                         <span>${t('noteDurationModal.slideDuration')}</span>
                     </div>
-                    <div class="ndm-tab-row">
-                        <button type="button" class="ndm-tab-btn ${state.slideTracingMode === 'beat' ? 'active' : ''}" data-action="set-slide-tracing-beat">${t('noteDurationModal.modeBeat')}</button>
-                        <button type="button" class="ndm-tab-btn ${state.slideTracingMode === 'seconds' ? 'active' : ''}" data-action="set-slide-tracing-seconds">${t('noteDurationModal.modeSeconds')}</button>
+                    <div class="popup-segmented ndm-tab-row">
+                        <button type="button" class="popup-segmented-btn ndm-tab-btn ${state.slideTracingMode === 'beat' ? 'active' : ''}" data-action="set-slide-tracing-beat">${t('noteDurationModal.modeBeat')}</button>
+                        <button type="button" class="popup-segmented-btn ndm-tab-btn ${state.slideTracingMode === 'seconds' ? 'active' : ''}" data-action="set-slide-tracing-seconds">${t('noteDurationModal.modeSeconds')}</button>
                     </div>
                 </div>
 
                 ${state.slideTracingMode === 'beat' ? `
                     <div class="ndm-row">
                         <div class="ndm-field">
-                            <input type="number" class="ndm-input" id="ndm-time" value="${state.time}" min="1" max="128" style="width: 60px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-time" value="${state.time}" min="1" max="128" style="width: 60px;">
                             <span class="ndm-label">${t('noteDurationModal.divisionTimes')}</span>
-                            <input type="number" class="ndm-input" id="ndm-beat" value="${state.beat}" min="1" max="512" style="width: 60px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-beat" value="${state.beat}" min="1" max="512" style="width: 60px;">
                             <span class="ndm-label">${t('noteDurationModal.beatCount')}</span>
                         </div>
                         <div class="ndm-field" id="ndm-slide-tracing-bpm-field" style="margin-left: auto; display: ${(state.useCustomWait && state.waitMode === 'seconds') ? 'flex' : 'none'};">
                             <span class="ndm-label">${t('noteDurationModal.slideBpm')}</span>
-                            <input type="number" class="ndm-input" id="ndm-slide-tracing-bpm" value="${state.slideBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-slide-tracing-bpm" value="${state.slideBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
                         </div>
                     </div>
                 ` : `
                     <div class="ndm-row">
                         <div class="ndm-field">
                             <span class="ndm-label">${t('noteDurationModal.slideSeconds')}</span>
-                            <input type="number" class="ndm-input" id="ndm-slide-seconds" value="${state.slideSeconds}" step="0.05" min="0.01" style="width: 90px;">
+                            <input type="number" class="popup-input ndm-input" id="ndm-slide-seconds" value="${state.slideSeconds}" step="0.05" min="0.01" style="width: 90px;">
                             <span>${t('noteDurationModal.secondsUnit')}</span>
                         </div>
                     </div>
@@ -502,10 +306,10 @@ export function openNoteDurationModal({
 
         // 3. 即時預覽卡片
         const previewCard = document.createElement('div');
-        previewCard.className = 'ndm-preview-card';
+        previewCard.className = 'popup-card ndm-preview-card';
         previewCard.innerHTML = `
             <span class="ndm-preview-label">${t('noteDurationModal.previewLabel')}</span>
-            <span class="ndm-preview-code" id="ndmResultCode">[${buildResultString()}]</span>
+            <span class="popup-kbd ndm-preview-code" id="ndmResultCode">[${buildResultString()}]</span>
         `;
         container.appendChild(previewCard);
     }

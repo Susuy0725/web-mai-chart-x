@@ -17,7 +17,7 @@
     --ui-shadow-floating: 0 4px 16px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.25);
     --ui-shadow-menu: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.6);
     --ui-ripple-bg: rgba(255, 255, 255, 0.4);
-    --button-ouline: #2c2c2c;
+    --button-outline: #2c2c2c;
     --scrollbar-size: 8px;
     --scrollbar-track: transparent;
     --scrollbar-thumb: rgba(255, 255, 255, 0.36);
@@ -40,7 +40,7 @@
     --ui-shadow-floating: 0 6px 20px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.08);
     --ui-shadow-menu: 0 10px 30px rgba(15, 23, 42, 0.16), 0 0 1px rgba(15, 23, 42, 0.2);
     --ui-ripple-bg: rgba(15, 23, 42, 0.22);
-    --button-ouline: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d5d5d5);
+    --button-outline: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d5d5d5);
     --scrollbar-thumb: rgba(15, 23, 42, 0.28);
     --scrollbar-thumb-hover: rgba(15, 23, 42, 0.45);
     color-scheme: light;
@@ -202,7 +202,7 @@ body {
     flex: 0 0 1px;
     height: 20px;
     margin: 0 1px;
-    background: var(--button-ouline);
+    background: var(--button-outline);
 }
 
 #showPlayToolbar {
@@ -374,10 +374,6 @@ body {
     left: max(8px, env(safe-area-inset-left));
 }
 
-.popup-backdrop {
-    z-index: 999;
-}
-
 /* ============================================================
    Slide JudgeQueue Debugger Panel Styles
    ============================================================ */
@@ -394,14 +390,14 @@ body {
     width: 370px;
     max-width: calc(100vw - 32px);
     max-height: 82vh;
-    background: rgba(18, 20, 30, 0.92);
+    background: color-mix(in srgb, var(--popup-background, #18181b) 94%, transparent);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 12px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(0, 229, 255, 0.2);
-    color: #e0e0e0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.16));
+    border-radius: var(--popup-radius-lg, 10px);
+    box-shadow: var(--ui-shadow-floating);
+    color: var(--popup-text-main, #e0e0e0);
+    font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
     font-size: 12px;
     z-index: 1000;
     display: flex;
@@ -415,8 +411,8 @@ body {
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--popup-surface);
+    border-bottom: 1px solid var(--popup-border);
     cursor: move;
 }
 
@@ -424,9 +420,9 @@ body {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-weight: bold;
+    font-weight: 700;
     font-size: 13px;
-    color: #00e5ff;
+    color: var(--popup-accent);
 }
 
 .slide-debug-header .title .icon {
@@ -441,21 +437,26 @@ body {
 .slide-debug-header .debug-btn-icon {
     background: transparent;
     border: none;
-    color: #aaa;
+    color: var(--popup-text-sub);
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: var(--popup-radius-sm, 4px);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 12px;
-    transition: background-color 0.15s, color 0.15s;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .slide-debug-header .debug-btn-icon:hover {
-    background: rgba(255, 255, 255, 0.15);
-    color: #fff;
+    background: var(--popup-surface-hover);
+    color: var(--popup-title-color);
+}
+
+.slide-debug-header .debug-btn-icon:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 1px;
 }
 
 .slide-debug-body {
@@ -479,7 +480,7 @@ body {
     align-items: center;
     gap: 4px;
     font-size: 11px;
-    color: #bbb;
+    color: var(--popup-text-sub);
     cursor: pointer;
     white-space: nowrap;
 }
@@ -492,32 +493,37 @@ body {
 }
 
 .slide-debug-selector-row .slide-tab {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 4px;
-    color: #ccc;
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-sm, 4px);
+    color: var(--popup-text-sub);
     font-size: 11px;
     padding: 2px 6px;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.slide-debug-selector-row .slide-tab:hover {
-    background: rgba(0, 229, 255, 0.15);
-    color: #fff;
+.slide-debug-selector-row .slide-tab:hover:not(.active) {
+    background: var(--popup-surface-hover);
+    color: var(--popup-title-color);
 }
 
 .slide-debug-selector-row .slide-tab.active {
-    background: rgba(0, 229, 255, 0.25);
-    border-color: #00e5ff;
-    color: #00e5ff;
-    font-weight: bold;
+    background: var(--accent-color, #4499ee);
+    border-color: var(--accent-color, #4499ee);
+    color: var(--accent-contrast-text, #ffffff);
+    font-weight: 700;
+}
+
+.slide-debug-selector-row .slide-tab:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
 }
 
 .slide-debug-summary {
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 6px;
+    background: var(--popup-content-bg);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md, 6px);
     padding: 8px;
 }
 
@@ -525,7 +531,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .slide-debug-summary .summary-item {
@@ -535,61 +541,61 @@ body {
 }
 
 .slide-debug-summary .label {
-    color: #999;
+    color: var(--popup-text-muted);
 }
 
 .slide-debug-summary .value {
-    color: #ddd;
-    font-family: monospace;
+    color: var(--popup-text-main);
+    font-family: 'mono', 'Consolas', monospace;
 }
 
 .slide-debug-summary .value.highlight {
-    color: #ff4081;
-    font-weight: bold;
+    color: var(--popup-danger);
+    font-weight: 700;
 }
 
 .meta-badge {
-    background: rgba(64, 196, 255, 0.2);
-    border: 1px solid rgba(64, 196, 255, 0.4);
-    color: #80d8ff;
+    background: color-mix(in srgb, var(--popup-accent) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--popup-accent) 36%, transparent);
+    color: var(--popup-accent);
     padding: 1px 4px;
-    border-radius: 3px;
-    font-size: 10.5px;
+    border-radius: var(--popup-radius-sm, 4px);
+    font-size: 11px;
 }
 
 .meta-badge.mirror {
-    background: rgba(255, 171, 0, 0.2);
-    border-color: rgba(255, 171, 0, 0.4);
-    color: #ffd740;
+    background: color-mix(in srgb, var(--toast-warning) 16%, transparent);
+    border-color: color-mix(in srgb, var(--toast-warning) 40%, transparent);
+    color: var(--toast-warning);
 }
 
 .meta-badge.fallback {
-    background: rgba(255, 82, 82, 0.2);
-    border-color: rgba(255, 82, 82, 0.4);
-    color: #ff8a80;
+    background: var(--popup-danger-bg);
+    border-color: color-mix(in srgb, var(--popup-danger) 40%, transparent);
+    color: var(--popup-danger);
 }
 
 .progress-bar-bg {
     width: 100%;
     height: 4px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 2px;
+    background: var(--popup-surface-active);
+    border-radius: 9999px;
     margin-top: 6px;
     overflow: hidden;
 }
 
 .progress-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, #00e5ff, #00e676);
+    background: linear-gradient(90deg, var(--accent-color, #4499ee), var(--popup-success));
     transition: width 0.1s ease;
 }
 
 .slide-debug-table-container {
     max-height: 220px;
     overflow-y: auto;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md, 6px);
+    background: var(--popup-content-bg);
 }
 
 .slide-debug-table {
@@ -601,124 +607,142 @@ body {
 .slide-debug-table th {
     position: sticky;
     top: 0;
-    background: rgba(28, 32, 45, 0.95);
+    background: var(--popup-surface);
     padding: 5px 6px;
     text-align: left;
-    color: #aaa;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--popup-text-sub);
+    border-bottom: 1px solid var(--popup-border);
     font-weight: 600;
 }
 
 .slide-debug-table td {
     padding: 4px 6px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid var(--popup-border);
 }
 
 .slide-debug-table tr.row-done {
-    background: rgba(0, 230, 118, 0.08);
+    background: var(--popup-success-bg);
 }
 
 .slide-debug-table tr.row-active {
-    background: rgba(255, 234, 0, 0.14);
-    box-shadow: inset 2px 0 0 #ffea00;
+    background: color-mix(in srgb, var(--toast-warning) 16%, transparent);
+    box-shadow: inset 2px 0 0 var(--toast-warning);
 }
 
 .sensor-chip {
     display: inline-block;
     padding: 1px 5px;
-    border-radius: 3px;
-    font-family: monospace;
-    font-weight: bold;
-    font-size: 10.5px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    border-radius: var(--popup-radius-sm, 4px);
+    font-family: 'mono', 'Consolas', monospace;
+    font-weight: 700;
+    font-size: 11px;
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
 }
 
 .sensor-chip.ring-A {
-    background: rgba(255, 82, 82, 0.25);
-    color: #ff8a80;
-    border: 1px solid rgba(255, 82, 82, 0.4);
+    background: color-mix(in srgb, #ef4444 20%, transparent);
+    color: #f87171;
+    border: 1px solid color-mix(in srgb, #ef4444 40%, transparent);
 }
 
 .sensor-chip.ring-B {
-    background: rgba(255, 215, 64, 0.25);
-    color: #ffe57f;
-    border: 1px solid rgba(255, 215, 64, 0.4);
+    background: color-mix(in srgb, #f59e0b 20%, transparent);
+    color: #fbbf24;
+    border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
 }
 
 .sensor-chip.ring-C {
-    background: rgba(234, 128, 252, 0.25);
-    color: #ea80fc;
-    border: 1px solid rgba(234, 128, 252, 0.4);
+    background: color-mix(in srgb, #c084fc 20%, transparent);
+    color: #d8b4fe;
+    border: 1px solid color-mix(in srgb, #c084fc 40%, transparent);
 }
 
 .sensor-chip.ring-D {
-    background: rgba(68, 138, 255, 0.25);
-    color: #82b1ff;
-    border: 1px solid rgba(68, 138, 255, 0.4);
+    background: color-mix(in srgb, #3b82f6 20%, transparent);
+    color: #93c5fd;
+    border: 1px solid color-mix(in srgb, #3b82f6 40%, transparent);
 }
 
 .sensor-chip.ring-E {
-    background: rgba(0, 230, 118, 0.25);
-    color: #b9f6ca;
-    border: 1px solid rgba(0, 230, 118, 0.4);
+    background: color-mix(in srgb, #10b981 20%, transparent);
+    color: #6ee7b7;
+    border: 1px solid color-mix(in srgb, #10b981 40%, transparent);
+}
+
+:root[data-theme="light"] .sensor-chip.ring-A {
+    color: #b91c1c;
+}
+
+:root[data-theme="light"] .sensor-chip.ring-B {
+    color: #b45309;
+}
+
+:root[data-theme="light"] .sensor-chip.ring-C {
+    color: #7e22ce;
+}
+
+:root[data-theme="light"] .sensor-chip.ring-D {
+    color: #1d4ed8;
+}
+
+:root[data-theme="light"] .sensor-chip.ring-E {
+    color: #047857;
 }
 
 .sensor-chip.active {
-    background: rgba(255, 64, 129, 0.35);
-    color: #ff4081;
-    border: 1px solid #ff4081;
-    box-shadow: 0 0 6px rgba(255, 64, 129, 0.5);
+    background: var(--popup-danger-bg);
+    color: var(--popup-danger);
+    border: 1px solid var(--popup-danger);
 }
 
 .flag-chip {
     display: inline-block;
-    font-size: 9px;
+    font-size: 11px;
     padding: 0 3px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.05);
-    color: #666;
+    background: var(--popup-surface);
+    color: var(--popup-text-muted);
 }
 
 .flag-chip.on {
-    background: rgba(0, 230, 118, 0.25);
-    color: #00e676;
-    font-weight: bold;
+    background: var(--popup-success-bg);
+    color: var(--popup-success);
+    font-weight: 700;
 }
 
 .flag-chip.off {
-    background: rgba(64, 196, 255, 0.25);
-    color: #40c4ff;
-    font-weight: bold;
+    background: color-mix(in srgb, var(--popup-accent) 18%, transparent);
+    color: var(--popup-accent);
+    font-weight: 700;
 }
 
 .status-badge {
     display: inline-block;
-    font-size: 9.5px;
+    font-size: 11px;
     padding: 1px 4px;
-    border-radius: 3px;
-    font-weight: bold;
+    border-radius: var(--popup-radius-sm, 4px);
+    font-weight: 700;
 }
 
 .status-badge.done {
-    background: rgba(0, 230, 118, 0.2);
-    color: #00e676;
+    background: var(--popup-success-bg);
+    color: var(--popup-success);
 }
 
 .status-badge.active {
-    background: rgba(255, 234, 0, 0.25);
-    color: #ffd600;
-    box-shadow: 0 0 6px rgba(255, 214, 0, 0.4);
+    background: color-mix(in srgb, var(--toast-warning) 20%, transparent);
+    color: var(--toast-warning);
 }
 
 .status-badge.pending {
-    background: rgba(255, 255, 255, 0.06);
-    color: #777;
+    background: var(--popup-surface);
+    color: var(--popup-text-muted);
 }
 
 .slide-debug-footer {
     padding-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--popup-border);
 }
 
 .active-sensors-row {
@@ -729,7 +753,7 @@ body {
 }
 
 .active-sensors-row .label {
-    color: #888;
+    color: var(--popup-text-muted);
     white-space: nowrap;
 }
 
@@ -739,18 +763,7 @@ body {
     flex-wrap: wrap;
 }
 
-/* 全域統一滾動條樣式 */
-.popup-setting-sidebar,
-.popup-setting-content,
-.project-manager-grid,
-.popup-body,
-.popup-buttons,
-.popup-content,
-.popup-search-results,
-.popup-diff-list,
-.changelog-markdown,
-.resource-manager-modal,
-.chart-info-textarea,
+/* 遊玩端除錯面板專用滾動條樣式（共用彈窗滾動條已移至 Styles/popup.css） */
 .slide-debug-body,
 .slide-debug-table-container {
     scrollbar-width: thin;
@@ -759,67 +772,23 @@ body {
 
 @supports not (scrollbar-color: auto) {
 
-    .popup-setting-sidebar,
-    .popup-setting-content,
-    .project-manager-grid,
-    .popup-body,
-    .popup-buttons,
-    .popup-content,
-    .popup-search-results,
-    .popup-diff-list,
-    .changelog-markdown,
-    .resource-manager-modal,
-    .chart-info-textarea,
     .slide-debug-body,
     .slide-debug-table-container {
         scrollbar-width: auto;
     }
 
-    .popup-setting-sidebar::-webkit-scrollbar,
-    .popup-setting-content::-webkit-scrollbar,
-    .project-manager-grid::-webkit-scrollbar,
-    .popup-body::-webkit-scrollbar,
-    .popup-buttons::-webkit-scrollbar,
-    .popup-content::-webkit-scrollbar,
-    .popup-search-results::-webkit-scrollbar,
-    .popup-diff-list::-webkit-scrollbar,
-    .changelog-markdown::-webkit-scrollbar,
-    .resource-manager-modal::-webkit-scrollbar,
-    .chart-info-textarea::-webkit-scrollbar,
     .slide-debug-body::-webkit-scrollbar,
     .slide-debug-table-container::-webkit-scrollbar {
         width: var(--scrollbar-size);
         height: var(--scrollbar-size);
     }
 
-    .popup-setting-sidebar::-webkit-scrollbar-track,
-    .popup-setting-content::-webkit-scrollbar-track,
-    .project-manager-grid::-webkit-scrollbar-track,
-    .popup-body::-webkit-scrollbar-track,
-    .popup-buttons::-webkit-scrollbar-track,
-    .popup-content::-webkit-scrollbar-track,
-    .popup-search-results::-webkit-scrollbar-track,
-    .popup-diff-list::-webkit-scrollbar-track,
-    .changelog-markdown::-webkit-scrollbar-track,
-    .resource-manager-modal::-webkit-scrollbar-track,
-    .chart-info-textarea::-webkit-scrollbar-track,
     .slide-debug-body::-webkit-scrollbar-track,
     .slide-debug-table-container::-webkit-scrollbar-track {
         background: var(--scrollbar-track);
         border-radius: var(--scrollbar-radius);
     }
 
-    .popup-setting-sidebar::-webkit-scrollbar-thumb,
-    .popup-setting-content::-webkit-scrollbar-thumb,
-    .project-manager-grid::-webkit-scrollbar-thumb,
-    .popup-body::-webkit-scrollbar-thumb,
-    .popup-buttons::-webkit-scrollbar-thumb,
-    .popup-content::-webkit-scrollbar-thumb,
-    .popup-search-results::-webkit-scrollbar-thumb,
-    .popup-diff-list::-webkit-scrollbar-thumb,
-    .changelog-markdown::-webkit-scrollbar-thumb,
-    .resource-manager-modal::-webkit-scrollbar-thumb,
-    .chart-info-textarea::-webkit-scrollbar-thumb,
     .slide-debug-body::-webkit-scrollbar-thumb,
     .slide-debug-table-container::-webkit-scrollbar-thumb {
         background-color: var(--scrollbar-thumb);
@@ -828,17 +797,6 @@ body {
         border-radius: var(--scrollbar-radius);
     }
 
-    .popup-setting-sidebar::-webkit-scrollbar-thumb:hover,
-    .popup-setting-content::-webkit-scrollbar-thumb:hover,
-    .project-manager-grid::-webkit-scrollbar-thumb:hover,
-    .popup-body::-webkit-scrollbar-thumb:hover,
-    .popup-buttons::-webkit-scrollbar-thumb:hover,
-    .popup-content::-webkit-scrollbar-thumb:hover,
-    .popup-search-results::-webkit-scrollbar-thumb:hover,
-    .popup-diff-list::-webkit-scrollbar-thumb:hover,
-    .changelog-markdown::-webkit-scrollbar-thumb:hover,
-    .resource-manager-modal::-webkit-scrollbar-thumb:hover,
-    .chart-info-textarea::-webkit-scrollbar-thumb:hover,
     .slide-debug-body::-webkit-scrollbar-thumb:hover,
     .slide-debug-table-container::-webkit-scrollbar-thumb:hover {
         background-color: var(--scrollbar-thumb-hover);

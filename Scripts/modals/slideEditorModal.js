@@ -444,736 +444,6 @@ export function buildSlideString(data) {
 }
 
 /**
- * 注入編輯器專屬 Material Design 樣式
- */
-function ensureSlideEditorStyles() {
-    const styleId = 'wmc-slide-editor-styles';
-    if (document.getElementById(styleId)) return;
-
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = `
-        /* 避免外層 popup-body 與 popup-custom-content 產生多餘滾動條與內距縫隙 */
-        .popup-window:has(.sem-container) .popup-body {
-            overflow: hidden !important;
-            padding: 0 !important;
-            gap: 0 !important;
-        }
-
-        .popup-window:has(.sem-container) .popup-custom-content {
-            padding: 0 !important;
-            border: none !important;
-            background: transparent !important;
-            overflow: hidden !important;
-            height: 100% !important;
-            display: flex !important;
-            flex-direction: column !important;
-            min-height: 0 !important;
-        }
-
-        .sem-container {
-            display: flex;
-            flex-direction: row;
-            height: 100%;
-            min-height: 0;
-            width: 100%;
-            box-sizing: border-box;
-            color: var(--popup-text-main, #e2e8f0);
-            font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
-            font-size: 14px;
-            user-select: none;
-            -webkit-user-select: none;
-            position: relative;
-            overflow: hidden;
-        }
-
-        /* 左側固定預覽窗容器 (不隨右側設定區滾動) */
-        .sem-preview-sticky {
-            flex: 0 0 320px;
-            width: 320px;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: var(--popup-content-bg, #11141c);
-            border-right: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
-            padding: 16px;
-            margin: 0;
-            position: relative;
-            z-index: 10;
-            box-sizing: border-box;
-        }
-
-        .sem-preview-canvas {
-            display: block;
-            width: 270px;
-            height: 270px;
-            border-radius: 50%;
-            background: #000;
-            box-shadow: var(--ui-shadow-floating, 0 4px 20px rgba(0, 0, 0, 0.65));
-        }
-
-        /* 右側獨立可滾動設定內容區 */
-        .sem-scroll-body {
-            flex: 1 1 auto;
-            min-width: 0;
-            min-height: 0;
-            height: 100%;
-            overflow-y: auto;
-            overflow-x: hidden;
-            -webkit-overflow-scrolling: touch;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            padding: 14px 16px 18px 16px;
-            box-sizing: border-box;
-        }
-
-        @media (max-width: 720px) {
-            .sem-container {
-                flex-direction: column;
-            }
-
-            .sem-preview-sticky {
-                flex: 0 0 auto;
-                width: 100%;
-                height: auto;
-                border-right: none;
-                border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
-                padding: 8px 0 10px 0;
-            }
-
-            .sem-preview-canvas {
-                width: 220px;
-                height: 220px;
-            }
-
-            .sem-scroll-body {
-                height: auto;
-                padding: 12px 14px 16px 14px;
-            }
-        }
-
-        /* 語法與區間導覽列 */
-        .sem-chain-container {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 10px 14px;
-        }
-
-        .sem-chain-label {
-            font-size: 12px;
-            color: var(--popup-text-sub, #94a3b8);
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .sem-chain-track {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        /* 分支管理列 (比照 Touch 編輯器排版) */
-        .sem-branch-container {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 12px;
-        }
-
-        .sem-branch-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .sem-branch-title {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f1f5f9);
-        }
-
-        .sem-branch-count-badge {
-            font-size: 11px;
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.1));
-            color: var(--popup-text-sub, #cbd5e1);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-weight: 600;
-        }
-
-        /* 膠囊新增按鈕 */
-        .sem-btn-add {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.25));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
-            color: var(--popup-title-color, #f1f5f9);
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            transition: all 0.15s ease;
-        }
-
-        .sem-btn-add:hover:not(:disabled) {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.15));
-            border-color: var(--popup-button-hover-border, #ffffff);
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .sem-btn-add:disabled {
-            opacity: 0.35;
-            cursor: not-allowed;
-            border-color: var(--popup-border, rgba(255, 255, 255, 0.1));
-        }
-
-        /* 分支列表 (膠囊型排版) */
-        .sem-branch-tab-track {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .sem-branch-chip {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
-            color: var(--popup-text-main, #e2e8f0);
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.15s ease;
-            box-sizing: border-box;
-            font-family: monospace, sans-serif;
-            box-shadow: none !important;
-        }
-
-        .sem-branch-chip:hover {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .sem-branch-chip.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        .sem-chip-del-btn {
-            background: transparent;
-            border: none;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 0;
-            font-size: 13px;
-            cursor: pointer;
-            line-height: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            width: 16px;
-            height: 16px;
-            transition: color 0.12s ease, background 0.12s ease;
-        }
-
-        .sem-branch-chip.active .sem-chip-del-btn,
-        .sem-segment-chip.active .sem-chip-del-btn {
-            color: var(--accent-contrast-text, #ffffff);
-            opacity: 0.78;
-        }
-
-        .sem-chip-del-btn:hover {
-            color: var(--popup-title-color, #ffffff) !important;
-            background: var(--ui-hover-strong-bg, rgba(0, 0, 0, 0.35));
-        }
-
-        .sem-branch-chip.active .sem-chip-del-btn:hover,
-        .sem-segment-chip.active .sem-chip-del-btn:hover {
-            color: var(--accent-contrast-text, #ffffff) !important;
-            opacity: 1;
-            background: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 18%, transparent);
-        }
-
-        .sem-head-node {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 30px;
-            height: 30px;
-            padding: 0 10px;
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.06));
-            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.16));
-            border-radius: 20px;
-            color: var(--popup-title-color, #f8fafc);
-            font-size: 13px;
-            font-weight: 700;
-            font-family: monospace, sans-serif;
-            box-sizing: border-box;
-        }
-
-        /* 區間膠囊晶片 (完全比照分支膠囊排版) */
-        .sem-segment-chip {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
-            color: var(--popup-text-main, #e2e8f0);
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.15s ease;
-            box-sizing: border-box;
-            font-family: monospace, sans-serif;
-            box-shadow: none !important;
-        }
-
-        .sem-segment-chip:hover {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
-            color: var(--popup-title-color, #ffffff);
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
-        }
-
-        .sem-segment-chip.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        /* 區間操作條 */
-        .sem-actions-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-top: 2px;
-        }
-
-        .sem-status-indicator {
-            font-size: 13px;
-            color: var(--popup-text-main, #cbd5e1);
-            font-weight: 500;
-        }
-
-        .sem-seg-btn-group {
-            display: flex;
-            gap: 8px;
-        }
-
-        .sem-icon-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
-            color: var(--popup-text-main, #e2e8f0);
-            padding: 5px 12px;
-            border-radius: 16px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .sem-icon-btn:hover:not(:disabled) {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.14));
-            color: var(--popup-title-color, #ffffff);
-            border-color: var(--popup-button-hover-border, #ffffff);
-        }
-
-        .sem-icon-btn:disabled {
-            opacity: 0.35;
-            cursor: not-allowed;
-        }
-
-        /* 卡片分組 */
-        .sem-card {
-            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            box-sizing: border-box;
-        }
-
-        .sem-card-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f1f5f9);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        /* 軌跡形狀按鈕網格 */
-        .sem-pattern-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
-            gap: 8px;
-        }
-
-        .sem-pattern-btn {
-            height: 44px;
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
-            border-radius: 8px;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            color: var(--popup-text-main, #cbd5e1);
-            font-size: 18px;
-            font-weight: 700;
-            font-family: monospace, sans-serif;
-            box-shadow: none !important;
-        }
-
-        .sem-pattern-btn:hover {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .sem-pattern-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        .sem-pattern-btn:disabled {
-            opacity: 0.3 !important;
-            background: var(--popup-surface, rgba(255, 255, 255, 0.02)) !important;
-            border-color: var(--popup-border, rgba(255, 255, 255, 0.04)) !important;
-            color: var(--popup-text-muted, #64748b) !important;
-            cursor: not-allowed !important;
-            pointer-events: none;
-        }
-
-        /* 鍵位按鈕群組 (1 到 8 號鍵) */
-        .sem-key-row {
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            gap: 6px;
-        }
-
-        .sem-key-btn {
-            height: 40px;
-            border-radius: 6px;
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
-            color: var(--popup-title-color, #f1f5f9);
-            font-size: 15px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            box-shadow: none !important;
-        }
-
-        .sem-key-btn:hover:not(:disabled) {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.14));
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .sem-key-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        .sem-key-btn:disabled {
-            opacity: 0.25 !important;
-            background: var(--popup-surface, rgba(255, 255, 255, 0.02)) !important;
-            border-color: var(--popup-border, rgba(255, 255, 255, 0.04)) !important;
-            color: var(--popup-text-muted, #64748b) !important;
-            cursor: not-allowed !important;
-            pointer-events: none;
-        }
-
-        /* 時長設定卡片 */
-        .sem-dur-card {
-            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            box-sizing: border-box;
-        }
-
-        .sem-dur-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f1f5f9);
-        }
-
-        .sem-dur-title {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f1f5f9);
-        }
-
-        .sem-dur-tab-row {
-            display: flex;
-            gap: 4px;
-            background: var(--popup-content-bg, rgba(0, 0, 0, 0.35));
-            padding: 3px;
-            border-radius: 6px;
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            width: fit-content;
-        }
-
-        .sem-dur-tab-btn {
-            border: none;
-            background: transparent;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 5px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            user-select: none;
-            -webkit-user-select: none;
-            outline: none;
-            white-space: nowrap;
-        }
-
-        .sem-dur-tab-btn:hover:not(.active) {
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .sem-dur-tab-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        .sem-dur-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .sem-dur-field {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .sem-dur-label {
-            font-size: 12px;
-            color: var(--popup-text-sub, #94a3b8);
-            white-space: nowrap;
-        }
-
-        .sem-dur-input {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
-            background: var(--popup-background, rgba(0, 0, 0, 0.45));
-            border-radius: 6px;
-            color: var(--popup-title-color, #ffffff);
-            padding: 6px 8px;
-            font-size: 13px;
-            font-family: inherit;
-            text-align: center;
-            outline: none;
-            box-sizing: border-box;
-            transition: border-color 0.15s ease;
-        }
-
-        .sem-dur-input:focus {
-            border-color: var(--popup-accent, var(--accent-color, #4499ee));
-        }
-
-        .sem-dur-input::placeholder {
-            color: var(--popup-text-muted, #64748b);
-            font-size: 11px;
-        }
-
-        .sem-dur-checkbox-wrapper {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-            -webkit-user-select: none;
-            position: relative;
-        }
-
-        .sem-dur-checkbox {
-            appearance: auto;
-            -webkit-appearance: checkbox;
-            width: 16px !important;
-            height: 16px !important;
-            accent-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            cursor: pointer !important;
-            margin: 0 !important;
-            flex-shrink: 0 !important;
-        }
-
-        .sem-dur-checkbox-label {
-            cursor: pointer;
-            font-size: 13px;
-            color: var(--popup-text-main, #cbd5e1);
-            user-select: none;
-            -webkit-user-select: none;
-            line-height: 1;
-        }
-
-        /* Material Design 分段按鈕群組 */
-        .sem-segmented-btn-group {
-            display: inline-flex;
-            gap: 4px;
-            background: var(--popup-content-bg, rgba(0, 0, 0, 0.35));
-            padding: 3px;
-            border-radius: 6px;
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            box-sizing: border-box;
-            width: fit-content;
-        }
-
-        .sem-segmented-btn {
-            border: none;
-            background: transparent;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 6px 14px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            user-select: none;
-            -webkit-user-select: none;
-            outline: none;
-            white-space: nowrap;
-        }
-
-        .sem-segmented-btn:hover:not(.active) {
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .sem-segmented-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        .sem-segmented-btn.active.break {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            font-weight: 700;
-        }
-
-        .sem-segmented-btn.active.mine {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            font-weight: 700;
-        }
-
-        /* EX 切換按鈕 */
-        .sem-toggle-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 5px 14px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            user-select: none;
-            -webkit-user-select: none;
-            outline: none;
-            box-shadow: none !important;
-        }
-
-        .sem-toggle-btn:hover:not(.active) {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.1));
-            color: var(--popup-title-color, #ffffff);
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.3));
-        }
-
-        .sem-toggle-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        /* 分支膠囊中的效果標記 */
-        .sem-branch-effect-badge {
-            font-size: 10px;
-            font-weight: 700;
-            padding: 1px 4px;
-            border-radius: 3px;
-            margin-left: 2px;
-            line-height: 1.1;
-            vertical-align: middle;
-            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.25));
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.1));
-            color: var(--popup-text-main, #cbd5e1);
-        }
-
-        .sem-branch-chip.active .sem-branch-effect-badge {
-            border-color: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 45%, transparent);
-            background: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 16%, transparent);
-            color: var(--accent-contrast-text, #ffffff);
-        }
-    `;
-    document.head.appendChild(style);
-}
-
-/**
  * 開啟滑星軌跡編輯視窗
  * @param {Object} options
  * @param {Object} options.note 音符物件
@@ -1185,8 +455,6 @@ function ensureSlideEditorStyles() {
  * @param {Function} options.onApply 套用回呼 (newSlideString) => void
  */
 export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 0, renderer, settings = {}, images, onApply }) {
-    ensureSlideEditorStyles();
-
     const initialLane = note?.pos || 1;
     const slideData = parseSlideString(rawPart, initialLane);
     let activeBranchIndex = Math.max(0, Math.min(slideData.branches.length - 1, Number(initialBranchIndex) || 0)); // 當前正在編輯的分支索引
@@ -1322,7 +590,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
 
         scrollBody.innerHTML = `
             <!-- 最頂部：起點音符設定卡片 (Head Note Settings Card) -->
-            <div class="sem-card">
+            <div class="popup-card sem-card">
                 <div class="sem-card-title">
                     <span>${t('slideEditorModal.headSettings')}</span>
                 </div>
@@ -1339,14 +607,14 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="font-size: 12px; color: var(--popup-text-sub, #94a3b8); font-weight: 500;">${t('slideEditorModal.headEffect')}:</span>
-                        <div class="sem-segmented-btn-group">
-                            <button type="button" class="sem-segmented-btn ${slideData.headEffect === 'none' ? 'active' : ''}" data-head-effect="none">
+                        <div class="popup-segmented sem-segmented-btn-group">
+                            <button type="button" class="popup-segmented-btn sem-segmented-btn ${slideData.headEffect === 'none' ? 'active' : ''}" data-head-effect="none">
                                 ${t('slideEditorModal.effectNone')}
                             </button>
-                            <button type="button" class="sem-segmented-btn break ${slideData.headEffect === 'break' ? 'active' : ''}" data-head-effect="break">
+                            <button type="button" class="popup-segmented-btn sem-segmented-btn break ${slideData.headEffect === 'break' ? 'active' : ''}" data-head-effect="break">
                                 ${t('slideEditorModal.effectBreak')}
                             </button>
-                            <button type="button" class="sem-segmented-btn mine ${slideData.headEffect === 'mine' ? 'active' : ''}" data-head-effect="mine">
+                            <button type="button" class="popup-segmented-btn sem-segmented-btn mine ${slideData.headEffect === 'mine' ? 'active' : ''}" data-head-effect="mine">
                                 ${t('slideEditorModal.effectMine')}
                             </button>
                         </div>
@@ -1360,11 +628,11 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
             </div>
 
             <!-- 分支管理卡片 (比照 Touch 編輯器排版) -->
-            <div class="sem-card">
+            <div class="popup-card sem-card">
                 <div class="sem-card-title">
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <span>${t('slideEditorModal.branchTitle')}</span>
-                        <span class="sem-branch-count-badge">${t('slideEditorModal.branchCount', { count: branchCount })}</span>
+                        <span class="popup-badge popup-badge-muted sem-branch-count-badge">${t('slideEditorModal.branchCount', { count: branchCount })}</span>
                     </div>
                     <button type="button" class="sem-btn-add" id="sem-add-branch">
                         <span>＋ ${t('slideEditorModal.addBranch')}</span>
@@ -1382,7 +650,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
                             <div class="sem-branch-chip ${isBActive ? 'active' : ''}" data-branch-index="${bIdx}" title="${bSummary}">
                                 <span class="sem-branch-chip-text">${bSummary}</span>
                                 ${effectBadge}
-                                ${branchCount > 1 ? `<button type="button" class="sem-chip-del-btn" data-del-branch="${bIdx}" title="${t('slideEditorModal.delBranch')}">✕</button>` : ''}
+                                ${branchCount > 1 ? `<button type="button" class="popup-chip-del sem-chip-del-btn" data-del-branch="${bIdx}" title="${t('slideEditorModal.delBranch')}">✕</button>` : ''}
                             </div>
                         `;
                     }).join('')}
@@ -1390,11 +658,11 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
             </div>
 
             <!-- 軌跡鏈卡片 (排版完全比照滑線分支) -->
-            <div class="sem-card">
+            <div class="popup-card sem-card">
                 <div class="sem-card-title">
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <span>${t('slideEditorModal.trackChain')}</span>
-                        <span class="sem-branch-count-badge">${t('slideEditorModal.segCount', { count: segCount })}</span>
+                        <span class="popup-badge popup-badge-muted sem-branch-count-badge">${t('slideEditorModal.segCount', { count: segCount })}</span>
                     </div>
                     <button type="button" class="sem-btn-add" id="sem-add-seg" ${isAddDisabled ? 'disabled' : ''} title="${isAddDisabled ? t('slideEditorModal.cannotAddAfterW') : t('slideEditorModal.addSeg')}">
                         <span>＋ ${t('slideEditorModal.addSeg')}</span>
@@ -1410,7 +678,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
                         return `
                             <div class="sem-segment-chip ${isActive ? 'active' : ''}" data-seg-index="${idx}">
                                 <span>${label}</span>
-                                ${segCount > 1 ? `<button type="button" class="sem-chip-del-btn" data-del-seg="${idx}" title="${t('slideEditorModal.delSeg')}">✕</button>` : ''}
+                                ${segCount > 1 ? `<button type="button" class="popup-chip-del sem-chip-del-btn" data-del-seg="${idx}" title="${t('slideEditorModal.delSeg')}">✕</button>` : ''}
                             </div>
                         `;
                     }).join('')}
@@ -1418,25 +686,25 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
             </div>
 
             <!-- 當前分支效果卡片 (Branch Effect Card) -->
-            <div class="sem-card">
+            <div class="popup-card sem-card">
                 <div class="sem-card-title">
                     <span>${t('slideEditorModal.branchEffect')}</span>
                 </div>
-                <div class="sem-segmented-btn-group">
-                    <button type="button" class="sem-segmented-btn ${currentBranch.effect === 'none' ? 'active' : ''}" data-branch-effect="none">
+                <div class="popup-segmented sem-segmented-btn-group">
+                    <button type="button" class="popup-segmented-btn sem-segmented-btn ${currentBranch.effect === 'none' ? 'active' : ''}" data-branch-effect="none">
                         ${t('slideEditorModal.effectNone')}
                     </button>
-                    <button type="button" class="sem-segmented-btn break ${currentBranch.effect === 'break' ? 'active' : ''}" data-branch-effect="break">
+                    <button type="button" class="popup-segmented-btn sem-segmented-btn break ${currentBranch.effect === 'break' ? 'active' : ''}" data-branch-effect="break">
                         ${t('slideEditorModal.effectBreak')}
                     </button>
-                    <button type="button" class="sem-segmented-btn mine ${currentBranch.effect === 'mine' ? 'active' : ''}" data-branch-effect="mine">
+                    <button type="button" class="popup-segmented-btn sem-segmented-btn mine ${currentBranch.effect === 'mine' ? 'active' : ''}" data-branch-effect="mine">
                         ${t('slideEditorModal.effectMine')}
                     </button>
                 </div>
             </div>
 
             <!-- 軌跡形狀選擇器 (純 simai 連接符) -->
-            <div class="sem-card">
+            <div class="popup-card sem-card">
                 <div class="sem-card-title">
                     <span>${t('slideEditorModal.shapeSelect')}</span>
                 </div>
@@ -1456,7 +724,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
 
             <!-- 若為 V 字形狀，額外顯示中繼點選擇 -->
             ${currentSeg.type === 'V' ? `
-                <div class="sem-card">
+                <div class="popup-card sem-card">
                     <div class="sem-card-title">
                         <span>${t('slideEditorModal.midKey')}</span>
                         <span style="font-size: 11px; color: var(--popup-text-sub, #94a3b8);">${t('slideEditorModal.midKeyHint')}</span>
@@ -1477,7 +745,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
             ` : ''}
 
             <!-- 目標鍵位選擇器 (1-8 鍵) -->
-            <div class="sem-card">
+            <div class="popup-card sem-card">
                 <div class="sem-card-title">
                     <span>${t('slideEditorModal.endKey')}</span>
                     <span style="font-size: 11px; color: var(--popup-text-sub, #94a3b8);">${t('slideEditorModal.endKeyHint')}</span>
@@ -1497,13 +765,13 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
             </div>
 
             <!-- 當前分支時長設定：等候時間卡片 (無圖示 Material Design 風格) -->
-            <div class="sem-dur-card">
+            <div class="popup-card sem-dur-card">
                 <div class="sem-dur-header">
                     <div class="sem-dur-title">
                         <span>${t('noteDurationModal.waitTime')}</span>
                     </div>
                     <div class="sem-dur-checkbox-wrapper">
-                        <input type="checkbox" id="sem-slide-custom-wait" class="sem-dur-checkbox" ${currentDurState.useCustomWait ? 'checked' : ''}>
+                        <input type="checkbox" id="sem-slide-custom-wait" class="popup-setting-checkbox sem-dur-checkbox" ${currentDurState.useCustomWait ? 'checked' : ''}>
                         <label for="sem-slide-custom-wait" class="sem-dur-checkbox-label">${t('noteDurationModal.customWait')}</label>
                     </div>
                 </div>
@@ -1512,7 +780,7 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
                     <div class="sem-dur-row">
                         <div class="sem-dur-field">
                             <span class="sem-dur-label">${t('noteDurationModal.waitSeconds')}</span>
-                            <input type="number" class="sem-dur-input" id="sem-slide-wait-sec" value="${currentDurState.waitSec}" step="0.1" min="0.01" style="width: 80px;">
+                            <input type="number" class="popup-input sem-dur-input" id="sem-slide-wait-sec" value="${currentDurState.waitSec}" step="0.1" min="0.01" style="width: 80px;">
                             <span>${t('noteDurationModal.secondsUnit')}</span>
                         </div>
                     </div>
@@ -1520,40 +788,40 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
             </div>
 
             <!-- 當前分支時長設定：劃動時長卡片 (無圖示 Material Design 風格) -->
-            <div class="sem-dur-card">
+            <div class="popup-card sem-dur-card">
                 <div class="sem-dur-header">
                     <div class="sem-dur-title">
                         <span>${t('noteDurationModal.slideDuration')}</span>
                     </div>
-                    <div class="sem-dur-tab-row">
-                        <button type="button" class="sem-dur-tab-btn ${currentDurState.slideTracingMode === 'beat' ? 'active' : ''}" data-action="set-slide-tracing-beat">${t('noteDurationModal.modeBeat')}</button>
-                        <button type="button" class="sem-dur-tab-btn ${currentDurState.slideTracingMode === 'seconds' ? 'active' : ''}" data-action="set-slide-tracing-seconds">${t('noteDurationModal.modeSeconds')}</button>
+                    <div class="popup-segmented sem-dur-tab-row">
+                        <button type="button" class="popup-segmented-btn sem-dur-tab-btn ${currentDurState.slideTracingMode === 'beat' ? 'active' : ''}" data-action="set-slide-tracing-beat">${t('noteDurationModal.modeBeat')}</button>
+                        <button type="button" class="popup-segmented-btn sem-dur-tab-btn ${currentDurState.slideTracingMode === 'seconds' ? 'active' : ''}" data-action="set-slide-tracing-seconds">${t('noteDurationModal.modeSeconds')}</button>
                     </div>
                 </div>
 
                 ${currentDurState.slideTracingMode === 'beat' ? `
                     <div class="sem-dur-row">
                         <div class="sem-dur-field">
-                            <input type="number" class="sem-dur-input" id="sem-dur-time" value="${currentDurState.time}" min="1" max="128" style="width: 60px;">
+                            <input type="number" class="popup-input sem-dur-input" id="sem-dur-time" value="${currentDurState.time}" min="1" max="128" style="width: 60px;">
                             <span class="sem-dur-label">${t('noteDurationModal.divisionTimes')}</span>
-                            <input type="number" class="sem-dur-input" id="sem-dur-beat" value="${currentDurState.beat}" min="1" max="512" style="width: 60px;">
+                            <input type="number" class="popup-input sem-dur-input" id="sem-dur-beat" value="${currentDurState.beat}" min="1" max="512" style="width: 60px;">
                             <span class="sem-dur-label">${t('noteDurationModal.beatCount')}</span>
                         </div>
                         <div class="sem-dur-field" id="sem-slide-tracing-bpm-field" style="margin-left: auto;">
                             <span class="sem-dur-label">${t('noteDurationModal.specifyBpm')}</span>
-                            <input type="number" class="sem-dur-input" id="sem-slide-tracing-bpm" value="${currentDurState.slideBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
+                            <input type="number" class="popup-input sem-dur-input" id="sem-slide-tracing-bpm" value="${currentDurState.slideBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
                         </div>
                     </div>
                 ` : `
                     <div class="sem-dur-row">
                         <div class="sem-dur-field">
                             <span class="sem-dur-label">${t('noteDurationModal.slideSeconds')}</span>
-                            <input type="number" class="sem-dur-input" id="sem-slide-seconds" value="${currentDurState.slideSeconds}" step="0.05" min="0.01" style="width: 90px;">
+                            <input type="number" class="popup-input sem-dur-input" id="sem-slide-seconds" value="${currentDurState.slideSeconds}" step="0.05" min="0.01" style="width: 90px;">
                             <span>${t('noteDurationModal.secondsUnit')}</span>
                         </div>
                         <div class="sem-dur-field" style="margin-left: auto;">
                             <span class="sem-dur-label">${t('noteDurationModal.specifyBpm')}</span>
-                            <input type="number" class="sem-dur-input" id="sem-slide-tracing-bpm" value="${currentDurState.slideBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
+                            <input type="number" class="popup-input sem-dur-input" id="sem-slide-tracing-bpm" value="${currentDurState.slideBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px;">
                         </div>
                     </div>
                 `}
@@ -1910,25 +1178,6 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
         maxWidth: '94vw',
         height: 580,
         maxHeight: '88vh',
-        whenOpen: () => {
-            const customWrapper = container.parentElement;
-            const bodyElem = customWrapper?.parentElement;
-            if (customWrapper) {
-                customWrapper.style.padding = '0';
-                customWrapper.style.border = 'none';
-                customWrapper.style.background = 'transparent';
-                customWrapper.style.height = '100%';
-                customWrapper.style.display = 'flex';
-                customWrapper.style.flexDirection = 'column';
-                customWrapper.style.minHeight = '0';
-                customWrapper.style.overflow = 'hidden';
-            }
-            if (bodyElem && bodyElem.classList.contains('popup-body')) {
-                bodyElem.style.overflow = 'hidden';
-                bodyElem.style.padding = '0';
-                bodyElem.style.gap = '0';
-            }
-        },
         buttons: [
             {
                 text: t('common.cancel'),

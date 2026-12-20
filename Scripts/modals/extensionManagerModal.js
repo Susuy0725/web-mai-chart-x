@@ -858,7 +858,7 @@ function buildRepositoriesTab(onExtensionInstalled) {
 
     // 4. 資料源擴充套件卡片網格
     const repoGrid = document.createElement('div');
-    repoGrid.className = 'pm-grid ext-card-grid ext-repo-grid';
+    repoGrid.className = 'ext-card-grid ext-repo-grid';
 
     root.append(noticeBar, emptyGuide, repoGrid);
 
@@ -979,7 +979,7 @@ function buildRepositoriesTab(onExtensionInstalled) {
         for (const { repo, ext } of entries) {
             const status = getRepoExtensionStatus(ext, repo.url, installedMap);
             const card = document.createElement('div');
-            card.className = 'pm-card ext-card';
+            card.className = 'ext-card';
 
             const header = document.createElement('div');
             header.className = 'ext-card-header';
@@ -1098,7 +1098,7 @@ function buildRepositoriesTab(onExtensionInstalled) {
  */
 export function openExtensionManagerModal() {
     const mainWrapper = document.createElement('div');
-    mainWrapper.className = 'pm-wrapper ext-modal-wrapper';
+    mainWrapper.className = 'ext-modal-wrapper';
 
     const tabBar = document.createElement('div');
     tabBar.className = 'pm-tab-bar';
@@ -1153,10 +1153,10 @@ export function openExtensionManagerModal() {
     installedToolBar.append(installedIconWrap, installedBarLabel, installedActions);
 
     const listContainer = document.createElement('div');
-    listContainer.className = 'pm-tab-content popup-list';
+    listContainer.className = 'popup-list';
 
     const grid = document.createElement('div');
-    grid.className = 'pm-grid ext-card-grid';
+    grid.className = 'ext-card-grid';
     listContainer.appendChild(grid);
 
     const renderGrid = () => {
@@ -1185,7 +1185,7 @@ export function openExtensionManagerModal() {
 
         for (const item of list) {
             const card = document.createElement('div');
-            card.className = 'pm-card ext-card';
+            card.className = 'ext-card';
 
             const header = document.createElement('div');
             header.className = 'ext-card-header';
@@ -1307,7 +1307,7 @@ export function openExtensionManagerModal() {
     });
 
     const reposContainer = document.createElement('div');
-    reposContainer.className = 'pm-tab-content popup-list';
+    reposContainer.className = 'popup-list';
     reposContainer.style.display = 'none';
 
     const reposTab = buildRepositoriesTab(() => {

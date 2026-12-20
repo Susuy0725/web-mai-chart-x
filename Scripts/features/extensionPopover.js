@@ -119,6 +119,7 @@ export function openExtensionPopover(options) {
 
             control = document.createElement('input');
             control.type = 'checkbox';
+            control.className = 'popup-setting-checkbox';
             control.id = inputId;
             control.checked = Boolean(values[field.key]);
             control.addEventListener('change', () => {

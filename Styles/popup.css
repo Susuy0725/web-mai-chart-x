@@ -3,8 +3,7 @@
    獨立彈窗、通知提示及各類 Popup 模組專用樣式表
    ========================================================================== */
 
-/* 全域設定彈窗樣式已抽離至獨立的 settings.css */
-@import url('./settings.css');
+/* 全域設定彈窗樣式已抽離至獨立的 settings.css，由 HTML 直接載入 */
 @import url('./chartInfo.css');
 
 /* --------------------------------------------------------------------------
@@ -48,6 +47,14 @@
     --toast-error: #ff4444;
     --toast-success: #00ffcc;
     --toast-warning: #ffcc00;
+
+    --z-base: 0;
+    --z-toolbar: 30;
+    --z-menu: 120;
+    --z-modal: 2000;
+    --z-overlay: 3000;
+    --z-tooltip: 3100;
+    --z-toast: 3200;
 }
 
 :root[data-theme="light"] {
@@ -92,7 +99,7 @@
     background: rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(var(--popup-backdrop-blur, 6px));
     -webkit-backdrop-filter: blur(var(--popup-backdrop-blur, 6px));
-    z-index: 2000;
+    z-index: var(--z-modal, 2000);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -117,8 +124,10 @@
     padding: var(--window-padding);
     border: 1px solid var(--popup-border);
     border-radius: var(--popup-radius-lg);
-    max-width: 90%;
-    max-height: min(90dvh, calc(100dvh - 32px));
+    width: var(--popup-width, fit-content);
+    max-width: var(--popup-max-width, 90%);
+    height: var(--popup-height, auto);
+    max-height: var(--popup-max-height, min(90dvh, calc(100dvh - 32px)));
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 1px rgba(255, 255, 255, 0.15);
     position: relative;
     display: flex;
@@ -181,6 +190,11 @@
     color: var(--popup-title-color, #fff);
 }
 
+.popup-close-btn:focus-visible {
+    outline: 2px solid var(--popup-accent, #4499ee);
+    outline-offset: 2px;
+}
+
 .popup-close-btn .popup-icon-close {
     display: inline-flex;
     font-size: 20px;
@@ -220,14 +234,20 @@
 .popup-body:has(.changelog-modal),
 .popup-body:has(.help-dialog-content),
 .popup-body:has(.popup-tap-container),
-.popup-body:has(.record-video-modal) {
+.popup-body:has(.record-video-modal),
+.popup-body:has(.tgm-container),
+.popup-body:has(.sem-container),
+.popup-body:has(.chart-info-container) {
     overflow: clip;
+    gap: 0;
 }
 
 .popup-custom-content.has-content:has(.popup-setting-container),
 .popup-custom-content.has-content:has(.changelog-modal),
 .popup-custom-content.has-content:has(.popup-tap-container),
-.popup-custom-content.has-content:has(.record-video-modal) {
+.popup-custom-content.has-content:has(.record-video-modal),
+.popup-custom-content.has-content:has(.tgm-container),
+.popup-custom-content.has-content:has(.sem-container) {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -236,7 +256,18 @@
     overflow: clip;
 }
 
-.popup-window:has(.popup-tap-container) .popup-custom-content.has-content {
+.popup-custom-content.has-content:has(.chart-info-container) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.popup-window:has(.tgm-container) .popup-custom-content.has-content,
+.popup-window:has(.sem-container) .popup-custom-content.has-content {
     padding: 0;
     background: transparent;
 }
@@ -335,8 +366,8 @@
     top: var(--toast-container-top, var(--utility-height, 40px));
     right: 0;
     padding: 10px 12px;
-    z-index: 100005;
-    /* 確保高於所有彈窗與遮罩 (如 welcomeModal 的 99999) */
+    z-index: var(--z-toast, 3200);
+    /* 確保高於所有彈窗、遮罩與提示氣泡 */
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -402,17 +433,6 @@
     max-height: 240px;
     margin-bottom: 8px;
     padding: 8px 12px 12px 12px;
-}
-
-.toast-item[data-toast-id="sw-update-toast"] {
-    width: min(340px, calc(100vw - 24px));
-    max-width: min(340px, calc(100vw - 24px));
-}
-
-.toast-item[data-toast-id="sw-update-toast"] .toast-detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .toast-item.toast-removing {
@@ -621,187 +641,6 @@
     }
 }
 
-/* Service Worker 更新進度條懸浮面板 */
-.sw-update-toast {
-    position: fixed;
-    bottom: calc(var(--playControls-height) + 24px);
-    right: 24px;
-    z-index: 100000;
-    min-width: 240px;
-    max-width: 400px;
-    background: var(--popup-background, #262626);
-    border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
-    border-left: 4px solid var(--popup-accent);
-    border-radius: 8px;
-    box-shadow: var(--ui-shadow-floating, 0 8px 32px rgba(0, 0, 0, 0.6));
-    padding: 14px 16px;
-    color: var(--popup-text-main, #ffffff);
-    font-size: 13px;
-    font-family: inherit;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    opacity: 0;
-    transform: translateY(20px) scale(0.95);
-    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    pointer-events: auto;
-}
-
-.sw-update-toast.show {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-}
-
-.sw-update-toast.completed {
-    border-left-color: var(--sw-complete-color);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 255, 204, 0.2);
-}
-
-.sw-update-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.sw-update-title {
-    font-weight: 600;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--popup-title-color, #f0f0f0);
-}
-
-.sw-update-header-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.sw-update-percent {
-    font-size: 12px;
-    font-weight: bold;
-    color: var(--popup-accent);
-    font-family: 'ShareTechMono', monospace;
-}
-
-.sw-update-toast.completed .sw-update-percent {
-    color: var(--sw-complete-color);
-}
-
-.sw-update-close-btn {
-    background: transparent;
-    border: none;
-    color: #888888;
-    cursor: pointer;
-    font-size: 13px;
-    font-family: inherit;
-    line-height: 1;
-    padding: 3px 5px;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.sw-update-close-btn:hover {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.14);
-}
-
-.sw-update-progress-bar-bg {
-    width: 100%;
-    height: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 3px;
-    overflow: hidden;
-    position: relative;
-}
-
-.sw-update-progress-bar-fill {
-    height: 100%;
-    width: 100%;
-    transform-origin: left center;
-    transform: scaleX(0);
-    background: linear-gradient(90deg, #0077ff, #00e5ff);
-    border-radius: 3px;
-    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    will-change: transform;
-}
-
-.sw-update-toast.completed .sw-update-progress-bar-fill {
-    background: var(--sw-complete-color);
-}
-
-.sw-update-details {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11px;
-    color: #a0a0a0;
-}
-
-.sw-update-file {
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.sw-update-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 4px;
-}
-
-.sw-update-btn {
-    padding: 6px 12px;
-    border-radius: 4px;
-    font-size: 12px;
-    cursor: pointer;
-    font-weight: 500;
-    transition: all 0.2s ease;
-    border: none;
-    outline: none;
-}
-
-.sw-update-btn-reload {
-    background: var(--sw-complete-color);
-    font-weight: bold;
-    color: #121212;
-}
-
-.sw-update-btn-reload:hover {
-    filter: brightness(0.8);
-}
-
-.sw-update-btn-dismiss {
-    background: transparent;
-    color: #aaaaaa;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.sw-update-btn-dismiss:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-}
-
-@keyframes sw-spin {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-
 /* --------------------------------------------------------------------------
    3. 彈窗內部 DOM 元素與頁面面板組件 Class
    -------------------------------------------------------------------------- */
@@ -813,14 +652,14 @@
     gap: 12px;
     font-size: 13px;
     box-sizing: border-box;
-    color: #e0e0e0;
+    color: var(--popup-text-main, #e0e0e0);
 }
 
 .popup-waveform-canvas {
     width: 100%;
     height: 120px;
     background: #0f0f0f;
-    border: 1px solid #444444;
+    border: 1px solid var(--popup-border, #444444);
     border-radius: 6px;
     cursor: crosshair;
     display: block;
@@ -952,8 +791,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    flex-wrap: wrap;
+    gap: clamp(6px, 2vw, 14px);
+    flex-wrap: nowrap;
 }
 
 .popup-tap-toolbar-sep {
@@ -1319,12 +1158,12 @@
     color: var(--popup-text-main);
 }
 
-.popup-tap-span-count-input {
+.popup-tap-span-count-row .popup-tap-span-count-input {
     width: 64px;
     text-align: center;
 }
 
-.popup-tap-span-unit-select {
+.popup-tap-span-count-row .popup-tap-span-unit-select {
     width: auto;
     padding: 4px 8px;
 }
@@ -1461,6 +1300,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
 }
 
 .popup-tap-meter-trigger {
@@ -1558,8 +1398,9 @@
     white-space: nowrap;
 }
 
-.popup-tap-meter-input {
+.popup-tap-meter-row .popup-tap-meter-input {
     width: 72px;
+    flex: 0 0 72px;
     text-align: center;
 }
 
@@ -1571,7 +1412,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 24px;
+    gap: clamp(8px, 4vw, 24px);
     padding: 4px 0 0;
 }
 
@@ -1653,39 +1494,6 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-}
-
-.popup-form-input {
-    background: var(--popup-surface, #222222);
-    color: var(--popup-text-main, #ffffff);
-    border: 1px solid var(--popup-border-light, #555555);
-    padding: 6px;
-    border-radius: 4px;
-}
-
-.popup-form-select {
-    background: var(--popup-surface, #222222);
-    color: var(--popup-text-main, #ffffff);
-    border: 1px solid var(--popup-border-light, #555555);
-    padding: 6px;
-    border-radius: 4px;
-    cursor: pointer;
-}
-
-.popup-search-btn {
-    padding: 10px;
-    background: var(--popup-accent, #0066cc);
-    color: var(--accent-contrast-text, #ffffff);
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 500;
-    margin-top: 8px;
-    transition: background 0.2s;
-}
-
-.popup-search-btn:hover {
-    background: var(--popup-accent-hover, #0052a3);
 }
 
 /* --- Mainote 搜尋結果清單系統 --- */
@@ -1896,8 +1704,8 @@
 
 .popup-search-load-more {
     padding: 10px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px dashed rgba(255, 255, 255, 0.15);
+    background: var(--popup-surface, rgba(255, 255, 255, 0.05));
+    border: 1px dashed var(--popup-border, rgba(255, 255, 255, 0.15));
     border-radius: 8px;
     color: var(--popup-text-muted, #aaa);
     font-size: 13px;
@@ -1908,9 +1716,9 @@
 }
 
 .popup-search-load-more:hover {
-    background: rgba(255, 255, 255, 0.09);
-    color: #fff;
-    border-color: #007aff;
+    background: var(--popup-surface-hover, rgba(255, 255, 255, 0.09));
+    color: var(--popup-text-main, #fff);
+    border-color: var(--accent-color, #4499ee);
 }
 
 /* ==========================================================================
@@ -2175,6 +1983,274 @@
     border: 1px solid var(--popup-border);
 }
 
+.popup-badge-warning {
+    background: color-mix(in srgb, var(--toast-warning) 16%, transparent);
+    color: var(--toast-warning);
+    border: 1px solid color-mix(in srgb, var(--toast-warning) 35%, transparent);
+}
+
+/* --- 分段切換控制項 (Segmented Control) --- */
+.popup-segmented {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 3px;
+    background: var(--popup-surface);
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md, 6px);
+    box-sizing: border-box;
+}
+
+.popup-segmented-btn {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border: none;
+    border-radius: var(--popup-radius-sm, 4px);
+    background: transparent;
+    color: var(--popup-text-sub);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.popup-segmented-btn:hover:not(:disabled) {
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
+}
+
+.popup-segmented-btn.active,
+.popup-segmented-btn[aria-pressed="true"] {
+    background: var(--accent-color, #4499ee);
+    color: var(--accent-contrast-text, #ffffff);
+}
+
+.popup-segmented-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+}
+
+.popup-segmented-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* --- 共用空狀態 (Empty State) --- */
+.popup-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--popup-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.popup-empty-title {
+    color: var(--popup-text-sub);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.popup-empty-hint {
+    color: var(--popup-text-muted);
+    font-size: 12px;
+}
+
+/* --- 共用提示框 (Callout / Notice) --- */
+.popup-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--popup-radius-md, 6px);
+    border: 1px solid var(--popup-border);
+    background: var(--popup-surface);
+    color: var(--popup-text-sub);
+    font-size: 12px;
+    line-height: 1.5;
+    box-sizing: border-box;
+}
+
+.popup-callout-info {
+    border-color: color-mix(in srgb, var(--toast-info) 40%, transparent);
+    background: color-mix(in srgb, var(--toast-info) 10%, transparent);
+    color: var(--popup-text-main);
+}
+
+.popup-callout-warning {
+    border-color: color-mix(in srgb, var(--toast-warning) 45%, transparent);
+    background: color-mix(in srgb, var(--toast-warning) 12%, transparent);
+    color: var(--popup-text-main);
+}
+
+.popup-callout-danger {
+    border-color: color-mix(in srgb, var(--popup-danger) 45%, transparent);
+    background: var(--popup-danger-bg);
+    color: var(--popup-danger);
+}
+
+.popup-callout-success {
+    border-color: color-mix(in srgb, var(--popup-success) 40%, transparent);
+    background: var(--popup-success-bg);
+    color: var(--popup-success);
+}
+
+/* --- 行內鍵帽與程式碼標籤 (Kbd / Inline Code) --- */
+.popup-kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--popup-radius-sm, 4px);
+    border: 1px solid var(--popup-border);
+    background: var(--popup-surface-hover);
+    color: var(--popup-text-main);
+    font-family: 'mono', 'Consolas', monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* --- 小型刪除按鈕 (Chip Delete Button) --- */
+.popup-chip-del {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--popup-text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.popup-chip-del:hover {
+    background: var(--popup-danger-bg);
+    color: var(--popup-danger);
+}
+
+.popup-chip-del:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 1px;
+}
+
+/* --- 原生折疊區塊 (Disclosure) --- */
+.popup-disclosure {
+    border: 1px solid var(--popup-border);
+    border-radius: var(--popup-radius-md, 6px);
+    background: var(--popup-surface);
+    overflow: hidden;
+}
+
+.popup-disclosure-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    color: var(--popup-text-main);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+
+.popup-disclosure-summary::-webkit-details-marker {
+    display: none;
+}
+
+.popup-disclosure-summary::after {
+    content: "";
+    margin-left: auto;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--popup-text-sub);
+    border-bottom: 1.5px solid var(--popup-text-sub);
+    transform: rotate(-45deg);
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+}
+
+.popup-disclosure[open] > .popup-disclosure-summary::after {
+    transform: rotate(45deg);
+}
+
+.popup-disclosure-summary:hover {
+    background: var(--popup-surface-hover);
+}
+
+.popup-disclosure-summary:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: -2px;
+}
+
+@supports (interpolate-size: allow-keywords) {
+    .popup-disclosure {
+        interpolate-size: allow-keywords;
+    }
+
+    .popup-disclosure::details-content {
+        block-size: 0;
+        opacity: 0;
+        overflow: clip;
+        transition: block-size 0.22s ease, opacity 0.2s ease, content-visibility 0.22s allow-discrete;
+    }
+
+    .popup-disclosure[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+    }
+}
+
+/* --- 共用旋轉載入動畫 (Spinner) --- */
+@keyframes popup-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.popup-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: popup-spin 0.8s linear infinite;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .popup-disclosure::details-content {
+        transition: none;
+    }
+
+    .popup-spinner {
+        animation-duration: 2.4s;
+    }
+}
+
 /* --- 雙向時間範圍滑桿 (Dual Range Slider) --- */
 .dual-range-slider {
     position: relative;
@@ -2388,7 +2464,7 @@
 .about-app-icon-wrap {
     width: 64px;
     height: 64px;
-    border-radius: 500px;
+    border-radius: 9999px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2601,58 +2677,6 @@
     min-height: 0;
 }
 
-.changelog-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    padding-bottom: 10px;
-    margin-bottom: 10px;
-    border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-    flex-shrink: 0;
-}
-
-.changelog-github-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 12px;
-    border-radius: 6px;
-    background: var(--popup-surface, rgba(255, 255, 255, 0.08));
-    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.16));
-    color: var(--popup-text-main, #ffffff);
-    font-size: 12.5px;
-    font-weight: 500;
-    text-decoration: none;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.1s ease;
-}
-
-.changelog-github-btn:hover {
-    background: var(--popup-surface-hover, rgba(255, 255, 255, 0.14));
-    border-color: var(--accent-color, #4499ee);
-    color: var(--popup-title-color, #ffffff);
-}
-
-.changelog-github-btn:active {
-    transform: scale(0.97);
-}
-
-.changelog-github-icon {
-    width: 15px;
-    height: 15px;
-    display: block;
-    object-fit: contain;
-    pointer-events: none;
-}
-
-.changelog-ext-icon {
-    font-size: 14px;
-    opacity: 0.75;
-    pointer-events: none;
-}
-
 .changelog-markdown {
     flex: 1 1 auto;
     min-height: 0;
@@ -2798,10 +2822,10 @@
 
     /* 頁面模式全螢幕樣式 */
     .popup-window.popup-page {
-        width: 100vw !important;
-        height: 100dvh !important;
-        max-width: 100vw !important;
-        max-height: 100dvh !important;
+        width: 100vw;
+        height: 100dvh;
+        max-width: 100vw;
+        max-height: 100dvh;
         border-radius: 0;
         border: none;
         box-shadow: none;
@@ -2818,11 +2842,11 @@
 
     /* 對話框樣式 */
     .popup-window.popup-dialog {
-        width: min(340px, 90vw) !important;
-        max-width: 360px !important;
-        height: auto !important;
-        max-height: 85vh !important;
-        border-radius: var(--popup-radius-lg, 12px);
+        width: min(340px, 90vw);
+        max-width: 360px;
+        height: auto;
+        max-height: 85vh;
+        border-radius: var(--popup-radius-lg, 10px);
         border: 1px solid var(--popup-border);
         padding: 18px 20px;
         background: var(--popup-background, #222);
@@ -3088,7 +3112,7 @@
         -webkit-user-select: none;
         -webkit-touch-callout: none;
         box-shadow: var(--ui-shadow-menu, 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 1px rgba(0, 0, 0, 0.6));
-        border: 1px solid var(--button-ouline);
+        border: 1px solid var(--button-outline);
         border-radius: 18px;
         padding: 5px;
         margin-block: 4px;
@@ -3187,5 +3211,147 @@
         flex-shrink: 0;
         /* 以漸層繪製圓點：非整數縮放比例下，小尺寸的 border-radius 會因像素貼齊而變形 */
         background: radial-gradient(circle closest-side, var(--accent-color, #4499ee) calc(100% - 0.5px), transparent);
+    }
+}
+
+/* 共用彈窗與設定滾動條樣式（主編輯器與遊玩端共用單一來源） */
+.popup-setting-sidebar,
+.popup-setting-content,
+.project-manager-grid,
+.popup-body,
+.popup-buttons,
+.popup-content,
+.popup-search-results,
+.popup-diff-list,
+.changelog-markdown,
+.resource-manager-modal,
+.chart-info-textarea,
+.popup-tap-scroll-body,
+.popup-tap-segments-list,
+.drive-file-grid,
+.tgm-scroll-body,
+.sem-scroll-body,
+.mm-project-list,
+.subdiv-preview-content,
+.popup-custom-content.has-content:has(.chart-info-container) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+
+    .popup-setting-sidebar,
+    .popup-setting-content,
+    .project-manager-grid,
+    .popup-body,
+    .popup-buttons,
+    .popup-content,
+    .popup-search-results,
+    .popup-diff-list,
+    .changelog-markdown,
+    .resource-manager-modal,
+    .chart-info-textarea,
+    .popup-tap-scroll-body,
+    .popup-tap-segments-list,
+    .drive-file-grid,
+    .tgm-scroll-body,
+    .sem-scroll-body,
+    .mm-project-list,
+    .subdiv-preview-content,
+    .popup-custom-content.has-content:has(.chart-info-container) {
+        scrollbar-width: auto;
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar,
+    .popup-setting-content::-webkit-scrollbar,
+    .project-manager-grid::-webkit-scrollbar,
+    .popup-body::-webkit-scrollbar,
+    .popup-buttons::-webkit-scrollbar,
+    .popup-content::-webkit-scrollbar,
+    .popup-search-results::-webkit-scrollbar,
+    .popup-diff-list::-webkit-scrollbar,
+    .changelog-markdown::-webkit-scrollbar,
+    .resource-manager-modal::-webkit-scrollbar,
+    .chart-info-textarea::-webkit-scrollbar,
+    .popup-tap-scroll-body::-webkit-scrollbar,
+    .popup-tap-segments-list::-webkit-scrollbar,
+    .drive-file-grid::-webkit-scrollbar,
+    .tgm-scroll-body::-webkit-scrollbar,
+    .sem-scroll-body::-webkit-scrollbar,
+    .mm-project-list::-webkit-scrollbar,
+    .subdiv-preview-content::-webkit-scrollbar,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar {
+        width: var(--scrollbar-size);
+        height: var(--scrollbar-size);
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar-track,
+    .popup-setting-content::-webkit-scrollbar-track,
+    .project-manager-grid::-webkit-scrollbar-track,
+    .popup-body::-webkit-scrollbar-track,
+    .popup-buttons::-webkit-scrollbar-track,
+    .popup-content::-webkit-scrollbar-track,
+    .popup-search-results::-webkit-scrollbar-track,
+    .popup-diff-list::-webkit-scrollbar-track,
+    .changelog-markdown::-webkit-scrollbar-track,
+    .resource-manager-modal::-webkit-scrollbar-track,
+    .chart-info-textarea::-webkit-scrollbar-track,
+    .popup-tap-scroll-body::-webkit-scrollbar-track,
+    .popup-tap-segments-list::-webkit-scrollbar-track,
+    .drive-file-grid::-webkit-scrollbar-track,
+    .tgm-scroll-body::-webkit-scrollbar-track,
+    .sem-scroll-body::-webkit-scrollbar-track,
+    .mm-project-list::-webkit-scrollbar-track,
+    .subdiv-preview-content::-webkit-scrollbar-track,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+        border-radius: var(--scrollbar-radius);
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar-thumb,
+    .popup-setting-content::-webkit-scrollbar-thumb,
+    .project-manager-grid::-webkit-scrollbar-thumb,
+    .popup-body::-webkit-scrollbar-thumb,
+    .popup-buttons::-webkit-scrollbar-thumb,
+    .popup-content::-webkit-scrollbar-thumb,
+    .popup-search-results::-webkit-scrollbar-thumb,
+    .popup-diff-list::-webkit-scrollbar-thumb,
+    .changelog-markdown::-webkit-scrollbar-thumb,
+    .resource-manager-modal::-webkit-scrollbar-thumb,
+    .chart-info-textarea::-webkit-scrollbar-thumb,
+    .popup-tap-scroll-body::-webkit-scrollbar-thumb,
+    .popup-tap-segments-list::-webkit-scrollbar-thumb,
+    .drive-file-grid::-webkit-scrollbar-thumb,
+    .tgm-scroll-body::-webkit-scrollbar-thumb,
+    .sem-scroll-body::-webkit-scrollbar-thumb,
+    .mm-project-list::-webkit-scrollbar-thumb,
+    .subdiv-preview-content::-webkit-scrollbar-thumb,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb);
+        border: 2px solid transparent;
+        background-clip: content-box;
+        border-radius: var(--scrollbar-radius);
+    }
+
+    .popup-setting-sidebar::-webkit-scrollbar-thumb:hover,
+    .popup-setting-content::-webkit-scrollbar-thumb:hover,
+    .project-manager-grid::-webkit-scrollbar-thumb:hover,
+    .popup-body::-webkit-scrollbar-thumb:hover,
+    .popup-buttons::-webkit-scrollbar-thumb:hover,
+    .popup-content::-webkit-scrollbar-thumb:hover,
+    .popup-search-results::-webkit-scrollbar-thumb:hover,
+    .popup-diff-list::-webkit-scrollbar-thumb:hover,
+    .changelog-markdown::-webkit-scrollbar-thumb:hover,
+    .resource-manager-modal::-webkit-scrollbar-thumb:hover,
+    .chart-info-textarea::-webkit-scrollbar-thumb:hover,
+    .popup-tap-scroll-body::-webkit-scrollbar-thumb:hover,
+    .popup-tap-segments-list::-webkit-scrollbar-thumb:hover,
+    .drive-file-grid::-webkit-scrollbar-thumb:hover,
+    .tgm-scroll-body::-webkit-scrollbar-thumb:hover,
+    .sem-scroll-body::-webkit-scrollbar-thumb:hover,
+    .mm-project-list::-webkit-scrollbar-thumb:hover,
+    .subdiv-preview-content::-webkit-scrollbar-thumb:hover,
+    .popup-custom-content.has-content:has(.chart-info-container)::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
     }
 }

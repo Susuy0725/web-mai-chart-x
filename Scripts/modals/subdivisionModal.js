@@ -12,269 +12,6 @@ import {
     scaleSimaiDivision
 } from '../features/subdivision.js';
 
-function ensureSubdivisionStyles() {
-    const styleId = 'wmc-subdivision-modal-styles';
-    if (document.getElementById(styleId)) return;
-
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = `
-        .subdiv-modal-container {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            color: var(--popup-text-main, #d0d0d0);
-            font-size: 13px;
-            max-width: 100%;
-            width: 100%;
-            min-width: 0;
-            overflow-x: hidden;
-            box-sizing: border-box;
-        }
-
-        .subdiv-banner {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 6px;
-            padding: 8px 12px;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .subdiv-banner-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--popup-text-sub, #9e9e9e);
-        }
-
-        .subdiv-segmented {
-            display: flex;
-            background: var(--popup-background, #18181b);
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.1));
-            border-radius: 6px;
-            padding: 2px;
-            gap: 2px;
-        }
-
-        .subdiv-segment-btn {
-            background: transparent;
-            border: none;
-            color: var(--popup-text-muted, #888);
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            user-select: none;
-        }
-
-        .subdiv-segment-btn:hover {
-            color: var(--popup-title-color, #fff);
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.05));
-        }
-
-        .subdiv-segment-btn:focus-visible,
-        .subdiv-select:focus-visible,
-        .subdiv-custom-input:focus-visible {
-            outline: 2px solid var(--popup-accent, #49e);
-            outline-offset: 2px;
-        }
-
-        .subdiv-segment-btn.active {
-            background: var(--popup-accent, #49e);
-            color: var(--accent-contrast-text, #fff);
-            box-shadow: 0 2px 6px var(--popup-accent-glow, rgba(73, 158, 238, 0.3));
-        }
-
-        .subdiv-section {
-            background: var(--popup-surface, #202024);
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.06));
-            border-radius: 6px;
-            padding: 8px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .subdiv-convert-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            width: 100%;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .subdiv-field-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .subdiv-select {
-            background: var(--popup-background, #18181b);
-            color: var(--popup-text-main, #fff);
-            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
-            border-radius: 4px;
-            padding: 5px 8px;
-            font-size: 13px;
-            cursor: pointer;
-        }
-
-        .subdiv-fraction-group {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: var(--popup-text-sub, #bbb);
-            font-weight: 500;
-        }
-
-        .subdiv-custom-input {
-            background: var(--popup-background, #18181b);
-            border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
-            border-radius: 4px;
-            color: var(--popup-text-main, #fff);
-            padding: 5px 8px;
-            font-size: 13px;
-            width: 56px;
-            text-align: center;
-        }
-
-        .subdiv-options-row {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            background: var(--popup-background, rgba(255, 255, 255, 0.02));
-            padding: 8px 10px;
-            border-radius: 6px;
-        }
-
-        .subdiv-checkbox-label {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            font-size: 12px;
-            color: var(--popup-text-sub, #bbb);
-            user-select: none;
-        }
-
-        .subdiv-checkbox-label input[type="checkbox"] {
-            accent-color: var(--popup-accent, #49e);
-            width: 15px;
-            height: 15px;
-            cursor: pointer;
-        }
-
-        .subdiv-preview-container {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-            gap: 8px;
-            width: 100%;
-            min-width: 0;
-        }
-
-        @media (max-width: 520px) {
-            .subdiv-preview-container {
-                grid-template-columns: minmax(0, 1fr);
-            }
-        }
-
-        .subdiv-preview-box {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 0;
-            width: 100%;
-        }
-
-        .subdiv-preview-header {
-            display: flex;
-            justify-content: space-between;
-            font-size: 11px;
-            color: var(--popup-text-muted);
-            font-weight: 500;
-        }
-
-        .subdiv-preview-content {
-            background: var(--popup-surface);
-            border: 1px solid var(--popup-border);
-            border-radius: 6px;
-            padding: 8px;
-            font-family: Consolas, "Courier New", monospace;
-            font-size: 12px;
-            color: var(--popup-success);
-            width: 100%;
-            max-width: 100%;
-            min-width: 0;
-            height: 140px;
-            box-sizing: border-box;
-            overflow-x: hidden;
-            overflow-y: auto;
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-            word-break: break-all;
-            line-height: 1.4;
-        }
-
-        .subdiv-preview-content.original {
-            color: var(--popup-text-sub);
-        }
-
-        .subdiv-stats-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--popup-text-sub);
-            padding: 0 2px;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .subdiv-conflict-badge,
-        .subdiv-success-badge,
-        .subdiv-warning-badge,
-        .subdiv-neutral-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            border: none;
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 600;
-        }
-
-        .subdiv-conflict-badge {
-            background: var(--popup-danger);
-            color: #ffffff;
-        }
-
-        .subdiv-success-badge {
-            background: var(--popup-success);
-            color: #ffffff;
-        }
-
-        .subdiv-warning-badge {
-            background: var(--popup-warning, #f59e0b);
-            color: #18181b;
-        }
-
-        .subdiv-neutral-badge {
-            background: var(--popup-surface-hover, #3f3f46);
-            color: var(--popup-text-main, #e4e4e7);
-        }
-    `;
-    document.head.appendChild(style);
-}
-
 /**
  * 計算兩正整數最大公因數
  * @param {number} a
@@ -329,7 +66,6 @@ export function openSubdivisionModal({
     inputDebounce
 }) {
     if (!editorInput) return;
-    ensureSubdivisionStyles();
 
     const fullText = editorInput.value || '';
     const selStart = editorInput.selectionStart;
@@ -389,22 +125,22 @@ export function openSubdivisionModal({
 
     // 頂部範圍列
     const banner = document.createElement('div');
-    banner.className = 'subdiv-banner';
+    banner.className = 'popup-card subdiv-banner';
 
     const scopeLabel = document.createElement('span');
     scopeLabel.className = 'subdiv-banner-label';
     scopeLabel.textContent = t('subdivision.scope');
 
     const scopeSegmented = document.createElement('div');
-    scopeSegmented.className = 'subdiv-segmented';
+    scopeSegmented.className = 'popup-segmented subdiv-segmented';
     if (hasSelection) {
         scopeSegmented.innerHTML = `
-            <button type="button" class="subdiv-segment-btn ${scope === 'selection' ? 'active' : ''}" data-scope="selection">${t('subdivision.scopeSelection')}</button>
-            <button type="button" class="subdiv-segment-btn ${scope === 'all' ? 'active' : ''}" data-scope="all">${t('subdivision.scopeAll')}</button>
+            <button type="button" class="popup-segmented-btn subdiv-segment-btn ${scope === 'selection' ? 'active' : ''}" data-scope="selection">${t('subdivision.scopeSelection')}</button>
+            <button type="button" class="popup-segmented-btn subdiv-segment-btn ${scope === 'all' ? 'active' : ''}" data-scope="all">${t('subdivision.scopeAll')}</button>
         `;
     } else {
         scopeSegmented.innerHTML = `
-            <button type="button" class="subdiv-segment-btn active" data-scope="all">${t('subdivision.scopeAll')}</button>
+            <button type="button" class="popup-segmented-btn subdiv-segment-btn active" data-scope="all">${t('subdivision.scopeAll')}</button>
         `;
     }
 
@@ -412,7 +148,7 @@ export function openSubdivisionModal({
 
     // 倍率設定區
     const configSection = document.createElement('div');
-    configSection.className = 'subdiv-section';
+    configSection.className = 'popup-card subdiv-section';
 
     // 選項區
     const optionsSection = document.createElement('div');
@@ -460,7 +196,7 @@ export function openSubdivisionModal({
 
     // 預覽區塊（標題與預覽框同包於一個卡片區塊）
     const previewSection = document.createElement('div');
-    previewSection.className = 'subdiv-section';
+    previewSection.className = 'popup-card subdiv-section';
     previewSection.append(previewTitleRow, previewContainer);
 
     container.append(banner, configSection, optionsSection, previewSection);
@@ -471,7 +207,7 @@ export function openSubdivisionModal({
             <div class="subdiv-convert-row">
                 <label for="subdiv-scale-select" class="subdiv-banner-label">${t('subdivision.scaleLabel')}</label>
                 <div class="subdiv-field-group">
-                    <select id="subdiv-scale-select" class="subdiv-select">
+                    <select id="subdiv-scale-select" class="popup-select subdiv-select">
                         <option value="2x" ${scalePreset === '2x' ? 'selected' : ''}>${t('subdivision.scale2x')}</option>
                         <option value="4x" ${scalePreset === '4x' ? 'selected' : ''}>${t('subdivision.scale4x')}</option>
                         <option value="1/2" ${scalePreset === '1/2' ? 'selected' : ''}>${t('subdivision.scaleHalf')}</option>
@@ -480,9 +216,9 @@ export function openSubdivisionModal({
                     </select>
                     <div id="subdiv-fraction-wrap" class="subdiv-fraction-group" style="display:${isCustom ? 'inline-flex' : 'none'};">
                         <span>×</span>
-                        <input type="number" id="subdiv-custom-num" class="subdiv-custom-input" min="1" max="64" value="${customNum}" aria-label="${t('subdivision.customNumerator')}">
+                        <input type="number" id="subdiv-custom-num" class="popup-input subdiv-custom-input" min="1" max="64" value="${customNum}" aria-label="${t('subdivision.customNumerator')}">
                         <span>/</span>
-                        <input type="number" id="subdiv-custom-den" class="subdiv-custom-input" min="1" max="64" value="${customDen}" aria-label="${t('subdivision.customDenominator')}">
+                        <input type="number" id="subdiv-custom-den" class="popup-input subdiv-custom-input" min="1" max="64" value="${customDen}" aria-label="${t('subdivision.customDenominator')}">
                     </div>
                 </div>
             </div>
@@ -499,18 +235,18 @@ export function openSubdivisionModal({
 
         optionsSection.innerHTML = `
             <label class="subdiv-checkbox-label">
-                <input type="checkbox" id="subdiv-opt-insert-header" ${insertHeader ? 'checked' : ''}>
+                <input type="checkbox" class="popup-setting-checkbox" id="subdiv-opt-insert-header" ${insertHeader ? 'checked' : ''}>
                 <span>${t('subdivision.insertHeader')}</span>
             </label>
             ${scope === 'selection' ? `
                 <label class="subdiv-checkbox-label">
-                    <input type="checkbox" id="subdiv-opt-restore-header" ${restoreHeader ? 'checked' : ''}>
+                    <input type="checkbox" class="popup-setting-checkbox" id="subdiv-opt-restore-header" ${restoreHeader ? 'checked' : ''}>
                     <span>${t('subdivision.restoreHeader')}</span>
                 </label>
             ` : ''}
             ${showMergeOption ? `
                 <label class="subdiv-checkbox-label">
-                    <input type="checkbox" id="subdiv-opt-merge-conflict" ${mergeConflict ? 'checked' : ''}>
+                    <input type="checkbox" class="popup-setting-checkbox" id="subdiv-opt-merge-conflict" ${mergeConflict ? 'checked' : ''}>
                     <span>${t('subdivision.mergeConflict')}</span>
                 </label>
             ` : ''}
@@ -531,16 +267,16 @@ export function openSubdivisionModal({
         const conflicts = res.conflicts || [];
 
         if (!res.changed && warnings.length === 0) {
-            badge.className = 'subdiv-neutral-badge';
+            badge.className = 'popup-badge popup-badge-muted';
             badge.textContent = t('subdivision.statusNoChange');
         } else if (conflicts.length > 0) {
-            badge.className = 'subdiv-conflict-badge';
+            badge.className = 'popup-badge popup-badge-danger';
             badge.textContent = t('subdivision.statusConflicts', { count: conflicts.length });
         } else if (warnings.length > 0) {
-            badge.className = 'subdiv-warning-badge';
+            badge.className = 'popup-badge popup-badge-warning';
             badge.textContent = getWarningMessage(warnings[0].type);
         } else {
-            badge.className = 'subdiv-success-badge';
+            badge.className = 'popup-badge popup-badge-success';
             badge.textContent = t('subdivision.statusLossless');
         }
 

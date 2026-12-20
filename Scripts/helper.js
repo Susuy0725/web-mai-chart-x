@@ -678,11 +678,11 @@ export function popupWindow({
     // 2. 建立彈窗主體 (Popup)
     const popup = document.createElement('div');
     popup.className = isPageRoute ? 'popup-window popup-page' : 'popup-window popup-dialog';
-    popup.style.maxWidth = maxWidth ? (typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth) : '90%';
-    popup.style.width = title ? popupWidth : 'fit-content';
-    popup.style.height = popupHeight;
+    popup.style.setProperty('--popup-max-width', maxWidth ? (typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth) : '90%');
+    popup.style.setProperty('--popup-width', title ? popupWidth : 'fit-content');
+    popup.style.setProperty('--popup-height', popupHeight);
     if (popupMaxHeight) {
-        popup.style.maxHeight = popupMaxHeight;
+        popup.style.setProperty('--popup-max-height', popupMaxHeight);
     }
 
     // 3. 建立頂部導覽列 (Header / AppBar)
@@ -819,16 +819,16 @@ export function popupWindow({
 
     const setContent = (value) => {
         applyContent(contentElem, value);
-        customContentElem.style.display = 'none';
+        customContentElem.classList.remove('has-content');
     };
 
     const setCustomContent = (value) => {
         customContentElem.innerHTML = '';
         if (!value) {
-            customContentElem.style.display = 'none';
+            customContentElem.classList.remove('has-content');
             return;
         }
-        customContentElem.style.display = 'block';
+        customContentElem.classList.add('has-content');
         if (value instanceof Node) {
             customContentElem.appendChild(value);
             return;

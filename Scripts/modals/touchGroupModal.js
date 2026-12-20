@@ -21,472 +21,6 @@ export const ALL_TOUCH_POSITIONS = [
 ];
 
 /**
- * 注入 Touch 群組編輯器專屬 Material Design 樣式
- */
-function ensureTouchGroupStyles() {
-    const styleId = 'wmc-touch-group-styles';
-    if (document.getElementById(styleId)) return;
-
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = `
-        /* 避免外層 popup-body 與 popup-custom-content 產生多餘滾動條與內距縫隙 */
-        .popup-window:has(.tgm-container) .popup-body {
-            overflow: hidden !important;
-            padding: 0 !important;
-            gap: 0 !important;
-        }
-
-        .popup-window:has(.tgm-container) .popup-custom-content {
-            padding: 0 !important;
-            border: none !important;
-            background: transparent !important;
-            overflow: hidden !important;
-            height: 100% !important;
-            display: flex !important;
-            flex-direction: column !important;
-            min-height: 0 !important;
-        }
-
-        .tgm-container {
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-            min-height: 0;
-            width: 100%;
-            box-sizing: border-box;
-            color: var(--popup-text-main, #e2e8f0);
-            font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
-            font-size: 13px;
-            user-select: none;
-            -webkit-user-select: none;
-            position: relative;
-            overflow: hidden;
-        }
-
-        /* 頂部固定預覽窗容器 (不隨下方操作區滾動) */
-        .tgm-preview-sticky {
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: var(--popup-content-bg, #11141c);
-            border-bottom: 1px solid var(--popup-border, rgba(255, 255, 255, 0.12));
-            padding: 8px 0 10px 0;
-            margin: 0;
-            position: relative;
-            z-index: 10;
-            width: 100%;
-            box-sizing: border-box;
-        }
-
-        .tgm-preview-canvas {
-            display: block;
-            width: 240px;
-            height: 240px;
-            border-radius: 50%;
-            background: #000;
-            box-shadow: var(--ui-shadow-floating, 0 4px 20px rgba(0, 0, 0, 0.65));
-        }
-
-        /* 獨立可滾動操作內容區 (限制於預覽窗下方滾動，絕不穿透溢出) */
-        .tgm-scroll-body {
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow-y: auto;
-            overflow-x: hidden;
-            -webkit-overflow-scrolling: touch;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            padding: 12px 14px 16px 14px;
-            box-sizing: border-box;
-        }
-
-        /* 模組卡片樣式 (Material Card) */
-        .tgm-card {
-            background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 10px;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            box-sizing: border-box;
-        }
-
-        .tgm-card-title {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f1f5f9);
-        }
-
-        .tgm-card-title-left {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        /* 音符列表列 (Note Chips List) */
-        .tgm-notes-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .tgm-note-chip {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.16));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.06));
-            color: var(--popup-text-main, #e2e8f0);
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.15s ease;
-        }
-
-        .tgm-note-chip:hover {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.25));
-        }
-
-        .tgm-note-chip.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        .tgm-note-chip.active .tgm-chip-del-btn {
-            color: var(--accent-contrast-text, #ffffff);
-            opacity: 0.78;
-        }
-
-        .tgm-note-chip.active .tgm-chip-del-btn:hover {
-            color: var(--accent-contrast-text, #ffffff) !important;
-            opacity: 1;
-            background: color-mix(in srgb, var(--accent-contrast-text, #ffffff) 18%, transparent);
-        }
-
-        .tgm-chip-del-btn {
-            background: transparent;
-            border: none;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 0;
-            font-size: 14px;
-            cursor: pointer;
-            line-height: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            width: 16px;
-            height: 16px;
-            transition: color 0.12s ease, background 0.12s ease;
-        }
-
-        .tgm-chip-del-btn:hover {
-            color: var(--popup-title-color, #ffffff) !important;
-            background: var(--ui-hover-strong-bg, rgba(0, 0, 0, 0.35));
-        }
-
-        .tgm-btn-add {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.25));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.05));
-            color: var(--popup-title-color, #f1f5f9);
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            transition: all 0.15s ease;
-        }
-
-        .tgm-btn-add:hover:not(:disabled) {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.15));
-            border-color: var(--popup-button-hover-border, #ffffff);
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        /* 選區與選位組合式樣式 */
-        .tgm-comb-container {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .tgm-comb-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .tgm-comb-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--popup-text-sub, #94a3b8);
-            width: 24px;
-            flex-shrink: 0;
-            text-align: center;
-        }
-
-        .tgm-comb-btn-group {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            flex: 1;
-        }
-
-        .tgm-comb-btn {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.12));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.04));
-            color: var(--popup-text-main, #cbd5e1);
-            padding: 6px 12px;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            min-width: 38px;
-            text-align: center;
-            transition: all 0.12s ease;
-        }
-
-        .tgm-comb-btn:hover {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.12));
-            border-color: var(--popup-button-hover-border, rgba(255, 255, 255, 0.25));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        .tgm-comb-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            box-shadow: none !important;
-        }
-
-        .tgm-comb-btn.has-note:not(.active) {
-            border-color: var(--popup-accent, var(--accent-color, #4499ee));
-            background: var(--popup-surface-active, rgba(255, 255, 255, 0.1));
-            color: var(--popup-title-color, #ffffff);
-        }
-
-        /* 音符種類切換 (Segmented Control) */
-        .tgm-seg-control {
-            display: flex;
-            background: var(--popup-content-bg, rgba(0, 0, 0, 0.35));
-            border-radius: 8px;
-            padding: 3px;
-            gap: 4px;
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.06));
-        }
-
-        .tgm-seg-btn {
-            flex: 1;
-            border: none;
-            background: transparent;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 7px 12px;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.12s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-        }
-
-        .tgm-seg-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        /* 效果開關 (Effect Chips) */
-        .tgm-effects-row {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .tgm-effect-chip {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
-            background: var(--popup-button-bg, rgba(255, 255, 255, 0.04));
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.15s ease;
-        }
-
-        .tgm-effect-chip:hover {
-            background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.08));
-            color: var(--popup-title-color, #e2e8f0);
-        }
-
-        .tgm-effect-chip.active {
-            border-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-        }
-
-        /* 時長設定面板 (比照 noteDurationModal 標準) */
-        .tgm-duration-card {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            background: var(--popup-content-bg, rgba(0, 0, 0, 0.25));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.1));
-            border-radius: 8px;
-            padding: 12px;
-        }
-
-        .tgm-dur-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .tgm-tab-row {
-            display: flex;
-            gap: 6px;
-            background: var(--popup-background, rgba(0, 0, 0, 0.35));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            padding: 3px;
-            border-radius: 6px;
-            width: fit-content;
-        }
-
-        .tgm-tab-btn {
-            border: none;
-            background: transparent;
-            color: var(--popup-text-sub, #94a3b8);
-            padding: 5px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            cursor: pointer;
-            transition: all 0.12s ease;
-        }
-
-        .tgm-tab-btn.active {
-            background: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            color: var(--accent-contrast-text, #ffffff) !important;
-            box-shadow: none !important;
-            font-weight: 600;
-        }
-
-        .tgm-dur-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .tgm-field {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .tgm-label {
-            font-size: 12px;
-            color: var(--popup-text-sub, #94a3b8);
-            white-space: nowrap;
-        }
-
-        .tgm-input {
-            border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.14));
-            background: var(--popup-background, rgba(0, 0, 0, 0.4));
-            border-radius: 6px;
-            color: var(--popup-title-color, #ffffff);
-            padding: 6px 8px;
-            font-size: 13px;
-            font-family: inherit;
-            outline: none;
-            box-sizing: border-box;
-            transition: border-color 0.12s ease;
-        }
-
-        .tgm-input:focus {
-            border-color: var(--popup-accent, var(--accent-color, #4499ee));
-        }
-
-        .tgm-input::placeholder {
-            color: var(--popup-text-muted, #64748b);
-            font-size: 11px;
-        }
-
-        .tgm-checkbox-wrapper {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-            -webkit-user-select: none;
-            position: relative;
-        }
-
-        .tgm-checkbox {
-            appearance: auto;
-            -webkit-appearance: checkbox;
-            width: 16px !important;
-            height: 16px !important;
-            accent-color: var(--popup-accent, var(--accent-color, #4499ee)) !important;
-            cursor: pointer !important;
-            margin: 0 !important;
-            flex-shrink: 0 !important;
-        }
-
-        .tgm-checkbox-label {
-            cursor: pointer;
-            font-size: 12px;
-            color: var(--popup-text-main, #cbd5e1);
-            line-height: 1;
-        }
-
-        /* 底欄語法預覽 */
-        .tgm-syntax-bar {
-            background: var(--popup-content-bg, rgba(0, 0, 0, 0.45));
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 8px;
-            padding: 8px 12px;
-            font-family: "JetBrains Mono", Consolas, monospace;
-            font-size: 12px;
-            color: var(--popup-text-sub, #94a3b8);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            overflow-x: auto;
-        }
-
-        .tgm-syntax-val {
-            color: var(--popup-title-color, #ffffff);
-            font-weight: bold;
-        }
-    `;
-    document.head.appendChild(style);
-}
-
-/**
  * 解析 Hold 時長字串為結構化物件 (符合 noteDurationModal 標準)
  * @param {string} rawDur 
  */
@@ -590,8 +124,6 @@ export function openTouchGroupModal({
     bpm = 120,
     onApply
 }) {
-    ensureTouchGroupStyles();
-
     let modalInstance = null;
     let previewRenderer = null;
 
@@ -737,7 +269,7 @@ export function openTouchGroupModal({
 
         scrollBody.innerHTML = `
             <!-- 卡片 1: 音符列表管理 (增減音符) -->
-            <div class="tgm-card">
+            <div class="popup-card tgm-card">
                 <div class="tgm-card-title">
                     <div class="tgm-card-title-left">
                         <span>${t('touchGroupModal.noteList')}</span>
@@ -758,7 +290,7 @@ export function openTouchGroupModal({
                         return `
                             <div class="tgm-note-chip ${isActive ? 'active' : ''}" data-index="${idx}">
                                 <span>${label}</span>
-                                <button type="button" class="tgm-chip-del-btn" data-del-index="${idx}" title="${t('touchGroupModal.delNote')}">✕</button>
+                                <button type="button" class="popup-chip-del tgm-chip-del-btn" data-del-index="${idx}" title="${t('touchGroupModal.delNote')}">✕</button>
                             </div>
                         `;
                     }).join('')}
@@ -767,7 +299,7 @@ export function openTouchGroupModal({
             </div>
 
             <!-- 卡片 2: 感應區位置選擇 (組合式: 先選區再選位，寫 A B C D E 就好) -->
-            <div class="tgm-card">
+            <div class="popup-card tgm-card">
                 <div class="tgm-card-title">
                     <div class="tgm-card-title-left">
                         <span>${t('touchGroupModal.sensorPosition')}</span>
@@ -811,7 +343,7 @@ export function openTouchGroupModal({
 
             ${currentItem ? `
                 <!-- 卡片 3: 當前音符屬性 (種類與效果) -->
-                <div class="tgm-card">
+                <div class="popup-card tgm-card">
                     <div class="tgm-card-title">
                         <div class="tgm-card-title-left">
                             <span>${t('touchGroupModal.noteTypeEffect')}</span>
@@ -819,11 +351,11 @@ export function openTouchGroupModal({
                     </div>
                     
                     <!-- 種類切換 Segmented Control -->
-                    <div class="tgm-seg-control">
-                        <button type="button" class="tgm-seg-btn ${!currentItem.isHold ? 'active' : ''}" id="tgm-type-touch">
+                    <div class="popup-segmented tgm-seg-control">
+                        <button type="button" class="popup-segmented-btn tgm-seg-btn ${!currentItem.isHold ? 'active' : ''}" id="tgm-type-touch">
                             <span>${t('touchGroupModal.typeNormal')}</span>
                         </button>
-                        <button type="button" class="tgm-seg-btn ${currentItem.isHold ? 'active' : ''}" id="tgm-type-hold">
+                        <button type="button" class="popup-segmented-btn tgm-seg-btn ${currentItem.isHold ? 'active' : ''}" id="tgm-type-hold">
                             <span>Touch Hold</span>
                         </button>
                     </div>
@@ -846,36 +378,36 @@ export function openTouchGroupModal({
 
                     <!-- TouchHold 時長面板 (比照 noteDurationModal 標準規格) -->
                     ${currentItem.isHold ? `
-                        <div class="tgm-duration-card">
+                        <div class="popup-card tgm-duration-card">
                             <div class="tgm-dur-header">
-                                <div class="tgm-tab-row">
-                                    <button type="button" class="tgm-tab-btn ${durState.mode === 'beat' ? 'active' : ''}" id="tgm-dur-mode-beat">${t('noteDurationModal.modeBeat')}</button>
-                                    <button type="button" class="tgm-tab-btn ${durState.mode === 'seconds' ? 'active' : ''}" id="tgm-dur-mode-seconds">${t('noteDurationModal.modeSeconds')}</button>
+                                <div class="popup-segmented tgm-tab-row">
+                                    <button type="button" class="popup-segmented-btn tgm-tab-btn ${durState.mode === 'beat' ? 'active' : ''}" id="tgm-dur-mode-beat">${t('noteDurationModal.modeBeat')}</button>
+                                    <button type="button" class="popup-segmented-btn tgm-tab-btn ${durState.mode === 'seconds' ? 'active' : ''}" id="tgm-dur-mode-seconds">${t('noteDurationModal.modeSeconds')}</button>
                                 </div>
                             </div>
 
                             ${durState.mode === 'beat' ? `
                                 <div class="tgm-dur-row">
                                     <div class="tgm-field">
-                                        <input type="number" class="tgm-input" id="tgm-dur-time" value="${durState.time}" min="1" max="128" style="width: 55px; text-align: center;">
+                                        <input type="number" class="popup-input tgm-input" id="tgm-dur-time" value="${durState.time}" min="1" max="128" style="width: 55px; text-align: center;">
                                         <span class="tgm-label">${t('noteDurationModal.divisionTimes')}</span>
-                                        <input type="number" class="tgm-input" id="tgm-dur-beat" value="${durState.beat}" min="1" max="512" style="width: 55px; text-align: center;">
+                                        <input type="number" class="popup-input tgm-input" id="tgm-dur-beat" value="${durState.beat}" min="1" max="512" style="width: 55px; text-align: center;">
                                         <span class="tgm-label">${t('noteDurationModal.beatCount')}</span>
                                     </div>
                                     <div class="tgm-field" style="margin-left: auto;">
                                         <span class="tgm-label">${t('noteDurationModal.specifyBpm')}</span>
-                                        <input type="number" class="tgm-input" id="tgm-dur-bpm" value="${durState.holdBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px; text-align: center;">
+                                        <input type="number" class="popup-input tgm-input" id="tgm-dur-bpm" value="${durState.holdBpm}" placeholder="${t('common.optional')}" step="0.1" style="width: 80px; text-align: center;">
                                     </div>
                                 </div>
                             ` : `
                                 <div class="tgm-dur-row">
                                     <div class="tgm-field">
                                         <span class="tgm-label">${t('noteDurationModal.durationSeconds')}</span>
-                                        <input type="number" class="tgm-input" id="tgm-dur-seconds" value="${durState.holdSeconds}" step="0.001" min="0.001" style="width: 90px; text-align: center;">
+                                        <input type="number" class="popup-input tgm-input" id="tgm-dur-seconds" value="${durState.holdSeconds}" step="0.001" min="0.001" style="width: 90px; text-align: center;">
                                         <span class="tgm-label">${t('noteDurationModal.secondsUnit')}</span>
                                     </div>
                                     <div class="tgm-checkbox-wrapper" style="margin-left: auto;">
-                                        <input type="checkbox" id="tgm-dur-hash" class="tgm-checkbox" ${durState.holdUseHash ? 'checked' : ''}>
+                                        <input type="checkbox" id="tgm-dur-hash" class="popup-setting-checkbox tgm-checkbox" ${durState.holdUseHash ? 'checked' : ''}>
                                         <label for="tgm-dur-hash" class="tgm-checkbox-label">${t('noteDurationModal.useHash')}</label>
                                     </div>
                                 </div>
@@ -1116,25 +648,6 @@ export function openTouchGroupModal({
         width: 520,
         height: 680,
         maxHeight: '90vh',
-        whenOpen: () => {
-            const customWrapper = container.parentElement;
-            const bodyElem = customWrapper?.parentElement;
-            if (customWrapper) {
-                customWrapper.style.padding = '0';
-                customWrapper.style.border = 'none';
-                customWrapper.style.background = 'transparent';
-                customWrapper.style.height = '100%';
-                customWrapper.style.display = 'flex';
-                customWrapper.style.flexDirection = 'column';
-                customWrapper.style.minHeight = '0';
-                customWrapper.style.overflow = 'hidden';
-            }
-            if (bodyElem && bodyElem.classList.contains('popup-body')) {
-                bodyElem.style.overflow = 'hidden';
-                bodyElem.style.padding = '0';
-                bodyElem.style.gap = '0';
-            }
-        },
         buttons: [
             {
                 text: t('common.cancel'),

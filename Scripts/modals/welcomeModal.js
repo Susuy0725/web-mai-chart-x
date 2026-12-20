@@ -138,7 +138,7 @@ export function showWelcomeModal(options = {}) {
                 <div class="wmc-welcome-brand">Web mai Chart X</div>
                 <div class="wmc-welcome-subdesc">${t('popup.welcome.step1Desc')}</div>
                 <label class="wmc-welcome-agreement-row">
-                    <input type="checkbox" id="wmc-welcome-agree-check" class="wmc-welcome-checkbox" />
+                    <input type="checkbox" id="wmc-welcome-agree-check" class="popup-setting-checkbox" />
                     <span>
                         <span id="wmc-welcome-txt-agree">${t('popup.welcome.agreeText')}</span>
                         <a href="./terms.html" id="wmc-welcome-terms-link" target="_blank" rel="noopener noreferrer">${t('popup.welcome.termsOfUse')}</a>

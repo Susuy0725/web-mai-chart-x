@@ -16,7 +16,7 @@
     --accent-color: #4499ee;
     --accent-contrast-text: #ffffff;
     --main-color: #131313;
-    --button-ouline: #2c2c2c;
+    --button-outline: #2c2c2c;
     --timeline-color: rgb(212, 49, 57);
     --timeline-color-background: #222;
     --ui-text: #ffffff;
@@ -64,7 +64,7 @@
     --player-background: color-mix(in srgb, var(--accent-color, #4499ee) 2%, #dddddd);
     --preview-background: color-mix(in srgb, var(--accent-color, #4499ee) 5%, #eeeeee);
     --main-color: color-mix(in srgb, var(--accent-color, #4499ee) 0.8%, #efefef);
-    --button-ouline: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d5d5d5);
+    --button-outline: color-mix(in srgb, var(--accent-color, #4499ee) 6%, #d5d5d5);
     --timeline-color-background: color-mix(in srgb, var(--accent-color, #4499ee) 8%, #cccccc);
     --ui-text: color-mix(in srgb, var(--accent-color, #4499ee) 16%, #434343);
     --ui-text-secondary: rgba(43, 43, 43, 0.74);
@@ -333,7 +333,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 #miniPreviewContainer #mpzoomOut:hover,
 #miniPreviewContainer #mpzoomIn:hover {
     box-shadow: var(--ui-shadow-floating);
-    background: var(--button-ouline);
+    background: var(--button-outline);
 }
 
 .a {
@@ -719,7 +719,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     .utility-row-1 {
         position: relative;
         z-index: 10;
-        border-bottom: 1px solid var(--button-ouline);
+        border-bottom: 1px solid var(--button-outline);
         padding-bottom: 4px;
     }
 
@@ -760,7 +760,7 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
 .utilitySeparator {
     width: 1px;
     height: 20px;
-    background-color: var(--button-ouline);
+    background-color: var(--button-outline);
     flex: none;
     margin: 0 1px;
 }
@@ -1337,7 +1337,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     -webkit-touch-callout: none;
     box-shadow: var(--ui-shadow-menu);
     z-index: 1100;
-    border: 1px solid var(--button-ouline);
+    border: 1px solid var(--button-outline);
     border-radius: 18px;
     padding: 5px;
     flex-direction: column;
@@ -1370,7 +1370,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     background-color: var(--main-color);
-    border: 1px solid var(--button-ouline);
+    border: 1px solid var(--button-outline);
     border-radius: 18px;
     padding: 5px;
     flex-direction: column;
@@ -2559,7 +2559,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     padding: 12px;
     border-radius: var(--popup-radius-lg, 10px);
     background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--popup-border, var(--button-ouline));
+    border: 1px solid var(--popup-border, var(--button-outline));
 }
 
 .ext-card-header {
@@ -2652,7 +2652,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 }
 
 .ext-card-btn {
-    border: 1px solid var(--popup-border-light, var(--button-ouline));
+    border: 1px solid var(--popup-border-light, var(--button-outline));
     background: var(--popup-surface-hover, rgba(255, 255, 255, 0.08));
     color: var(--popup-text-main, rgba(255, 255, 255, 0.92));
     border-radius: var(--popup-radius-md, 6px);
@@ -2702,7 +2702,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     padding: 12px;
     border-radius: var(--popup-radius-md, 6px);
     background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--popup-border, var(--button-ouline));
+    border: 1px solid var(--popup-border, var(--button-outline));
 }
 
 .ext-detail-head {
@@ -2981,7 +2981,7 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     padding: 10px 12px;
     border-radius: var(--popup-radius-md, 6px);
     background: var(--popup-surface, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--popup-border, var(--button-ouline));
+    border: 1px solid var(--popup-border, var(--button-outline));
 }
 
 @keyframes ext-spin {

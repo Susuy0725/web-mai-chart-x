@@ -668,7 +668,7 @@ export async function openResourceManager() {
             itemNameEl.textContent = item.label;
 
             const itemSizeEl = document.createElement('span');
-            itemSizeEl.className = 'popup-setting-kb-kbd resource-item-size';
+            itemSizeEl.className = 'popup-kbd resource-item-size';
             itemSizeEl.textContent = formatSize(item.size);
 
             row.append(itemNameEl, itemSizeEl);
@@ -677,7 +677,7 @@ export async function openResourceManager() {
 
         if (categories.length === 0) {
             const emptyEl = document.createElement('div');
-            emptyEl.className = 'popup-setting-kb-no-results';
+            emptyEl.className = 'popup-empty';
             emptyEl.textContent = t('popup.resource.emptyCache');
             listWrapper.appendChild(emptyEl);
         } else {
@@ -706,7 +706,7 @@ export async function openResourceManager() {
                 countEl.textContent = t('popup.resource.categoryItemsCount', { count: cat.itemCount });
 
                 const catSizeEl = document.createElement('span');
-                catSizeEl.className = 'popup-setting-kb-kbd resource-item-size';
+                catSizeEl.className = 'popup-kbd resource-item-size';
                 catSizeEl.textContent = formatSize(cat.totalSize);
 
                 summaryEl.append(chevronEl, dotEl, nameEl, countEl, catSizeEl);
@@ -738,7 +738,7 @@ export async function openResourceManager() {
                         subCountEl.textContent = t('popup.resource.categoryItemsCount', { count: sub.items.length });
 
                         const subSizeEl = document.createElement('span');
-                        subSizeEl.className = 'popup-setting-kb-kbd resource-item-size';
+                        subSizeEl.className = 'popup-kbd resource-item-size';
                         subSizeEl.textContent = formatSize(sub.totalSize);
 
                         subSummaryEl.append(subChevronEl, subNameEl, subCountEl, subSizeEl);

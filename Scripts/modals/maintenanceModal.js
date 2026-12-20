@@ -13,226 +13,6 @@ import { packageWmcxData, triggerDownload } from '../features/wmcxPackage.js';
 import { inspectWmcxZip, restoreWmcxZip } from '../features/wmcxRestore.js';
 import { t } from '../i18n.js';
 
-// 注入專用樣式（Material Design）
-function ensureMaintenanceStyles() {
-    const styleId = 'wmc-maintenance-modal-styles';
-    if (document.getElementById(styleId)) return;
-
-    const style = document.createElement('style');
-    style.id = styleId;
-    style.textContent = `
-        .mm-container {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            color: var(--popup-text-main, #d0d0d0);
-            font-size: 14px;
-            max-width: 680px;
-            box-sizing: border-box;
-        }
-        .mm-stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-            gap: 10px;
-        }
-        .mm-stat-card {
-            background-color: var(--popup-surface, #252525);
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 6px;
-            padding: 10px 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-        .mm-stat-label {
-            font-size: 12px;
-            color: var(--popup-text-muted, #9e9e9e);
-        }
-        .mm-stat-value {
-            font-size: 20px;
-            font-weight: 600;
-            color: var(--popup-accent, #49e);
-        }
-        .mm-section {
-            background-color: var(--popup-surface, #222);
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.06));
-            border-radius: 6px;
-            padding: 12px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .mm-section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .mm-section-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--popup-title-color, #f0f0f0);
-        }
-        .mm-toggle-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            cursor: pointer;
-            user-select: none;
-        }
-        .mm-toggle-row input[type="checkbox"] {
-            width: 16px;
-            height: 16px;
-            accent-color: var(--popup-accent, #49e);
-            cursor: pointer;
-        }
-        .mm-master-toggle {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            cursor: pointer;
-            user-select: none;
-            font-size: 13px;
-            color: var(--popup-text-main, #ddd);
-            padding: 2px 6px;
-            border-radius: 4px;
-            outline: none;
-            transition: background 0.15s;
-        }
-        .mm-master-toggle:hover {
-            background: var(--popup-surface-hover, rgba(255, 255, 255, 0.05));
-        }
-        .mm-master-toggle:focus-visible {
-            box-shadow: 0 0 0 2px var(--popup-accent-glow, rgba(68, 153, 238, 0.5));
-        }
-        .mm-master-toggle input[type="checkbox"] {
-            width: 16px;
-            height: 16px;
-            accent-color: var(--popup-accent, #49e);
-            pointer-events: none;
-            margin: 0;
-        }
-        .mm-master-toggle span {
-            user-select: none;
-            pointer-events: none;
-        }
-        .mm-project-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 250px;
-            overflow-y: auto;
-            padding-right: 4px;
-        }
-        .mm-project-item {
-            background-color: var(--popup-background, #262626);
-            border: 1.5px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-            border-radius: 6px;
-            padding: 9px 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            cursor: pointer;
-            user-select: none;
-            transition: background-color 0.15s ease, border-color 0.15s ease;
-        }
-        .mm-project-item:hover {
-            background-color: var(--popup-surface-hover, #303030);
-            border-color: var(--popup-border-light, rgba(255, 255, 255, 0.18));
-        }
-        .mm-project-item.selected {
-            background-color: var(--popup-accent-glow, rgba(68, 153, 238, 0.12));
-            border-color: var(--popup-accent, #49e);
-        }
-        .mm-project-item.selected:hover {
-            background-color: color-mix(in srgb, var(--accent-color, #49e) 18%, transparent);
-            border-color: var(--popup-accent-hover, #6af);
-        }
-        .mm-project-name {
-            font-size: 14px;
-            font-weight: 500;
-            color: var(--popup-text-main, #e0e0e0);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            flex: 1;
-            min-width: 0;
-        }
-        .mm-project-item.selected .mm-project-name {
-            color: var(--popup-title-color, #fff);
-            font-weight: 600;
-        }
-        .mm-tag-group {
-            display: flex;
-            gap: 4px;
-            flex-shrink: 0;
-        }
-        .mm-tag {
-            font-size: 10px;
-            padding: 1px 6px;
-            border-radius: 3px;
-            background-color: var(--popup-surface, rgba(255, 255, 255, 0.06));
-            color: var(--popup-text-muted, #888);
-            border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
-        }
-        .mm-tag.active {
-            background-color: var(--popup-accent-glow, rgba(68, 153, 238, 0.15));
-            color: var(--popup-accent, #49e);
-            border-color: color-mix(in srgb, var(--accent-color, #49e) 35%, transparent);
-        }
-        .mm-notice {
-            font-size: 12px;
-            color: var(--popup-text-muted, #888);
-            line-height: 1.4;
-        }
-        /* 凍結式操作進度彈窗樣式 (Material Design) */
-        .mm-progress-wrap {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            padding: 8px 4px 4px 4px;
-            box-sizing: border-box;
-        }
-        .mm-progress-msg {
-            font-size: 14px;
-            color: var(--popup-text-main, #d0d0d0);
-            line-height: 1.5;
-            min-height: 22px;
-            word-break: break-all;
-        }
-        .mm-progress-track {
-            width: 100%;
-            height: 8px;
-            background: var(--popup-surface-active, #2a2a2a);
-            border-radius: 4px;
-            overflow: hidden;
-            position: relative;
-        }
-        .mm-progress-bar {
-            height: 100%;
-            width: 0%;
-            background: var(--popup-accent, #49e);
-            border-radius: 4px;
-            transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
-        }
-        .mm-progress-bar.error {
-            background: var(--popup-danger, #e55);
-        }
-        .mm-progress-footer {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-        }
-        .mm-progress-pct {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--popup-text-muted, #888);
-            font-variant-numeric: tabular-nums;
-        }
-    `;
-    document.head.appendChild(style);
-}
-
 /**
  * 建立凍結操作式進度彈窗 (Material Design)
  * 彈出時凍結背景所有互動操作，提供 0%~100% 進度顯示與即時狀態訊息。
@@ -246,8 +26,6 @@ function ensureMaintenanceStyles() {
  * }}
  */
 export function openFrozenProgressModal(title = t('popup.maintenance.processing')) {
-    ensureMaintenanceStyles();
-
     const container = document.createElement('div');
     container.className = 'mm-progress-wrap';
 
@@ -299,7 +77,7 @@ export function openFrozenProgressModal(title = t('popup.maintenance.processing'
         error(errMsg) {
             barEl.classList.add('error');
             barEl.style.width = '100%';
-            msgEl.style.color = '#ff6b6b';
+            msgEl.classList.add('mm-error-text');
             msgEl.textContent = errMsg || t('popup.maintenance.restoreFailed', { error: 'Unknown' });
             modalCtx.setButtons([
                 {
@@ -318,8 +96,6 @@ export function openFrozenProgressModal(title = t('popup.maintenance.processing'
  * 開啟「匯出確認選擇彈窗」
  */
 export async function openExportSelectionModal() {
-    ensureMaintenanceStyles();
-
     simpleToast({ content: t('popup.maintenance.loadingData'), type: 'info', timeout: 1500 });
     let extractedData;
     try {
@@ -355,19 +131,19 @@ export async function openExportSelectionModal() {
     const statsGrid = document.createElement('div');
     statsGrid.className = 'mm-stats-grid';
     statsGrid.innerHTML = `
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statExportableProjects')}</span>
             <span class="mm-stat-value">${projects.length}</span>
         </div>
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statSettingsCount')}</span>
             <span class="mm-stat-value">${settingsCount}</span>
         </div>
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statAudioTracks')}</span>
             <span class="mm-stat-value">${trackTotal}</span>
         </div>
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statMediaCount')}</span>
             <span class="mm-stat-value">${mediaTotal}</span>
         </div>
@@ -376,12 +152,13 @@ export async function openExportSelectionModal() {
 
     // 2. 設定檔開關
     const settingsSec = document.createElement('div');
-    settingsSec.className = 'mm-section';
+    settingsSec.className = 'popup-card mm-section';
     const settingsRow = document.createElement('div');
     settingsRow.className = 'mm-toggle-row';
 
     const settingsCheckbox = document.createElement('input');
     settingsCheckbox.type = 'checkbox';
+    settingsCheckbox.className = 'popup-setting-checkbox';
     settingsCheckbox.id = 'mm-export-settings-cb';
     settingsCheckbox.checked = settingsCount > 0;
     settingsCheckbox.disabled = settingsCount === 0;
@@ -391,7 +168,7 @@ export async function openExportSelectionModal() {
     settingsText.htmlFor = 'mm-export-settings-cb';
     settingsText.style.cursor = settingsCount === 0 ? 'default' : 'pointer';
     settingsText.style.flex = '1';
-    settingsText.innerHTML = `<strong>${t('popup.maintenance.exportSettingsTitle')}</strong> <span style="color:#888; font-size:12px;">(${settingsCount > 0 ? t('popup.maintenance.exportSettingsDesc') : t('popup.maintenance.noSettingsData')})</span>`;
+    settingsText.innerHTML = `<strong>${t('popup.maintenance.exportSettingsTitle')}</strong> <span class="mm-muted-hint">(${settingsCount > 0 ? t('popup.maintenance.exportSettingsDesc') : t('popup.maintenance.noSettingsData')})</span>`;
 
     settingsRow.append(settingsCheckbox, settingsText);
     settingsSec.appendChild(settingsRow);
@@ -399,7 +176,7 @@ export async function openExportSelectionModal() {
 
     // 3. 專案選擇區
     const projectSec = document.createElement('div');
-    projectSec.className = 'mm-section';
+    projectSec.className = 'popup-card mm-section';
 
     const projectSecHeader = document.createElement('div');
     projectSecHeader.className = 'mm-section-header';
@@ -416,6 +193,7 @@ export async function openExportSelectionModal() {
 
     const masterCheckbox = document.createElement('input');
     masterCheckbox.type = 'checkbox';
+    masterCheckbox.className = 'popup-setting-checkbox';
     masterCheckbox.checked = projects.length > 0;
     masterCheckbox.tabIndex = -1;
     masterCheckbox.id = 'mm-export-master-cb';
@@ -446,10 +224,10 @@ export async function openExportSelectionModal() {
         const tags = document.createElement('div');
         tags.className = 'mm-tag-group';
         tags.innerHTML = `
-            <span class="mm-tag ${proj.maidataText ? 'active' : ''}">${t('popup.maintenance.tagChart')}</span>
-            <span class="mm-tag ${proj.track ? 'active' : ''}">${t('popup.maintenance.tagBgm')}</span>
-            <span class="mm-tag ${proj.bg ? 'active' : ''}">${t('popup.maintenance.tagBg')}</span>
-            <span class="mm-tag ${proj.pv ? 'active' : ''}">${t('popup.maintenance.tagPv')}</span>
+            <span class="popup-badge mm-tag ${proj.maidataText ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagChart')}</span>
+            <span class="popup-badge mm-tag ${proj.track ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagBgm')}</span>
+            <span class="popup-badge mm-tag ${proj.bg ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagBg')}</span>
+            <span class="popup-badge mm-tag ${proj.pv ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagPv')}</span>
         `;
 
         item.append(nameSpan, tags);
@@ -599,8 +377,6 @@ export async function openExportSelectionModal() {
  * @param {File} zipFile - 使用者選取的 ZIP 檔案
  */
 export async function openImportSelectionModal(zipFile, options = {}) {
-    ensureMaintenanceStyles();
-
     simpleToast({ content: t('popup.maintenance.parsingZip'), type: 'info', timeout: 1500 });
     let inspection;
     try {
@@ -636,19 +412,19 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     const statsGrid = document.createElement('div');
     statsGrid.className = 'mm-stats-grid';
     statsGrid.innerHTML = `
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statArchiveProjects')}</span>
             <span class="mm-stat-value">${projects.length}</span>
         </div>
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statSettingsCount')}</span>
             <span class="mm-stat-value">${settingsCount}</span>
         </div>
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statAudioTracks')}</span>
             <span class="mm-stat-value">${trackTotal}</span>
         </div>
-        <div class="mm-stat-card">
+        <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t('popup.maintenance.statMediaCount')}</span>
             <span class="mm-stat-value">${mediaTotal}</span>
         </div>
@@ -657,12 +433,13 @@ export async function openImportSelectionModal(zipFile, options = {}) {
 
     // 2. 設定檔開關
     const settingsSec = document.createElement('div');
-    settingsSec.className = 'mm-section';
+    settingsSec.className = 'popup-card mm-section';
     const settingsRow = document.createElement('div');
     settingsRow.className = 'mm-toggle-row';
 
     const settingsCheckbox = document.createElement('input');
     settingsCheckbox.type = 'checkbox';
+    settingsCheckbox.className = 'popup-setting-checkbox';
     settingsCheckbox.id = 'mm-import-settings-cb';
     settingsCheckbox.checked = hasSettings;
     settingsCheckbox.disabled = !hasSettings;
@@ -673,8 +450,8 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     settingsText.style.cursor = hasSettings ? 'pointer' : 'default';
     settingsText.style.flex = '1';
     settingsText.innerHTML = hasSettings
-        ? `<strong>${t('popup.maintenance.importSettingsTitle')}</strong> <span style="color:#888; font-size:12px;">${t('popup.maintenance.importSettingsCount', { count: settingsCount })}</span>`
-        : `<span style="color:#666;">${t('popup.maintenance.archiveNoSettings')}</span>`;
+        ? `<strong>${t('popup.maintenance.importSettingsTitle')}</strong> <span class="mm-muted-hint">${t('popup.maintenance.importSettingsCount', { count: settingsCount })}</span>`
+        : `<span class="mm-muted-hint">${t('popup.maintenance.archiveNoSettings')}</span>`;
 
     settingsRow.append(settingsCheckbox, settingsText);
     settingsSec.appendChild(settingsRow);
@@ -682,7 +459,7 @@ export async function openImportSelectionModal(zipFile, options = {}) {
 
     // 3. 專案選擇區
     const projectSec = document.createElement('div');
-    projectSec.className = 'mm-section';
+    projectSec.className = 'popup-card mm-section';
 
     const projectSecHeader = document.createElement('div');
     projectSecHeader.className = 'mm-section-header';
@@ -699,6 +476,7 @@ export async function openImportSelectionModal(zipFile, options = {}) {
 
     const masterCheckbox = document.createElement('input');
     masterCheckbox.type = 'checkbox';
+    masterCheckbox.className = 'popup-setting-checkbox';
     masterCheckbox.checked = projects.length > 0;
     masterCheckbox.tabIndex = -1;
     masterCheckbox.id = 'mm-import-master-cb';
@@ -729,10 +507,10 @@ export async function openImportSelectionModal(zipFile, options = {}) {
         const tags = document.createElement('div');
         tags.className = 'mm-tag-group';
         tags.innerHTML = `
-            <span class="mm-tag ${proj.hasMaidata ? 'active' : ''}">${t('popup.maintenance.tagChart')}</span>
-            <span class="mm-tag ${proj.trackFilename ? 'active' : ''}">${t('popup.maintenance.tagBgm')}</span>
-            <span class="mm-tag ${proj.bgFilename ? 'active' : ''}">${t('popup.maintenance.tagBg')}</span>
-            <span class="mm-tag ${proj.pvFilename ? 'active' : ''}">${t('popup.maintenance.tagPv')}</span>
+            <span class="popup-badge mm-tag ${proj.hasMaidata ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagChart')}</span>
+            <span class="popup-badge mm-tag ${proj.trackFilename ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagBgm')}</span>
+            <span class="popup-badge mm-tag ${proj.bgFilename ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagBg')}</span>
+            <span class="popup-badge mm-tag ${proj.pvFilename ? 'popup-badge-accent' : 'popup-badge-muted'}">${t('popup.maintenance.tagPv')}</span>
         `;
 
         item.append(nameSpan, tags);

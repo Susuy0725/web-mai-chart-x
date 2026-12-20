@@ -212,37 +212,17 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
 
-    const makeIconButton = (iconName, tooltip, onClick, hoverColor = 'var(--popup-accent, #4a90e2)') => {
+    const makeIconButton = (iconName, tooltip, onClick, variantClass = 'drive-file-btn--download') => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.title = tooltip;
-        btn.style.cssText = `
-            background: transparent;
-            border: none;
-            color: var(--popup-text-sub, #b0b0b0);
-            padding: 4px;
-            border-radius: 4px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: color 0.15s ease, background 0.15s ease;
-        `;
+        btn.className = `drive-file-btn ${variantClass}`;
         const icon = document.createElement('span');
         icon.className = 'material-symbols-outlined';
         icon.setAttribute('translate', 'no');
         icon.textContent = iconName;
-        icon.style.cssText = 'font-size: 18px; line-height: 1;';
         btn.appendChild(icon);
 
-        btn.onmouseenter = () => {
-            btn.style.color = hoverColor;
-            btn.style.background = 'var(--popup-surface-hover, rgba(255,255,255,0.08))';
-        };
-        btn.onmouseleave = () => {
-            btn.style.color = 'var(--popup-text-sub, #b0b0b0)';
-            btn.style.background = 'transparent';
-        };
         btn.onclick = (e) => {
             e.stopPropagation();
             onClick();
@@ -260,13 +240,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
         if (list.length === 0) {
             const emptyEl = document.createElement('div');
-            emptyEl.style.cssText = `
-                grid-column: 1 / -1;
-                text-align: center;
-                color: #888;
-                padding: 40px 16px;
-                font-size: 13px;
-            `;
+            emptyEl.className = 'popup-empty pm-empty-grid';
             emptyEl.textContent = t('popup.projectManager.emptyList');
             container.innerHTML = '';
             container.appendChild(emptyEl);
@@ -284,23 +258,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             const isCurrent = proj.id === currentProjectId;
 
             const card = document.createElement('div');
-            card.style.cssText = `
-                position: relative;
-                background: var(--popup-surface, #1e1e1e);
-                border: 1px solid ${isCurrent ? 'var(--popup-accent, #4a90e2)' : 'var(--popup-border-light, #333333)'};
-                border-radius: 8px;
-                overflow: hidden;
-                display: flex;
-                flex-direction: column;
-                box-shadow: 0 2px 8px rgba(0,0,0,0.18);
-                transition: border-color 0.15s ease, transform 0.15s ease;
-                box-sizing: border-box;
-                height: fit-content;
-                min-width: 0;
-                user-select: none;
-                -webkit-user-select: none;
-                cursor: ${isCurrent ? 'default' : 'pointer'};
-            `;
+            card.className = isCurrent ? 'drive-file-card pm-local-card pm-local-card--active' : 'drive-file-card pm-local-card';
 
             card.dataset.projectId = proj.id;
 
@@ -319,30 +277,13 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
             // 1:1 正方形封面圖區
             const coverContainer = document.createElement('div');
-            coverContainer.style.cssText = `
-                position: relative;
-                width: 100%;
-                aspect-ratio: 1 / 1;
-                background: var(--popup-background, #141414);
-                overflow: hidden;
-                user-select: none;
-                -webkit-user-select: none;
-            `;
+            coverContainer.className = 'drive-file-icon-area';
 
             const imgEl = document.createElement('img');
+            imgEl.className = 'pm-cover-img';
             imgEl.alt = proj.name || t('popup.projectManager.untitled');
             imgEl.draggable = false;
             imgEl.setAttribute('draggable', 'false');
-            imgEl.style.cssText = `
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                display: block;
-                user-select: none;
-                -webkit-user-select: none;
-                -webkit-user-drag: none;
-                pointer-events: none;
-            `;
             imgEl.onerror = () => {
                 imgEl.onerror = null;
                 imgEl.src = fallbackCoverUrl;
@@ -368,18 +309,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             // 使用中徽章標籤
             if (isCurrent) {
                 const badge = document.createElement('div');
-                badge.style.cssText = `
-                    position: absolute;
-                    top: 6px;
-                    right: 6px;
-                    background: var(--popup-accent, #1e88e5);
-                    color: var(--accent-contrast-text, #fff);
-                    font-size: 10px;
-                    font-weight: 700;
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.35);
-                `;
+                badge.className = 'drive-badge pm-badge-active';
                 badge.textContent = t('popup.projectManager.badgeCurrent');
                 coverContainer.appendChild(badge);
             }
@@ -395,26 +325,14 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 cloudBadge.title = isReadOnly
                     ? t('popup.projectManager.cloudLinkedReadOnly', { name: cloudFileName })
                     : t('popup.projectManager.cloudLinked', { name: cloudFileName });
-                cloudBadge.style.cssText = `
-                    position: absolute;
-                    top: 6px;
-                    left: 6px;
-                    background: ${isReadOnly ? 'rgba(230, 81, 0, 0.9)' : 'rgba(27, 94, 32, 0.88)'};
-                    color: ${isReadOnly ? '#ffe0b2' : '#a5d6a7'};
-                    font-size: 10px;
-                    font-weight: 700;
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.5);
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 3px;
-                `;
+                cloudBadge.className = isReadOnly
+                    ? 'drive-badge drive-badge--readonly pm-badge-cloud-left'
+                    : 'drive-badge drive-badge--synced pm-badge-cloud-left';
                 const iconName = isReadOnly ? 'visibility' : 'cloud_done';
                 const badgeLabel = isReadOnly
                     ? t('popup.drive.badgeReadOnly')
                     : t('popup.drive.badgeLocalSynced');
-                cloudBadge.innerHTML = `<span class="material-symbols-outlined" style="font-size:12px;line-height:1;" translate="no">${iconName}</span><span>${badgeLabel}</span>`;
+                cloudBadge.innerHTML = `<span class="material-symbols-outlined" translate="no">${iconName}</span><span>${badgeLabel}</span>`;
                 coverContainer.appendChild(cloudBadge);
             }
 
@@ -422,52 +340,24 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
             // 下方資訊區
             const body = document.createElement('div');
-            body.style.cssText = `
-                padding: 8px 8px 6px 8px;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
-                box-sizing: border-box;
-            `;
+            body.className = 'drive-file-card-body pm-card-body';
 
             const titleRow = document.createElement('div');
             const titleSpan = document.createElement('div');
+            titleSpan.className = isCurrent ? 'drive-file-card-name pm-card-title--active' : 'drive-file-card-name';
             titleSpan.textContent = proj.name || t('popup.projectManager.untitled');
             titleSpan.title = proj.name || t('popup.projectManager.untitled');
-            titleSpan.style.cssText = `
-                font-size: 13px;
-                font-weight: 700;
-                color: ${isCurrent ? 'var(--popup-accent, #6ba4f8)' : 'var(--popup-text-main, #ffffff)'};
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-                letter-spacing: 0.2px;
-            `;
             titleRow.appendChild(titleSpan);
 
             const lastEditSpan = document.createElement('div');
+            lastEditSpan.className = 'drive-file-card-meta';
             lastEditSpan.textContent = t('popup.projectManager.updatedAt', { time: formatLastEdit(proj.updatedAt || proj.createdAt) });
-            lastEditSpan.style.cssText = `
-                font-size: 10px;
-                color: var(--popup-text-muted, #888888);
-                margin-top: 2px;
-                font-family: inherit;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            `;
             titleRow.appendChild(lastEditSpan);
             body.appendChild(titleRow);
 
             // 按鈕組
             const btnRow = document.createElement('div');
-            btnRow.style.cssText = `
-                display: flex;
-                align-items: center;
-                justify-content: flex-end;
-                gap: 4px;
-                margin-top: 4px;
-            `;
+            btnRow.className = 'drive-file-card-btns pm-card-btns';
 
             // 上傳／同步至雲端按鈕（唯讀專案不開放上傳複寫）
             const isReadOnly = driveMeta?.canEdit === false;
@@ -475,12 +365,12 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 const uploadTooltip = driveMeta?.driveFileId
                     ? t('popup.drive.uploadBtn')
                     : t('popup.drive.uploadInitialBtn');
-                const uploadColor = driveMeta?.driveFileId ? '#66bb6a' : '#4a90e2';
+                const uploadVariant = driveMeta?.driveFileId ? 'drive-file-btn--upload' : 'drive-file-btn--download';
 
                 const uploadBtn = makeIconButton('cloud_upload', uploadTooltip, async () => {
                     if (activeUploads.has(proj.id)) return;
                     startProjectUpload(proj, card, getFileHandlerCtx);
-                }, uploadColor);
+                }, uploadVariant);
                 btnRow.appendChild(uploadBtn);
             }
 
@@ -492,7 +382,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                     await projectRename(proj.id, newName.trim());
                     triggerAllListRefresh();
                 }
-            }, '#4a90e2');
+            }, 'drive-file-btn--download');
             btnRow.appendChild(renameBtn);
 
             // 刪除按鈕
@@ -538,7 +428,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 await projectDelete(proj.id);
                 triggerAllListRefresh();
                 simpleToast({ content: t('popup.projectManager.toastDeleted'), type: 'success', timeout: 1200 });
-            }, '#ef5350');
+            }, 'drive-file-btn--delete');
             btnRow.appendChild(deleteBtn);
 
             body.appendChild(btnRow);
@@ -675,7 +565,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         driveContainer.appendChild(driveTab);
     } else {
         const notice = document.createElement('div');
-        notice.style.cssText = 'color:#888;padding:24px;text-align:center;font-size:13px;';
+        notice.className = 'popup-empty';
         notice.textContent = t('popup.projectManager.fileHandlerNotReady');
         driveContainer.appendChild(notice);
     }

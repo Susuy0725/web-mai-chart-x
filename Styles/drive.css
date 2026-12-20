@@ -241,15 +241,6 @@
     font-family: inherit;
     display: flex;
     align-items: center;
-    /*background: transparent;
-    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
-    color: var(--popup-text-sub, #bbb);
-    border-radius: var(--popup-radius-sm, 4px);
-    cursor: pointer;
-    font-size: 11px;
-    padding: 3px 8px;    
-    transition: background 0.15s ease, color 0.15s ease;
-    white-space: nowrap;*/
     padding: 6px 12px;
     height: 32px;
     background: transparent;
@@ -265,7 +256,6 @@
 .drive-refresh-btn {
     padding: 3px 5px;
     display: inline-flex;
-    align-items: center;
     justify-content: center;
 }
 
@@ -441,23 +431,88 @@
 }
 
 .drive-file-btn--download:hover:not(:disabled) {
-    color: #4a90e2;
-    background: rgba(74, 144, 226, 0.12);
+    color: var(--popup-accent, #4a90e2);
+    background: color-mix(in srgb, var(--popup-accent, #4a90e2) 14%, transparent);
 }
 
 .drive-file-btn--upload:hover:not(:disabled) {
-    color: #66bb6a;
-    background: rgba(102, 187, 106, 0.12);
+    color: var(--popup-success, #66bb6a);
+    background: color-mix(in srgb, var(--popup-success, #66bb6a) 14%, transparent);
 }
 
 .drive-file-btn--delete:hover:not(:disabled) {
-    color: #ef5350;
-    background: rgba(239, 83, 80, 0.12);
+    color: var(--popup-danger, #ef5350);
+    background: color-mix(in srgb, var(--popup-danger, #ef5350) 14%, transparent);
 }
 
 .drive-file-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+}
+
+.drive-file-btn:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+}
+
+/* 本地專案卡片修飾類（重用 .drive-file-card 系列元件） */
+.pm-local-card {
+    min-width: 0;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.pm-local-card--active {
+    border-color: var(--popup-accent);
+    cursor: default;
+}
+
+.pm-cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+}
+
+.pm-badge-active {
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
+}
+
+.pm-badge-cloud-left {
+    left: 6px;
+    right: auto;
+    top: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.pm-badge-cloud-left .material-symbols-outlined {
+    font-size: 12px;
+    line-height: 1;
+}
+
+.pm-card-body {
+    padding: 8px 8px 6px 8px;
+    gap: 4px;
+}
+
+.pm-card-title--active {
+    color: var(--popup-accent);
+}
+
+.pm-card-btns {
+    padding: 4px 0 0 0;
+}
+
+.pm-empty-grid {
+    grid-column: 1 / -1;
 }
 
 .drive-loading,

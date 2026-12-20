@@ -1043,18 +1043,16 @@ export function rebuildPeeledNote(peeled) {
  */
 export function openBpmInputModal({ currentBpm = 120, onApply }) {
     const container = document.createElement('div');
-    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: var(--popup-text-main); font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
+    container.className = 've-input-modal';
 
     container.innerHTML = `
-        <div style="font-size: 13px; color: var(--popup-text-sub);">${t('visualEditor.setBpmPrompt')}</div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-            <input type="number" id="wmc-bpm-input" step="0.1" min="1" max="999" value="${currentBpm}" 
-                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: var(--popup-surface); border: 1px solid var(--popup-border-light); border-radius: 8px; color: var(--popup-text-main); outline: none; transition: border-color 0.15s ease;">
+        <div class="ve-input-prompt">${t('visualEditor.setBpmPrompt')}</div>
+        <div class="ve-input-row">
+            <input type="number" id="wmc-bpm-input" class="popup-input ve-big-input" step="0.1" min="1" max="999" value="${currentBpm}">
         </div>
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <div class="ve-preset-row">
             ${[-10, -5, -1, 1, 5, 10].map(delta => `
-                <button type="button" class="wmc-bpm-delta-btn" data-delta="${delta}"
-                    style="background: var(--popup-button-bg); border: 1px solid var(--popup-button-border); color: var(--popup-text-main); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
+                <button type="button" class="popup-btn popup-btn-secondary popup-btn-sm wmc-bpm-delta-btn" data-delta="${delta}">
                     ${delta > 0 ? `+${delta}` : delta}
                 </button>
             `).join('')}
@@ -1121,20 +1119,18 @@ export function openBpmInputModal({ currentBpm = 120, onApply }) {
  */
 export function openDivisionInputModal({ currentDiv = 4, onApply }) {
     const container = document.createElement('div');
-    container.style.cssText = 'display: flex; flex-direction: column; gap: 14px; color: var(--popup-text-main); font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif; user-select: none; -webkit-user-select: none;';
+    container.className = 've-input-modal';
 
     const presets = [4, 8, 12, 16, 24, 32, 48, 64];
 
     container.innerHTML = `
-        <div style="font-size: 13px; color: var(--popup-text-sub);">${t('visualEditor.setDivisionPrompt') || '設定此拍點的時值標籤 (如 4, 8, 16 或 #0.5)：'}</div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-            <input type="text" id="wmc-div-input" value="${currentDiv}" 
-                style="flex: 1; height: 42px; padding: 0 14px; font-size: 18px; font-weight: bold; background: var(--popup-surface); border: 1px solid var(--popup-border-light); border-radius: 8px; color: var(--popup-text-main); outline: none; transition: border-color 0.15s ease;">
+        <div class="ve-input-prompt">${t('visualEditor.setDivisionPrompt') || '設定此拍點的時值標籤 (如 4, 8, 16 或 #0.5)：'}</div>
+        <div class="ve-input-row">
+            <input type="text" id="wmc-div-input" class="popup-input ve-big-input" value="${currentDiv}">
         </div>
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <div class="ve-preset-row">
             ${presets.map(p => `
-                <button type="button" class="wmc-div-preset-btn" data-preset="${p}"
-                    style="background: var(--popup-button-bg); border: 1px solid var(--popup-button-border); color: var(--popup-text-main); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;">
+                <button type="button" class="popup-btn popup-btn-secondary popup-btn-sm wmc-div-preset-btn" data-preset="${p}">
                     1/${p}
                 </button>
             `).join('')}

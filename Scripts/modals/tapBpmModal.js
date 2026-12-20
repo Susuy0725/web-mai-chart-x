@@ -428,7 +428,7 @@ export function openTapBpm(options = {}) {
     spanEndInput.type = 'number';
     spanEndInput.step = '0.001';
     spanEndInput.placeholder = t('popup.tapBpm.spanEndPlaceholder');
-    spanEndInput.className = 'popup-form-input popup-tap-span-end-input';
+    spanEndInput.className = 'popup-input popup-tap-span-end-input';
 
     const setSpanEndHereBtn = document.createElement('button');
     setSpanEndHereBtn.type = 'button';
@@ -458,10 +458,10 @@ export function openTapBpm(options = {}) {
     spanCountInput.min = '0.25';
     spanCountInput.step = '1';
     spanCountInput.value = '1';
-    spanCountInput.className = 'popup-form-input popup-tap-span-count-input';
+    spanCountInput.className = 'popup-input popup-tap-span-count-input';
 
     const spanUnitSelect = document.createElement('select');
-    spanUnitSelect.className = 'popup-form-select popup-tap-span-unit-select';
+    spanUnitSelect.className = 'popup-select popup-tap-span-unit-select';
     spanUnitSelect.innerHTML = `
         <option value="measure">${t('popup.tapBpm.unitMeasure')}</option>
         <option value="beat">${t('popup.tapBpm.unitBeat')}</option>

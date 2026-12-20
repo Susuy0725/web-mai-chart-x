@@ -1594,8 +1594,6 @@
     "resetBtn": "初期値に戻す",
     "visualOnlyBadge": "トラック",
     "conflictWarning": "「{shortcut}」は既に「{action}」に割り当てられています",
-    "conflictOverwrite": "上書きする",
-    "conflictCancel": "キャンセル",
     "noResults": "一致するショートカットが見つかりません",
     "hint": "キーボタンをクリックして新しいショートカットを登録します。Esc でキャンセル、× で解除できます。",
     "categories": {

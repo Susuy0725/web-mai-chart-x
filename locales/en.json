@@ -1594,8 +1594,6 @@
     "resetBtn": "Reset to default",
     "visualOnlyBadge": "Visual",
     "conflictWarning": "\"{shortcut}\" is already assigned to \"{action}\"",
-    "conflictOverwrite": "Overwrite",
-    "conflictCancel": "Cancel",
     "noResults": "No matching shortcuts found",
     "hint": "Click a key button to record a new shortcut. Press Esc to cancel, or click × to unbind.",
     "categories": {

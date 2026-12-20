@@ -1594,8 +1594,6 @@
     "resetBtn": "恢复默认",
     "visualOnlyBadge": "轨道模式",
     "conflictWarning": "“{action}”已使用“{shortcut}”",
-    "conflictOverwrite": "覆盖并清除原绑定",
-    "conflictCancel": "取消",
     "noResults": "找不到符合条件的快捷键项目",
     "hint": "点击按键即可录制新快捷键；按 Esc 可取消录制，点击 × 可清除停用。",
     "categories": {

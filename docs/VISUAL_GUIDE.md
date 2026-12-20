@@ -172,7 +172,7 @@
 - **彈窗與一般頁面按鈕**：一律採用 `.popup-btn` 搭配語意變體 `.popup-btn-primary`、`.popup-btn-secondary`、`.popup-btn-danger`、`.popup-btn-success`、`.popup-btn-ghost` 與尺寸變體 `.popup-btn-sm`。
 - **工具列圖示鈕**：採用 `.utilityButton` 或 `.splitter-toolbar-btn`，維持透明底色、懸停亮底與點擊輕微縮放。
 - **播放控制圓鈕**：採用 `.controlButton`，尺寸 `40px` 乘以 `40px`，具擴散漣漪與底色回饋。
-- **禁則**：新功能禁止沿用舊式 `.popup-button` 或自行新增與 `.popup-btn` 平行的按鈕系統。
+- **禁則**：禁止自行新增與 `.popup-btn` 平行的按鈕系統。
 
 ### 2. 表單控制項
 
@@ -229,5 +229,4 @@
 | 字級與陰影尺度發散 | 全域 `Styles/*.css` | 仍混用多組字級微調值與 `box-shadow` 表達式；後續改版時對齊標準字級階梯與兩階語意陰影 Token |
 | 下拉箭頭樣式跨檔耦合 | `Styles/components.css`、`Styles/settings.css` | 下拉箭頭樣式仍橫跨兩檔互相遷就；後續可收斂為單一來源 |
 | 剩餘輸入框焦點樣式 | 各彈窗與表單輸入元件 | 主要按鈕已補齊 `:focus-visible` 外框，其餘輸入框可於後續調整時逐步補齊 |
-| 舊式按鈕世代並存 | `.popup-button` 與 `.popup-btn` | 新功能一律使用 `.popup-btn`，既有頁面改版時逐步汰換 `.popup-button` |
 | HTML 內嵌 `style` 與 JS `.style` 操作 | `index.html`、`Scripts/main.js`、`Scripts/helper.js` | 初始隱藏與動態版面仍大量使用內聯樣式；後續逐步改以 `hidden` 屬性、語意狀態 class 與 CSS 變數切換 |

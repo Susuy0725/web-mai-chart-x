@@ -369,7 +369,7 @@ export async function openExportSelectionModal() {
     });
 
     // 綁定確認按鈕參照
-    confirmBtnRef = modalInstance?.elements?.buttons?.querySelector('.popup-btn, .popup-button') || null;
+    confirmBtnRef = modalInstance?.elements?.buttons?.querySelector('.popup-btn') || null;
 }
 
 /**
@@ -672,5 +672,5 @@ export async function openImportSelectionModal(zipFile, options = {}) {
     });
 
     // 綁定確認按鈕參照
-    confirmBtnRef = modalInstance?.elements?.buttons?.querySelector('.popup-btn, .popup-button') || null;
+    confirmBtnRef = modalInstance?.elements?.buttons?.querySelector('.popup-btn') || null;
 }

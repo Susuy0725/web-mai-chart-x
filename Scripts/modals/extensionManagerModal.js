@@ -820,12 +820,7 @@ function buildRepositoriesTab(onExtensionInstalled) {
     actionsWrap.append(settingsBtn, refreshAllBtn);
     topBar.append(iconWrap, searchInput, actionsWrap);
 
-    // 2. 離線快取或錯誤狀態提示列
-    const noticeBar = document.createElement('div');
-    noticeBar.className = 'popup-callout popup-callout-warning ext-repo-cache-notice';
-    noticeBar.hidden = true;
-
-    // 3. 尚未加入資料源時的引導視圖（參照 drive-not-signed-in）
+    // 2. 尚未加入資料源時的引導視圖（參照 drive-not-signed-in）
     const emptyGuide = document.createElement('div');
     emptyGuide.className = 'drive-not-signed-in ext-repo-empty';
     emptyGuide.style.display = 'none';
@@ -854,7 +849,7 @@ function buildRepositoriesTab(onExtensionInstalled) {
     const repoGrid = document.createElement('div');
     repoGrid.className = 'ext-card-grid ext-repo-grid';
 
-    root.append(noticeBar, emptyGuide, repoGrid);
+    root.append(emptyGuide, repoGrid);
 
     let searchQuery = '';
     let isRefreshing = false;
@@ -916,6 +911,18 @@ function buildRepositoriesTab(onExtensionInstalled) {
         }
     };
 
+    // WERP 8：同步失敗須明確告知，避免誤以為目前清單是即時更新結果
+    const notifyStaleRepos = async () => {
+        const count = (await listExtensionRepos()).filter((r) => r.lastError).length;
+        if (count === 0) return;
+        simpleToast({
+            id: 'extension-repo-cache',
+            type: 'warning',
+            content: t('extensions.repoCacheNotice', { count }),
+            timeout: 5000
+        });
+    };
+
     const renderRepoTab = async () => {
         const repos = await listExtensionRepos();
 
@@ -923,7 +930,6 @@ function buildRepositoriesTab(onExtensionInstalled) {
         refreshAllBtn.disabled = repos.length === 0 || isRefreshing;
 
         if (repos.length === 0) {
-            noticeBar.style.display = 'none';
             emptyGuide.style.display = 'flex';
             repoGrid.style.display = 'none';
             return;
@@ -931,15 +937,6 @@ function buildRepositoriesTab(onExtensionInstalled) {
 
         emptyGuide.style.display = 'none';
         repoGrid.style.display = '';
-
-        // WERP 8：離線快取或失敗狀態明確標示，避免誤導為即時更新結果
-        const errorRepos = repos.filter((r) => r.lastError);
-        if (errorRepos.length > 0) {
-            noticeBar.hidden = false;
-            noticeBar.textContent = t('extensions.repoCacheNotice', { count: errorRepos.length });
-        } else {
-            noticeBar.hidden = true;
-        }
 
         const installedMap = await getInstalledMetaMap();
         repoGrid.textContent = '';
@@ -1073,6 +1070,7 @@ function buildRepositoriesTab(onExtensionInstalled) {
         try {
             await refreshAllExtensionRepos();
             await renderRepoTab();
+            await notifyStaleRepos();
         } finally {
             isRefreshing = false;
             refreshIcon.classList.remove('is-spinning');
@@ -1083,7 +1081,10 @@ function buildRepositoriesTab(onExtensionInstalled) {
     return {
         topBar,
         element: root,
-        refresh: renderRepoTab
+        refresh: async () => {
+            await renderRepoTab();
+            await notifyStaleRepos();
+        }
     };
 }
 

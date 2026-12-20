@@ -1594,8 +1594,6 @@
     "resetBtn": "還原預設",
     "visualOnlyBadge": "軌道模式",
     "conflictWarning": "「{action}」已使用「{shortcut}」",
-    "conflictOverwrite": "覆蓋並清除原綁定",
-    "conflictCancel": "取消",
     "noResults": "找不到符合條件的快速鍵項目",
     "hint": "點擊按鍵即可錄製新快速鍵；按 Esc 可取消錄製，點擊 × 可清除停用。",
     "categories": {

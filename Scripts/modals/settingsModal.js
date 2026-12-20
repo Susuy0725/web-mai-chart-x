@@ -161,7 +161,6 @@ export function openSettingsModal(options = {}) {
         panel.value = { ...workingMap };
 
         let recordingActionId = null;
-        let pendingConflict = null;
         let keydownCaptureHandler = null;
         let searchQuery = '';
 
@@ -223,10 +222,8 @@ export function openSettingsModal(options = {}) {
         resetAllBtn.textContent = t('keybindings.resetAll');
         resetAllBtn.addEventListener('click', () => {
             stopRecording();
-            pendingConflict = null;
             workingMap = {};
             syncValue();
-            renderConflictBanner();
             renderList();
         });
 
@@ -234,60 +231,20 @@ export function openSettingsModal(options = {}) {
         toolbarEl.appendChild(resetAllBtn);
         panel.appendChild(toolbarEl);
 
-        const conflictBanner = document.createElement('div');
-        conflictBanner.className = 'popup-callout popup-callout-warning popup-setting-kb-conflict';
-        conflictBanner.style.display = 'none';
-        panel.appendChild(conflictBanner);
-
         const listEl = document.createElement('div');
         listEl.className = 'popup-setting-kb-list';
         panel.appendChild(listEl);
 
-        const renderConflictBanner = () => {
-            conflictBanner.innerHTML = '';
-            if (!pendingConflict) {
-                conflictBanner.style.display = 'none';
-                return;
-            }
-
-            const { actionId, combo, conflictDef } = pendingConflict;
-            const textEl = document.createElement('span');
-            textEl.className = 'popup-setting-kb-conflict-text';
-            textEl.textContent = t('keybindings.conflictWarning', {
-                action: t(conflictDef.labelKey),
-                shortcut: formatShortcutText(combo)
+        const notifyConflict = (combo, conflictDef) => {
+            simpleToast({
+                id: 'keybinding-conflict',
+                type: 'warning',
+                content: t('keybindings.conflictWarning', {
+                    action: t(conflictDef.labelKey),
+                    shortcut: formatShortcutText(combo)
+                }),
+                timeout: 4000
             });
-
-            const btnWrap = document.createElement('div');
-            btnWrap.className = 'popup-setting-kb-conflict-actions';
-
-            const overwriteBtn = document.createElement('button');
-            overwriteBtn.type = 'button';
-            overwriteBtn.className = 'popup-setting-kb-conflict-btn is-primary';
-            overwriteBtn.textContent = t('keybindings.conflictOverwrite');
-            overwriteBtn.addEventListener('click', () => {
-                setBinding(conflictDef.id, '');
-                setBinding(actionId, combo);
-                pendingConflict = null;
-                renderConflictBanner();
-                renderList();
-            });
-
-            const cancelBtn = document.createElement('button');
-            cancelBtn.type = 'button';
-            cancelBtn.className = 'popup-setting-kb-conflict-btn';
-            cancelBtn.textContent = t('keybindings.conflictCancel');
-            cancelBtn.addEventListener('click', () => {
-                pendingConflict = null;
-                renderConflictBanner();
-                renderList();
-            });
-
-            btnWrap.appendChild(overwriteBtn);
-            btnWrap.appendChild(cancelBtn);
-            conflictBanner.appendChild(textEl);
-            conflictBanner.appendChild(btnWrap);
-            conflictBanner.style.display = 'flex';
         };
 
         const startRecording = (actionId) => {
@@ -297,8 +254,6 @@ export function openSettingsModal(options = {}) {
                 return;
             }
             stopRecording();
-            pendingConflict = null;
-            renderConflictBanner();
 
             recordingActionId = actionId;
             container.dataset.recordingKeybinding = 'true';
@@ -326,8 +281,7 @@ export function openSettingsModal(options = {}) {
                 stopRecording();
 
                 if (conflictDef) {
-                    pendingConflict = { actionId, combo, conflictDef };
-                    renderConflictBanner();
+                    notifyConflict(combo, conflictDef);
                     renderList();
                     return;
                 }
@@ -453,9 +407,7 @@ export function openSettingsModal(options = {}) {
                         clearBtn.addEventListener('click', (e) => {
                             e.stopPropagation();
                             stopRecording();
-                            pendingConflict = null;
                             setBinding(def.id, '');
-                            renderConflictBanner();
                             renderList();
                         });
                         controlsEl.appendChild(clearBtn);
@@ -471,18 +423,15 @@ export function openSettingsModal(options = {}) {
                         resetBtn.addEventListener('click', (e) => {
                             e.stopPropagation();
                             stopRecording();
-                            pendingConflict = null;
                             const defaultCombo = normalizeShortcut(def.defaultShortcut || '');
                             const conflictDef = defaultCombo ? findConflictingAction(defaultCombo, def.id, workingMap) : null;
                             if (conflictDef) {
-                                pendingConflict = { actionId: def.id, combo: defaultCombo, conflictDef };
-                                renderConflictBanner();
+                                notifyConflict(defaultCombo, conflictDef);
                                 renderList();
                                 return;
                             }
                             delete workingMap[def.id];
                             syncValue();
-                            renderConflictBanner();
                             renderList();
                         });
                         controlsEl.appendChild(resetBtn);
@@ -504,9 +453,7 @@ export function openSettingsModal(options = {}) {
 
         panel._updateDisplay = () => {
             workingMap = { ...(panel.value || {}) };
-            pendingConflict = null;
             stopRecording();
-            renderConflictBanner();
             renderList();
         };
 

@@ -1050,49 +1050,6 @@
     padding: 6px 10px;
 }
 
-.popup-setting-kb-conflict {
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    padding: 8px 10px;
-}
-
-.popup-setting-kb-conflict-text {
-    flex: 1 1 180px;
-    line-height: 1.4;
-}
-
-.popup-setting-kb-conflict-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
-.popup-setting-kb-conflict-btn {
-    border: 1px solid var(--popup-button-border, rgba(255, 255, 255, 0.22));
-    background: var(--popup-button-bg, rgba(255, 255, 255, 0.08));
-    color: var(--popup-text-main, #ffffff);
-    border-radius: 4px;
-    padding: 4px 10px;
-    font-size: 11.5px;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.popup-setting-kb-conflict-btn:hover {
-    background: var(--popup-button-hover-bg, rgba(255, 255, 255, 0.16));
-}
-
-.popup-setting-kb-conflict-btn.is-primary {
-    background: rgba(255, 167, 38, 0.35);
-    border-color: rgba(255, 167, 38, 0.75);
-}
-
-.popup-setting-kb-conflict-btn.is-primary:hover {
-    background: rgba(255, 167, 38, 0.5);
-}
-
 .popup-setting-kb-list {
     display: flex;
     flex-direction: column;

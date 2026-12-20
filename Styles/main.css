@@ -44,9 +44,9 @@
     --findbar-btn-bg: #2a2a35;
     --findbar-btn-hover: #3b3b4a;
     --warnbtn-bg: var(--main-color);
-    --diag-error-text: #ffb3b3;
-    --diag-warning-text: #ffd7b5;
-    --diag-impossible-text: #f0abfc;
+    --diag-error-text: #ff5c5c;
+    --diag-warning-text: #FE8D59;
+    --diag-impossible-text: #e879f9;
     --diag-item-bg: rgba(255, 255, 255, 0.06);
     --diag-item-hover-bg: rgba(255, 255, 255, 0.11);
     --diag-item-border: rgba(255, 255, 255, 0.08);
@@ -597,11 +597,6 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     border: 1px solid var(--ui-border, transparent);
     border-top: none;
     transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-#utilityContainer .warnbtn.has-error {
-    background: var(--warnbtn-bg, rgba(0, 0, 0, 0.75));
-    border-color: rgba(255, 85, 85, 0.45);
 }
 
 .warnbtn .parsingGroup,
@@ -3357,14 +3352,6 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     min-width: 100px;
     padding: 5px 10px;
     font-size: 12.5px;
-}
-
-.ext-repo-cache-notice {
-    padding: 6px 10px;
-}
-
-.ext-repo-cache-notice[hidden] {
-    display: none;
 }
 
 .ext-repo-empty {

@@ -2576,7 +2576,6 @@ function updateDiagnosticBadge(errCount, warnCount, impossibleCount = impossible
         impossibleCountEl.textContent = impossibleCount;
     }
 
-    warnEl.classList.toggle('has-error', errCount > 0);
     refreshParsingIndicator();
 }
 

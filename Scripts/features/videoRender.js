@@ -137,6 +137,21 @@ function drawAllPerfectOverlay(ctx, apT, w, h) {
     ctx.restore();
 }
 
+/**
+ * 以置中 contain 方式（再乘上渲染縮放 rs）將影像來源繪入正方形框 box
+ * @param {{ x: number, y: number, w: number, h: number }} box
+ */
+export function drawImageContain(ctx, source, srcW, srcH, box, rs) {
+    if (!srcW || !srcH) {
+        ctx.drawImage(source, 0, 0, srcW, srcH, box.x, box.y, box.w, box.h);
+        return;
+    }
+    const scale = Math.min(box.w / srcW, box.h / srcH) * rs;
+    const dw = Math.round(srcW * scale);
+    const dh = Math.round(srcH * scale);
+    ctx.drawImage(source, 0, 0, srcW, srcH, Math.round(box.x + (box.w - dw) / 2), Math.round(box.y + (box.h - dh) / 2), dw, dh);
+}
+
 export async function videoRender(audioManager, canvas, renderer, {
     start = 0,
     end = 0,
@@ -947,19 +962,10 @@ export async function videoRender(audioManager, canvas, renderer, {
                 const rs = exportRenderer.scale || scale;
 
                 const boxSize = Math.min(off.width, off.height);
-                const boxX = Math.round((off.width - boxSize) / 2);
-                const boxY = Math.round((off.height - boxSize) / 2);
+
                 const boxW = boxSize, boxH = boxSize;
 
-                const drawContain = (srcW, srcH, drawFn) => {
-                    if (!srcW || !srcH) return drawFn(0, 0, srcW, srcH, boxX, boxY, boxW, boxH);
-                    const scale = Math.min(boxW / srcW, boxH / srcH) * rs;
-                    const dw = Math.round(srcW * scale);
-                    const dh = Math.round(srcH * scale);
-                    const dx = Math.round(boxX + (boxW - dw) / 2);
-                    const dy = Math.round(boxY + (boxH - dh) / 2);
-                    return drawFn(0, 0, srcW, srcH, dx, dy, dw, dh);
-                };
+                const box = { x: Math.round((off.width - boxSize) / 2), y: Math.round((off.height - boxSize) / 2), w: boxSize, h: boxSize };
 
                 let drawBGDone = false;
                 if (finalBgBrightness > 1.0) {
@@ -992,9 +998,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                         if (currentCanvasFrame && currentCanvasFrame.canvas) {
                             const vw = currentCanvasFrame.canvas.width;
                             const vh = currentCanvasFrame.canvas.height;
-                            drawContain(vw, vh, (sx, sy, sw, sh, dx, dy, dw, dh) =>
-                                offCtx.drawImage(currentCanvasFrame.canvas, sx, sy, sw || vw, sh || vh, dx, dy, dw, dh)
-                            );
+                            drawImageContain(offCtx, currentCanvasFrame.canvas, vw, vh, box, rs);
                             drawBGDone = true;
                         }
                     } catch (e) {
@@ -1007,7 +1011,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                     await seekVideoTo(exportVideo, bgTarget);
                     const vw = exportVideo.videoWidth || exportVideo.width || boxW;
                     const vh = exportVideo.videoHeight || exportVideo.height || boxH;
-                    drawContain(vw, vh, (sx, sy, sw, sh, dx, dy, dw, dh) => offCtx.drawImage(exportVideo, sx, sy, sw || vw, sh || vh, dx, dy, dw, dh));
+                    drawImageContain(offCtx, exportVideo, vw, vh, box, rs);
                     drawBGDone = true;
                 }
 
@@ -1015,7 +1019,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                     const img = editorBackgroundImage;
                     const iw = img.naturalWidth || img.width || boxW;
                     const ih = img.naturalHeight || img.height || boxH;
-                    drawContain(iw, ih, (sx, sy, sw, sh, dx, dy, dw, dh) => offCtx.drawImage(img, sx, sy, sw || iw, sh || ih, dx, dy, dw, dh));
+                    drawImageContain(offCtx, img, iw, ih, box, rs);
                     drawBGDone = true;
                 }
 

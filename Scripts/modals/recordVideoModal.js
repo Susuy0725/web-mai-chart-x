@@ -8,7 +8,7 @@ import {
     createSettingCheckbox,
     openSettingsModal,
 } from './settingsModal.js';
-import { videoRender } from '../features/videoRender.js';
+import { videoRender, drawImageContain } from '../features/videoRender.js';
 import { SimplayVideoSession } from '../features/simplayRenderEngine.js';
 import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
@@ -714,19 +714,8 @@ export async function openRecordVideoModal({
 
         const rs = activePreviewRenderer.scale || 0.98;
         const boxSize = Math.min(pWidth, pHeight);
-        const boxX = Math.round((pWidth - boxSize) / 2);
-        const boxY = Math.round((pHeight - boxSize) / 2);
         const boxW = boxSize, boxH = boxSize;
-
-        const drawContain = (srcW, srcH, drawFn) => {
-            if (!srcW || !srcH) return drawFn(0, 0, srcW, srcH, boxX, boxY, boxW, boxH);
-            const scale = Math.min(boxW / srcW, boxH / srcH) * rs;
-            const dw = Math.round(srcW * scale);
-            const dh = Math.round(srcH * scale);
-            const dx = Math.round(boxX + (boxW - dw) / 2);
-            const dy = Math.round(boxY + (boxH - dh) / 2);
-            return drawFn(0, 0, srcW, srcH, dx, dy, dw, dh);
-        };
+        const box = { x: Math.round((pWidth - boxSize) / 2), y: Math.round((pHeight - boxSize) / 2), w: boxSize, h: boxSize };
 
         let bgDrawn = false;
         const videoEnabled = curSettings.enableVideo !== false;
@@ -737,9 +726,7 @@ export async function openRecordVideoModal({
                 }
                 const vw = editorBackgroundVideo.videoWidth || boxW;
                 const vh = editorBackgroundVideo.videoHeight || boxH;
-                drawContain(vw, vh, (sx, sy, sw, sh, dx, dy, dw, dh) => {
-                    previewCtx.drawImage(editorBackgroundVideo, sx, sy, sw || vw, sh || vh, dx, dy, dw, dh);
-                });
+                drawImageContain(previewCtx, editorBackgroundVideo, vw, vh, box, rs);
                 previewCtx.filter = 'none';
                 bgDrawn = true;
             } catch (e) {
@@ -754,9 +741,7 @@ export async function openRecordVideoModal({
                 }
                 const iw = editorBackgroundImage.naturalWidth || editorBackgroundImage.width || boxW;
                 const ih = editorBackgroundImage.naturalHeight || editorBackgroundImage.height || boxH;
-                drawContain(iw, ih, (sx, sy, sw, sh, dx, dy, dw, dh) => {
-                    previewCtx.drawImage(editorBackgroundImage, sx, sy, sw || iw, sh || ih, dx, dy, dw, dh);
-                });
+                drawImageContain(previewCtx, editorBackgroundImage, iw, ih, box, rs);
                 previewCtx.filter = 'none';
                 bgDrawn = true;
             } catch (e) {

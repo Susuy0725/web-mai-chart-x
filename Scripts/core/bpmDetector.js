@@ -3,6 +3,8 @@
  * 純數值計算（無 DOM 相依），可用於瀏覽器主執行緒或 Node.js 單元測試。
  */
 
+import { extractBufferChannels } from './audioSpectrogram.js';
+
 const ENVELOPE_RATE = 200; // 每秒 200 點 (5ms 解析度)
 const MAX_ANALYZE_SECONDS = 150;
 
@@ -11,23 +13,9 @@ const MAX_ANALYZE_SECONDS = 150;
  * 同時偵測低頻底鼓衝擊與高頻瞬態打擊，提高電子與流行樂的節拍捕捉準確度。
  */
 export function computeOnsetEnvelope(audioBuffer, options = {}) {
-    if (!audioBuffer) return null;
-
-    let ch0 = null;
-    let ch1 = null;
-    if (typeof audioBuffer.getChannelData === 'function') {
-        ch0 = audioBuffer.getChannelData(0);
-        if ((audioBuffer.numberOfChannels || 1) > 1) {
-            ch1 = audioBuffer.getChannelData(1);
-        }
-    } else if (audioBuffer.data) {
-        ch0 = audioBuffer.data;
-    } else if (audioBuffer instanceof Float32Array) {
-        ch0 = audioBuffer;
-    }
-    if (!ch0 || ch0.length === 0) return null;
-
-    const sampleRate = audioBuffer.sampleRate || 44100;
+    const extracted = extractBufferChannels(audioBuffer);
+    if (!extracted) return null;
+    const { ch0, ch1, sampleRate } = extracted;
     const targetEnvRate = options.envelopeRate || ENVELOPE_RATE;
     const maxSec = options.maxSeconds || MAX_ANALYZE_SECONDS;
     const rawStartSec = (typeof options.startTime === 'number' && isFinite(options.startTime))

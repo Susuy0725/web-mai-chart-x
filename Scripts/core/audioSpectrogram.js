@@ -261,7 +261,7 @@ function buildSpectrogramColorLUT(audioAmp = 1.0, brightnessGain = 1.0) {
 /**
  * 從 AudioBuffer 取出聲道資料
  */
-function extractBufferChannels(audioBuffer) {
+export function extractBufferChannels(audioBuffer) {
     if (!audioBuffer) return null;
     let ch0 = null;
     let ch1 = null;

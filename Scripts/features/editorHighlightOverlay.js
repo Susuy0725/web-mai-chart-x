@@ -95,9 +95,10 @@ export function mergeClientRectsToContentRects(rawRects, originX, originY, padX 
  * @param {Array<{node:Text,start:number,end:number}>} textIndex
  * @param {number} offset
  * @param {boolean} [isEnd=false]
+ * @param {boolean} [clampPastEnd] 偏移超出最後節點時是否夾至末端（預設僅起點夾取）
  * @returns {{node:Text,offset:number}|null}
  */
-export function findHighlightDomPos(textIndex, offset, isEnd = false) {
+export function findHighlightDomPos(textIndex, offset, isEnd = false, clampPastEnd = !isEnd) {
     if (!textIndex || textIndex.length === 0) return null;
     const clamped = Math.max(0, offset);
     let lo = 0;
@@ -117,7 +118,7 @@ export function findHighlightDomPos(textIndex, offset, isEnd = false) {
             lo = mid + 1;
         }
     }
-    if (!isEnd && clamped >= textIndex[textIndex.length - 1].end) {
+    if (clampPastEnd && clamped >= textIndex[textIndex.length - 1].end) {
         const last = textIndex[textIndex.length - 1];
         return { node: last.node, offset: last.node.nodeValue.length };
     }

@@ -15,6 +15,7 @@ import {
     normalizeDiagnosticRanges,
 } from '../helper.js';
 import { buildEl } from '../core/dom.js';
+import { findHighlightDomPos } from './editorHighlightOverlay.js';
 
 const TARGET_CHUNK_LINES = 40;
 const MAX_CHUNK_LINES = 80;
@@ -134,40 +135,6 @@ function serializeRanges(ranges) {
         key += r.level ? `${r.level[0]}${r.start}:${r.end};` : `${r.start}:${r.end};`;
     }
     return key;
-}
-
-/**
- * 尋找文字索引表中對應區域偏移量的 DOM 節點位置。
- * @param {Array<{node:Text,start:number,end:number}>} textIndex
- * @param {number} offset
- * @param {boolean} [isEnd=false]
- * @returns {{node:Text,offset:number}|null}
- */
-function findLocalDomPos(textIndex, offset, isEnd = false) {
-    if (!textIndex || textIndex.length === 0) return null;
-    const clamped = Math.max(0, offset);
-    let lo = 0;
-    let hi = textIndex.length - 1;
-    while (lo <= hi) {
-        const mid = (lo + hi) >>> 1;
-        const entry = textIndex[mid];
-        const hit = isEnd
-            ? (clamped > entry.start && clamped <= entry.end)
-            : (clamped >= entry.start && clamped < entry.end);
-        if (hit) {
-            return { node: entry.node, offset: clamped - entry.start };
-        }
-        if (clamped < entry.start || (isEnd && clamped === entry.start)) {
-            hi = mid - 1;
-        } else {
-            lo = mid + 1;
-        }
-    }
-    if (clamped >= textIndex[textIndex.length - 1].end) {
-        const last = textIndex[textIndex.length - 1];
-        return { node: last.node, offset: last.node.nodeValue.length };
-    }
-    return { node: textIndex[0].node, offset: 0 };
 }
 
 export class VirtualHighlightLayer {
@@ -1036,6 +1003,6 @@ export class VirtualHighlightLayer {
         if (textIndex.length === 0) {
             return { node: chunk.el, offset: isEnd ? chunk.el.childNodes.length : 0 };
         }
-        return findLocalDomPos(textIndex, localOffset, isEnd);
+        return findHighlightDomPos(textIndex, localOffset, isEnd, true);
     }
 }

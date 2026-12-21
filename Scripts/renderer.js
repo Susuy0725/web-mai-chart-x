@@ -895,15 +895,23 @@ export class SimaiVisualEditor {
     }
 
     drawTap(s) {
-        const { time: noteTime, pos, isBreak, isDouble, isMine } = s;
+        const { time: noteTime, isBreak, isDouble, isMine } = s;
         const t = (noteTime - this.globalTime);
 
         const rawImg = this.images[isMine ? (isBreak ? "tap_break_mine" : "tap_mine") : (isBreak ? "tap_break" : (isDouble ? "tap_each" : "tap"))];
+        this._drawVisualHead(s, rawImg, t, "tap", "tap_ex", 0.6, 1);
+    }
+
+    /**
+     * 時間軸音符頭共用繪製：套用自訂色與透明度，EX 音符疊加光暈
+     */
+    _drawVisualHead(s, rawImg, t, exColorKey, exImgKey, exTint, exScale) {
         if (imgNotExists(rawImg)) return;
+        const { isBreak, isDouble, isMine } = s;
         const size = this.settings.noteBaseSize;
         const x = this._getNoteX(s);
         if (x === undefined) return;
-        const y = this.timeToY(noteTime);
+        const y = this.timeToY(s.time);
 
         const colorInfo = this._resolveVisualColor(s);
         const img = this._getVisualColoredSprite(rawImg, colorInfo);
@@ -913,9 +921,9 @@ export class SimaiVisualEditor {
         }
         this.drawImgAtcenter(img, size, x, y);
         if (s.isEx && !isMine) {
-            this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.exColor[isBreak ? "break" : (isDouble ? "double" : "tap")];
-            const ex = this.getMemoizedTintedImage("tap_ex", 0.6, this._tempColorConfig);
-            this.drawImgAtcenter(ex, size, x, y);
+            this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.exColor[isBreak ? "break" : (isDouble ? "double" : exColorKey)];
+            const ex = this.getMemoizedTintedImage(exImgKey, exTint, this._tempColorConfig);
+            this.drawImgAtcenter(ex, size * exScale, x, y);
         }
         if (alpha !== 1) {
             this.ctx.globalAlpha = 1;
@@ -923,7 +931,7 @@ export class SimaiVisualEditor {
     }
 
     drawStar(s) {
-        const { time: noteTime, pos, isBreak, isDouble, isMultiple, isMine } = s;
+        const { time: noteTime, isBreak, isDouble, isMultiple, isMine } = s;
         const t = (noteTime - this.globalTime);
 
         const isPink = Boolean(this.settings.pinkStars);
@@ -932,27 +940,7 @@ export class SimaiVisualEditor {
             : (isMultiple ? (isBreak ? "star_break_double" : (isDouble ? "star_each_double" : (isPink ? "star_pink_double" : "star_double")))
                 : (isBreak ? "star_break" : (isDouble ? "star_each" : (isPink ? "star_pink" : "star"))))
         ];
-        if (imgNotExists(rawImg)) return;
-        const size = this.settings.noteBaseSize;
-        const x = this._getNoteX(s);
-        if (x === undefined) return;
-        const y = this.timeToY(noteTime);
-
-        const colorInfo = this._resolveVisualColor(s);
-        const img = this._getVisualColoredSprite(rawImg, colorInfo);
-        const alpha = this._getVisualNoteAlpha(t <= 0, colorInfo);
-        if (alpha !== 1) {
-            this.ctx.globalAlpha = alpha;
-        }
-        this.drawImgAtcenter(img, size, x, y);
-        if (s.isEx && !isMine) {
-            this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.exColor[isBreak ? "break" : (isDouble ? "double" : "star")];
-            const ex = this.getMemoizedTintedImage(isMultiple ? "star_ex_double" : "star_ex", 0.4, this._tempColorConfig);
-            this.drawImgAtcenter(ex, size * 0.95, x, y);
-        }
-        if (alpha !== 1) {
-            this.ctx.globalAlpha = 1;
-        }
+        this._drawVisualHead(s, rawImg, t, "star", isMultiple ? "star_ex_double" : "star_ex", 0.4, 0.95);
     }
 
     drawTouch(s) {
@@ -1757,6 +1745,20 @@ export class SimaiVisualEditor {
             Math.abs(mouseY - endY) <= Math.max(tolerance * 0.7, 4)
         );
 
+        // 有持續時間的音符：尾端手把命中
+        const hitHoldTail = (note, noteX) => {
+            if (note.holdDuration === undefined || note.holdDuration === null) return false;
+            return isTailHandleHit(noteX, this.timeToY(this._getNoteSpanTimes(note).endTime));
+        };
+
+        // 滑鼠是否落在音符起訖時間的垂直區間內（含容差）
+        const isWithinSpanY = (note) => {
+            const span = this._getNoteSpanTimes(note);
+            const startY = this.timeToY(span.startTime);
+            const endY = this.timeToY(span.endTime);
+            return mouseY >= Math.min(startY, endY) - tolerance && mouseY <= Math.max(startY, endY) + tolerance;
+        };
+
         const matchSlideHandle = (note) => {
             const noteX = this._getNoteX(note);
             if (noteX === undefined) return null;
@@ -1789,31 +1791,17 @@ export class SimaiVisualEditor {
                 if (!this._isNoteVisibleInLayer(note)) continue;
                 const noteX = this._getNoteX(note);
                 if (noteX === undefined) continue;
-                if (note.holdDuration !== undefined && note.holdDuration !== null) {
-                    const span = this._getNoteSpanTimes(note);
-                    const endY = this.timeToY(span.endTime);
-                    if (isTailHandleHit(noteX, endY)) {
-                        note.hitPart = 'tail';
-                        return note;
-                    }
+                if (hitHoldTail(note, noteX)) {
+                    note.hitPart = 'tail';
+                    return note;
                 }
                 if (checkCandidate(note, noteX)) {
                     note.hitPart = 'note';
                     return note;
                 }
-                if (note.holdDuration) {
-                    const dx = Math.abs(mouseX - noteX);
-                    if (dx <= getHitToleranceX(note)) {
-                        const span = this._getNoteSpanTimes(note);
-                        const startY = this.timeToY(span.startTime);
-                        const endY = this.timeToY(span.endTime);
-                        const minY = Math.min(startY, endY) - tolerance;
-                        const maxY = Math.max(startY, endY) + tolerance;
-                        if (mouseY >= minY && mouseY <= maxY) {
-                            note.hitPart = 'body';
-                            return note;
-                        }
-                    }
+                if (note.holdDuration && Math.abs(mouseX - noteX) <= getHitToleranceX(note) && isWithinSpanY(note)) {
+                    note.hitPart = 'body';
+                    return note;
                 }
             }
         }
@@ -1824,31 +1812,17 @@ export class SimaiVisualEditor {
             const noteX = this._getNoteX(note);
             if (noteX !== undefined) {
                 // 優先檢測 Hold 尾部膠囊狀手把 (Tail handle)
-                if (note.type === 'hold' && (note.holdDuration !== undefined && note.holdDuration !== null)) {
-                    const span = this._getNoteSpanTimes(note);
-                    const endY = this.timeToY(span.endTime);
-                    if (isTailHandleHit(noteX, endY)) {
-                        note.hitPart = 'tail';
-                        return note;
-                    }
+                if (note.type === 'hold' && hitHoldTail(note, noteX)) {
+                    note.hitPart = 'tail';
+                    return note;
                 }
                 if (checkCandidate(note, noteX)) {
                     note.hitPart = note.isStar ? 'head' : 'note';
                     return note;
                 }
-                if (note.type === 'hold' && note.holdDuration) {
-                    const dx = Math.abs(mouseX - noteX);
-                    if (dx <= tolerance) {
-                        const span = this._getNoteSpanTimes(note);
-                        const startY = this.timeToY(span.startTime);
-                        const endY = this.timeToY(span.endTime);
-                        const minY = Math.min(startY, endY) - tolerance;
-                        const maxY = Math.max(startY, endY) + tolerance;
-                        if (mouseY >= minY && mouseY <= maxY) {
-                            note.hitPart = 'body';
-                            return note;
-                        }
-                    }
+                if (note.type === 'hold' && note.holdDuration && Math.abs(mouseX - noteX) <= tolerance && isWithinSpanY(note)) {
+                    note.hitPart = 'body';
+                    return note;
                 }
             }
         }
@@ -1881,12 +1855,7 @@ export class SimaiVisualEditor {
                     return note;
                 }
 
-                const span = this._getNoteSpanTimes(note);
-                const startY = this.timeToY(span.startTime);
-                const endY = this.timeToY(span.endTime);
-                const minY = Math.min(startY, endY) - tolerance;
-                const maxY = Math.max(startY, endY) + tolerance;
-                if (mouseY >= minY && mouseY <= maxY) {
+                if (isWithinSpanY(note)) {
                     note.hitPart = 'track';
                     return note;
                 }
@@ -1898,13 +1867,9 @@ export class SimaiVisualEditor {
             for (const note of this._state.visualBuckets.touch) {
                 const noteX = this._getNoteX(note);
                 if (noteX !== undefined) {
-                    if (note.holdDuration !== undefined && note.holdDuration !== null) {
-                        const span = this._getNoteSpanTimes(note);
-                        const endY = this.timeToY(span.endTime);
-                        if (isTailHandleHit(noteX, endY)) {
-                            note.hitPart = 'tail';
-                            return note;
-                        }
+                    if (hitHoldTail(note, noteX)) {
+                        note.hitPart = 'tail';
+                        return note;
                     }
                     if (checkCandidate(note, noteX)) {
                         note.hitPart = 'note';
@@ -3749,12 +3714,12 @@ export class SimaiVisualEditor {
         this._onPointerLeave(e);
     }
 
-    _hitTestButtonLaneClosest(mouseX) {
+    _closestLaneBy(mouseX, getSlotX) {
         const orderedLanes = this._getOrderedLanes();
         let best = orderedLanes[0];
         let minDiff = Infinity;
         for (const laneNum of orderedLanes) {
-            const diff = Math.abs(mouseX - this._getButtonSlotX(laneNum));
+            const diff = Math.abs(mouseX - getSlotX.call(this, laneNum));
             if (diff < minDiff) {
                 minDiff = diff;
                 best = laneNum;
@@ -3763,18 +3728,12 @@ export class SimaiVisualEditor {
         return best;
     }
 
+    _hitTestButtonLaneClosest(mouseX) {
+        return this._closestLaneBy(mouseX, this._getButtonSlotX);
+    }
+
     _hitTestTouchSensorLaneClosest(mouseX) {
-        const orderedLanes = this._getOrderedLanes();
-        let best = orderedLanes[0];
-        let minDiff = Infinity;
-        for (const sensorNum of orderedLanes) {
-            const diff = Math.abs(mouseX - this._getTouchSensorSlotX(sensorNum));
-            if (diff < minDiff) {
-                minDiff = diff;
-                best = sensorNum;
-            }
-        }
-        return best;
+        return this._closestLaneBy(mouseX, this._getTouchSensorSlotX);
     }
 
     _beginDraggingNotes(e, anchorNote, didNarrowClick = false, didGroupToggleClick = false, options = null) {
@@ -5488,97 +5447,30 @@ export class SimaiPreviewRenderer {
             }
         }
 
-        // 1. Batched Holds
+        // 1. Batched Holds（六角膠囊，寬度隨持續時間延伸）
         const holdSize = this.settings.noteBaseSize * h * 0.01;
         const holdR = holdSize * 0.5;
-        const holdColors = [this.color.mine, this.color.break, this.color.double, this.color.tap];
-        let hasHold = false;
-        for (let b = 0; b < 4; b++) {
-            const list = holdBatches[b];
-            if (list.length === 0) continue;
-            if (!hasHold) {
-                ctx.lineWidth = holdSize * 0.35;
-                hasHold = true;
-            }
-            ctx.strokeStyle = holdColors[b];
-            ctx.beginPath();
-            const dedup = list.length > 32 ? this._previewDedupSet : null;
-            if (dedup) dedup.clear();
-            for (let i = 0; i < list.length; i++) {
-                const n = list[i];
-                const cx = hw + (n.time - gt) * zoom;
+        this._strokePreviewBatches(holdBatches, coloredHolds,
+            [this.color.mine, this.color.break, this.color.double, this.color.tap], holdSize * 0.35,
+            (n, cx) => `${n.pos}|${Math.round(cx)}|${Math.round(n.holdDuration * zoom)}`,
+            (n, cx, y) => {
                 const holdWidth = n.holdDuration * zoom;
-                if (dedup) {
-                    const key = `${n.pos}|${Math.round(cx)}|${Math.round(holdWidth)}`;
-                    if (dedup.has(key)) continue;
-                    dedup.add(key);
-                }
-                const y = (n.pos - 0.5) / 8 * h;
                 for (let j = 0; j < 6; j++) {
                     const geom = HEXAGON_GEOMETRY[j];
-                    const of = geom.isRightSide ? holdWidth : 0;
-                    const px = cx + geom.cos * holdR + of;
+                    const px = cx + geom.cos * holdR + (geom.isRightSide ? holdWidth : 0);
                     const py = y + geom.sin * holdR;
                     if (j === 0) ctx.moveTo(px, py);
                     else ctx.lineTo(px, py);
                 }
                 ctx.closePath();
-            }
-            ctx.stroke();
-            list.length = 0;
-        }
-        if (coloredHolds.length > 0) {
-            if (!hasHold) ctx.lineWidth = holdSize * 0.35;
-            for (let i = 0; i < coloredHolds.length; i++) {
-                const n = coloredHolds[i];
-                const c = parseNoteColor(n.color);
-                if (!c || c.alpha <= 0) continue;
-                ctx.globalAlpha = c.alpha;
-                ctx.strokeStyle = c.hex;
-                const y = (n.pos - 0.5) / 8 * h;
-                const cx = hw + (n.time - gt) * zoom;
-                const holdWidth = n.holdDuration * zoom;
-                ctx.beginPath();
-                for (let j = 0; j < 6; j++) {
-                    const geom = HEXAGON_GEOMETRY[j];
-                    const of = geom.isRightSide ? holdWidth : 0;
-                    const px = cx + geom.cos * holdR + of;
-                    const py = y + geom.sin * holdR;
-                    if (j === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                }
-                ctx.closePath();
-                ctx.stroke();
-            }
-            ctx.globalAlpha = 1;
-            coloredHolds.length = 0;
-        }
+            });
 
         // 2. Batched Stars
         const starSize = this.noteBaseSize * h * 0.9;
-        const starColors = [this.color.mine, this.color.break, this.color.double, this.color.star];
-        let hasStar = false;
-        for (let b = 0; b < 4; b++) {
-            const list = starBatches[b];
-            if (list.length === 0) continue;
-            if (!hasStar) {
-                ctx.lineWidth = starSize * 0.35;
-                hasStar = true;
-            }
-            ctx.strokeStyle = starColors[b];
-            ctx.beginPath();
-            const dedup = list.length > 32 ? this._previewDedupSet : null;
-            if (dedup) dedup.clear();
-            const qShift = list.length > 256 ? 1 : 0;
-            for (let i = 0; i < list.length; i++) {
-                const n = list[i];
-                const cx = hw + (n.time - gt) * zoom;
-                if (dedup) {
-                    const key = (n.pos << 16) | ((Math.round(cx) >> qShift) & 0xFFFF);
-                    if (dedup.has(key)) continue;
-                    dedup.add(key);
-                }
-                const y = (n.pos - 0.5) / 8 * h;
+        this._strokePreviewBatches(starBatches, coloredStars,
+            [this.color.mine, this.color.break, this.color.double, this.color.star], starSize * 0.35,
+            null,
+            (n, cx, y) => {
                 for (let j = 0; j < 10; j++) {
                     const geom = STAR_GEOMETRY[j];
                     const px = cx + geom.cos * starSize;
@@ -5587,48 +5479,40 @@ export class SimaiPreviewRenderer {
                     else ctx.lineTo(px, py);
                 }
                 ctx.closePath();
-            }
-            ctx.stroke();
-            list.length = 0;
-        }
-        if (coloredStars.length > 0) {
-            if (!hasStar) ctx.lineWidth = starSize * 0.35;
-            for (let i = 0; i < coloredStars.length; i++) {
-                const n = coloredStars[i];
-                const c = parseNoteColor(n.color);
-                if (!c || c.alpha <= 0) continue;
-                ctx.globalAlpha = c.alpha;
-                ctx.strokeStyle = c.hex;
-                const y = (n.pos - 0.5) / 8 * h;
-                const cx = hw + (n.time - gt) * zoom;
-                ctx.beginPath();
-                for (let j = 0; j < 10; j++) {
-                    const geom = STAR_GEOMETRY[j];
-                    const px = cx + geom.cos * starSize;
-                    const py = y + geom.sin * starSize;
-                    if (j === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                }
-                ctx.closePath();
-                ctx.stroke();
-            }
-            ctx.globalAlpha = 1;
-            coloredStars.length = 0;
-        }
+            });
 
         // 3. Batched Taps
         const tapSize = this.noteBaseSize * h;
         const tapR = tapSize * 0.5;
-        const tapColors = [this.color.mine, this.color.break, this.color.double, this.color.tap];
-        let hasTap = false;
+        this._strokePreviewBatches(tapBatches, coloredTaps,
+            [this.color.mine, this.color.break, this.color.double, this.color.tap], tapSize * 0.35,
+            null,
+            (n, cx, y) => {
+                ctx.moveTo(cx + tapR, y);
+                ctx.arc(cx, y, tapR, 0, Math.PI * 2);
+            });
+    }
+
+    /**
+     * 預覽音符批次描邊：4 色各合併為一次 stroke（高密度時以像素鍵去重），自訂色音符逐一描邊；處理完清空輸入陣列
+     * @param {Function|null} makeKey 自訂去重鍵；null 時使用 (pos, 量化 x) 整數鍵
+     * @param {Function} tracePath (note, cx, y) => void，於目前路徑追加音符外形
+     */
+    _strokePreviewBatches(batches, colored, colors, lineWidth, makeKey, tracePath) {
+        const ctx = this.ctx;
+        const h = this.h;
+        const hw = this.hw;
+        const gt = this.globalTime;
+        const zoom = this.zoom;
+        let hasLineWidth = false;
         for (let b = 0; b < 4; b++) {
-            const list = tapBatches[b];
+            const list = batches[b];
             if (list.length === 0) continue;
-            if (!hasTap) {
-                ctx.lineWidth = tapSize * 0.35;
-                hasTap = true;
+            if (!hasLineWidth) {
+                ctx.lineWidth = lineWidth;
+                hasLineWidth = true;
             }
-            ctx.strokeStyle = tapColors[b];
+            ctx.strokeStyle = colors[b];
             ctx.beginPath();
             const dedup = list.length > 32 ? this._previewDedupSet : null;
             if (dedup) dedup.clear();
@@ -5637,34 +5521,29 @@ export class SimaiPreviewRenderer {
                 const n = list[i];
                 const cx = hw + (n.time - gt) * zoom;
                 if (dedup) {
-                    const key = (n.pos << 16) | ((Math.round(cx) >> qShift) & 0xFFFF);
+                    const key = makeKey ? makeKey(n, cx) : ((n.pos << 16) | ((Math.round(cx) >> qShift) & 0xFFFF));
                     if (dedup.has(key)) continue;
                     dedup.add(key);
                 }
-                const y = (n.pos - 0.5) / 8 * h;
-                ctx.moveTo(cx + tapR, y);
-                ctx.arc(cx, y, tapR, 0, Math.PI * 2);
+                tracePath(n, cx, (n.pos - 0.5) / 8 * h);
             }
             ctx.stroke();
             list.length = 0;
         }
-        if (coloredTaps.length > 0) {
-            if (!hasTap) ctx.lineWidth = tapSize * 0.35;
-            for (let i = 0; i < coloredTaps.length; i++) {
-                const n = coloredTaps[i];
+        if (colored.length > 0) {
+            if (!hasLineWidth) ctx.lineWidth = lineWidth;
+            for (let i = 0; i < colored.length; i++) {
+                const n = colored[i];
                 const c = parseNoteColor(n.color);
                 if (!c || c.alpha <= 0) continue;
                 ctx.globalAlpha = c.alpha;
                 ctx.strokeStyle = c.hex;
-                const y = (n.pos - 0.5) / 8 * h;
-                const cx = hw + (n.time - gt) * zoom;
                 ctx.beginPath();
-                ctx.moveTo(cx + tapR, y);
-                ctx.arc(cx, y, tapR, 0, Math.PI * 2);
+                tracePath(n, hw + (n.time - gt) * zoom, (n.pos - 0.5) / 8 * h);
                 ctx.stroke();
             }
             ctx.globalAlpha = 1;
-            coloredTaps.length = 0;
+            colored.length = 0;
         }
     }
 

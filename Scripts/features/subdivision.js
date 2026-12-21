@@ -51,6 +51,21 @@ function stripComments(str) {
 }
 
 /**
+ * 若位置 i 為註解開頭（||、/* *\/、|* *|）回傳註解結束後的索引，否則回傳 -1
+ */
+function skipSimaiComment(text, i, len) {
+    if (text[i] === '|' && text[i + 1] === '|') {
+        const end = text.indexOf('\n', i + 2);
+        return end === -1 ? len : end + 1;
+    }
+    if ((text[i] === '/' && text[i + 1] === '*') || (text[i] === '|' && text[i + 1] === '*')) {
+        const end = text.indexOf(text[i] === '/' ? '*/' : '*|', i + 2);
+        return end === -1 ? len : end + 2;
+    }
+    return -1;
+}
+
+/**
  * 掃描註解與括號以外的語法層大括號 {...}
  * @param {string} text
  * @param {(content: string, startIdx: number, endIdx: number) => void} onBrace
@@ -61,15 +76,9 @@ function scanOutsideComments(text, onBrace) {
     const len = text.length;
 
     while (i < len) {
-        if (text[i] === '|' && text[i + 1] === '|') {
-            const end = text.indexOf('\n', i + 2);
-            i = end === -1 ? len : end + 1;
-            continue;
-        }
-        if ((text[i] === '/' && text[i + 1] === '*') || (text[i] === '|' && text[i + 1] === '*')) {
-            const closeMarker = text[i] === '/' ? '*/' : '*|';
-            const end = text.indexOf(closeMarker, i + 2);
-            i = end === -1 ? len : end + 2;
+        const afterComment = skipSimaiComment(text, i, len);
+        if (afterComment !== -1) {
+            i = afterComment;
             continue;
         }
         if (text[i] === '[') {
@@ -177,15 +186,9 @@ function hasLeadingDivisionTag(raw) {
             i++;
             continue;
         }
-        if (raw[i] === '|' && raw[i + 1] === '|') {
-            const end = raw.indexOf('\n', i + 2);
-            i = end === -1 ? len : end + 1;
-            continue;
-        }
-        if ((raw[i] === '/' && raw[i + 1] === '*') || (raw[i] === '|' && raw[i + 1] === '*')) {
-            const closeMarker = raw[i] === '/' ? '*/' : '*|';
-            const end = raw.indexOf(closeMarker, i + 2);
-            i = end === -1 ? len : end + 2;
+        const afterComment = skipSimaiComment(raw, i, len);
+        if (afterComment !== -1) {
+            i = afterComment;
             continue;
         }
         if (raw[i] === '(' || raw[i] === '<') {
@@ -259,15 +262,9 @@ function splitStepSegments(raw) {
             i++;
             continue;
         }
-        if (raw[i] === '|' && raw[i + 1] === '|') {
-            const end = raw.indexOf('\n', i + 2);
-            i = end === -1 ? len : end + 1;
-            continue;
-        }
-        if ((raw[i] === '/' && raw[i + 1] === '*') || (raw[i] === '|' && raw[i + 1] === '*')) {
-            const closeMarker = raw[i] === '/' ? '*/' : '*|';
-            const end = raw.indexOf(closeMarker, i + 2);
-            i = end === -1 ? len : end + 2;
+        const afterComment = skipSimaiComment(raw, i, len);
+        if (afterComment !== -1) {
+            i = afterComment;
             continue;
         }
         if (raw[i] === '{' || raw[i] === '(' || raw[i] === '<') {
@@ -291,15 +288,9 @@ function splitStepSegments(raw) {
             i++;
             continue;
         }
-        if (raw[i] === '|' && raw[i + 1] === '|') {
-            const end = raw.indexOf('\n', i + 2);
-            i = end === -1 ? len : end + 1;
-            continue;
-        }
-        if ((raw[i] === '/' && raw[i + 1] === '*') || (raw[i] === '|' && raw[i + 1] === '*')) {
-            const closeMarker = raw[i] === '/' ? '*/' : '*|';
-            const end = raw.indexOf(closeMarker, i + 2);
-            i = end === -1 ? len : end + 2;
+        const afterComment = skipSimaiComment(raw, i, len);
+        if (afterComment !== -1) {
+            i = afterComment;
             continue;
         }
         if (raw[i] === '[' || raw[i] === '<' || raw[i] === '(' || raw[i] === '{') {

@@ -2,6 +2,7 @@ import { popupWindow } from '../helper.js';
 import { t, getLangSetting, setLang } from '../i18n.js';
 import { clearEditorStateKeys } from '../indexDB.js';
 import { appContext } from './appContext.js';
+import { isDocumentLightTheme, isMainPlaybackActive } from './dom.js';
 import { eventBus, EVENTS } from './eventBus.js';
 import { normalizeAndMigrateSettings } from './settingsConfig.js';
 import { normalizeBootLang, readBootPrefs, syncBootPrefsFromSettings } from './bootCache.js';
@@ -287,7 +288,7 @@ function initRenderers(ctx, settings, loadedImages) {
     ctx.setRenderer(renderer);
 
     // 視覺軌道編輯器渲染器
-    const visualEditorRenderer = new ctx.SimaiVisualEditor(ctx.visualEditor, settings);
+    const visualEditorRenderer = new ctx.SimaiVisualEditor(ctx.visualEditor, settings, { isLoopActive: isMainPlaybackActive });
     visualEditorRenderer.setEditMode(settings.visualToolMode ?? 'edit');
     visualEditorRenderer.setImages(loadedImages);
     visualEditorRenderer.setContext(ctx.visualCtx || ctx.visualEditor.getContext('2d'));
@@ -336,7 +337,7 @@ function initRenderers(ctx, settings, loadedImages) {
     ctx.setVisualEditorRenderer(visualEditorRenderer);
 
     // 軌道迷你縮圖預覽渲染器
-    const previewRender = new ctx.SimaiPreviewRenderer(ctx.previewCanvas, settings);
+    const previewRender = new ctx.SimaiPreviewRenderer(ctx.previewCanvas, settings, { isLightTheme: isDocumentLightTheme });
     previewRender.setZoom(settings.visualZoom);
     previewRender.setTimebase(v1, v2);
     if (typeof previewRender.setImages === 'function') {

@@ -53,3 +53,19 @@ export function configureInlineVideo(video, { blockFullscreen = true } = {}) {
         }
     });
 }
+
+/**
+ * 目前文件是否套用亮色主題（供渲染器以注入方式取得，避免渲染器直接讀取 DOM）
+ * @returns {boolean}
+ */
+export function isDocumentLightTheme() {
+    return document.documentElement?.dataset?.theme === 'light';
+}
+
+/**
+ * 主播放鍵是否處於播放中狀態
+ * @returns {boolean}
+ */
+export function isMainPlaybackActive() {
+    return document.querySelector('[data-buttonAction="play/pause"]')?.dataset.playing === 'true';
+}

@@ -18,7 +18,7 @@ import {
     buildMultiBpmChartSkeleton,
     buildInsertedSegmentChartText
 } from '../core/bpmSegments.js';
-import { buildEl } from '../core/dom.js';
+import { buildEl, isDocumentLightTheme } from '../core/dom.js';
 
 /**
  * 開啟「音訊與變速」彈窗：整合音訊開頭裁切補白、BPM / 偏移檢測、多段黃線插點、音軌區間量測與 Tap BPM 試聽校準
@@ -579,7 +579,7 @@ export function openTapBpm(options = {}) {
     scrollBody.appendChild(audioPanel);
 
     // === 3. 預覽畫布與狀態同步邏輯 ===
-    const previewRenderer = new SimaiPreviewRenderer(previewCanvas, modalPreviewSettings);
+    const previewRenderer = new SimaiPreviewRenderer(previewCanvas, modalPreviewSettings, { isLightTheme: isDocumentLightTheme });
     const getAudioDuration = () => audioManager?.bgmBuffer?.duration || 0;
 
     const resizePreviewCanvas = () => {

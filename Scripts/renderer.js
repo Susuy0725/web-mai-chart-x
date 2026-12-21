@@ -90,7 +90,13 @@ export function getAudioWaveformPeaks(audioBuffer) {
 }
 
 export class SimaiVisualEditor {
-    constructor(canvas, settings) {
+    /**
+     * @param {HTMLCanvasElement} canvas
+     * @param {Object} settings
+     * @param {{ isLoopActive?: () => boolean }} [options] isLoopActive：宿主的渲染循環是否運作中（運作中時編輯操作不需自行重繪）
+     */
+    constructor(canvas, settings, { isLoopActive = () => false } = {}) {
+        this._isLoopActive = isLoopActive;
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.settings = settings;
@@ -1599,7 +1605,7 @@ export class SimaiVisualEditor {
     _getRectScale(rect) {
         const w = this.canvas.width;
         const h = this.canvas.height;
-        const fallback = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
+        const fallback = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
         return {
             w,
             h,
@@ -1631,7 +1637,7 @@ export class SimaiVisualEditor {
 
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
-        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
+        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
         const p = this._getCanvasScale(w, h, dpr) || 1;
 
         const physicalX = noteX * p + w / 2;
@@ -2160,7 +2166,7 @@ export class SimaiVisualEditor {
         this._lastPointerClientPos = { clientX: e.clientX, clientY: e.clientY };
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
-        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
+        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
 
         // 1. 取得相對於畫布左上角的「物理像素」座標
         const physicalX = (e.clientX - rect.left) * scaleX;
@@ -2298,7 +2304,7 @@ export class SimaiVisualEditor {
     _logicalRectToScreenRect({ minX, maxX, minY, maxY }) {
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
-        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (window.devicePixelRatio || 1));
+        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
         const p = this._getCanvasScale(w, h, dpr) || 1;
 
         const originY = h * this._getPlayheadYRatio();
@@ -4273,20 +4279,6 @@ export class SimaiVisualEditor {
             this._upd();
         }
     }
-
-    /**
-     * 輔助方法：檢查 main_4.js 的渲染循環是否正在執行
-     */
-    _isLoopActive() {
-        // 檢查播放按鈕狀態
-        const playButton = document.querySelector('[data-buttonAction="play/pause"]');
-        const isPlaying = playButton && playButton.dataset.playing === 'true';
-
-        // 檢查是否開啟了暫停時持續渲染 (假設此變數在 window 或 settings 中)
-        const isKeepRendering = window.keepRenderingWhilePause || false;
-
-        return isPlaying || isKeepRendering;
-    }
 }
 
 const STAR_GEOMETRY = [];
@@ -4310,7 +4302,13 @@ for (let i = 0; i < 6; i++) {
 }
 
 export class SimaiPreviewRenderer {
-    constructor(canvas, settings) {
+    /**
+     * @param {HTMLCanvasElement} canvas
+     * @param {Object} settings
+     * @param {{ isLightTheme?: () => boolean }} [options] isLightTheme：宿主目前是否為亮色主題（影響分隔線與 BPM 線配色）
+     */
+    constructor(canvas, settings, { isLightTheme = () => false } = {}) {
+        this._isLightTheme = isLightTheme;
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.settings = settings;
@@ -4414,7 +4412,7 @@ export class SimaiPreviewRenderer {
         const tileW = Math.max(64, Math.round(rawChunkSec * zoom));
         const chunkSec = tileW / zoom;
 
-        const isLightTheme = typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'light';
+        const isLightTheme = this._isLightTheme();
         const splitOpacity = clamp(this.settings?.previewTagOpacity ?? 1, 0, 1);
         const bpmOpacity = clamp(this.settings?.previewBpmLineOpacity ?? 1, 0, 1);
         const settingsNoteSize = this.settings?.noteBaseSize ?? 11;
@@ -4671,7 +4669,7 @@ export class SimaiPreviewRenderer {
         const zoom = this.zoom || 1;
         const gt = this.globalTime;
         const limit = this.RENDER_LIMET;
-        const isLightTheme = typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'light';
+        const isLightTheme = this._isLightTheme();
 
         const splitOpacity = clamp(this.settings?.previewTagOpacity ?? 1, 0, 1);
         const bpmOpacity = clamp(this.settings?.previewBpmLineOpacity ?? 1, 0, 1);

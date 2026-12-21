@@ -26,33 +26,29 @@ function normalizeProgress(payload) {
     return Math.max(0, Math.min(100, Math.round(raw)));
 }
 
-function syncDownloadingCapsuleText(capsule) {
-    const label = t('toast.swDownloading');
-    const detail = `${label} ${currentProgress}%`;
-    capsule.setAttribute('data-i18n-title', 'toast.swDownloading');
-    capsule.setAttribute('data-i18n-aria-label', 'toast.swDownloading');
-    capsule.setAttribute('title', detail);
-    capsule.setAttribute('aria-label', detail);
+/**
+ * 同步更新膠囊的提示、無障礙標籤與文字（皆綁定 data-i18n 以支援語系熱切換）
+ */
+function syncCapsuleText(capsule, i18nKey, detail = null) {
+    const label = t(i18nKey);
+    capsule.setAttribute('data-i18n-title', i18nKey);
+    capsule.setAttribute('data-i18n-aria-label', i18nKey);
+    capsule.setAttribute('title', detail ?? label);
+    capsule.setAttribute('aria-label', detail ?? label);
 
     const textEl = capsule.querySelector('.sw-update-capsule-text');
     if (textEl) {
-        textEl.setAttribute('data-i18n', 'toast.swDownloading');
+        textEl.setAttribute('data-i18n', i18nKey);
         textEl.textContent = label;
     }
 }
 
-function syncCompleteCapsuleText(capsule) {
-    const label = t('toast.swApplyUpdate');
-    capsule.setAttribute('data-i18n-title', 'toast.swApplyUpdate');
-    capsule.setAttribute('data-i18n-aria-label', 'toast.swApplyUpdate');
-    capsule.setAttribute('title', label);
-    capsule.setAttribute('aria-label', label);
+function syncDownloadingCapsuleText(capsule) {
+    syncCapsuleText(capsule, 'toast.swDownloading', `${t('toast.swDownloading')} ${currentProgress}%`);
+}
 
-    const textEl = capsule.querySelector('.sw-update-capsule-text');
-    if (textEl) {
-        textEl.setAttribute('data-i18n', 'toast.swApplyUpdate');
-        textEl.textContent = label;
-    }
+function syncCompleteCapsuleText(capsule) {
+    syncCapsuleText(capsule, 'toast.swApplyUpdate');
 }
 
 onLanguageChange(() => {

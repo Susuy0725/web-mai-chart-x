@@ -11,6 +11,7 @@
 // - error: 操作失敗
 
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 export function createTransferProgress({
     preparingText,
@@ -20,33 +21,24 @@ export function createTransferProgress({
     const defaultPreparing = preparingText || t('popup.drive.preparingUpload');
     const defaultProcessing = processingText || t('popup.drive.packaging');
     const defaultCompleted = completedText || t('popup.drive.uploadSuccess');
-    const wrapper = document.createElement('div');
-    wrapper.className = 'tp-wrapper';
+    const wrapper = buildEl('div', { className: 'tp-wrapper' });
 
-    const statusRow = document.createElement('div');
-    statusRow.className = 'tp-status-row';
+    const statusRow = buildEl('div', { className: 'tp-status-row' });
 
-    const statusIcon = document.createElement('span');
-    statusIcon.className = 'material-symbols-outlined tp-icon';
-    statusIcon.setAttribute('translate', 'no');
+    const statusIcon = buildEl('span', { className: 'material-symbols-outlined tp-icon', 'translate': 'no' });
 
-    const statusText = document.createElement('span');
-    statusText.className = 'tp-text';
+    const statusText = buildEl('span', { className: 'tp-text' });
 
-    const bytesText = document.createElement('span');
-    bytesText.className = 'tp-bytes';
+    const bytesText = buildEl('span', { className: 'tp-bytes' });
 
     statusRow.append(statusIcon, statusText, bytesText);
 
-    const barBg = document.createElement('div');
-    barBg.className = 'tp-bar-bg';
+    const barBg = buildEl('div', { className: 'tp-bar-bg' });
 
-    const barFill = document.createElement('div');
-    barFill.className = 'tp-bar-fill';
+    const barFill = buildEl('div', { className: 'tp-bar-fill' });
     barBg.appendChild(barFill);
 
-    const errorMsg = document.createElement('div');
-    errorMsg.className = 'tp-error-msg';
+    const errorMsg = buildEl('div', { className: 'tp-error-msg' });
     errorMsg.style.display = 'none';
 
     wrapper.append(statusRow, barBg, errorMsg);

@@ -8,6 +8,7 @@ import {
     getEffectiveShortcut,
 } from '../core/keybindings.js';
 import { openSettingsModal } from './settingsModal.js';
+import { buildEl } from '../core/dom.js';
 
 // 新手指南卡片圖示（沿用字型子集內既有圖示）
 const GUIDE_CARD_ICONS = ['edit', 'volume_up', 'play_arrow', 'menu', 'extension', 'splitscreen', 'keyboard'];
@@ -21,14 +22,10 @@ onLanguageChange(() => {
  * 開啟新手指南彈窗：首頁為功能卡片，點擊後以子彈窗開啟對應主題
  */
 function openGuideModal() {
-    const container = document.createElement('div');
-    container.className = 'help-dialog-content';
+    const container = buildEl('div', { className: 'help-dialog-content' });
 
     const makeIcon = (name) => {
-        const glyph = document.createElement('span');
-        glyph.className = 'material-symbols-outlined';
-        glyph.setAttribute('translate', 'no');
-        glyph.textContent = name;
+        const glyph = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: name });
         return glyph;
     };
 
@@ -38,8 +35,7 @@ function openGuideModal() {
     };
 
     const openTopic = (index) => {
-        const topic = document.createElement('div');
-        topic.className = 'help-dialog-content';
+        const topic = buildEl('div', { className: 'help-dialog-content' });
         const renderTopic = () => {
             const card = getCards()[index];
             topic.innerHTML = '';
@@ -48,8 +44,7 @@ function openGuideModal() {
             const appendItems = (items) => {
                 const ul = document.createElement('ul');
                 (items || []).forEach((itemHtml) => {
-                    const li = document.createElement('li');
-                    li.innerHTML = itemHtml;
+                    const li = buildEl('li', { innerHTML: itemHtml });
                     ul.appendChild(li);
                 });
                 topic.appendChild(ul);
@@ -58,9 +53,7 @@ function openGuideModal() {
                 Array.from(buildShortcutContent().childNodes).forEach((node) => topic.appendChild(node));
             } else if (Array.isArray(card.sections)) {
                 card.sections.forEach((section) => {
-                    const heading = document.createElement('div');
-                    heading.className = 'guide-section-title';
-                    heading.textContent = section.heading;
+                    const heading = buildEl('div', { className: 'guide-section-title', textContent: section.heading });
                     topic.appendChild(heading);
                     appendItems(section.items);
                 });
@@ -89,25 +82,16 @@ function openGuideModal() {
     const render = () => {
         container.innerHTML = '';
         guideCtx.elements.title.textContent = t('popup.help.basicTab');
-        const wrap = document.createElement('div');
-        wrap.className = 'guide-card-list';
+        const wrap = buildEl('div', { className: 'guide-card-list' });
         getCards().forEach((card, index) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'guide-card';
+            const btn = buildEl('button', { type: 'button', className: 'guide-card' });
 
-            const icon = document.createElement('span');
-            icon.className = 'guide-card-icon';
+            const icon = buildEl('span', { className: 'guide-card-icon' });
             icon.appendChild(makeIcon(GUIDE_CARD_ICONS[index] || 'help'));
 
-            const text = document.createElement('span');
-            text.className = 'guide-card-text';
-            const heading = document.createElement('span');
-            heading.className = 'guide-card-title';
-            heading.textContent = card.title;
-            const desc = document.createElement('span');
-            desc.className = 'guide-card-desc';
-            desc.textContent = card.desc;
+            const text = buildEl('span', { className: 'guide-card-text' });
+            const heading = buildEl('span', { className: 'guide-card-title', textContent: card.title });
+            const desc = buildEl('span', { className: 'guide-card-desc', textContent: card.desc });
             text.append(heading, desc);
 
             btn.append(icon, text);
@@ -142,8 +126,7 @@ export function openHelpModal() {
  */
 function buildShortcutContent() {
     const customKeybindings = appContext.settings?.customKeybindings || {};
-    const container = document.createElement('div');
-    container.className = 'help-dialog-content';
+    const container = buildEl('div', { className: 'help-dialog-content' });
 
     KEYBINDING_CATEGORIES.forEach((cat) => {
         const defs = KEYBINDING_DEFINITIONS.filter((def) => {
@@ -152,31 +135,27 @@ function buildShortcutContent() {
         });
         if (defs.length === 0) return;
 
-        const catHeading = document.createElement('div');
-        catHeading.className = 'help-shortcut-category';
-        catHeading.textContent = t(`keybindings.categories.${cat}`);
+        const catHeading = buildEl('div', { className: 'help-shortcut-category', textContent: t(`keybindings.categories.${cat}`) });
         container.appendChild(catHeading);
 
         const ul = document.createElement('ul');
         defs.forEach((def) => {
             const li = document.createElement('li');
-            const strong = document.createElement('b');
-            strong.textContent = t(def.labelKey);
+            const strong = buildEl('b', { textContent: t(def.labelKey) });
             li.appendChild(strong);
             li.appendChild(document.createTextNode('：'));
 
             const parts = formatShortcutParts(getEffectiveShortcut(def.id, customKeybindings));
             parts.forEach((part) => {
-                const span = document.createElement('span');
-                span.className = 'code-highlight';
-                span.textContent = part;
+                const span = buildEl('span', { className: 'code-highlight', textContent: part });
                 li.appendChild(span);
             });
 
             if (def.visualOnly && def.category !== 'visual') {
-                const scope = document.createElement('span');
-                scope.className = 'help-shortcut-scope';
-                scope.textContent = `(${t('popup.help.shortcutScopeVisual')})`;
+                const scope = buildEl('span', {
+                    className: 'help-shortcut-scope',
+                    textContent: `(${t('popup.help.shortcutScopeVisual')})`,
+                });
                 li.appendChild(scope);
             }
             ul.appendChild(li);
@@ -189,8 +168,7 @@ function buildShortcutContent() {
     if (Array.isArray(legacyItems) && legacyItems.length > 6) {
         const extraUl = document.createElement('ul');
         legacyItems.slice(6).forEach((itemHtml) => {
-            const li = document.createElement('li');
-            li.innerHTML = itemHtml;
+            const li = buildEl('li', { innerHTML: itemHtml });
             extraUl.appendChild(li);
         });
         container.appendChild(extraUl);

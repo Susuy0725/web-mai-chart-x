@@ -1,5 +1,6 @@
 import { findHighlightDomPos } from './editorHighlightOverlay.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 const VIEWPORT_MARGIN = 8;
 const MAX_VISIBLE_ITEMS = 8;
@@ -671,24 +672,25 @@ export function initEditorAutocomplete({
         };
     }
 
-    const dropdown = document.createElement('div');
-    dropdown.id = 'editor-autocomplete-dropdown';
-    dropdown.className = 'utilityDropdown-content editor-autocomplete-dropdown';
-    dropdown.setAttribute('role', 'listbox');
-    dropdown.setAttribute('aria-label', t('settings.items.editorAutocomplete') || 'Autocomplete');
+    const dropdown = buildEl('div', {
+        id: 'editor-autocomplete-dropdown',
+        className: 'utilityDropdown-content editor-autocomplete-dropdown',
+        'role': 'listbox',
+        'aria-label': t('settings.items.editorAutocomplete') || 'Autocomplete',
+    });
 
-    const listEl = document.createElement('div');
-    listEl.className = 'editor-autocomplete-list';
+    const listEl = buildEl('div', { className: 'editor-autocomplete-list' });
     dropdown.appendChild(listEl);
 
-    const settingsBtn = document.createElement('button');
-    settingsBtn.type = 'button';
-    settingsBtn.className = 'editor-autocomplete-settings-btn';
-    settingsBtn.setAttribute('aria-label', t('menu.settings') || '設定');
-    settingsBtn.setAttribute('data-i18n-aria-label', 'menu.settings');
-    settingsBtn.setAttribute('data-i18n-title', 'menu.settings');
-    settingsBtn.title = t('menu.settings') || '設定';
-    settingsBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">settings</span>';
+    const settingsBtn = buildEl('button', {
+        type: 'button',
+        className: 'editor-autocomplete-settings-btn',
+        'aria-label': t('menu.settings') || '設定',
+        'data-i18n-aria-label': 'menu.settings',
+        'data-i18n-title': 'menu.settings',
+        title: t('menu.settings') || '設定',
+        innerHTML: '<span class="material-symbols-outlined" translate="no">settings</span>',
+    });
     dropdown.appendChild(settingsBtn);
 
     document.body.appendChild(dropdown);
@@ -803,9 +805,7 @@ export function initEditorAutocomplete({
     const renderList = () => {
         listEl.innerHTML = '';
         items.forEach((item, idx) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'utilityButton editor-autocomplete-item';
+            const btn = buildEl('button', { type: 'button', className: 'utilityButton editor-autocomplete-item' });
             if (idx === activeIndex) btn.classList.add('active');
             btn.setAttribute('role', 'option');
             btn.setAttribute('aria-selected', idx === activeIndex ? 'true' : 'false');

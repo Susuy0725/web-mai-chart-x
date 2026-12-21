@@ -23,6 +23,7 @@ import {
     createSettingSectionTitle, createCollapsibleSettingGroup, createSettingRow, createSettingRangeInput,
     createSettingNumberInput, createSettingCheckbox, createSettingDropdown, createSettingColorInput,
 } from './settingControls.js';
+import { buildEl } from '../core/dom.js';
 
 export {
     createSettingSectionTitle, createCollapsibleSettingGroup, createSettingRow, createSettingRangeInput,
@@ -61,16 +62,13 @@ export function openSettingsModal(options = {}) {
             registeredSave.flush();
         }
     };
-    const container = document.createElement('div');
-    container.className = 'popup-setting-container';
+    const container = buildEl('div', { className: 'popup-setting-container' });
 
     // 左側導覽列 (Tabs)
-    const sidebar = document.createElement('div');
-    sidebar.className = 'popup-setting-sidebar';
+    const sidebar = buildEl('div', { className: 'popup-setting-sidebar' });
 
     // 右側內容區
-    const contentArea = document.createElement('div');
-    contentArea.className = 'popup-setting-content';
+    const contentArea = buildEl('div', { className: 'popup-setting-content' });
 
     container.appendChild(sidebar);
     container.appendChild(contentArea);
@@ -96,17 +94,13 @@ export function openSettingsModal(options = {}) {
 
     const addTab = (label, categoryId = null) => {
         const index = tabs.length;
-        const tab = document.createElement('button');
-        tab.type = 'button';
-        tab.textContent = label;
-        tab.className = 'popup-setting-tab';
+        const tab = buildEl('button', { type: 'button', textContent: label, className: 'popup-setting-tab' });
         tab.addEventListener('click', () => switchTab(index));
         sidebar.appendChild(tab);
         tabs.push(tab);
         categoryTabIds.push(categoryId);
 
-        const section = document.createElement('div');
-        section.className = 'popup-setting-section';
+        const section = buildEl('div', { className: 'popup-setting-section' });
 
         contentArea.appendChild(section);
         sections.push(section);
@@ -157,8 +151,7 @@ export function openSettingsModal(options = {}) {
     const createDropdown = createSettingDropdown;
 
     const createKeybindingsEditor = (initialValue, onChange, onCleanupRegister) => {
-        const panel = document.createElement('div');
-        panel.className = 'popup-setting-kb-panel';
+        const panel = buildEl('div', { className: 'popup-setting-kb-panel' });
 
         let workingMap = { ...(initialValue || {}) };
         panel.value = { ...workingMap };
@@ -202,27 +195,26 @@ export function openSettingsModal(options = {}) {
         }
 
         // 頂部提示與工具列 (搜尋 + 全部重設)
-        const hintEl = document.createElement('div');
-        hintEl.className = 'popup-setting-kb-hint';
-        hintEl.textContent = t('keybindings.hint');
+        const hintEl = buildEl('div', { className: 'popup-setting-kb-hint', textContent: t('keybindings.hint') });
         panel.appendChild(hintEl);
 
-        const toolbarEl = document.createElement('div');
-        toolbarEl.className = 'popup-setting-kb-toolbar';
+        const toolbarEl = buildEl('div', { className: 'popup-setting-kb-toolbar' });
 
-        const searchInput = document.createElement('input');
-        searchInput.type = 'text';
-        searchInput.className = 'popup-setting-input popup-setting-kb-search';
-        searchInput.placeholder = t('keybindings.searchPlaceholder');
+        const searchInput = buildEl('input', {
+            type: 'text',
+            className: 'popup-setting-input popup-setting-kb-search',
+            placeholder: t('keybindings.searchPlaceholder'),
+        });
         searchInput.addEventListener('input', () => {
             searchQuery = searchInput.value.trim().toLowerCase();
             renderList();
         });
 
-        const resetAllBtn = document.createElement('button');
-        resetAllBtn.type = 'button';
-        resetAllBtn.className = 'popup-setting-sub-reset-btn popup-setting-kb-reset-all';
-        resetAllBtn.textContent = t('keybindings.resetAll');
+        const resetAllBtn = buildEl('button', {
+            type: 'button',
+            className: 'popup-setting-sub-reset-btn popup-setting-kb-reset-all',
+            textContent: t('keybindings.resetAll'),
+        });
         resetAllBtn.addEventListener('click', () => {
             stopRecording();
             workingMap = {};
@@ -234,8 +226,7 @@ export function openSettingsModal(options = {}) {
         toolbarEl.appendChild(resetAllBtn);
         panel.appendChild(toolbarEl);
 
-        const listEl = document.createElement('div');
-        listEl.className = 'popup-setting-kb-list';
+        const listEl = buildEl('div', { className: 'popup-setting-kb-list' });
         panel.appendChild(listEl);
 
         const notifyConflict = (combo, conflictDef) => {
@@ -299,32 +290,24 @@ export function openSettingsModal(options = {}) {
         const renderKeyPills = (triggerBtn, shortcutStr, isRecording) => {
             triggerBtn.innerHTML = '';
             if (isRecording) {
-                const recSpan = document.createElement('span');
-                recSpan.className = 'popup-setting-kb-rec-label';
-                recSpan.textContent = t('keybindings.recording');
+                const recSpan = buildEl('span', { className: 'popup-setting-kb-rec-label', textContent: t('keybindings.recording') });
                 triggerBtn.appendChild(recSpan);
                 return;
             }
 
             const parts = formatShortcutParts(shortcutStr);
             if (parts.length === 0) {
-                const emptySpan = document.createElement('span');
-                emptySpan.className = 'popup-setting-kb-empty';
-                emptySpan.textContent = t('keybindings.unbound');
+                const emptySpan = buildEl('span', { className: 'popup-setting-kb-empty', textContent: t('keybindings.unbound') });
                 triggerBtn.appendChild(emptySpan);
                 return;
             }
 
             parts.forEach((part, idx) => {
                 if (idx > 0) {
-                    const plus = document.createElement('span');
-                    plus.className = 'popup-setting-kb-plus';
-                    plus.textContent = '+';
+                    const plus = buildEl('span', { className: 'popup-setting-kb-plus', textContent: '+' });
                     triggerBtn.appendChild(plus);
                 }
-                const kbd = document.createElement('kbd');
-                kbd.className = 'popup-kbd';
-                kbd.textContent = part;
+                const kbd = buildEl('kbd', { className: 'popup-kbd', textContent: part });
                 triggerBtn.appendChild(kbd);
             });
         };
@@ -345,52 +328,47 @@ export function openSettingsModal(options = {}) {
                 if (defs.length === 0) return;
                 totalMatched += defs.length;
 
-                const catHeader = document.createElement('div');
-                catHeader.className = 'popup-setting-section-title';
-                catHeader.textContent = t(`keybindings.categories.${category}`);
+                const catHeader = buildEl('div', {
+                    className: 'popup-setting-section-title',
+                    textContent: t(`keybindings.categories.${category}`),
+                });
                 listEl.appendChild(catHeader);
 
                 defs.forEach((def) => {
-                    const row = document.createElement('div');
-                    row.className = 'popup-setting-kb-row';
+                    const row = buildEl('div', { className: 'popup-setting-kb-row' });
 
-                    const infoEl = document.createElement('div');
-                    infoEl.className = 'popup-setting-kb-info';
+                    const infoEl = buildEl('div', { className: 'popup-setting-kb-info' });
 
-                    const nameEl = document.createElement('span');
-                    nameEl.className = 'popup-setting-kb-name';
-                    nameEl.textContent = t(def.labelKey);
+                    const nameEl = buildEl('span', { className: 'popup-setting-kb-name', textContent: t(def.labelKey) });
                     infoEl.appendChild(nameEl);
 
                     const customized = isShortcutCustomized(def.id, workingMap);
                     const showVisualScopeBadge = Boolean(def.visualOnly && def.category !== 'visual');
                     if (showVisualScopeBadge || customized) {
-                        const badges = document.createElement('div');
-                        badges.className = 'popup-setting-kb-badges';
+                        const badges = buildEl('div', { className: 'popup-setting-kb-badges' });
                         if (showVisualScopeBadge) {
-                            const visualBadge = document.createElement('span');
-                            visualBadge.className = 'popup-setting-kb-badge is-scope';
-                            visualBadge.textContent = t('keybindings.visualOnlyBadge');
+                            const visualBadge = buildEl('span', {
+                                className: 'popup-setting-kb-badge is-scope',
+                                textContent: t('keybindings.visualOnlyBadge'),
+                            });
                             badges.appendChild(visualBadge);
                         }
                         if (customized) {
-                            const modBadge = document.createElement('span');
-                            modBadge.className = 'popup-setting-kb-badge is-custom';
-                            modBadge.textContent = t('keybindings.modified');
+                            const modBadge = buildEl('span', {
+                                className: 'popup-setting-kb-badge is-custom',
+                                textContent: t('keybindings.modified'),
+                            });
                             badges.appendChild(modBadge);
                         }
                         infoEl.appendChild(badges);
                     }
 
-                    const controlsEl = document.createElement('div');
-                    controlsEl.className = 'popup-setting-kb-controls';
+                    const controlsEl = buildEl('div', { className: 'popup-setting-kb-controls' });
 
                     const activeShortcut = getEffectiveShortcut(def.id, workingMap);
                     const isRecording = recordingActionId === def.id;
 
-                    const triggerBtn = document.createElement('button');
-                    triggerBtn.type = 'button';
-                    triggerBtn.className = 'popup-setting-kb-trigger';
+                    const triggerBtn = buildEl('button', { type: 'button', className: 'popup-setting-kb-trigger' });
                     if (isRecording) triggerBtn.classList.add('is-recording');
                     if (!activeShortcut && !isRecording) triggerBtn.classList.add('is-unbound');
                     renderKeyPills(triggerBtn, activeShortcut, isRecording);
@@ -401,12 +379,13 @@ export function openSettingsModal(options = {}) {
                     controlsEl.appendChild(triggerBtn);
 
                     if (activeShortcut) {
-                        const clearBtn = document.createElement('button');
-                        clearBtn.type = 'button';
-                        clearBtn.className = 'popup-setting-kb-icon-btn';
-                        clearBtn.title = t('keybindings.clearBtn');
-                        clearBtn.setAttribute('aria-label', t('keybindings.clearBtn'));
-                        clearBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">close</span>';
+                        const clearBtn = buildEl('button', {
+                            type: 'button',
+                            className: 'popup-setting-kb-icon-btn',
+                            title: t('keybindings.clearBtn'),
+                            'aria-label': t('keybindings.clearBtn'),
+                            innerHTML: '<span class="material-symbols-outlined" translate="no">close</span>',
+                        });
                         clearBtn.addEventListener('click', (e) => {
                             e.stopPropagation();
                             stopRecording();
@@ -417,12 +396,13 @@ export function openSettingsModal(options = {}) {
                     }
 
                     if (customized) {
-                        const resetBtn = document.createElement('button');
-                        resetBtn.type = 'button';
-                        resetBtn.className = 'popup-setting-kb-icon-btn';
-                        resetBtn.title = t('keybindings.resetBtn');
-                        resetBtn.setAttribute('aria-label', t('keybindings.resetBtn'));
-                        resetBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">restart_alt</span>';
+                        const resetBtn = buildEl('button', {
+                            type: 'button',
+                            className: 'popup-setting-kb-icon-btn',
+                            title: t('keybindings.resetBtn'),
+                            'aria-label': t('keybindings.resetBtn'),
+                            innerHTML: '<span class="material-symbols-outlined" translate="no">restart_alt</span>',
+                        });
                         resetBtn.addEventListener('click', (e) => {
                             e.stopPropagation();
                             stopRecording();
@@ -447,9 +427,7 @@ export function openSettingsModal(options = {}) {
             });
 
             if (totalMatched === 0) {
-                const emptyEl = document.createElement('div');
-                emptyEl.className = 'popup-empty';
-                emptyEl.textContent = t('keybindings.noResults');
+                const emptyEl = buildEl('div', { className: 'popup-empty', textContent: t('keybindings.noResults') });
                 listEl.appendChild(emptyEl);
             }
         };
@@ -494,14 +472,11 @@ export function openSettingsModal(options = {}) {
 
     // 旗標另存於 featureFlags，不放進 inputRefs，避免被設定重設或快照帶走
     const renderFeatureFlags = (section) => {
-        const host = document.createElement('div');
-        host.className = 'popup-setting-section-body';
+        const host = buildEl('div', { className: 'popup-setting-section-body' });
         section.appendChild(host);
 
         const createButtonRow = (label, buttonText, onClick) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = buttonText;
+            const button = buildEl('button', { type: 'button', textContent: buttonText });
             button.addEventListener('click', onClick);
             return createRow(label, button);
         };
@@ -510,9 +485,7 @@ export function openSettingsModal(options = {}) {
             host.replaceChildren(createSettingSectionTitle(t('settings.featureFlags.title')));
 
             if (FEATURE_FLAGS.length === 0) {
-                const emptyEl = document.createElement('div');
-                emptyEl.className = 'popup-setting-kb-hint';
-                emptyEl.textContent = t('settings.featureFlags.empty');
+                const emptyEl = buildEl('div', { className: 'popup-setting-kb-hint', textContent: t('settings.featureFlags.empty') });
                 host.appendChild(emptyEl);
                 return;
             }
@@ -713,30 +686,22 @@ export function openSettingsModal(options = {}) {
                 el._subRefs = {};
 
                 // 頂部色系預設組 (Presets) 與重設按鈕列
-                const toolbarRow = document.createElement('div');
-                toolbarRow.className = 'popup-setting-color-toolbar';
+                const toolbarRow = buildEl('div', { className: 'popup-setting-color-toolbar' });
 
-                const presetGroup = document.createElement('div');
-                presetGroup.className = 'popup-setting-color-preset-group';
+                const presetGroup = buildEl('div', { className: 'popup-setting-color-preset-group' });
 
-                const presetLabel = document.createElement('label');
-                presetLabel.textContent = t('settings.syntaxColorPresets.title');
+                const presetLabel = buildEl('label', { textContent: t('settings.syntaxColorPresets.title') });
 
-                const presetSelect = document.createElement('select');
-                presetSelect.className = 'popup-setting-dropdown popup-setting-preset-dropdown';
+                const presetSelect = buildEl('select', { className: 'popup-setting-dropdown popup-setting-preset-dropdown' });
 
                 // 加入各預設組
                 Object.keys(syntaxColorPresets).forEach(presetKey => {
-                    const opt = document.createElement('option');
-                    opt.value = presetKey;
-                    opt.textContent = t(`settings.syntaxColorPresets.${presetKey}`);
+                    const opt = buildEl('option', { value: presetKey, textContent: t(`settings.syntaxColorPresets.${presetKey}`) });
                     presetSelect.appendChild(opt);
                 });
 
                 // 自訂選項固定排在最後
-                const customOpt = document.createElement('option');
-                customOpt.value = 'custom';
-                customOpt.textContent = t('settings.syntaxColorPresets.custom');
+                const customOpt = buildEl('option', { value: 'custom', textContent: t('settings.syntaxColorPresets.custom') });
                 presetSelect.appendChild(customOpt);
 
                 const detectMatchingPreset = (curColors) => {
@@ -765,10 +730,11 @@ export function openSettingsModal(options = {}) {
                 presetGroup.appendChild(presetSelect);
                 toolbarRow.appendChild(presetGroup);
 
-                const resetBtn = document.createElement('button');
-                resetBtn.type = 'button';
-                resetBtn.className = 'popup-setting-sub-reset-btn';
-                resetBtn.textContent = t('settings.syntaxColorOpts.resetColors');
+                const resetBtn = buildEl('button', {
+                    type: 'button',
+                    className: 'popup-setting-sub-reset-btn',
+                    textContent: t('settings.syntaxColorOpts.resetColors'),
+                });
                 resetBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     Object.assign(el.value, defaultSyntaxColors);
@@ -778,10 +744,8 @@ export function openSettingsModal(options = {}) {
                 toolbarRow.appendChild(resetBtn);
 
                 const previewSample = '|| Hello WMCX!\n(180){8}1,2b,3x,4m,\nCh[4:1]f,5^6[8:1]/7,\n,<HS*1>8,,1`2,,3`4,,\n5`6-8[1:1]*-1[1:1],';
-                const codeBlock = document.createElement('pre');
-                codeBlock.className = 'popup-setting-codeblock';
-                const codeEl = document.createElement('code');
-                codeEl.innerHTML = getHighlight(previewSample);
+                const codeBlock = buildEl('pre', { className: 'popup-setting-codeblock' });
+                const codeEl = buildEl('code', { innerHTML: getHighlight(previewSample) });
                 codeBlock.appendChild(codeEl);
 
                 const syncPreviewColors = (colors) => {

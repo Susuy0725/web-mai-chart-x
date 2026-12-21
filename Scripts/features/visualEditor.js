@@ -6,6 +6,7 @@ import {
     transformTokenVerticalFlip,
     transformTokenHorizontalFlip
 } from './noteModifier.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 去除字串開頭的 BPM、拍號等前綴標籤
@@ -1042,8 +1043,7 @@ export function rebuildPeeledNote(peeled) {
  * @param {Function} options.onApply 套用回呼 (newBpm) => void
  */
 export function openBpmInputModal({ currentBpm = 120, onApply }) {
-    const container = document.createElement('div');
-    container.className = 've-input-modal';
+    const container = buildEl('div', { className: 've-input-modal' });
 
     container.innerHTML = `
         <div class="ve-input-prompt">${t('visualEditor.setBpmPrompt')}</div>
@@ -1118,8 +1118,7 @@ export function openBpmInputModal({ currentBpm = 120, onApply }) {
  * @param {Function} options.onApply 套用回呼 (newDiv) => void
  */
 export function openDivisionInputModal({ currentDiv = 4, onApply }) {
-    const container = document.createElement('div');
-    container.className = 've-input-modal';
+    const container = buildEl('div', { className: 've-input-modal' });
 
     const presets = [4, 8, 12, 16, 24, 32, 48, 64];
 

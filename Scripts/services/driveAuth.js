@@ -2,6 +2,7 @@
 // Google Drive OAuth 2.0 授權管理模組
 
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 const CLIENT_ID = '1075237013882-bbdr5s31phsu77afii792iqc8t8bfvua.apps.googleusercontent.com';
 const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.install';
@@ -84,10 +85,7 @@ function ensureGisScript() {
             return;
         }
 
-        const script = document.createElement('script');
-        script.src = 'https://accounts.google.com/gsi/client';
-        script.async = true;
-        script.defer = true;
+        const script = buildEl('script', { src: 'https://accounts.google.com/gsi/client', async: true, defer: true });
         script.onload = () => {
             if (window.google?.accounts?.oauth2) {
                 resolve(window.google.accounts.oauth2);

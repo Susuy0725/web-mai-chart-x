@@ -3,6 +3,7 @@ import { popupWindow, formatSize, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import { appContext } from '../core/appContext.js';
 import { eventBus, EVENTS } from '../core/eventBus.js';
+import { buildEl } from '../core/dom.js';
 
 const SAFE_IMAGE_MIME_TYPES = new Set([
     'image/png',
@@ -479,35 +480,27 @@ export async function openResourceManager() {
         ]);
 
         // 頂部統計摘要與配額長條卡片
-        const summaryCard = document.createElement('div');
-        summaryCard.className = 'popup-card resource-summary-card';
+        const summaryCard = buildEl('div', { className: 'popup-card resource-summary-card' });
 
-        const summaryHeader = document.createElement('div');
-        summaryHeader.className = 'resource-summary-header';
+        const summaryHeader = buildEl('div', { className: 'resource-summary-header' });
 
-        const summaryLeft = document.createElement('div');
-        summaryLeft.className = 'resource-summary-meta';
+        const summaryLeft = buildEl('div', { className: 'resource-summary-meta' });
 
-        const summaryLabel = document.createElement('span');
-        summaryLabel.className = 'resource-summary-label';
-        summaryLabel.textContent = t('popup.resource.totalUsageLabel');
+        const summaryLabel = buildEl('span', { className: 'resource-summary-label', textContent: t('popup.resource.totalUsageLabel') });
 
-        const summaryValue = document.createElement('span');
-        summaryValue.className = 'resource-summary-value';
-        summaryValue.textContent = formatSize(quota !== null ? effectiveUsed : indexedDbTotal);
+        const summaryValue = buildEl('span', {
+            className: 'resource-summary-value',
+            textContent: formatSize(quota !== null ? effectiveUsed : indexedDbTotal),
+        });
         if (quota !== null) {
-            const summaryQuota = document.createElement('span');
-            summaryQuota.className = 'resource-summary-quota';
-            summaryQuota.textContent = ` / ${formatSize(quota)}`;
+            const summaryQuota = buildEl('span', { className: 'resource-summary-quota', textContent: ` / ${formatSize(quota)}` });
             summaryValue.appendChild(summaryQuota);
         }
 
         summaryLeft.append(summaryLabel, summaryValue);
 
         if (quota === null) {
-            const summarySub = document.createElement('span');
-            summarySub.className = 'resource-summary-sub';
-            summarySub.textContent = t('popup.resource.quotaUnavailable');
+            const summarySub = buildEl('span', { className: 'resource-summary-sub', textContent: t('popup.resource.quotaUnavailable') });
             summaryLeft.appendChild(summarySub);
         }
 
@@ -533,15 +526,11 @@ export async function openResourceManager() {
 
         const baseTotal = quota !== null ? Math.max(quota, effectiveUsed) : indexedDbTotal;
 
-        const barEl = document.createElement('div');
-        barEl.className = 'resource-quota-bar';
-        barEl.setAttribute('role', 'img');
-        barEl.setAttribute('aria-label', t('popup.resource.barAriaLabel'));
+        const barEl = buildEl('div', { className: 'resource-quota-bar', 'role': 'img', 'aria-label': t('popup.resource.barAriaLabel') });
 
         if (baseTotal > 0) {
             for (const seg of barSegments) {
-                const segEl = document.createElement('div');
-                segEl.className = 'resource-quota-segment';
+                const segEl = buildEl('div', { className: 'resource-quota-segment' });
                 const pct = (seg.size / baseTotal) * 100;
                 segEl.style.width = `${pct}%`;
                 segEl.style.backgroundColor = seg.colorVar;
@@ -553,21 +542,17 @@ export async function openResourceManager() {
 
         // 圖例列
         if (barSegments.length > 0 || quota !== null) {
-            const legendEl = document.createElement('div');
-            legendEl.className = 'resource-quota-legend';
+            const legendEl = buildEl('div', { className: 'resource-quota-legend' });
 
             const appendLegendItem = (colorVar, label, sizeText, isRemaining = false) => {
-                const item = document.createElement('span');
-                item.className = 'resource-legend-item';
+                const item = buildEl('span', { className: 'resource-legend-item' });
 
-                const dot = document.createElement('span');
-                dot.className = isRemaining ? 'resource-cat-dot is-remaining' : 'resource-cat-dot';
+                const dot = buildEl('span', { className: isRemaining ? 'resource-cat-dot is-remaining' : 'resource-cat-dot' });
                 if (!isRemaining) {
                     dot.style.backgroundColor = colorVar;
                 }
 
-                const text = document.createElement('span');
-                text.textContent = `${label} ${sizeText}`;
+                const text = buildEl('span', { textContent: `${label} ${sizeText}` });
 
                 item.append(dot, text);
                 legendEl.appendChild(item);
@@ -586,15 +571,14 @@ export async function openResourceManager() {
         container.appendChild(summaryCard);
 
         // 持久化儲存狀態卡片（包含 Safari 7 天清除風險提示與手動請求按鈕）
-        const persistenceCard = document.createElement('div');
-        persistenceCard.className = 'popup-card resource-persistence-card';
+        const persistenceCard = buildEl('div', { className: 'popup-card resource-persistence-card' });
 
-        const persistenceHeader = document.createElement('div');
-        persistenceHeader.className = 'resource-persistence-header';
+        const persistenceHeader = buildEl('div', { className: 'resource-persistence-header' });
 
-        const persistenceLabel = document.createElement('span');
-        persistenceLabel.className = 'resource-summary-label';
-        persistenceLabel.textContent = t('popup.resource.persistenceLabel');
+        const persistenceLabel = buildEl('span', {
+            className: 'resource-summary-label',
+            textContent: t('popup.resource.persistenceLabel'),
+        });
 
         const statusBadge = document.createElement('span');
         if (!persistStatus.supported) {
@@ -612,8 +596,7 @@ export async function openResourceManager() {
         persistenceCard.appendChild(persistenceHeader);
 
         if (persistStatus.supported) {
-            const hintEl = document.createElement('div');
-            hintEl.className = 'resource-persistence-hint';
+            const hintEl = buildEl('div', { className: 'resource-persistence-hint' });
             hintEl.textContent = persistStatus.persisted
                 ? t('popup.resource.persistenceEnabledHint')
                 : t('popup.resource.persistenceBrowserHint');
@@ -621,10 +604,11 @@ export async function openResourceManager() {
         }
 
         if (persistStatus.supported && persistStatus.canPersist && !persistStatus.persisted) {
-            const enableBtn = document.createElement('button');
-            enableBtn.type = 'button';
-            enableBtn.className = 'popup-btn popup-btn-primary popup-btn-flat resource-persistence-enable-btn';
-            enableBtn.textContent = t('popup.resource.persistenceEnableBtn');
+            const enableBtn = buildEl('button', {
+                type: 'button',
+                className: 'popup-btn popup-btn-primary popup-btn-flat resource-persistence-enable-btn',
+                textContent: t('popup.resource.persistenceEnableBtn'),
+            });
             enableBtn.addEventListener('click', async () => {
                 enableBtn.disabled = true;
                 try {
@@ -651,101 +635,78 @@ export async function openResourceManager() {
         container.appendChild(persistenceCard);
 
         // 下方按類歸類的可展開資源清單
-        const listWrapper = document.createElement('div');
-        listWrapper.className = 'resource-category-list';
+        const listWrapper = buildEl('div', { className: 'resource-category-list' });
 
         const createItemRow = (item) => {
-            const row = document.createElement('button');
-            row.type = 'button';
-            row.className = 'resource-item-row';
+            const row = buildEl('button', { type: 'button', className: 'resource-item-row' });
             row.addEventListener('click', () => {
                 openItemInNewTab(item.key);
             });
 
-            const itemNameEl = document.createElement('span');
-            itemNameEl.className = 'resource-item-key';
-            itemNameEl.title = item.key;
-            itemNameEl.textContent = item.label;
+            const itemNameEl = buildEl('span', { className: 'resource-item-key', title: item.key, textContent: item.label });
 
-            const itemSizeEl = document.createElement('span');
-            itemSizeEl.className = 'popup-kbd resource-item-size';
-            itemSizeEl.textContent = formatSize(item.size);
+            const itemSizeEl = buildEl('span', { className: 'popup-kbd resource-item-size', textContent: formatSize(item.size) });
 
             row.append(itemNameEl, itemSizeEl);
             return row;
         };
 
         if (categories.length === 0) {
-            const emptyEl = document.createElement('div');
-            emptyEl.className = 'popup-empty';
-            emptyEl.textContent = t('popup.resource.emptyCache');
+            const emptyEl = buildEl('div', { className: 'popup-empty', textContent: t('popup.resource.emptyCache') });
             listWrapper.appendChild(emptyEl);
         } else {
             for (const cat of categories) {
-                const detailsEl = document.createElement('details');
-                detailsEl.className = 'resource-category-group';
+                const detailsEl = buildEl('details', { className: 'resource-category-group' });
 
-                const summaryEl = document.createElement('summary');
-                summaryEl.className = 'resource-category-summary';
+                const summaryEl = buildEl('summary', { className: 'resource-category-summary' });
 
-                const chevronEl = document.createElement('span');
-                chevronEl.className = 'resource-category-chevron';
-                chevronEl.setAttribute('aria-hidden', 'true');
-                chevronEl.textContent = '▸';
+                const chevronEl = buildEl('span', { className: 'resource-category-chevron', 'aria-hidden': 'true', textContent: '▸' });
 
-                const dotEl = document.createElement('span');
-                dotEl.className = 'resource-cat-dot';
+                const dotEl = buildEl('span', { className: 'resource-cat-dot' });
                 dotEl.style.backgroundColor = cat.colorVar;
 
-                const nameEl = document.createElement('span');
-                nameEl.className = 'resource-category-name';
-                nameEl.textContent = t(cat.labelKey);
+                const nameEl = buildEl('span', { className: 'resource-category-name', textContent: t(cat.labelKey) });
 
-                const countEl = document.createElement('span');
-                countEl.className = 'resource-category-count';
-                countEl.textContent = t('popup.resource.categoryItemsCount', { count: cat.itemCount });
+                const countEl = buildEl('span', {
+                    className: 'resource-category-count',
+                    textContent: t('popup.resource.categoryItemsCount', { count: cat.itemCount }),
+                });
 
-                const catSizeEl = document.createElement('span');
-                catSizeEl.className = 'popup-kbd resource-item-size';
-                catSizeEl.textContent = formatSize(cat.totalSize);
+                const catSizeEl = buildEl('span', { className: 'popup-kbd resource-item-size', textContent: formatSize(cat.totalSize) });
 
                 summaryEl.append(chevronEl, dotEl, nameEl, countEl, catSizeEl);
                 detailsEl.appendChild(summaryEl);
 
-                const itemsEl = document.createElement('div');
-                itemsEl.className = 'resource-category-items';
+                const itemsEl = buildEl('div', { className: 'resource-category-items' });
 
                 if (cat.id === 'projects') {
                     for (const sub of cat.subGroups) {
-                        const subDetailsEl = document.createElement('details');
-                        subDetailsEl.className = 'resource-sub-group';
+                        const subDetailsEl = buildEl('details', { className: 'resource-sub-group' });
 
-                        const subSummaryEl = document.createElement('summary');
-                        subSummaryEl.className = 'resource-sub-summary';
+                        const subSummaryEl = buildEl('summary', { className: 'resource-sub-summary' });
 
-                        const subChevronEl = document.createElement('span');
-                        subChevronEl.className = 'resource-sub-chevron';
-                        subChevronEl.setAttribute('aria-hidden', 'true');
-                        subChevronEl.textContent = '▸';
+                        const subChevronEl = buildEl('span', {
+                            className: 'resource-sub-chevron',
+                            'aria-hidden': 'true',
+                            textContent: '▸',
+                        });
 
-                        const subNameEl = document.createElement('span');
-                        subNameEl.className = 'resource-sub-name';
-                        subNameEl.title = sub.name;
-                        subNameEl.textContent = sub.name;
+                        const subNameEl = buildEl('span', { className: 'resource-sub-name', title: sub.name, textContent: sub.name });
 
-                        const subCountEl = document.createElement('span');
-                        subCountEl.className = 'resource-category-count';
-                        subCountEl.textContent = t('popup.resource.categoryItemsCount', { count: sub.items.length });
+                        const subCountEl = buildEl('span', {
+                            className: 'resource-category-count',
+                            textContent: t('popup.resource.categoryItemsCount', { count: sub.items.length }),
+                        });
 
-                        const subSizeEl = document.createElement('span');
-                        subSizeEl.className = 'popup-kbd resource-item-size';
-                        subSizeEl.textContent = formatSize(sub.totalSize);
+                        const subSizeEl = buildEl('span', {
+                            className: 'popup-kbd resource-item-size',
+                            textContent: formatSize(sub.totalSize),
+                        });
 
                         subSummaryEl.append(subChevronEl, subNameEl, subCountEl, subSizeEl);
                         subDetailsEl.appendChild(subSummaryEl);
 
-                        const subItemsEl = document.createElement('div');
-                        subItemsEl.className = 'resource-sub-items';
+                        const subItemsEl = buildEl('div', { className: 'resource-sub-items' });
                         for (const item of sub.items) {
                             subItemsEl.appendChild(createItemRow(item));
                         }
@@ -770,8 +731,7 @@ export async function openResourceManager() {
         container.appendChild(listWrapper);
     };
 
-    const container = document.createElement('div');
-    container.className = 'resource-manager-modal';
+    const container = buildEl('div', { className: 'resource-manager-modal' });
 
     await renderContent(container);
 

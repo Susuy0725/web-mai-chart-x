@@ -10,6 +10,7 @@ import { popupWindow } from '../helper.js';
 import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 // maimai 所有 33 個 Touch 感應區清單
 export const ALL_TOUCH_POSITIONS = [
@@ -151,25 +152,21 @@ export function openTouchGroupModal({
     if (activeIndex < 0) activeIndex = 0;
     let selectedZone = touchNotes[activeIndex]?.pos ? (touchNotes[activeIndex].pos === 'C' ? 'C' : touchNotes[activeIndex].pos[0]) : 'C';
 
-    const container = document.createElement('div');
-    container.className = 'tgm-container';
+    const container = buildEl('div', { className: 'tgm-container' });
 
     // 1. 置頂機台即時預覽區
-    const previewContainer = document.createElement('div');
-    previewContainer.className = 'tgm-preview-sticky';
+    const previewContainer = buildEl('div', { className: 'tgm-preview-sticky' });
     previewContainer.innerHTML = `
         <canvas id="tgm-preview-canvas" class="tgm-preview-canvas" width="240" height="240"></canvas>
     `;
     container.appendChild(previewContainer);
 
     // 2. 可滾動操作內容區
-    const scrollBody = document.createElement('div');
-    scrollBody.className = 'tgm-scroll-body';
+    const scrollBody = buildEl('div', { className: 'tgm-scroll-body' });
     container.appendChild(scrollBody);
 
     // 3. 底部語法條
-    const syntaxBar = document.createElement('div');
-    syntaxBar.className = 'tgm-syntax-bar';
+    const syntaxBar = buildEl('div', { className: 'tgm-syntax-bar' });
     container.appendChild(syntaxBar);
 
     /**

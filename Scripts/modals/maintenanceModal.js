@@ -12,6 +12,7 @@ import { extractSimaiEditorData } from '../core/wmcxExtract.js';
 import { packageWmcxData, triggerDownload } from '../features/wmcxPackage.js';
 import { inspectWmcxZip, restoreWmcxZip } from '../features/wmcxRestore.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 建立凍結操作式進度彈窗 (Material Design)
@@ -26,26 +27,18 @@ import { t } from '../i18n.js';
  * }}
  */
 export function openFrozenProgressModal(title = t('popup.maintenance.processing')) {
-    const container = document.createElement('div');
-    container.className = 'mm-progress-wrap';
+    const container = buildEl('div', { className: 'mm-progress-wrap' });
 
-    const msgEl = document.createElement('div');
-    msgEl.className = 'mm-progress-msg';
-    msgEl.textContent = t('popup.maintenance.preparing');
+    const msgEl = buildEl('div', { className: 'mm-progress-msg', textContent: t('popup.maintenance.preparing') });
 
-    const trackEl = document.createElement('div');
-    trackEl.className = 'mm-progress-track';
+    const trackEl = buildEl('div', { className: 'mm-progress-track' });
 
-    const barEl = document.createElement('div');
-    barEl.className = 'mm-progress-bar';
+    const barEl = buildEl('div', { className: 'mm-progress-bar' });
     trackEl.appendChild(barEl);
 
-    const footerEl = document.createElement('div');
-    footerEl.className = 'mm-progress-footer';
+    const footerEl = buildEl('div', { className: 'mm-progress-footer' });
 
-    const pctEl = document.createElement('div');
-    pctEl.className = 'mm-progress-pct';
-    pctEl.textContent = '0%';
+    const pctEl = buildEl('div', { className: 'mm-progress-pct', textContent: '0%' });
     footerEl.appendChild(pctEl);
 
     container.append(msgEl, trackEl, footerEl);
@@ -97,12 +90,10 @@ export function openFrozenProgressModal(title = t('popup.maintenance.processing'
  * @returns {{ container: HTMLElement, settingsCheckbox: HTMLInputElement, selectedKeys: Set, bindConfirmButton: (btn: HTMLElement|null) => void }}
  */
 function buildSelectionUI({ idPrefix, stats, settingsAvailable, settingsLabelHtml, headerKey, confirmKeys, projects, keyOf, datasetKey, flagsOf }) {
-    const container = document.createElement('div');
-    container.className = 'mm-container';
+    const container = buildEl('div', { className: 'mm-container' });
 
     // 1. 統計看板
-    const statsGrid = document.createElement('div');
-    statsGrid.className = 'mm-stats-grid';
+    const statsGrid = buildEl('div', { className: 'mm-stats-grid' });
     statsGrid.innerHTML = stats.map(([labelKey, value]) => `
         <div class="popup-card mm-stat-card">
             <span class="mm-stat-label">${t(`popup.maintenance.${labelKey}`)}</span>
@@ -111,21 +102,19 @@ function buildSelectionUI({ idPrefix, stats, settingsAvailable, settingsLabelHtm
     container.appendChild(statsGrid);
 
     // 2. 設定檔開關
-    const settingsSec = document.createElement('div');
-    settingsSec.className = 'popup-card mm-section';
-    const settingsRow = document.createElement('div');
-    settingsRow.className = 'mm-toggle-row';
+    const settingsSec = buildEl('div', { className: 'popup-card mm-section' });
+    const settingsRow = buildEl('div', { className: 'mm-toggle-row' });
 
-    const settingsCheckbox = document.createElement('input');
-    settingsCheckbox.type = 'checkbox';
-    settingsCheckbox.className = 'popup-setting-checkbox';
-    settingsCheckbox.id = `${idPrefix}-settings-cb`;
-    settingsCheckbox.checked = settingsAvailable;
-    settingsCheckbox.disabled = !settingsAvailable;
+    const settingsCheckbox = buildEl('input', {
+        type: 'checkbox',
+        className: 'popup-setting-checkbox',
+        id: `${idPrefix}-settings-cb`,
+        checked: settingsAvailable,
+        disabled: !settingsAvailable,
+    });
     settingsCheckbox.addEventListener('click', (e) => e.stopPropagation());
 
-    const settingsText = document.createElement('label');
-    settingsText.htmlFor = settingsCheckbox.id;
+    const settingsText = buildEl('label', { htmlFor: settingsCheckbox.id });
     settingsText.style.cursor = settingsAvailable ? 'pointer' : 'default';
     settingsText.style.flex = '1';
     settingsText.innerHTML = settingsLabelHtml;
@@ -135,42 +124,39 @@ function buildSelectionUI({ idPrefix, stats, settingsAvailable, settingsLabelHtm
     container.appendChild(settingsSec);
 
     // 3. 專案選擇區
-    const projectSec = document.createElement('div');
-    projectSec.className = 'popup-card mm-section';
+    const projectSec = buildEl('div', { className: 'popup-card mm-section' });
 
-    const projectSecHeader = document.createElement('div');
-    projectSecHeader.className = 'mm-section-header';
+    const projectSecHeader = buildEl('div', { className: 'mm-section-header' });
 
-    const projectSecTitle = document.createElement('span');
-    projectSecTitle.className = 'mm-section-title';
+    const projectSecTitle = buildEl('span', { className: 'mm-section-title' });
     const updateHeader = (checked) => {
         projectSecTitle.textContent = t(`popup.maintenance.${headerKey}`, { checked, total: projects.length });
     };
     updateHeader(projects.length);
 
-    const masterToggle = document.createElement('div');
-    masterToggle.className = 'mm-master-toggle';
-    masterToggle.tabIndex = 0;
-    masterToggle.setAttribute('role', 'checkbox');
-    masterToggle.setAttribute('aria-label', t('popup.maintenance.selectAll'));
+    const masterToggle = buildEl('div', {
+        className: 'mm-master-toggle',
+        tabIndex: 0,
+        'role': 'checkbox',
+        'aria-label': t('popup.maintenance.selectAll'),
+    });
 
-    const masterCheckbox = document.createElement('input');
-    masterCheckbox.type = 'checkbox';
-    masterCheckbox.className = 'popup-setting-checkbox';
-    masterCheckbox.checked = projects.length > 0;
-    masterCheckbox.tabIndex = -1;
-    masterCheckbox.id = `${idPrefix}-master-cb`;
+    const masterCheckbox = buildEl('input', {
+        type: 'checkbox',
+        className: 'popup-setting-checkbox',
+        checked: projects.length > 0,
+        tabIndex: -1,
+        id: `${idPrefix}-master-cb`,
+    });
 
-    const masterLabelText = document.createElement('span');
-    masterLabelText.textContent = t('popup.maintenance.selectAll');
+    const masterLabelText = buildEl('span', { textContent: t('popup.maintenance.selectAll') });
     masterToggle.append(masterCheckbox, masterLabelText);
 
     projectSecHeader.append(projectSecTitle, masterToggle);
     projectSec.appendChild(projectSecHeader);
 
     // 專案列表
-    const projectListEl = document.createElement('div');
-    projectListEl.className = 'mm-project-list';
+    const projectListEl = buildEl('div', { className: 'mm-project-list' });
 
     const projectCards = [];
     const selectedKeys = new Set(projects.map(keyOf));
@@ -178,16 +164,12 @@ function buildSelectionUI({ idPrefix, stats, settingsAvailable, settingsLabelHtm
 
     projects.forEach((proj) => {
         const key = keyOf(proj);
-        const item = document.createElement('div');
-        item.className = 'mm-project-item selected';
+        const item = buildEl('div', { className: 'mm-project-item selected' });
         item.dataset[datasetKey] = key;
 
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'mm-project-name';
-        nameSpan.textContent = proj.name;
+        const nameSpan = buildEl('span', { className: 'mm-project-name', textContent: proj.name });
 
-        const tags = document.createElement('div');
-        tags.className = 'mm-tag-group';
+        const tags = buildEl('div', { className: 'mm-tag-group' });
         const flags = flagsOf(proj);
         tags.innerHTML = tagKeys.map((tagKey, i) =>
             `<span class="popup-badge mm-tag ${flags[i] ? 'popup-badge-accent' : 'popup-badge-muted'}">${t(`popup.maintenance.${tagKey}`)}</span>`

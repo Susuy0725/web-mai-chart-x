@@ -24,6 +24,7 @@ import {
 } from '../core/extensionRepo.js';
 import { popupWindow, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 const PERMISSION_I18N_MAP = Object.freeze({
     [EXTENSION_PERMISSIONS.EDITOR_READ]: 'editor_read',
@@ -78,17 +79,11 @@ function getStatusClass(status) {
 }
 
 function createMetaRow(labelKey, valueText, isMono = false) {
-    const row = document.createElement('div');
-    row.className = 'ext-detail-meta-row';
+    const row = buildEl('div', { className: 'ext-detail-meta-row' });
 
-    const dt = document.createElement('dt');
-    dt.className = 'ext-detail-meta-label';
-    dt.setAttribute('data-i18n', labelKey);
-    dt.textContent = t(labelKey);
+    const dt = buildEl('dt', { className: 'ext-detail-meta-label', 'data-i18n': labelKey, textContent: t(labelKey) });
 
-    const dd = document.createElement('dd');
-    dd.className = isMono ? 'ext-detail-meta-value is-mono' : 'ext-detail-meta-value';
-    dd.textContent = valueText;
+    const dd = buildEl('dd', { className: isMono ? 'ext-detail-meta-value is-mono' : 'ext-detail-meta-value', textContent: valueText });
 
     row.append(dt, dd);
     return row;
@@ -103,37 +98,29 @@ function createMetaRow(labelKey, valueText, isMono = false) {
 function buildExtensionDetailContent(manifest, options = {}) {
     const { mode = 'detail', status = null, error = null } = options;
 
-    const body = document.createElement('div');
-    body.className = 'ext-perm-confirm';
+    const body = buildEl('div', { className: 'ext-perm-confirm' });
 
-    const scrollBody = document.createElement('div');
-    scrollBody.className = 'ext-detail-scroll-body';
+    const scrollBody = buildEl('div', { className: 'ext-detail-scroll-body' });
 
-    const metaCard = document.createElement('div');
-    metaCard.className = 'ext-detail-meta-card';
+    const metaCard = buildEl('div', { className: 'ext-detail-meta-card' });
 
-    const headRow = document.createElement('div');
-    headRow.className = 'ext-detail-head';
+    const headRow = buildEl('div', { className: 'ext-detail-head' });
 
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'ext-card-title-wrap';
+    const titleWrap = buildEl('div', { className: 'ext-card-title-wrap' });
 
-    const nameEl = document.createElement('strong');
-    nameEl.className = 'ext-detail-name';
-    nameEl.textContent = manifest.name;
+    const nameEl = buildEl('strong', { className: 'ext-detail-name', textContent: manifest.name });
 
-    const versionEl = document.createElement('span');
-    versionEl.className = 'ext-card-version';
-    versionEl.textContent = `v${manifest.version}`;
+    const versionEl = buildEl('span', { className: 'ext-card-version', textContent: `v${manifest.version}` });
 
     titleWrap.append(nameEl, versionEl);
     headRow.appendChild(titleWrap);
 
     if (mode === 'detail' && status) {
-        const statusBadge = document.createElement('span');
-        statusBadge.className = `ext-status-badge ${getStatusClass(status)}`;
-        statusBadge.setAttribute('data-i18n', getStatusKey(status));
-        statusBadge.textContent = getStatusText(status);
+        const statusBadge = buildEl('span', {
+            className: `ext-status-badge ${getStatusClass(status)}`,
+            'data-i18n': getStatusKey(status),
+            textContent: getStatusText(status),
+        });
         headRow.appendChild(statusBadge);
     }
 
@@ -150,8 +137,7 @@ function buildExtensionDetailContent(manifest, options = {}) {
     }
     metaCard.appendChild(descEl);
 
-    const metaGrid = document.createElement('dl');
-    metaGrid.className = 'ext-detail-meta-grid';
+    const metaGrid = buildEl('dl', { className: 'ext-detail-meta-grid' });
     metaGrid.appendChild(createMetaRow('extensions.metaId', manifest.id, true));
 
     const authorText = manifest.author || t('extensions.metaAuthorUnknown');
@@ -178,27 +164,20 @@ function buildExtensionDetailContent(manifest, options = {}) {
     });
 
     if (linkEntries.length > 0) {
-        const linksSection = document.createElement('div');
-        linksSection.className = 'ext-detail-links-section';
+        const linksSection = buildEl('div', { className: 'ext-detail-links-section' });
 
-        const linksTitle = document.createElement('div');
-        linksTitle.className = 'ext-detail-meta-label';
-        linksTitle.setAttribute('data-i18n', 'extensions.metaLinks');
-        linksTitle.textContent = t('extensions.metaLinks');
+        const linksTitle = buildEl('div', {
+            className: 'ext-detail-meta-label',
+            'data-i18n': 'extensions.metaLinks',
+            textContent: t('extensions.metaLinks'),
+        });
 
-        const linksWrap = document.createElement('div');
-        linksWrap.className = 'about-legal-links';
+        const linksWrap = buildEl('div', { className: 'about-legal-links' });
 
         for (const entry of linkEntries) {
-            const anchor = document.createElement('a');
-            anchor.href = entry.url;
-            anchor.target = '_blank';
-            anchor.rel = 'noopener noreferrer';
-            anchor.className = 'about-legal-link';
+            const anchor = buildEl('a', { href: entry.url, target: '_blank', rel: 'noopener noreferrer', className: 'about-legal-link' });
 
-            const labelSpan = document.createElement('span');
-            labelSpan.setAttribute('data-i18n', entry.labelKey);
-            labelSpan.textContent = t(entry.labelKey);
+            const labelSpan = buildEl('span', { 'data-i18n': entry.labelKey, textContent: t(entry.labelKey) });
             anchor.appendChild(labelSpan);
 
             linksWrap.appendChild(anchor);
@@ -211,9 +190,7 @@ function buildExtensionDetailContent(manifest, options = {}) {
     scrollBody.appendChild(metaCard);
 
     if (mode === 'detail' && error) {
-        const errEl = document.createElement('div');
-        errEl.className = 'ext-card-error';
-        errEl.textContent = error;
+        const errEl = buildEl('div', { className: 'ext-card-error', textContent: error });
         scrollBody.appendChild(errEl);
     }
 
@@ -221,45 +198,32 @@ function buildExtensionDetailContent(manifest, options = {}) {
         ? 'extensions.requestedPermissions'
         : 'extensions.grantedPermissions';
 
-    const listTitle = document.createElement('div');
-    listTitle.className = 'ext-perm-title';
-    listTitle.setAttribute('data-i18n', listTitleKey);
-    listTitle.textContent = t(listTitleKey);
+    const listTitle = buildEl('div', { className: 'ext-perm-title', 'data-i18n': listTitleKey, textContent: t(listTitleKey) });
     scrollBody.appendChild(listTitle);
 
-    const permList = document.createElement('ul');
-    permList.className = 'ext-perm-detail-list';
+    const permList = buildEl('ul', { className: 'ext-perm-detail-list' });
     const perms = manifest.permissions || [];
     if (perms.length === 0) {
-        const emptyLi = document.createElement('li');
-        emptyLi.className = 'ext-perm-detail-empty';
-        emptyLi.setAttribute('data-i18n', 'extensions.noPermissions');
-        emptyLi.textContent = t('extensions.noPermissions');
+        const emptyLi = buildEl('li', {
+            className: 'ext-perm-detail-empty',
+            'data-i18n': 'extensions.noPermissions',
+            textContent: t('extensions.noPermissions'),
+        });
         permList.appendChild(emptyLi);
     } else {
         for (const perm of perms) {
             const { titleKey, descKey } = getPermissionDescription(perm);
-            const li = document.createElement('li');
-            li.className = 'ext-perm-detail-item';
+            const li = buildEl('li', { className: 'ext-perm-detail-item' });
 
-            const permHeader = document.createElement('div');
-            permHeader.className = 'ext-perm-detail-header';
+            const permHeader = buildEl('div', { className: 'ext-perm-detail-header' });
 
-            const permTitle = document.createElement('strong');
-            permTitle.className = 'ext-perm-detail-title';
-            permTitle.setAttribute('data-i18n', titleKey);
-            permTitle.textContent = t(titleKey);
+            const permTitle = buildEl('strong', { className: 'ext-perm-detail-title', 'data-i18n': titleKey, textContent: t(titleKey) });
 
-            const permCode = document.createElement('code');
-            permCode.className = 'ext-perm-code';
-            permCode.textContent = perm;
+            const permCode = buildEl('code', { className: 'ext-perm-code', textContent: perm });
 
             permHeader.append(permTitle, permCode);
 
-            const permDesc = document.createElement('p');
-            permDesc.className = 'ext-perm-detail-desc';
-            permDesc.setAttribute('data-i18n', descKey);
-            permDesc.textContent = t(descKey);
+            const permDesc = buildEl('p', { className: 'ext-perm-detail-desc', 'data-i18n': descKey, textContent: t(descKey) });
 
             li.append(permHeader, permDesc);
             permList.appendChild(li);
@@ -269,10 +233,11 @@ function buildExtensionDetailContent(manifest, options = {}) {
     body.appendChild(scrollBody);
 
     if (mode === 'install') {
-        const warning = document.createElement('p');
-        warning.className = 'ext-perm-warning';
-        warning.setAttribute('data-i18n', 'extensions.securityWarning');
-        warning.textContent = t('extensions.securityWarning');
+        const warning = buildEl('p', {
+            className: 'ext-perm-warning',
+            'data-i18n': 'extensions.securityWarning',
+            textContent: t('extensions.securityWarning'),
+        });
         body.appendChild(warning);
     }
 
@@ -338,9 +303,7 @@ function confirmInstallPermissions(pkg) {
 }
 
 function triggerZipPicker(onInstalled) {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.zip,application/zip';
+    const input = buildEl('input', { type: 'file', accept: '.zip,application/zip' });
     input.style.display = 'none';
 
     input.addEventListener('change', async () => {
@@ -388,56 +351,40 @@ function formatRepoSyncTime(timestamp) {
  * @param {Function} onChanged
  */
 function openManageReposModal(onChanged) {
-    const body = document.createElement('div');
-    body.className = 'ext-perm-confirm';
+    const body = buildEl('div', { className: 'ext-perm-confirm' });
 
     // ── 新增資料源區塊（WERP 5.1：取得、驗證並顯示儲存庫資訊供使用者確認） ──
-    const addSection = document.createElement('div');
-    addSection.className = 'ext-detail-meta-card';
+    const addSection = buildEl('div', { className: 'ext-detail-meta-card' });
 
-    const hint = document.createElement('p');
-    hint.className = 'ext-perm-intro';
-    hint.textContent = t('extensions.repoAddDesc');
+    const hint = buildEl('p', { className: 'ext-perm-intro', textContent: t('extensions.repoAddDesc') });
 
-    const inputRow = document.createElement('div');
-    inputRow.className = 'ext-repo-input-row';
+    const inputRow = buildEl('div', { className: 'ext-repo-input-row' });
 
-    const urlInput = document.createElement('input');
-    urlInput.type = 'text';
-    urlInput.inputMode = 'url';
-    urlInput.autocapitalize = 'off';
-    urlInput.className = 'popup-input ext-repo-input';
-    urlInput.placeholder = t('extensions.repoAddInputPlaceholder');
-    urlInput.autocomplete = 'off';
-    urlInput.spellcheck = false;
+    const urlInput = buildEl('input', {
+        type: 'text',
+        inputMode: 'url',
+        autocapitalize: 'off',
+        className: 'popup-input ext-repo-input',
+        placeholder: t('extensions.repoAddInputPlaceholder'),
+        autocomplete: 'off',
+        spellcheck: false,
+    });
 
-    const checkBtn = document.createElement('button');
-    checkBtn.type = 'button';
-    checkBtn.className = 'ext-card-btn';
-    checkBtn.textContent = t('extensions.repoFetchPreview');
+    const checkBtn = buildEl('button', { type: 'button', className: 'ext-card-btn', textContent: t('extensions.repoFetchPreview') });
 
     inputRow.append(urlInput, checkBtn);
 
-    const resolvedBar = document.createElement('div');
-    resolvedBar.className = 'ext-repo-resolved-hint';
-    resolvedBar.hidden = true;
+    const resolvedBar = buildEl('div', { className: 'ext-repo-resolved-hint', hidden: true });
 
-    const resolvedLabel = document.createElement('span');
-    resolvedLabel.className = 'ext-repo-resolved-label';
-    resolvedLabel.textContent = t('extensions.repoResolvedLabel');
+    const resolvedLabel = buildEl('span', { className: 'ext-repo-resolved-label', textContent: t('extensions.repoResolvedLabel') });
 
-    const resolvedChip = document.createElement('button');
-    resolvedChip.type = 'button';
-    resolvedChip.className = 'ext-repo-resolved-chip';
+    const resolvedChip = buildEl('button', { type: 'button', className: 'ext-repo-resolved-chip' });
 
-    const resolvedTabHint = document.createElement('kbd');
-    resolvedTabHint.className = 'popup-kbd';
-    resolvedTabHint.textContent = t('extensions.repoTabToFill');
+    const resolvedTabHint = buildEl('kbd', { className: 'popup-kbd', textContent: t('extensions.repoTabToFill') });
 
     resolvedBar.append(resolvedLabel, resolvedChip, resolvedTabHint);
 
-    const statusBox = document.createElement('div');
-    statusBox.className = 'ext-repo-preview-area';
+    const statusBox = buildEl('div', { className: 'ext-repo-preview-area' });
 
     let validatedRepo = null;
     let autoSearchTimer = null;
@@ -445,68 +392,59 @@ function openManageReposModal(onChanged) {
     let fetchSeq = 0;
     let lastSearchedUrl = '';
 
-    const listEl = document.createElement('div');
-    listEl.className = 'ext-repo-manage-list';
+    const listEl = buildEl('div', { className: 'ext-repo-manage-list' });
 
     const renderRepoList = async () => {
         listEl.textContent = '';
         const repos = await listExtensionRepos();
 
         if (repos.length === 0) {
-            const emptyEl = document.createElement('div');
-            emptyEl.className = 'ext-perm-detail-empty';
-            emptyEl.textContent = t('extensions.repoEmptyTitle');
+            const emptyEl = buildEl('div', { className: 'ext-perm-detail-empty', textContent: t('extensions.repoEmptyTitle') });
             listEl.appendChild(emptyEl);
             return;
         }
 
         for (const repo of repos) {
-            const item = document.createElement('div');
-            item.className = 'ext-repo-manage-item';
+            const item = buildEl('div', { className: 'ext-repo-manage-item' });
 
-            const head = document.createElement('div');
-            head.className = 'ext-card-header';
+            const head = buildEl('div', { className: 'ext-card-header' });
 
-            const titleWrap = document.createElement('div');
-            titleWrap.className = 'ext-card-title-wrap';
-            const nameEl = document.createElement('strong');
-            nameEl.className = 'ext-card-title';
-            nameEl.textContent = repo.name || repo.identifier;
-            const idEl = document.createElement('span');
-            idEl.className = 'ext-card-version';
-            idEl.textContent = repo.identifier;
+            const titleWrap = buildEl('div', { className: 'ext-card-title-wrap' });
+            const nameEl = buildEl('strong', { className: 'ext-card-title', textContent: repo.name || repo.identifier });
+            const idEl = buildEl('span', { className: 'ext-card-version', textContent: repo.identifier });
             titleWrap.append(nameEl, idEl);
 
-            const statusBadge = document.createElement('span');
-            statusBadge.className = repo.lastError ? 'ext-status-badge is-error' : 'ext-status-badge is-active';
-            statusBadge.textContent = repo.lastError ? t('extensions.statusError') : t('extensions.repoStatusOk');
+            const statusBadge = buildEl('span', {
+                className: repo.lastError ? 'ext-status-badge is-error' : 'ext-status-badge is-active',
+                textContent: repo.lastError ? t('extensions.statusError') : t('extensions.repoStatusOk'),
+            });
 
             head.append(titleWrap, statusBadge);
 
-            const urlEl = document.createElement('div');
-            urlEl.className = 'ext-card-id';
-            urlEl.textContent = repo.url;
+            const urlEl = buildEl('div', { className: 'ext-card-id', textContent: repo.url });
 
-            const metaEl = document.createElement('div');
-            metaEl.className = 'ext-card-summary';
-            metaEl.textContent = t('extensions.repoLastSynced', { time: formatRepoSyncTime(repo.lastFetchedAt) });
+            const metaEl = buildEl('div', {
+                className: 'ext-card-summary',
+                textContent: t('extensions.repoLastSynced', { time: formatRepoSyncTime(repo.lastFetchedAt) }),
+            });
 
             item.append(head, urlEl, metaEl);
 
             if (repo.lastError) {
-                const errEl = document.createElement('div');
-                errEl.className = 'ext-card-error';
-                errEl.textContent = `[${repo.lastError.code}] ${repo.lastError.message}`;
+                const errEl = buildEl('div', {
+                    className: 'ext-card-error',
+                    textContent: `[${repo.lastError.code}] ${repo.lastError.message}`,
+                });
                 item.appendChild(errEl);
             }
 
-            const actions = document.createElement('div');
-            actions.className = 'ext-card-actions';
+            const actions = buildEl('div', { className: 'ext-card-actions' });
 
-            const refreshBtn = document.createElement('button');
-            refreshBtn.type = 'button';
-            refreshBtn.className = 'ext-card-btn';
-            refreshBtn.textContent = t('extensions.repoRefreshOne');
+            const refreshBtn = buildEl('button', {
+                type: 'button',
+                className: 'ext-card-btn',
+                textContent: t('extensions.repoRefreshOne'),
+            });
             refreshBtn.addEventListener('click', async () => {
                 refreshBtn.disabled = true;
                 await refreshExtensionRepo(repo.url);
@@ -514,10 +452,11 @@ function openManageReposModal(onChanged) {
                 if (typeof onChanged === 'function') onChanged();
             });
 
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'ext-card-btn is-danger';
-            removeBtn.textContent = t('extensions.remove');
+            const removeBtn = buildEl('button', {
+                type: 'button',
+                className: 'ext-card-btn is-danger',
+                textContent: t('extensions.remove'),
+            });
             removeBtn.addEventListener('click', async () => {
                 await removeExtensionRepo(repo.url);
                 simpleToast({
@@ -536,35 +475,32 @@ function openManageReposModal(onChanged) {
 
     const renderPreview = (validated) => {
         statusBox.textContent = '';
-        const card = document.createElement('div');
-        card.className = 'ext-repo-manage-item';
+        const card = buildEl('div', { className: 'ext-repo-manage-item' });
 
-        const head = document.createElement('div');
-        head.className = 'ext-detail-head';
-        const nameEl = document.createElement('strong');
-        nameEl.className = 'ext-detail-name';
-        nameEl.textContent = validated.index.name;
-        const countBadge = document.createElement('span');
-        countBadge.className = 'ext-status-badge is-active';
-        countBadge.textContent = t('extensions.repoExtCount', { count: validated.index.extensions.length });
+        const head = buildEl('div', { className: 'ext-detail-head' });
+        const nameEl = buildEl('strong', { className: 'ext-detail-name', textContent: validated.index.name });
+        const countBadge = buildEl('span', {
+            className: 'ext-status-badge is-active',
+            textContent: t('extensions.repoExtCount', { count: validated.index.extensions.length }),
+        });
         head.append(nameEl, countBadge);
 
-        const descEl = document.createElement('p');
-        descEl.className = validated.index.description ? 'ext-detail-desc' : 'ext-detail-desc is-empty';
-        descEl.textContent = validated.index.description || t('extensions.noDescription');
+        const descEl = buildEl('p', {
+            className: validated.index.description ? 'ext-detail-desc' : 'ext-detail-desc is-empty',
+            textContent: validated.index.description || t('extensions.noDescription'),
+        });
 
-        const metaGrid = document.createElement('dl');
-        metaGrid.className = 'ext-detail-meta-grid';
+        const metaGrid = buildEl('dl', { className: 'ext-detail-meta-grid' });
         metaGrid.appendChild(createMetaRow('extensions.metaId', validated.index.identifier, true));
         metaGrid.appendChild(createMetaRow('extensions.repoUrlLabel', validated.url, true));
 
-        const previewActions = document.createElement('div');
-        previewActions.className = 'ext-card-actions';
+        const previewActions = buildEl('div', { className: 'ext-card-actions' });
 
-        const confirmBtn = document.createElement('button');
-        confirmBtn.type = 'button';
-        confirmBtn.className = 'ext-card-btn is-primary';
-        confirmBtn.textContent = t('extensions.repoConfirmAdd');
+        const confirmBtn = buildEl('button', {
+            type: 'button',
+            className: 'ext-card-btn is-primary',
+            textContent: t('extensions.repoConfirmAdd'),
+        });
         confirmBtn.addEventListener('click', async () => {
             if (!validatedRepo) return;
             confirmBtn.disabled = true;
@@ -645,9 +581,7 @@ function openManageReposModal(onChanged) {
         }
         statusBox.textContent = '';
 
-        const loadingEl = document.createElement('p');
-        loadingEl.className = 'ext-perm-intro';
-        loadingEl.textContent = t('extensions.repoFetching');
+        const loadingEl = buildEl('p', { className: 'ext-perm-intro', textContent: t('extensions.repoFetching') });
         statusBox.appendChild(loadingEl);
 
         try {
@@ -659,9 +593,7 @@ function openManageReposModal(onChanged) {
         } catch (error) {
             if (error?.name === 'AbortError' || seq !== fetchSeq) return;
             statusBox.textContent = '';
-            const errEl = document.createElement('div');
-            errEl.className = 'ext-card-error';
-            errEl.textContent = error.message;
+            const errEl = buildEl('div', { className: 'ext-card-error', textContent: error.message });
             statusBox.appendChild(errEl);
         } finally {
             if (activeController === controller) {
@@ -749,9 +681,7 @@ function openManageReposModal(onChanged) {
 
     renderRepoList();
 
-    const noteEl = document.createElement('p');
-    noteEl.className = 'ext-perm-intro';
-    noteEl.textContent = t('extensions.repoRemoveNote');
+    const noteEl = buildEl('p', { className: 'ext-perm-intro', textContent: t('extensions.repoRemoveNote') });
 
     body.append(addSection, listEl, noteEl);
 
@@ -769,85 +699,68 @@ function openManageReposModal(onChanged) {
  * @param {Function} onExtensionInstalled
  */
 function buildRepositoriesTab(onExtensionInstalled) {
-    const root = document.createElement('div');
-    root.className = 'drive-tab-root ext-repo-tab-root';
+    const root = buildEl('div', { className: 'drive-tab-root ext-repo-tab-root' });
 
     // 1. 頂部來源工具列（參照 drive-account-bar）
-    const topBar = document.createElement('div');
-    topBar.className = 'drive-account-bar ext-repo-bar';
+    const topBar = buildEl('div', { className: 'drive-account-bar ext-repo-bar' });
 
-    const iconWrap = document.createElement('div');
-    iconWrap.className = 'drive-account-avatar-placeholder';
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'material-symbols-outlined';
-    iconSpan.setAttribute('translate', 'no');
+    const iconWrap = buildEl('div', { className: 'drive-account-avatar-placeholder' });
+    const iconSpan = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no' });
     iconSpan.style.fontSize = '20px';
     iconSpan.textContent = 'extension';
     iconWrap.appendChild(iconSpan);
 
-    const searchInput = document.createElement('input');
-    searchInput.type = 'search';
-    searchInput.className = 'popup-input ext-repo-search';
-    searchInput.placeholder = t('extensions.repoSearchPlaceholder');
-    searchInput.setAttribute('aria-label', t('extensions.repoSearchPlaceholder'));
-    searchInput.autocomplete = 'off';
-    searchInput.spellcheck = false;
+    const searchInput = buildEl('input', {
+        type: 'search',
+        className: 'popup-input ext-repo-search',
+        placeholder: t('extensions.repoSearchPlaceholder'),
+        'aria-label': t('extensions.repoSearchPlaceholder'),
+        autocomplete: 'off',
+        spellcheck: false,
+    });
 
-    const actionsWrap = document.createElement('div');
-    actionsWrap.className = 'drive-account-actions';
+    const actionsWrap = buildEl('div', { className: 'drive-account-actions' });
 
-    const settingsBtn = document.createElement('button');
-    settingsBtn.type = 'button';
-    settingsBtn.className = 'drive-refresh-btn';
-    settingsBtn.title = t('extensions.repoManageTitle');
-    settingsBtn.setAttribute('aria-label', t('extensions.repoManageTitle'));
-    const settingsIcon = document.createElement('span');
-    settingsIcon.className = 'material-symbols-outlined';
-    settingsIcon.setAttribute('translate', 'no');
-    settingsIcon.textContent = 'settings';
+    const settingsBtn = buildEl('button', {
+        type: 'button',
+        className: 'drive-refresh-btn',
+        title: t('extensions.repoManageTitle'),
+        'aria-label': t('extensions.repoManageTitle'),
+    });
+    const settingsIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'settings' });
     settingsBtn.appendChild(settingsIcon);
 
-    const refreshAllBtn = document.createElement('button');
-    refreshAllBtn.type = 'button';
-    refreshAllBtn.className = 'drive-refresh-btn';
-    refreshAllBtn.title = t('extensions.repoRefreshAll');
-    const refreshIcon = document.createElement('span');
-    refreshIcon.className = 'material-symbols-outlined';
-    refreshIcon.setAttribute('translate', 'no');
-    refreshIcon.textContent = 'sync';
+    const refreshAllBtn = buildEl('button', { type: 'button', className: 'drive-refresh-btn', title: t('extensions.repoRefreshAll') });
+    const refreshIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'sync' });
     refreshAllBtn.appendChild(refreshIcon);
 
     actionsWrap.append(settingsBtn, refreshAllBtn);
     topBar.append(iconWrap, searchInput, actionsWrap);
 
     // 2. 尚未加入資料源時的引導視圖（參照 drive-not-signed-in）
-    const emptyGuide = document.createElement('div');
-    emptyGuide.className = 'drive-not-signed-in ext-repo-empty';
+    const emptyGuide = buildEl('div', { className: 'drive-not-signed-in ext-repo-empty' });
     emptyGuide.style.display = 'none';
 
-    const emptyIcon = document.createElement('span');
-    emptyIcon.className = 'material-symbols-outlined drive-cloud-icon';
-    emptyIcon.setAttribute('translate', 'no');
-    emptyIcon.textContent = 'cloud_off';
+    const emptyIcon = buildEl('span', {
+        className: 'material-symbols-outlined drive-cloud-icon',
+        'translate': 'no',
+        textContent: 'cloud_off',
+    });
 
-    const emptyTitle = document.createElement('div');
-    emptyTitle.className = 'drive-not-signed-in-title';
-    emptyTitle.textContent = t('extensions.repoEmptyTitle');
+    const emptyTitle = buildEl('div', { className: 'drive-not-signed-in-title', textContent: t('extensions.repoEmptyTitle') });
 
-    const emptySub = document.createElement('div');
-    emptySub.className = 'drive-not-signed-in-sub';
-    emptySub.textContent = t('extensions.repoEmptyHint');
+    const emptySub = buildEl('div', { className: 'drive-not-signed-in-sub', textContent: t('extensions.repoEmptyHint') });
 
-    const emptyAddBtn = document.createElement('button');
-    emptyAddBtn.type = 'button';
-    emptyAddBtn.className = 'ext-card-btn is-primary';
-    emptyAddBtn.textContent = t('extensions.repoAddBtn');
+    const emptyAddBtn = buildEl('button', {
+        type: 'button',
+        className: 'ext-card-btn is-primary',
+        textContent: t('extensions.repoAddBtn'),
+    });
 
     emptyGuide.append(emptyIcon, emptyTitle, emptySub, emptyAddBtn);
 
     // 4. 資料源擴充套件卡片網格
-    const repoGrid = document.createElement('div');
-    repoGrid.className = 'ext-card-grid ext-repo-grid';
+    const repoGrid = buildEl('div', { className: 'ext-card-grid ext-repo-grid' });
 
     root.append(emptyGuide, repoGrid);
 
@@ -955,10 +868,8 @@ function buildRepositoriesTab(onExtensionInstalled) {
         }
 
         if (entries.length === 0) {
-            const emptyBox = document.createElement('div');
-            emptyBox.className = 'popup-empty ext-empty-grid';
-            const emptyMsg = document.createElement('p');
-            emptyMsg.className = 'popup-empty-title';
+            const emptyBox = buildEl('div', { className: 'popup-empty ext-empty-grid' });
+            const emptyMsg = buildEl('p', { className: 'popup-empty-title' });
             emptyMsg.textContent = keyword
                 ? t('extensions.repoNoSearchResults')
                 : t('extensions.repoNoExtensions');
@@ -969,22 +880,15 @@ function buildRepositoriesTab(onExtensionInstalled) {
 
         for (const { repo, ext } of entries) {
             const status = getRepoExtensionStatus(ext, repo.url, installedMap);
-            const card = document.createElement('div');
-            card.className = 'ext-card';
+            const card = buildEl('div', { className: 'ext-card' });
 
-            const header = document.createElement('div');
-            header.className = 'ext-card-header';
+            const header = buildEl('div', { className: 'ext-card-header' });
 
-            const titleWrap = document.createElement('div');
-            titleWrap.className = 'ext-card-title-wrap';
+            const titleWrap = buildEl('div', { className: 'ext-card-title-wrap' });
 
-            const titleEl = document.createElement('strong');
-            titleEl.className = 'ext-card-title';
-            titleEl.textContent = ext.name;
+            const titleEl = buildEl('strong', { className: 'ext-card-title', textContent: ext.name });
 
-            const versionEl = document.createElement('span');
-            versionEl.className = 'ext-card-version';
-            versionEl.textContent = `v${ext.version}`;
+            const versionEl = buildEl('span', { className: 'ext-card-version', textContent: `v${ext.version}` });
 
             titleWrap.append(titleEl, versionEl);
             header.appendChild(titleWrap);
@@ -1009,22 +913,18 @@ function buildRepositoriesTab(onExtensionInstalled) {
 
             card.appendChild(header);
 
-            const idEl = document.createElement('div');
-            idEl.className = 'ext-card-id';
-            idEl.textContent = `${ext.id} · ${repo.name}`;
+            const idEl = buildEl('div', { className: 'ext-card-id', textContent: `${ext.id} · ${repo.name}` });
             card.appendChild(idEl);
 
-            const summaryEl = document.createElement('div');
-            summaryEl.className = 'ext-card-summary';
-            summaryEl.textContent = ext.description || t('extensions.noDescription');
+            const summaryEl = buildEl('div', {
+                className: 'ext-card-summary',
+                textContent: ext.description || t('extensions.noDescription'),
+            });
             card.appendChild(summaryEl);
 
-            const actions = document.createElement('div');
-            actions.className = 'ext-card-actions';
+            const actions = buildEl('div', { className: 'ext-card-actions' });
 
-            const actionBtn = document.createElement('button');
-            actionBtn.type = 'button';
-            actionBtn.className = 'ext-card-btn';
+            const actionBtn = buildEl('button', { type: 'button', className: 'ext-card-btn' });
 
             if (status === 'not_installed') {
                 actionBtn.classList.add('is-primary');
@@ -1092,66 +992,62 @@ function buildRepositoriesTab(onExtensionInstalled) {
  * 開啟參照專案總管設計的擴充程式管理視窗
  */
 export function openExtensionManagerModal() {
-    const mainWrapper = document.createElement('div');
-    mainWrapper.className = 'ext-modal-wrapper';
+    const mainWrapper = buildEl('div', { className: 'ext-modal-wrapper' });
 
-    const tabBar = document.createElement('div');
-    tabBar.className = 'pm-tab-bar';
+    const tabBar = buildEl('div', { className: 'pm-tab-bar' });
 
-    const installedTabBtn = document.createElement('button');
-    installedTabBtn.type = 'button';
-    installedTabBtn.className = 'pm-tab-btn pm-tab-btn--active';
-    installedTabBtn.setAttribute('data-i18n', 'extensions.tabInstalled');
-    installedTabBtn.textContent = t('extensions.tabInstalled');
+    const installedTabBtn = buildEl('button', {
+        type: 'button',
+        className: 'pm-tab-btn pm-tab-btn--active',
+        'data-i18n': 'extensions.tabInstalled',
+        textContent: t('extensions.tabInstalled'),
+    });
 
-    const reposTabBtn = document.createElement('button');
-    reposTabBtn.type = 'button';
-    reposTabBtn.className = 'pm-tab-btn';
-    reposTabBtn.setAttribute('data-i18n', 'extensions.tabRepositories');
-    reposTabBtn.textContent = t('extensions.tabRepositories');
+    const reposTabBtn = buildEl('button', {
+        type: 'button',
+        className: 'pm-tab-btn',
+        'data-i18n': 'extensions.tabRepositories',
+        textContent: t('extensions.tabRepositories'),
+    });
 
     tabBar.append(installedTabBtn, reposTabBtn);
 
-    const installedToolBar = document.createElement('div');
-    installedToolBar.className = 'drive-account-bar ext-installed-toolbar';
+    const installedToolBar = buildEl('div', { className: 'drive-account-bar ext-installed-toolbar' });
 
-    const installedIconWrap = document.createElement('div');
-    installedIconWrap.className = 'drive-account-avatar-placeholder';
-    const installedIcon = document.createElement('span');
-    installedIcon.className = 'material-symbols-outlined';
-    installedIcon.setAttribute('translate', 'no');
+    const installedIconWrap = buildEl('div', { className: 'drive-account-avatar-placeholder' });
+    const installedIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no' });
     installedIcon.style.fontSize = '20px';
     installedIcon.textContent = 'extension';
     installedIconWrap.appendChild(installedIcon);
 
-    const installedBarLabel = document.createElement('div');
-    installedBarLabel.className = 'drive-account-name';
-    installedBarLabel.setAttribute('data-i18n', 'extensions.tabInstalled');
-    installedBarLabel.textContent = t('extensions.tabInstalled');
+    const installedBarLabel = buildEl('div', {
+        className: 'drive-account-name',
+        'data-i18n': 'extensions.tabInstalled',
+        textContent: t('extensions.tabInstalled'),
+    });
 
-    const installedActions = document.createElement('div');
-    installedActions.className = 'drive-account-actions';
+    const installedActions = buildEl('div', { className: 'drive-account-actions' });
 
-    const importBtn = document.createElement('button');
-    importBtn.type = 'button';
-    importBtn.className = 'drive-signout-btn';
-    importBtn.setAttribute('data-i18n', 'extensions.importZip');
-    importBtn.textContent = t('extensions.importZip');
+    const importBtn = buildEl('button', {
+        type: 'button',
+        className: 'drive-signout-btn',
+        'data-i18n': 'extensions.importZip',
+        textContent: t('extensions.importZip'),
+    });
 
-    const disableAllBtn = document.createElement('button');
-    disableAllBtn.type = 'button';
-    disableAllBtn.className = 'drive-signout-btn';
-    disableAllBtn.setAttribute('data-i18n', 'extensions.disableAll');
-    disableAllBtn.textContent = t('extensions.disableAll');
+    const disableAllBtn = buildEl('button', {
+        type: 'button',
+        className: 'drive-signout-btn',
+        'data-i18n': 'extensions.disableAll',
+        textContent: t('extensions.disableAll'),
+    });
 
     installedActions.append(importBtn, disableAllBtn);
     installedToolBar.append(installedIconWrap, installedBarLabel, installedActions);
 
-    const listContainer = document.createElement('div');
-    listContainer.className = 'popup-list';
+    const listContainer = buildEl('div', { className: 'popup-list' });
 
-    const grid = document.createElement('div');
-    grid.className = 'ext-card-grid';
+    const grid = buildEl('div', { className: 'ext-card-grid' });
     listContainer.appendChild(grid);
 
     const renderGrid = () => {
@@ -1160,18 +1056,19 @@ export function openExtensionManagerModal() {
         disableAllBtn.disabled = !list.some((item) => item.status === 'active');
 
         if (list.length === 0) {
-            const emptyBox = document.createElement('div');
-            emptyBox.className = 'popup-empty ext-empty-grid';
+            const emptyBox = buildEl('div', { className: 'popup-empty ext-empty-grid' });
 
-            const emptyTitle = document.createElement('p');
-            emptyTitle.className = 'popup-empty-title';
-            emptyTitle.setAttribute('data-i18n', 'extensions.empty');
-            emptyTitle.textContent = t('extensions.empty');
+            const emptyTitle = buildEl('p', {
+                className: 'popup-empty-title',
+                'data-i18n': 'extensions.empty',
+                textContent: t('extensions.empty'),
+            });
 
-            const emptyHint = document.createElement('p');
-            emptyHint.className = 'popup-empty-hint';
-            emptyHint.setAttribute('data-i18n', 'extensions.emptyHint');
-            emptyHint.textContent = t('extensions.emptyHint');
+            const emptyHint = buildEl('p', {
+                className: 'popup-empty-hint',
+                'data-i18n': 'extensions.emptyHint',
+                textContent: t('extensions.emptyHint'),
+            });
 
             emptyBox.append(emptyTitle, emptyHint);
             grid.appendChild(emptyBox);
@@ -1179,36 +1076,28 @@ export function openExtensionManagerModal() {
         }
 
         for (const item of list) {
-            const card = document.createElement('div');
-            card.className = 'ext-card';
+            const card = buildEl('div', { className: 'ext-card' });
 
-            const header = document.createElement('div');
-            header.className = 'ext-card-header';
+            const header = buildEl('div', { className: 'ext-card-header' });
 
-            const titleWrap = document.createElement('div');
-            titleWrap.className = 'ext-card-title-wrap';
+            const titleWrap = buildEl('div', { className: 'ext-card-title-wrap' });
 
-            const titleEl = document.createElement('strong');
-            titleEl.className = 'ext-card-title';
-            titleEl.textContent = item.manifest.name;
+            const titleEl = buildEl('strong', { className: 'ext-card-title', textContent: item.manifest.name });
 
-            const versionEl = document.createElement('span');
-            versionEl.className = 'ext-card-version';
-            versionEl.textContent = `v${item.manifest.version}`;
+            const versionEl = buildEl('span', { className: 'ext-card-version', textContent: `v${item.manifest.version}` });
 
             titleWrap.append(titleEl, versionEl);
 
-            const statusBadge = document.createElement('span');
-            statusBadge.className = `ext-status-badge ${getStatusClass(item.status)}`;
-            statusBadge.setAttribute('data-i18n', getStatusKey(item.status));
-            statusBadge.textContent = getStatusText(item.status);
+            const statusBadge = buildEl('span', {
+                className: `ext-status-badge ${getStatusClass(item.status)}`,
+                'data-i18n': getStatusKey(item.status),
+                textContent: getStatusText(item.status),
+            });
 
             header.append(titleWrap, statusBadge);
             card.appendChild(header);
 
-            const idEl = document.createElement('div');
-            idEl.className = 'ext-card-id';
-            idEl.textContent = item.manifest.id;
+            const idEl = buildEl('div', { className: 'ext-card-id', textContent: item.manifest.id });
             card.appendChild(idEl);
 
             const summaryEl = document.createElement('div');
@@ -1225,34 +1114,36 @@ export function openExtensionManagerModal() {
             }
             card.appendChild(summaryEl);
 
-            const actions = document.createElement('div');
-            actions.className = 'ext-card-actions';
+            const actions = buildEl('div', { className: 'ext-card-actions' });
 
-            const viewBtn = document.createElement('button');
-            viewBtn.type = 'button';
-            viewBtn.className = 'ext-card-btn';
-            viewBtn.setAttribute('data-i18n', 'extensions.view');
-            viewBtn.textContent = t('extensions.view');
+            const viewBtn = buildEl('button', {
+                type: 'button',
+                className: 'ext-card-btn',
+                'data-i18n': 'extensions.view',
+                textContent: t('extensions.view'),
+            });
             viewBtn.addEventListener('click', () => {
                 openExtensionDetailModal(item);
             });
 
             const isActive = item.status === 'active';
-            const toggleBtn = document.createElement('button');
-            toggleBtn.type = 'button';
-            toggleBtn.className = 'ext-card-btn';
-            toggleBtn.setAttribute('data-i18n', isActive ? 'extensions.disable' : 'extensions.enable');
-            toggleBtn.textContent = isActive ? t('extensions.disable') : t('extensions.enable');
+            const toggleBtn = buildEl('button', {
+                type: 'button',
+                className: 'ext-card-btn',
+                'data-i18n': isActive ? 'extensions.disable' : 'extensions.enable',
+                textContent: isActive ? t('extensions.disable') : t('extensions.enable'),
+            });
             toggleBtn.addEventListener('click', async () => {
                 await toggleInstalledExtension(item.manifest.id, !isActive);
                 renderGrid();
             });
 
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'ext-card-btn is-danger';
-            removeBtn.setAttribute('data-i18n', 'extensions.remove');
-            removeBtn.textContent = t('extensions.remove');
+            const removeBtn = buildEl('button', {
+                type: 'button',
+                className: 'ext-card-btn is-danger',
+                'data-i18n': 'extensions.remove',
+                textContent: t('extensions.remove'),
+            });
             removeBtn.addEventListener('click', async () => {
                 await uninstallExtension(item.manifest.id);
                 simpleToast({
@@ -1301,8 +1192,7 @@ export function openExtensionManagerModal() {
         }
     });
 
-    const reposContainer = document.createElement('div');
-    reposContainer.className = 'popup-list';
+    const reposContainer = buildEl('div', { className: 'popup-list' });
     reposContainer.style.display = 'none';
 
     const reposTab = buildRepositoriesTab(() => {
@@ -1331,10 +1221,11 @@ export function openExtensionManagerModal() {
         reposTab.refresh();
     });
 
-    const betaBanner = document.createElement('p');
-    betaBanner.className = 'ext-perm-warning';
-    betaBanner.setAttribute('data-i18n', 'extensions.betaNotice');
-    betaBanner.textContent = t('extensions.betaNotice');
+    const betaBanner = buildEl('p', {
+        className: 'ext-perm-warning',
+        'data-i18n': 'extensions.betaNotice',
+        textContent: t('extensions.betaNotice'),
+    });
 
     mainWrapper.append(tabBar, installedToolBar, reposTab.topBar, listContainer, reposContainer, betaBanner);
 

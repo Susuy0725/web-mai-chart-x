@@ -10,6 +10,7 @@ import { popupWindow } from '../helper.js';
 import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 軌跡形狀符號清單 (純 simai 連接符，無多餘描述)
@@ -460,17 +461,16 @@ export function openSlideEditorModal({ note, rawPart = '', initialBranchIndex = 
     let activeBranchIndex = Math.max(0, Math.min(slideData.branches.length - 1, Number(initialBranchIndex) || 0)); // 當前正在編輯的分支索引
     let activeSegIndex = 0;    // 當前正在編輯的區間索引
 
-    const container = document.createElement('div');
-    container.className = 'sem-container';
+    const container = buildEl('div', { className: 'sem-container' });
 
     // 建立左側固定的預覽畫布
-    const previewSticky = document.createElement('div');
-    previewSticky.className = 'sem-preview-sticky';
-    previewSticky.innerHTML = `<canvas class="sem-preview-canvas" id="sem-preview-canvas" width="540" height="540"></canvas>`;
+    const previewSticky = buildEl('div', {
+        className: 'sem-preview-sticky',
+        innerHTML: `<canvas class="sem-preview-canvas" id="sem-preview-canvas" width="540" height="540"></canvas>`,
+    });
     container.appendChild(previewSticky);
 
-    const scrollBody = document.createElement('div');
-    scrollBody.className = 'sem-scroll-body';
+    const scrollBody = buildEl('div', { className: 'sem-scroll-body' });
     container.appendChild(scrollBody);
 
     let modalInstance = null;

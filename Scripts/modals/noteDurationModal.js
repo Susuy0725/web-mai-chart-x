@@ -14,6 +14,7 @@
 
 import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 開啟音符時長修改彈窗
@@ -176,16 +177,14 @@ export function openNoteDurationModal({
     }
 
     // 建立 DOM 結構
-    const container = document.createElement('div');
-    container.className = 'ndm-container';
+    const container = buildEl('div', { className: 'ndm-container' });
 
     function renderUI() {
         container.innerHTML = '';
 
         if (!state.isSlide) {
             // ==================== HOLD 介面 ====================
-            const holdCard = document.createElement('div');
-            holdCard.className = 'popup-card ndm-section-card';
+            const holdCard = buildEl('div', { className: 'popup-card ndm-section-card' });
             holdCard.innerHTML = `
                 <div class="ndm-section-header">
                     <div class="ndm-section-title">
@@ -229,8 +228,7 @@ export function openNoteDurationModal({
         } else {
             // ==================== SLIDE 介面 ====================
             // 1. 等候時間區塊
-            const waitCard = document.createElement('div');
-            waitCard.className = 'popup-card ndm-section-card';
+            const waitCard = buildEl('div', { className: 'popup-card ndm-section-card' });
             waitCard.innerHTML = `
                 <div class="ndm-section-header">
                     <div class="ndm-section-title">
@@ -265,8 +263,7 @@ export function openNoteDurationModal({
             container.appendChild(waitCard);
 
             // 2. 劃動時間區塊
-            const tracingCard = document.createElement('div');
-            tracingCard.className = 'popup-card ndm-section-card';
+            const tracingCard = buildEl('div', { className: 'popup-card ndm-section-card' });
             tracingCard.innerHTML = `
                 <div class="ndm-section-header">
                     <div class="ndm-section-title">
@@ -305,8 +302,7 @@ export function openNoteDurationModal({
         }
 
         // 3. 即時預覽卡片
-        const previewCard = document.createElement('div');
-        previewCard.className = 'popup-card ndm-preview-card';
+        const previewCard = buildEl('div', { className: 'popup-card ndm-preview-card' });
         previewCard.innerHTML = `
             <span class="ndm-preview-label">${t('noteDurationModal.previewLabel')}</span>
             <span class="popup-kbd ndm-preview-code" id="ndmResultCode">[${buildResultString()}]</span>

@@ -6,6 +6,7 @@
 
 import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 const STORAGE_PREFIX = 'wmcx_ext_settings_';
 const memoryFallbackStore = new Map();
@@ -91,16 +92,14 @@ export function openExtensionPopover(options) {
     }
 
     const values = getExtensionSettings(extensionId, schema);
-    const container = document.createElement('div');
-    container.className = 'popup-settings-container';
+    const container = buildEl('div', { className: 'popup-settings-container' });
 
     const inputRefs = [];
 
     for (const field of schema) {
         if (!field || !field.key) continue;
 
-        const row = document.createElement('div');
-        row.className = 'popup-setting-row';
+        const row = buildEl('div', { className: 'popup-setting-row' });
         const inputId = `ext-pop-${extensionId}-${field.key}`;
         const labelText = resolveLabel(field.label || field.key, field.labelKey);
         const fieldType = field.type || 'string';
@@ -108,12 +107,9 @@ export function openExtensionPopover(options) {
         let control;
 
         if (fieldType === 'boolean') {
-            const wrapper = document.createElement('label');
-            wrapper.className = 'popup-setting-wrapper';
-            wrapper.setAttribute('for', inputId);
+            const wrapper = buildEl('label', { className: 'popup-setting-wrapper', 'for': inputId });
 
-            const textSpan = document.createElement('span');
-            textSpan.className = 'popup-setting-text';
+            const textSpan = buildEl('span', { className: 'popup-setting-text' });
             if (field.labelKey) textSpan.setAttribute('data-i18n', field.labelKey);
             textSpan.textContent = labelText;
 
@@ -131,9 +127,7 @@ export function openExtensionPopover(options) {
             wrapper.append(textSpan, control);
             row.appendChild(wrapper);
         } else {
-            const labelEl = document.createElement('label');
-            labelEl.className = 'popup-setting-label';
-            labelEl.setAttribute('for', inputId);
+            const labelEl = buildEl('label', { className: 'popup-setting-label', 'for': inputId });
             if (field.labelKey) labelEl.setAttribute('data-i18n', field.labelKey);
             labelEl.textContent = labelText;
 
@@ -142,8 +136,7 @@ export function openExtensionPopover(options) {
                 control.id = inputId;
                 control.className = 'popup-setting-dropdown';
                 for (const opt of field.options) {
-                    const optEl = document.createElement('option');
-                    optEl.value = String(opt.value);
+                    const optEl = buildEl('option', { value: String(opt.value) });
                     if (opt.labelKey) optEl.setAttribute('data-i18n', opt.labelKey);
                     optEl.textContent = resolveLabel(opt.label ?? opt.value, opt.labelKey);
                     if (String(values[field.key]) === String(opt.value)) {
@@ -176,8 +169,7 @@ export function openExtensionPopover(options) {
                 });
                 row.append(labelEl, control);
             } else if (fieldType === 'password') {
-                const wrap = document.createElement('div');
-                wrap.className = 'popup-setting-password-wrap';
+                const wrap = buildEl('div', { className: 'popup-setting-password-wrap' });
 
                 control = document.createElement('input');
                 control.type = 'password';
@@ -195,15 +187,13 @@ export function openExtensionPopover(options) {
                     if (typeof onChange === 'function') onChange(field.key, values[field.key], { ...values });
                 });
 
-                const toggleBtn = document.createElement('button');
-                toggleBtn.type = 'button';
-                toggleBtn.className = 'popup-setting-toggle-btn';
-                toggleBtn.setAttribute('aria-label', t('extensions.togglePassword'));
-                toggleBtn.setAttribute('data-i18n-aria-label', 'extensions.togglePassword');
-                const iconSpan = document.createElement('span');
-                iconSpan.className = 'material-symbols-outlined';
-                iconSpan.setAttribute('translate', 'no');
-                iconSpan.textContent = 'visibility';
+                const toggleBtn = buildEl('button', {
+                    type: 'button',
+                    className: 'popup-setting-toggle-btn',
+                    'aria-label': t('extensions.togglePassword'),
+                    'data-i18n-aria-label': 'extensions.togglePassword',
+                });
+                const iconSpan = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'visibility' });
                 toggleBtn.appendChild(iconSpan);
                 toggleBtn.addEventListener('click', (e) => {
                     e.preventDefault();
@@ -238,8 +228,7 @@ export function openExtensionPopover(options) {
         container.appendChild(row);
 
         if (field.notice || field.noticeKey) {
-            const noticeEl = document.createElement('div');
-            noticeEl.className = 'popup-setting-notice';
+            const noticeEl = buildEl('div', { className: 'popup-setting-notice' });
             if (field.noticeKey) noticeEl.setAttribute('data-i18n', field.noticeKey);
             noticeEl.textContent = resolveLabel(field.notice || '', field.noticeKey);
             container.appendChild(noticeEl);

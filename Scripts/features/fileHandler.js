@@ -1,6 +1,7 @@
 import { ensureJSZip, popupWindow, simpleToast, getSimaiDataString, parseMaidata } from '../helper.js';
 import { t } from '../i18n.js';
 import { projectCreate, projectUpdateName, idbGetProject, storeImportedProject } from '../indexDB.js';
+import { buildEl } from '../core/dom.js';
 
 function getFileExt(fileOrName, fallbackExt) {
     const raw = typeof fileOrName === 'string' ? fileOrName.split('?')[0] : fileOrName?.name;
@@ -10,9 +11,7 @@ function getFileExt(fileOrName, fallbackExt) {
 
 function triggerBlobDownload(blob, downloadName) {
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = downloadName;
+    const a = buildEl('a', { href: url, download: downloadName });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -225,9 +224,7 @@ function chooseProjectImport(ctx, titleKey, pickFiles) {
 
 export function triggerImportFolder(ctx, { onComplete } = {}) {
     chooseProjectImport(ctx, 'popup.loadConfirm.titleFolder', (mode) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.webkitdirectory = true;
+        const input = buildEl('input', { type: 'file', webkitdirectory: true });
         input.setAttribute('directory', '');
         input.multiple = true;
         input.onchange = async () => {
@@ -241,9 +238,7 @@ export function triggerImportFolder(ctx, { onComplete } = {}) {
 
 export function triggerImportZip(ctx, { onComplete } = {}) {
     chooseProjectImport(ctx, 'popup.loadConfirm.titleZip', (mode) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.zip';
+        const input = buildEl('input', { type: 'file', accept: '.zip' });
         input.onchange = async () => {
             const file = input.files[0];
             if (!file) return;
@@ -305,8 +300,7 @@ export function initFileHandlers(ctx) {
 
     if (readMaidataButton) {
         readMaidataButton.addEventListener('click', () => {
-            const input = document.createElement('input');
-            input.type = 'file';
+            const input = buildEl('input', { type: 'file' });
             input.onchange = (e) => {
                 const file = e.target.files[0];
                 if (file) {
@@ -332,9 +326,7 @@ export function initFileHandlers(ctx) {
 
     if (addMusicButton) {
         addMusicButton.addEventListener('click', () => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.mp3,.wav,.ogg';
+            const input = buildEl('input', { type: 'file', accept: '.mp3,.wav,.ogg' });
             input.onchange = async (e) => {
                 const file = e.target.files[0];
                 if (file) {
@@ -370,9 +362,7 @@ export function initFileHandlers(ctx) {
 
     if (addVideoButton) {
         addVideoButton.addEventListener('click', () => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = 'video/*';
+            const input = buildEl('input', { type: 'file', accept: 'video/*' });
             input.onchange = async (e) => {
                 const file = e.target.files[0];
                 if (file) {
@@ -396,9 +386,7 @@ export function initFileHandlers(ctx) {
 
     if (importFromVideoButton) {
         importFromVideoButton.addEventListener('click', () => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = 'video/*';
+            const input = buildEl('input', { type: 'file', accept: 'video/*' });
             input.onchange = async (e) => {
                 const file = e.target.files[0];
                 if (file) {
@@ -451,28 +439,27 @@ export function initFileHandlers(ctx) {
 
             const customNameRow = document.createElement('label');
             customNameRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;margin-bottom:0;font-size:12.5px;color:var(--popup-text-sub, #ccc);cursor:pointer;user-select:none;';
-            const customNameText = document.createElement('span');
-            customNameText.textContent = t('popup.download.customFileName');
-            const customNameCheckbox = document.createElement('input');
-            customNameCheckbox.type = 'checkbox';
-            customNameCheckbox.name = 'customFileName';
-            customNameCheckbox.className = 'popup-setting-checkbox';
-            customNameCheckbox.checked = false;
+            const customNameText = buildEl('span', { textContent: t('popup.download.customFileName') });
+            const customNameCheckbox = buildEl('input', {
+                type: 'checkbox',
+                name: 'customFileName',
+                className: 'popup-setting-checkbox',
+                checked: false,
+            });
             customNameRow.append(customNameText, customNameCheckbox);
 
-            const nameFieldWrap = document.createElement('div');
-            nameFieldWrap.className = 'download-custom-name-field';
+            const nameFieldWrap = buildEl('div', { className: 'download-custom-name-field' });
             nameFieldWrap.style.cssText = 'display:none;margin-top:10px;';
 
-            const textEl = document.createElement('label');
-            textEl.textContent = t('popup.download.fileName');
+            const textEl = buildEl('label', { textContent: t('popup.download.fileName') });
             textEl.style.cssText = "display:block;margin-bottom:5px;font-size:12px;color: lightgray;";
             nameFieldWrap.appendChild(textEl);
-            const nameInput = document.createElement('input');
-            nameInput.type = 'text';
-            nameInput.className = 'popup-setting-input';
-            nameInput.placeholder = t('popup.download.placeholder');
-            nameInput.value = defaultName;
+            const nameInput = buildEl('input', {
+                type: 'text',
+                className: 'popup-setting-input',
+                placeholder: t('popup.download.placeholder'),
+                value: defaultName,
+            });
             nameInput.style.cssText = "width:100%;max-width:100%;height:34px;margin-bottom:0;";
             nameFieldWrap.appendChild(nameInput);
 
@@ -508,10 +495,7 @@ export function initFileHandlers(ctx) {
             };
 
             const createInlineDownloadBtn = (iconKey, label, disabled, onClick, variant = 'secondary') => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = `popup-btn popup-btn-${variant}`;
-                btn.disabled = Boolean(disabled);
+                const btn = buildEl('button', { type: 'button', className: `popup-btn popup-btn-${variant}`, disabled: Boolean(disabled) });
                 btn.style.cssText = 'width:100%;justify-content:center;padding:8px 12px;font-size:13px;';
 
                 const svgNS = 'http://www.w3.org/2000/svg';
@@ -526,16 +510,14 @@ export function initFileHandlers(ctx) {
                 path.setAttribute('d', DOWNLOAD_ICON_PATHS[iconKey]);
                 svg.appendChild(path);
 
-                const textSpan = document.createElement('span');
-                textSpan.textContent = label;
+                const textSpan = buildEl('span', { textContent: label });
 
                 btn.append(svg, textSpan);
                 btn.addEventListener('click', onClick);
                 return btn;
             };
 
-            const actionsList = document.createElement('div');
-            actionsList.className = 'download-inline-actions';
+            const actionsList = buildEl('div', { className: 'download-inline-actions' });
             actionsList.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:2px;';
 
             actionsList.appendChild(createInlineDownloadBtn(

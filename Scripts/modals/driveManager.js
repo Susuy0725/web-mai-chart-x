@@ -18,6 +18,7 @@ import {
 import { listWmcxFiles, downloadFile, uploadFile, trashFile } from '../services/driveApi.js';
 import { getDriveMeta, setDriveMeta, checkFileStillValid, clearDriveMeta } from '../services/driveSync.js';
 import { createTransferProgress, TransferTask, bindTaskToProgress } from '../services/transferProgress.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 模組層級管理所有進行中的雲端下載與同步任務
@@ -216,41 +217,30 @@ async function executeUploadSync(localProjectId, file, token) {
 export function buildDriveTab(ctx) {
     const { loadProject, getCurrentProjectId, getFileHandlerCtx, refreshLocalList } = ctx;
 
-    const root = document.createElement('div');
-    root.className = 'drive-tab-root';
+    const root = buildEl('div', { className: 'drive-tab-root' });
 
     // ── 1. 頂部常駐帳號橫條 ──────────────────────────────────────
-    const accountBar = document.createElement('div');
-    accountBar.className = 'drive-account-bar';
+    const accountBar = buildEl('div', { className: 'drive-account-bar' });
 
     // 左側頭像（已登入彩色頭像）
-    const accountAvatar = document.createElement('img');
-    accountAvatar.className = 'drive-account-avatar';
-    accountAvatar.alt = t('popup.drive.avatarAlt');
+    const accountAvatar = buildEl('img', { className: 'drive-account-avatar', alt: t('popup.drive.avatarAlt') });
     accountAvatar.style.display = 'none';
 
     // 左側頭像（未登入灰色頭像佔位）
-    const accountPlaceholder = document.createElement('div');
-    accountPlaceholder.className = 'drive-account-avatar-placeholder';
-    const placeholderIcon = document.createElement('span');
-    placeholderIcon.className = 'material-symbols-outlined';
-    placeholderIcon.setAttribute('translate', 'no');
+    const accountPlaceholder = buildEl('div', { className: 'drive-account-avatar-placeholder' });
+    const placeholderIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no' });
     placeholderIcon.style.fontSize = '20px';
     placeholderIcon.textContent = 'account_circle';
     accountPlaceholder.appendChild(placeholderIcon);
 
     // 帳號名稱 / 未登入文字
-    const accountName = document.createElement('span');
-    accountName.className = 'drive-account-name';
+    const accountName = buildEl('span', { className: 'drive-account-name' });
 
     // 右側動作按鈕容器
-    const accountActions = document.createElement('div');
-    accountActions.className = 'drive-account-actions';
+    const accountActions = buildEl('div', { className: 'drive-account-actions' });
 
     // (A) 未登入時的 Google 圓角矩形登入按鈕
-    const googleSignInBtn = document.createElement('button');
-    googleSignInBtn.type = 'button';
-    googleSignInBtn.className = 'g-signin-btn';
+    const googleSignInBtn = buildEl('button', { type: 'button', className: 'g-signin-btn' });
     googleSignInBtn.innerHTML = `
         <div class="g-signin-icon">
             <svg viewBox="0 0 18 18" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
@@ -278,21 +268,13 @@ export function buildDriveTab(ctx) {
     };
 
     // (B-1) 專案範圍篩選下拉選單 (全部/我的/與我共享)
-    const filterSelect = document.createElement('select');
-    filterSelect.className = 'popup-setting-dropdown';
-    filterSelect.title = t('a11y.filterScope');
+    const filterSelect = buildEl('select', { className: 'popup-setting-dropdown', title: t('a11y.filterScope') });
 
-    const optAll = document.createElement('option');
-    optAll.value = 'all';
-    optAll.textContent = t('popup.drive.filterAll');
+    const optAll = buildEl('option', { value: 'all', textContent: t('popup.drive.filterAll') });
 
-    const optMine = document.createElement('option');
-    optMine.value = 'mine';
-    optMine.textContent = t('popup.drive.filterMine');
+    const optMine = buildEl('option', { value: 'mine', textContent: t('popup.drive.filterMine') });
 
-    const optShared = document.createElement('option');
-    optShared.value = 'shared';
-    optShared.textContent = t('popup.drive.filterShared');
+    const optShared = buildEl('option', { value: 'shared', textContent: t('popup.drive.filterShared') });
 
     filterSelect.append(optAll, optMine, optShared);
     filterSelect.value = 'all';
@@ -318,9 +300,7 @@ export function buildDriveTab(ctx) {
         }
 
         if (displayFiles.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'popup-empty pm-empty-grid';
-            empty.textContent = t('popup.drive.empty');
+            const empty = buildEl('div', { className: 'popup-empty pm-empty-grid', textContent: t('popup.drive.empty') });
             fileGrid.appendChild(empty);
             return;
         }
@@ -335,22 +315,13 @@ export function buildDriveTab(ctx) {
     }
 
     // (B-2) 已登入時的重新整理按鈕
-    const refreshBtn = document.createElement('button');
-    refreshBtn.type = 'button';
-    refreshBtn.className = 'drive-refresh-btn';
-    refreshBtn.title = t('popup.drive.refreshBtn');
-    const refreshIcon = document.createElement('span');
-    refreshIcon.className = 'material-symbols-outlined';
-    refreshIcon.setAttribute('translate', 'no');
-    refreshIcon.textContent = 'sync';
+    const refreshBtn = buildEl('button', { type: 'button', className: 'drive-refresh-btn', title: t('popup.drive.refreshBtn') });
+    const refreshIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'sync' });
     refreshBtn.appendChild(refreshIcon);
     refreshBtn.onclick = () => loadDriveFiles();
 
     // (C) 已登入時的登出按鈕
-    const signOutBtn = document.createElement('button');
-    signOutBtn.type = 'button';
-    signOutBtn.className = 'drive-signout-btn';
-    signOutBtn.textContent = t('popup.drive.signOutBtn');
+    const signOutBtn = buildEl('button', { type: 'button', className: 'drive-signout-btn', textContent: t('popup.drive.signOutBtn') });
     signOutBtn.onclick = () => {
         signOut();
         renderState();
@@ -360,27 +331,22 @@ export function buildDriveTab(ctx) {
 
     // ── 2. 下方內容區域 ──────────────────────────────────────────
     // 未登入時下方引導視圖
-    const notSignedInPanel = document.createElement('div');
-    notSignedInPanel.className = 'drive-not-signed-in';
+    const notSignedInPanel = buildEl('div', { className: 'drive-not-signed-in' });
 
-    const cloudIcon = document.createElement('span');
-    cloudIcon.className = 'material-symbols-outlined drive-cloud-icon';
-    cloudIcon.setAttribute('translate', 'no');
-    cloudIcon.textContent = 'cloud_off';
+    const cloudIcon = buildEl('span', {
+        className: 'material-symbols-outlined drive-cloud-icon',
+        'translate': 'no',
+        textContent: 'cloud_off',
+    });
 
-    const notSignedInTitle = document.createElement('div');
-    notSignedInTitle.className = 'drive-not-signed-in-title';
-    notSignedInTitle.textContent = t('popup.drive.signInTitle');
+    const notSignedInTitle = buildEl('div', { className: 'drive-not-signed-in-title', textContent: t('popup.drive.signInTitle') });
 
-    const notSignedInSub = document.createElement('div');
-    notSignedInSub.className = 'drive-not-signed-in-sub';
-    notSignedInSub.textContent = t('popup.drive.signInGuide');
+    const notSignedInSub = buildEl('div', { className: 'drive-not-signed-in-sub', textContent: t('popup.drive.signInGuide') });
 
     notSignedInPanel.append(cloudIcon, notSignedInTitle, notSignedInSub);
 
     // 已登入時專案網格容器
-    const fileGrid = document.createElement('div');
-    fileGrid.className = 'project-manager-grid drive-file-grid';
+    const fileGrid = buildEl('div', { className: 'project-manager-grid drive-file-grid' });
 
     root.append(accountBar, notSignedInPanel, fileGrid);
 
@@ -430,9 +396,7 @@ export function buildDriveTab(ctx) {
 
         const thisVersion = ++driveLoadVersion;
         fileGrid.innerHTML = '';
-        const loadingEl = document.createElement('div');
-        loadingEl.className = 'drive-loading';
-        loadingEl.textContent = t('popup.drive.loading');
+        const loadingEl = buildEl('div', { className: 'drive-loading', textContent: t('popup.drive.loading') });
         fileGrid.appendChild(loadingEl);
 
         try {
@@ -459,9 +423,7 @@ export function buildDriveTab(ctx) {
         } catch (e) {
             if (thisVersion !== driveLoadVersion) return;
             fileGrid.innerHTML = '';
-            const errEl = document.createElement('div');
-            errEl.className = 'drive-error-msg';
-            errEl.textContent = t('popup.drive.loadFailed', { msg: e.message });
+            const errEl = buildEl('div', { className: 'drive-error-msg', textContent: t('popup.drive.loadFailed', { msg: e.message }) });
             fileGrid.appendChild(errEl);
         }
     }
@@ -470,48 +432,48 @@ export function buildDriveTab(ctx) {
     function buildFileCard(file, linkedLocalId, token) {
         const isLinked = Boolean(linkedLocalId);
 
-        const card = document.createElement('div');
-        card.className = 'drive-file-card';
+        const card = buildEl('div', { className: 'drive-file-card' });
         card.dataset.fileId = file.id;
         if (isLinked) card.classList.add('drive-file-card--linked');
 
         // 圖示區塊
-        const iconArea = document.createElement('div');
-        iconArea.className = 'drive-file-icon-area';
-        const fileIcon = document.createElement('span');
-        fileIcon.className = 'material-symbols-outlined drive-file-icon';
-        fileIcon.setAttribute('translate', 'no');
-        fileIcon.textContent = 'folder_zip';
+        const iconArea = buildEl('div', { className: 'drive-file-icon-area' });
+        const fileIcon = buildEl('span', {
+            className: 'material-symbols-outlined drive-file-icon',
+            'translate': 'no',
+            textContent: 'folder_zip',
+        });
         iconArea.appendChild(fileIcon);
 
         // 徽章標籤
-        const badge = document.createElement('div');
-        badge.className = isLinked ? 'drive-badge drive-badge--synced' : 'drive-badge drive-badge--cloud';
-        badge.textContent = isLinked ? t('popup.drive.badgeSynced') : t('popup.drive.badgeCloudOnly');
+        const badge = buildEl('div', {
+            className: isLinked ? 'drive-badge drive-badge--synced' : 'drive-badge drive-badge--cloud',
+            textContent: isLinked ? t('popup.drive.badgeSynced') : t('popup.drive.badgeCloudOnly'),
+        });
         iconArea.appendChild(badge);
 
         const canEdit = file.capabilities ? file.capabilities.canEdit !== false : true;
         const canTrash = file.capabilities ? file.capabilities.canTrash !== false : true;
 
         if (!canEdit) {
-            const roBadge = document.createElement('div');
-            roBadge.className = 'drive-badge drive-badge--readonly';
-            roBadge.textContent = t('popup.drive.badgeReadOnly');
-            roBadge.title = t('popup.drive.tooltipReadOnly');
+            const roBadge = buildEl('div', {
+                className: 'drive-badge drive-badge--readonly',
+                textContent: t('popup.drive.badgeReadOnly'),
+                title: t('popup.drive.tooltipReadOnly'),
+            });
             iconArea.appendChild(roBadge);
         }
 
         // 資訊區塊
-        const body = document.createElement('div');
-        body.className = 'drive-file-card-body';
+        const body = buildEl('div', { className: 'drive-file-card-body' });
 
-        const nameEl = document.createElement('div');
-        nameEl.className = 'drive-file-card-name';
-        nameEl.textContent = file.name || `${t('popup.projectManager.untitled')}.wmcx.zip`;
-        nameEl.title = file.name || '';
+        const nameEl = buildEl('div', {
+            className: 'drive-file-card-name',
+            textContent: file.name || `${t('popup.projectManager.untitled')}.wmcx.zip`,
+            title: file.name || '',
+        });
 
-        const metaRow = document.createElement('div');
-        metaRow.className = 'drive-file-card-meta';
+        const metaRow = buildEl('div', { className: 'drive-file-card-meta' });
 
         const dateEl = document.createElement('span');
         if (file.modifiedTime) {
@@ -532,18 +494,15 @@ export function buildDriveTab(ctx) {
         body.append(nameEl, metaRow);
 
         // 操作按鈕列
-        const btnRow = document.createElement('div');
-        btnRow.className = 'drive-file-card-btns';
+        const btnRow = buildEl('div', { className: 'drive-file-card-btns' });
 
         // 下載並匯入按鈕
-        const downloadBtn = document.createElement('button');
-        downloadBtn.type = 'button';
-        downloadBtn.className = 'drive-file-btn drive-file-btn--download';
-        downloadBtn.title = isLinked ? t('popup.drive.downloadOverwriteBtn') : t('popup.drive.downloadBtn');
-        const dlIcon = document.createElement('span');
-        dlIcon.className = 'material-symbols-outlined';
-        dlIcon.setAttribute('translate', 'no');
-        dlIcon.textContent = 'cloud_download';
+        const downloadBtn = buildEl('button', {
+            type: 'button',
+            className: 'drive-file-btn drive-file-btn--download',
+            title: isLinked ? t('popup.drive.downloadOverwriteBtn') : t('popup.drive.downloadBtn'),
+        });
+        const dlIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'cloud_download' });
         downloadBtn.appendChild(dlIcon);
         downloadBtn.onclick = () => {
             if (activeDriveTransfers.has(file.id)) return;
@@ -559,14 +518,12 @@ export function buildDriveTab(ctx) {
 
         // 若已關聯本地專案且擁有編輯權限，才顯示上傳回雲端按鈕
         if (isLinked && canEdit) {
-            const uploadBtn = document.createElement('button');
-            uploadBtn.type = 'button';
-            uploadBtn.className = 'drive-file-btn drive-file-btn--upload';
-            uploadBtn.title = t('popup.drive.uploadBtn');
-            const ulIcon = document.createElement('span');
-            ulIcon.className = 'material-symbols-outlined';
-            ulIcon.setAttribute('translate', 'no');
-            ulIcon.textContent = 'cloud_upload';
+            const uploadBtn = buildEl('button', {
+                type: 'button',
+                className: 'drive-file-btn drive-file-btn--upload',
+                title: t('popup.drive.uploadBtn'),
+            });
+            const ulIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'cloud_upload' });
             uploadBtn.appendChild(ulIcon);
             uploadBtn.onclick = () => {
                 if (activeDriveTransfers.has(file.id)) return;
@@ -577,14 +534,12 @@ export function buildDriveTab(ctx) {
 
         // 移至雲端垃圾桶按鈕（僅在具備刪除權限時顯示）
         if (canTrash) {
-            const deleteBtn = document.createElement('button');
-            deleteBtn.type = 'button';
-            deleteBtn.className = 'drive-file-btn drive-file-btn--delete';
-            deleteBtn.title = t('popup.drive.deleteBtn');
-            const delIcon = document.createElement('span');
-            delIcon.className = 'material-symbols-outlined';
-            delIcon.setAttribute('translate', 'no');
-            delIcon.textContent = 'delete';
+            const deleteBtn = buildEl('button', {
+                type: 'button',
+                className: 'drive-file-btn drive-file-btn--delete',
+                title: t('popup.drive.deleteBtn'),
+            });
+            const delIcon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: 'delete' });
             deleteBtn.appendChild(delIcon);
 
             deleteBtn.onclick = async () => {

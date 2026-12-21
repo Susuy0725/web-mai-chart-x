@@ -5,6 +5,7 @@ import {
     createSettingRow,
     createSettingDropdown,
 } from './settingsModal.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 開啟譜面資訊編輯彈窗
@@ -103,13 +104,9 @@ export function openChartInfoModal(options = {}) {
     };
 
     const createPopupContent = () => {
-        const container = document.createElement('div');
-        container.className = 'chart-info-container';
+        const container = buildEl('div', { className: 'chart-info-container' });
         const createButton = (text, eventHandler) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'popup-setting-element chart-info-btn';
-            btn.textContent = text;
+            const btn = buildEl('button', { type: 'button', className: 'popup-setting-element chart-info-btn', textContent: text });
             if (eventHandler) {
                 btn.addEventListener('click', eventHandler);
             }
@@ -117,10 +114,11 @@ export function openChartInfoModal(options = {}) {
         };
 
         const createSettingTextField = ({ value = '', labelText, assign, data, ref }) => {
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.className = 'popup-setting-input popup-setting-input-text chart-info-input';
-            input.value = value ?? '';
+            const input = buildEl('input', {
+                type: 'text',
+                className: 'popup-setting-input popup-setting-input-text chart-info-input',
+                value: value ?? '',
+            });
             input.addEventListener('input', () => {
                 if (data && assign) data[assign] = input.value;
             });
@@ -131,10 +129,8 @@ export function openChartInfoModal(options = {}) {
 
         // 左側：圖片更換
         const defaultCoverUrl = images?.['no_image']?.src || 'Skin/Shared/no_image.png';
-        const imgContainer = document.createElement('div');
-        imgContainer.className = 'chart-info-img-container';
-        const img = document.createElement('img');
-        img.className = 'chart-info-img';
+        const imgContainer = buildEl('div', { className: 'chart-info-img-container' });
+        const img = buildEl('img', { className: 'chart-info-img' });
         img.onerror = () => {
             img.onerror = null;
             img.src = defaultCoverUrl;
@@ -177,23 +173,17 @@ export function openChartInfoModal(options = {}) {
             }
         }
 
-        const imgWrapper = document.createElement('div');
-        imgWrapper.className = 'chart-info-img-wrapper';
+        const imgWrapper = buildEl('div', { className: 'chart-info-img-wrapper' });
 
-        const imgClip = document.createElement('div');
-        imgClip.className = 'chart-info-img-clip';
+        const imgClip = buildEl('div', { className: 'chart-info-img-clip' });
 
-        const overlay = document.createElement('div');
-        overlay.className = 'chart-info-overlay';
-        overlay.textContent = t('popup.chartInfo.clickToChangeImage');
+        const overlay = buildEl('div', { className: 'chart-info-overlay', textContent: t('popup.chartInfo.clickToChangeImage') });
 
         imgClip.appendChild(img);
         imgClip.appendChild(overlay);
         imgWrapper.appendChild(imgClip);
         imgWrapper.addEventListener('click', () => {
-            const fileInput = document.createElement('input');
-            fileInput.type = 'file';
-            fileInput.accept = 'image/*';
+            const fileInput = buildEl('input', { type: 'file', accept: 'image/*' });
             fileInput.onchange = async (e) => {
                 const file = e.target.files[0];
                 if (file) {
@@ -221,16 +211,13 @@ export function openChartInfoModal(options = {}) {
             processAudioMetadata(audioManager.bgmFile);
         }));
         imgContainer.appendChild(createButton(t('popup.chartInfo.readOtherMetadata'), () => {
-            const fileInput = document.createElement('input');
-            fileInput.type = 'file';
-            fileInput.accept = 'audio/*';
+            const fileInput = buildEl('input', { type: 'file', accept: 'audio/*' });
             fileInput.onchange = (e) => processAudioMetadata(e.target.files[0]);
             fileInput.click();
         }));
 
         // 右側：輸入欄位
-        const diffContainer = document.createElement('div');
-        diffContainer.className = 'chart-info-diff-container';
+        const diffContainer = buildEl('div', { className: 'chart-info-diff-container' });
 
         // 建立主要欄位並存入 inputRefs (對齊設定頁元件)
         const titleField = createSettingTextField({ value: tempData.title, labelText: t('popup.chartInfo.titleLabel'), assign: 'title', data: tempData, ref: inputRefs });
@@ -255,8 +242,7 @@ export function openChartInfoModal(options = {}) {
             updateDiffFields(e.target.value);
         });
 
-        const infoText = document.createElement('div');
-        infoText.className = 'popup-setting-subbody open chart-info-subbody';
+        const infoText = buildEl('div', { className: 'popup-setting-subbody open chart-info-subbody' });
         const normalizeChartTypeValue = (raw) => {
             const val = String(raw || '').trim().toLowerCase();
             if (val === 'dx') return 'dx';
@@ -302,50 +288,47 @@ export function openChartInfoModal(options = {}) {
         updateDiffFields(diffSelect.value);
 
         // 自訂指令
-        const customDetails = document.createElement('details');
-        customDetails.className = 'chart-info-custom-details';
-        const customSummary = document.createElement('summary');
-        customSummary.className = 'chart-info-custom-summary';
-        customSummary.textContent = t('popup.chartInfo.customLabel');
-        const customBody = document.createElement('div');
-        customBody.className = 'chart-info-custom-body';
+        const customDetails = buildEl('details', { className: 'chart-info-custom-details' });
+        const customSummary = buildEl('summary', { className: 'chart-info-custom-summary', textContent: t('popup.chartInfo.customLabel') });
+        const customBody = buildEl('div', { className: 'chart-info-custom-body' });
 
-        const customList = document.createElement('div');
-        customList.className = 'chart-info-custom-list';
+        const customList = buildEl('div', { className: 'chart-info-custom-list' });
 
         const renderCustomRows = (focusLastKey = false) => {
             customList.innerHTML = '';
             let lastKeyInput = null;
             customEntries.forEach((entry, idx) => {
-                const row = document.createElement('div');
-                row.className = 'chart-info-custom-row';
+                const row = buildEl('div', { className: 'chart-info-custom-row' });
 
-                const keyInput = document.createElement('input');
-                keyInput.type = 'text';
-                keyInput.className = 'popup-setting-input popup-setting-input-text chart-info-custom-key';
-                keyInput.value = entry.key;
-                keyInput.placeholder = t('popup.chartInfo.customKeyPlaceholder');
-                keyInput.setAttribute('aria-label', t('popup.chartInfo.customKeyPlaceholder'));
+                const keyInput = buildEl('input', {
+                    type: 'text',
+                    className: 'popup-setting-input popup-setting-input-text chart-info-custom-key',
+                    value: entry.key,
+                    placeholder: t('popup.chartInfo.customKeyPlaceholder'),
+                    'aria-label': t('popup.chartInfo.customKeyPlaceholder'),
+                });
                 keyInput.addEventListener('input', () => {
                     entry.key = keyInput.value;
                 });
 
-                const valInput = document.createElement('input');
-                valInput.type = 'text';
-                valInput.className = 'popup-setting-input popup-setting-input-text chart-info-custom-val';
-                valInput.value = entry.value;
-                valInput.placeholder = t('popup.chartInfo.customValuePlaceholder');
-                valInput.setAttribute('aria-label', t('popup.chartInfo.customValuePlaceholder'));
+                const valInput = buildEl('input', {
+                    type: 'text',
+                    className: 'popup-setting-input popup-setting-input-text chart-info-custom-val',
+                    value: entry.value,
+                    placeholder: t('popup.chartInfo.customValuePlaceholder'),
+                    'aria-label': t('popup.chartInfo.customValuePlaceholder'),
+                });
                 valInput.addEventListener('input', () => {
                     entry.value = valInput.value;
                 });
 
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'popup-setting-element chart-info-custom-del-btn';
-                delBtn.textContent = '×';
-                delBtn.title = t('popup.chartInfo.customDelete');
-                delBtn.setAttribute('aria-label', t('popup.chartInfo.customDelete'));
+                const delBtn = buildEl('button', {
+                    type: 'button',
+                    className: 'popup-setting-element chart-info-custom-del-btn',
+                    textContent: '×',
+                    title: t('popup.chartInfo.customDelete'),
+                    'aria-label': t('popup.chartInfo.customDelete'),
+                });
                 delBtn.addEventListener('click', () => {
                     customEntries.splice(idx, 1);
                     renderCustomRows(false);
@@ -361,10 +344,11 @@ export function openChartInfoModal(options = {}) {
             }
         };
 
-        const addCustomBtn = document.createElement('button');
-        addCustomBtn.type = 'button';
-        addCustomBtn.className = 'popup-setting-element chart-info-custom-add-btn';
-        addCustomBtn.textContent = t('popup.chartInfo.customAdd');
+        const addCustomBtn = buildEl('button', {
+            type: 'button',
+            className: 'popup-setting-element chart-info-custom-add-btn',
+            textContent: t('popup.chartInfo.customAdd'),
+        });
         addCustomBtn.addEventListener('click', () => {
             customEntries.push({ key: '', value: '' });
             renderCustomRows(true);

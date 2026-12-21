@@ -1,3 +1,4 @@
+import { buildEl } from '../core/dom.js';
 /**
  * visualSubMenu.js
  * 可復用的視覺化編輯器子選單按鈕組件 (VisualSubMenu)
@@ -165,9 +166,7 @@ export class VisualSubMenu {
             });
 
             if (!existingItem) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'palette-item';
+                const btn = buildEl('button', { type: 'button', className: 'palette-item' });
                 if (this.itemValueAttr) {
                     btn.dataset[this.itemValueAttr] = valStr;
                 } else {

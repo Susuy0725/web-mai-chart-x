@@ -14,6 +14,7 @@ import {
     getHighlightSlice,
     normalizeDiagnosticRanges,
 } from '../helper.js';
+import { buildEl } from '../core/dom.js';
 
 const TARGET_CHUNK_LINES = 40;
 const MAX_CHUNK_LINES = 80;
@@ -225,8 +226,7 @@ export class VirtualHighlightLayer {
         const innerW = Math.max(1, clientW - padLeft - padRight);
 
         const probeLen = Math.max(64, Math.ceil(innerW / 4) + 32);
-        const probe = document.createElement('div');
-        probe.className = 'hl-chunk';
+        const probe = buildEl('div', { className: 'hl-chunk' });
         probe.style.cssText = `position:absolute;top:0;left:${padLeft}px;width:${innerW}px;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0;`;
         const textNode = document.createTextNode('0'.repeat(probeLen));
         probe.appendChild(textNode);
@@ -332,8 +332,7 @@ export class VirtualHighlightLayer {
      * @private
      */
     _createChunk(desc) {
-        const el = document.createElement('div');
-        el.className = 'hl-chunk';
+        const el = buildEl('div', { className: 'hl-chunk' });
         const chunk = {
             el,
             start: desc.start,
@@ -391,12 +390,9 @@ export class VirtualHighlightLayer {
         if (chunk._topSpacer && chunk._sliceEl && chunk._bottomSpacer && chunk._topSpacer.parentNode === chunk.el) {
             return;
         }
-        const topSpacer = document.createElement('div');
-        topSpacer.className = 'hl-spacer';
-        const sliceEl = document.createElement('div');
-        sliceEl.className = 'hl-giant-slice';
-        const bottomSpacer = document.createElement('div');
-        bottomSpacer.className = 'hl-spacer';
+        const topSpacer = buildEl('div', { className: 'hl-spacer' });
+        const sliceEl = buildEl('div', { className: 'hl-giant-slice' });
+        const bottomSpacer = buildEl('div', { className: 'hl-spacer' });
         chunk.el.textContent = '';
         chunk.el.appendChild(topSpacer);
         chunk.el.appendChild(sliceEl);
@@ -637,9 +633,10 @@ export class VirtualHighlightLayer {
             frag.appendChild(document.createTextNode(text.slice(0, winStart)));
         }
         if (winEnd > winStart) {
-            const span = document.createElement('span');
-            span.className = 'hl-window';
-            span.innerHTML = getHighlightSlice(text.slice(winStart, winEnd), winDiags, winBCs);
+            const span = buildEl('span', {
+                className: 'hl-window',
+                innerHTML: getHighlightSlice(text.slice(winStart, winEnd), winDiags, winBCs),
+            });
             frag.appendChild(span);
         }
         if (winEnd < text.length) {

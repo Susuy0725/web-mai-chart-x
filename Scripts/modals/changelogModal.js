@@ -1,5 +1,6 @@
 import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 const CHANGELOG_GITHUB_URL = 'https://github.com/Susuy0725/web-mai-chart-x/blob/main/CHANGELOG.md';
 
@@ -178,12 +179,9 @@ export async function openChangelogModal() {
         markdown = t('popup.changelog.loadFailed') || '無法載入變更日誌檔案';
     }
 
-    const container = document.createElement('div');
-    container.className = 'changelog-modal';
+    const container = buildEl('div', { className: 'changelog-modal' });
 
-    const markdownBody = document.createElement('div');
-    markdownBody.className = 'changelog-markdown';
-    markdownBody.innerHTML = renderSimpleMarkdown(markdown);
+    const markdownBody = buildEl('div', { className: 'changelog-markdown', innerHTML: renderSimpleMarkdown(markdown) });
 
     container.append(markdownBody);
 

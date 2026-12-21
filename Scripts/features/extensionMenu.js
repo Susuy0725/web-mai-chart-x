@@ -10,6 +10,7 @@ import { extensionManager } from '../core/extensionManager.js';
 import { t, onLanguageChange } from '../i18n.js';
 import { openExtensionPopover, closeExtensionPopover, getExtensionSettings } from './extensionPopover.js';
 import { openExtensionManagerModal } from '../modals/extensionManagerModal.js';
+import { buildEl } from '../core/dom.js';
 
 /** @type {Map<string, Array<Object>>} */
 const menuItemsByExtension = new Map();
@@ -129,37 +130,30 @@ export function renderExtensionMenu() {
         const items = menuItemsByExtension.get(extId) || [];
         if (items.length === 0) continue;
 
-        const titleRow = document.createElement('div');
-        titleRow.className = 'utilityButton utilityMenuTitle';
-        titleRow.setAttribute('role', 'button');
-        titleRow.setAttribute('tabindex', '0');
+        const titleRow = buildEl('div', { className: 'utilityButton utilityMenuTitle', 'role': 'button', 'tabindex': '0' });
 
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = record.manifest.name || extId;
+        const nameSpan = buildEl('span', { textContent: record.manifest.name || extId });
 
-        const arrowSpan = document.createElement('span');
-        arrowSpan.className = 'utilityMenuArrow material-symbols-outlined';
-        arrowSpan.setAttribute('translate', 'no');
-        arrowSpan.textContent = 'chevron_right';
+        const arrowSpan = buildEl('span', {
+            className: 'utilityMenuArrow material-symbols-outlined',
+            'translate': 'no',
+            textContent: 'chevron_right',
+        });
 
-        const submenu = document.createElement('div');
-        submenu.className = 'utilitySubmenu';
+        const submenu = buildEl('div', { className: 'utilitySubmenu' });
 
         if (items.length === 0) {
-            const emptyBtn = document.createElement('div');
-            emptyBtn.className = 'utilityButton disabled';
-            emptyBtn.setAttribute('data-i18n', 'extensions.empty');
-            emptyBtn.textContent = t('extensions.empty');
+            const emptyBtn = buildEl('div', {
+                className: 'utilityButton disabled',
+                'data-i18n': 'extensions.empty',
+                textContent: t('extensions.empty'),
+            });
             submenu.appendChild(emptyBtn);
         } else {
             for (const item of items) {
-                const itemBtn = document.createElement('div');
-                itemBtn.className = 'utilityButton';
-                itemBtn.setAttribute('role', 'button');
-                itemBtn.setAttribute('tabindex', '0');
+                const itemBtn = buildEl('div', { className: 'utilityButton', 'role': 'button', 'tabindex': '0' });
 
-                const labelSpan = document.createElement('span');
-                labelSpan.textContent = resolveItemLabel(item);
+                const labelSpan = buildEl('span', { textContent: resolveItemLabel(item) });
                 itemBtn.appendChild(labelSpan);
 
                 itemBtn.addEventListener('click', (event) => {
@@ -215,8 +209,7 @@ export function createFloatingWidget(extensionId, options = {}) {
         floatingWidgets.delete(widgetId);
     }
 
-    const host = document.createElement('div');
-    host.className = 'extension-floating-widget';
+    const host = buildEl('div', { className: 'extension-floating-widget' });
     host.dataset.extensionId = extensionId;
     host.dataset.position = options.position || 'right';
 

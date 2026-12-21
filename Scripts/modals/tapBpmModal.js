@@ -18,6 +18,7 @@ import {
     buildMultiBpmChartSkeleton,
     buildInsertedSegmentChartText
 } from '../core/bpmSegments.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 開啟「音訊與變速」彈窗：整合音訊開頭裁切補白、BPM / 偏移檢測、多段黃線插點、音軌區間量測與 Tap BPM 試聽校準
@@ -108,82 +109,73 @@ export function openTapBpm(options = {}) {
         return { startAudio, endAudio };
     };
 
-    const container = document.createElement('div');
-    container.className = 'popup-tap-container';
+    const container = buildEl('div', { className: 'popup-tap-container' });
 
     // === 1. 頂部固定區域 (共用預覽視窗 + 共用試聽工具列 + 分頁標籤) ===
-    const stickyHeader = document.createElement('div');
-    stickyHeader.className = 'popup-tap-sticky-header';
+    const stickyHeader = buildEl('div', { className: 'popup-tap-sticky-header' });
 
-    const previewWrapper = document.createElement('div');
-    previewWrapper.className = 'popup-tap-preview-wrap';
+    const previewWrapper = buildEl('div', { className: 'popup-tap-preview-wrap' });
 
-    const zoomBox = document.createElement('div');
-    zoomBox.className = 'popup-tap-zoom-box';
-    const zoomInBtn = document.createElement('button');
-    zoomInBtn.type = 'button';
-    zoomInBtn.className = 'popup-tap-zoom-btn';
-    zoomInBtn.textContent = '+';
-    zoomInBtn.title = '+';
-    const zoomOutBtn = document.createElement('button');
-    zoomOutBtn.type = 'button';
-    zoomOutBtn.className = 'popup-tap-zoom-btn';
-    zoomOutBtn.textContent = '-';
-    zoomOutBtn.title = '-';
+    const zoomBox = buildEl('div', { className: 'popup-tap-zoom-box' });
+    const zoomInBtn = buildEl('button', { type: 'button', className: 'popup-tap-zoom-btn', textContent: '+', title: '+' });
+    const zoomOutBtn = buildEl('button', { type: 'button', className: 'popup-tap-zoom-btn', textContent: '-', title: '-' });
     zoomBox.append(zoomInBtn, zoomOutBtn);
 
-    const previewCanvasHost = document.createElement('div');
-    previewCanvasHost.className = 'popup-tap-preview-canvas-host';
-    const previewCanvas = document.createElement('canvas');
-    previewCanvas.className = 'popup-tap-preview-canvas';
+    const previewCanvasHost = buildEl('div', { className: 'popup-tap-preview-canvas-host' });
+    const previewCanvas = buildEl('canvas', { className: 'popup-tap-preview-canvas' });
     previewCanvasHost.appendChild(previewCanvas);
 
-    const previewTimeLabel = document.createElement('div');
-    previewTimeLabel.className = 'popup-tap-preview-time';
+    const previewTimeLabel = buildEl('div', { className: 'popup-tap-preview-time' });
     previewCanvasHost.appendChild(previewTimeLabel);
 
     previewWrapper.append(zoomBox, previewCanvasHost);
     stickyHeader.appendChild(previewWrapper);
 
     // 共用試聽工具列（保留原播放控制按鈕樣式，並整合細分與音效音量控制）
-    const auditionToolbar = document.createElement('div');
-    auditionToolbar.className = 'popup-tap-audition-toolbar';
-    auditionToolbar.setAttribute('role', 'toolbar');
-    auditionToolbar.setAttribute('aria-label', t('popup.tapBpm.title'));
+    const auditionToolbar = buildEl('div', {
+        className: 'popup-tap-audition-toolbar',
+        'role': 'toolbar',
+        'aria-label': t('popup.tapBpm.title'),
+    });
 
-    const auditionRow = document.createElement('div');
-    auditionRow.className = 'popup-tap-transport-bar';
-    auditionRow.setAttribute('role', 'group');
-    auditionRow.setAttribute('aria-label', t('popup.tapBpm.startAudition'));
+    const auditionRow = buildEl('div', {
+        className: 'popup-tap-transport-bar',
+        'role': 'group',
+        'aria-label': t('popup.tapBpm.startAudition'),
+    });
 
-    const resetToStartBtn = document.createElement('button');
-    resetToStartBtn.type = 'button';
-    resetToStartBtn.className = 'popup-tap-transport-btn';
-    resetToStartBtn.title = t('a11y.resetToStart');
-    resetToStartBtn.setAttribute('aria-label', t('a11y.resetToStart'));
-    resetToStartBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">skip_previous</span>';
+    const resetToStartBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-tap-transport-btn',
+        title: t('a11y.resetToStart'),
+        'aria-label': t('a11y.resetToStart'),
+        innerHTML: '<span class="material-symbols-outlined" translate="no">skip_previous</span>',
+    });
 
-    const stopBtn = document.createElement('button');
-    stopBtn.type = 'button';
-    stopBtn.className = 'popup-tap-transport-btn';
-    stopBtn.title = t('popup.tapBpm.stopAndReturn');
-    stopBtn.setAttribute('aria-label', t('popup.tapBpm.stopAndReturn'));
-    stopBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">stop</span>';
+    const stopBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-tap-transport-btn',
+        title: t('popup.tapBpm.stopAndReturn'),
+        'aria-label': t('popup.tapBpm.stopAndReturn'),
+        innerHTML: '<span class="material-symbols-outlined" translate="no">stop</span>',
+    });
 
-    const auditionBtn = document.createElement('button');
-    auditionBtn.type = 'button';
-    auditionBtn.className = 'popup-tap-transport-btn';
-    auditionBtn.title = t('popup.tapBpm.startAudition');
-    auditionBtn.setAttribute('aria-label', t('popup.tapBpm.startAudition'));
-    auditionBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">play_arrow</span>';
+    const auditionBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-tap-transport-btn',
+        title: t('popup.tapBpm.startAudition'),
+        'aria-label': t('popup.tapBpm.startAudition'),
+        innerHTML: '<span class="material-symbols-outlined" translate="no">play_arrow</span>',
+    });
 
-    const sfxToggleBtn = document.createElement('button');
-    sfxToggleBtn.type = 'button';
-    sfxToggleBtn.className = 'popup-tap-transport-btn popup-tap-sfx-icon-btn';
-    sfxToggleBtn.title = t('popup.tapBpm.enableSfx');
-    sfxToggleBtn.setAttribute('aria-label', t('popup.tapBpm.enableSfx'));
-    sfxToggleBtn.setAttribute('aria-pressed', 'true');
-    sfxToggleBtn.innerHTML = '<span class="material-symbols-outlined" translate="no">volume_up</span>';
+    const sfxToggleBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-tap-transport-btn popup-tap-sfx-icon-btn',
+        title: t('popup.tapBpm.enableSfx'),
+        'aria-label': t('popup.tapBpm.enableSfx'),
+        'aria-pressed': 'true',
+        innerHTML: '<span class="material-symbols-outlined" translate="no">volume_up</span>',
+    });
 
     sfxToggleBtn.addEventListener('click', () => {
         isSfxEnabled = !isSfxEnabled;
@@ -199,70 +191,69 @@ export function openTapBpm(options = {}) {
 
     auditionRow.append(resetToStartBtn, stopBtn, auditionBtn, sfxToggleBtn);
 
-    const toolbarSep1 = document.createElement('span');
-    toolbarSep1.className = 'popup-tap-toolbar-sep';
-    toolbarSep1.setAttribute('role', 'separator');
-    toolbarSep1.setAttribute('aria-orientation', 'vertical');
+    const toolbarSep1 = buildEl('span', { className: 'popup-tap-toolbar-sep', 'role': 'separator', 'aria-orientation': 'vertical' });
 
-    const meterWrap = document.createElement('div');
-    meterWrap.className = 'popup-tap-meter-wrap';
+    const meterWrap = buildEl('div', { className: 'popup-tap-meter-wrap' });
 
-    const meterTriggerBtn = document.createElement('button');
-    meterTriggerBtn.type = 'button';
-    meterTriggerBtn.className = 'popup-tap-meter-trigger';
-    meterTriggerBtn.setAttribute('aria-haspopup', 'dialog');
-    meterTriggerBtn.setAttribute('aria-expanded', 'false');
-    meterTriggerBtn.setAttribute('aria-label', `${t('popup.tapBpm.beatsPerMeasure')} / ${t('popup.tapBpm.subdivision')}`);
+    const meterTriggerBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-tap-meter-trigger',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+        'aria-label': `${t('popup.tapBpm.beatsPerMeasure')} / ${t('popup.tapBpm.subdivision')}`,
+    });
 
-    const meterValueSpan = document.createElement('span');
-    meterValueSpan.className = 'popup-tap-meter-value';
-    const meterArrowZone = document.createElement('span');
-    meterArrowZone.className = 'popup-tap-meter-arrow-zone';
-    const meterArrowIcon = document.createElement('span');
-    meterArrowIcon.className = 'material-symbols-outlined popup-tap-meter-arrow';
-    meterArrowIcon.setAttribute('translate', 'no');
-    meterArrowIcon.textContent = 'arrow_drop_down';
+    const meterValueSpan = buildEl('span', { className: 'popup-tap-meter-value' });
+    const meterArrowZone = buildEl('span', { className: 'popup-tap-meter-arrow-zone' });
+    const meterArrowIcon = buildEl('span', {
+        className: 'material-symbols-outlined popup-tap-meter-arrow',
+        'translate': 'no',
+        textContent: 'arrow_drop_down',
+    });
     meterArrowZone.appendChild(meterArrowIcon);
     meterTriggerBtn.append(meterValueSpan, meterArrowZone);
 
-    const meterPopover = document.createElement('div');
-    meterPopover.className = 'popup-tap-meter-popover';
-    meterPopover.setAttribute('role', 'dialog');
-    meterPopover.setAttribute('aria-label', t('popup.tapBpm.subdivision'));
-    meterPopover.hidden = true;
+    const meterPopover = buildEl('div', {
+        className: 'popup-tap-meter-popover',
+        'role': 'dialog',
+        'aria-label': t('popup.tapBpm.subdivision'),
+        hidden: true,
+    });
 
-    const meterBeatsRow = document.createElement('div');
-    meterBeatsRow.className = 'popup-tap-meter-row';
-    const beatsLabel = document.createElement('label');
-    beatsLabel.className = 'popup-tap-meter-label';
-    beatsLabel.htmlFor = 'tapBeatsInput';
-    beatsLabel.textContent = t('popup.tapBpm.beatsPerMeasure');
+    const meterBeatsRow = buildEl('div', { className: 'popup-tap-meter-row' });
+    const beatsLabel = buildEl('label', {
+        className: 'popup-tap-meter-label',
+        htmlFor: 'tapBeatsInput',
+        textContent: t('popup.tapBpm.beatsPerMeasure'),
+    });
 
-    const beatsInput = document.createElement('input');
-    beatsInput.id = 'tapBeatsInput';
-    beatsInput.type = 'number';
-    beatsInput.min = '1';
-    beatsInput.max = '32';
-    beatsInput.step = '1';
-    beatsInput.className = 'popup-setting-input popup-tap-meter-input';
-    beatsInput.value = String(beatsPerMeasure);
+    const beatsInput = buildEl('input', {
+        id: 'tapBeatsInput',
+        type: 'number',
+        min: '1',
+        max: '32',
+        step: '1',
+        className: 'popup-setting-input popup-tap-meter-input',
+        value: String(beatsPerMeasure),
+    });
     meterBeatsRow.append(beatsLabel, beatsInput);
 
-    const meterSubRow = document.createElement('div');
-    meterSubRow.className = 'popup-tap-meter-row';
-    const subLabel = document.createElement('label');
-    subLabel.className = 'popup-tap-meter-label';
-    subLabel.htmlFor = 'tapSubdivisionInput';
-    subLabel.textContent = t('popup.tapBpm.subdivision');
+    const meterSubRow = buildEl('div', { className: 'popup-tap-meter-row' });
+    const subLabel = buildEl('label', {
+        className: 'popup-tap-meter-label',
+        htmlFor: 'tapSubdivisionInput',
+        textContent: t('popup.tapBpm.subdivision'),
+    });
 
-    const subdivisionInput = document.createElement('input');
-    subdivisionInput.id = 'tapSubdivisionInput';
-    subdivisionInput.type = 'number';
-    subdivisionInput.min = '1';
-    subdivisionInput.max = '64';
-    subdivisionInput.step = '1';
-    subdivisionInput.className = 'popup-setting-input popup-tap-meter-input';
-    subdivisionInput.value = String(subdivision);
+    const subdivisionInput = buildEl('input', {
+        id: 'tapSubdivisionInput',
+        type: 'number',
+        min: '1',
+        max: '64',
+        step: '1',
+        className: 'popup-setting-input popup-tap-meter-input',
+        value: String(subdivision),
+    });
     meterSubRow.append(subLabel, subdivisionInput);
 
     meterPopover.append(meterBeatsRow, meterSubRow);
@@ -308,92 +299,72 @@ export function openTapBpm(options = {}) {
     container.appendChild(stickyHeader);
 
     // === 2. 獨立可滾動內容區 ===
-    const scrollBody = document.createElement('div');
-    scrollBody.className = 'popup-tap-scroll-body';
+    const scrollBody = buildEl('div', { className: 'popup-tap-scroll-body' });
     container.appendChild(scrollBody);
 
     // 2A. 時間戳列表（預設展開於 BPM 與偏移設定上方，作為模式與分段導覽）
-    const segmentsSection = document.createElement('details');
-    segmentsSection.className = 'popup-tap-disclosure';
-    segmentsSection.open = true;
+    const segmentsSection = buildEl('details', { className: 'popup-tap-disclosure', open: true });
 
-    const segmentsSummary = document.createElement('summary');
-    segmentsSummary.className = 'popup-tap-disclosure-summary';
-    const segmentsTitle = document.createElement('span');
-    segmentsTitle.className = 'popup-tap-disclosure-title';
-    segmentsTitle.textContent = t('popup.tapBpm.segmentsTitle');
+    const segmentsSummary = buildEl('summary', { className: 'popup-tap-disclosure-summary' });
+    const segmentsTitle = buildEl('span', { className: 'popup-tap-disclosure-title', textContent: t('popup.tapBpm.segmentsTitle') });
     segmentsSummary.appendChild(segmentsTitle);
 
-    const segmentsBodyWrap = document.createElement('div');
-    segmentsBodyWrap.className = 'popup-tap-disclosure-body';
+    const segmentsBodyWrap = buildEl('div', { className: 'popup-tap-disclosure-body' });
 
-    const segmentsBar = document.createElement('div');
-    segmentsBar.className = 'popup-tap-segments-list';
+    const segmentsBar = buildEl('div', { className: 'popup-tap-segments-list' });
     segmentsBodyWrap.append(segmentsBar);
     segmentsSection.append(segmentsSummary, segmentsBodyWrap);
     scrollBody.appendChild(segmentsSection);
 
     // === 面板 1：BPM 與量測（選中 #1 之後的變速段時顯示） ===
-    const bpmPanel = document.createElement('div');
-    bpmPanel.id = 'tapBpmPanel';
-    bpmPanel.className = 'popup-tap-panel';
+    const bpmPanel = buildEl('div', { id: 'tapBpmPanel', className: 'popup-tap-panel' });
 
     // 1A. BPM 設定卡片
-    const coreCard = document.createElement('div');
-    coreCard.className = 'popup-tap-card';
+    const coreCard = buildEl('div', { className: 'popup-tap-card' });
 
-    const bpmRow = document.createElement('div');
-    bpmRow.className = 'popup-tap-row';
-    const bpmLabel = document.createElement('label');
-    bpmLabel.className = 'popup-tap-label';
-    bpmLabel.htmlFor = 'tapBpmInput';
-    bpmLabel.textContent = t('popup.tapBpm.bpmLabel');
+    const bpmRow = buildEl('div', { className: 'popup-tap-row' });
+    const bpmLabel = buildEl('label', { className: 'popup-tap-label', htmlFor: 'tapBpmInput', textContent: t('popup.tapBpm.bpmLabel') });
 
-    const bpmControl = document.createElement('div');
-    bpmControl.className = 'popup-tap-field-col';
-    const bpmLine = document.createElement('div');
-    bpmLine.className = 'popup-tap-input-group';
+    const bpmControl = buildEl('div', { className: 'popup-tap-field-col' });
+    const bpmLine = buildEl('div', { className: 'popup-tap-input-group' });
 
-    const bpmInput = document.createElement('input');
-    bpmInput.id = 'tapBpmInput';
-    bpmInput.type = 'number';
-    bpmInput.step = 'any';
-    bpmInput.min = '1';
-    bpmInput.max = '999';
-    bpmInput.className = 'popup-setting-input';
+    const bpmInput = buildEl('input', {
+        id: 'tapBpmInput',
+        type: 'number',
+        step: 'any',
+        min: '1',
+        max: '999',
+        className: 'popup-setting-input',
+    });
 
-    const detectBpmBtn = document.createElement('button');
-    detectBpmBtn.type = 'button';
-    detectBpmBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn';
-    detectBpmBtn.textContent = t('popup.tapBpm.autoDetect');
+    const detectBpmBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn',
+        textContent: t('popup.tapBpm.autoDetect'),
+    });
 
     bpmLine.append(bpmInput, detectBpmBtn);
     bpmControl.append(bpmLine);
     bpmRow.append(bpmLabel, bpmControl);
     coreCard.appendChild(bpmRow);
 
-    const segTimeRow = document.createElement('div');
-    segTimeRow.className = 'popup-tap-row';
-    const segTimeLabel = document.createElement('label');
-    segTimeLabel.className = 'popup-tap-label';
-    segTimeLabel.htmlFor = 'tapSegTimeInput';
-    segTimeLabel.textContent = t('popup.tapBpm.segmentTimeLabel');
+    const segTimeRow = buildEl('div', { className: 'popup-tap-row' });
+    const segTimeLabel = buildEl('label', {
+        className: 'popup-tap-label',
+        htmlFor: 'tapSegTimeInput',
+        textContent: t('popup.tapBpm.segmentTimeLabel'),
+    });
 
-    const segTimeControl = document.createElement('div');
-    segTimeControl.className = 'popup-tap-field-col';
-    const segTimeLine = document.createElement('div');
-    segTimeLine.className = 'popup-tap-input-group';
+    const segTimeControl = buildEl('div', { className: 'popup-tap-field-col' });
+    const segTimeLine = buildEl('div', { className: 'popup-tap-input-group' });
 
-    const segTimeInput = document.createElement('input');
-    segTimeInput.id = 'tapSegTimeInput';
-    segTimeInput.type = 'number';
-    segTimeInput.step = '0.001';
-    segTimeInput.className = 'popup-setting-input';
+    const segTimeInput = buildEl('input', { id: 'tapSegTimeInput', type: 'number', step: '0.001', className: 'popup-setting-input' });
 
-    const setSegTimeHereBtn = document.createElement('button');
-    setSegTimeHereBtn.type = 'button';
-    setSegTimeHereBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn';
-    setSegTimeHereBtn.textContent = t('popup.tapBpm.setSegmentTimeHere');
+    const setSegTimeHereBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn',
+        textContent: t('popup.tapBpm.setSegmentTimeHere'),
+    });
 
     segTimeLine.append(segTimeInput, setSegTimeHereBtn);
     segTimeControl.append(segTimeLine);
@@ -403,65 +374,58 @@ export function openTapBpm(options = {}) {
     bpmPanel.appendChild(coreCard);
 
     // 1C. 音軌區間量測（原生 details 折疊卡片）
-    const spanDetails = document.createElement('details');
-    spanDetails.className = 'popup-tap-disclosure';
+    const spanDetails = buildEl('details', { className: 'popup-tap-disclosure' });
 
-    const spanSummary = document.createElement('summary');
-    spanSummary.className = 'popup-tap-disclosure-summary';
-    const spanTitle = document.createElement('span');
-    spanTitle.className = 'popup-tap-disclosure-title';
-    spanTitle.textContent = t('popup.tapBpm.spanTitle');
-    const spanBpmOut = document.createElement('span');
-    spanBpmOut.className = 'popup-tap-span-result';
+    const spanSummary = buildEl('summary', { className: 'popup-tap-disclosure-summary' });
+    const spanTitle = buildEl('span', { className: 'popup-tap-disclosure-title', textContent: t('popup.tapBpm.spanTitle') });
+    const spanBpmOut = buildEl('span', { className: 'popup-tap-span-result' });
     spanSummary.append(spanTitle, spanBpmOut);
 
-    const spanBodyWrap = document.createElement('div');
-    spanBodyWrap.className = 'popup-tap-disclosure-body';
+    const spanBodyWrap = buildEl('div', { className: 'popup-tap-disclosure-body' });
 
-    const spanStartBadge = document.createElement('div');
-    spanStartBadge.className = 'popup-tap-span-start';
+    const spanStartBadge = buildEl('div', { className: 'popup-tap-span-start' });
 
-    const spanBody = document.createElement('div');
-    spanBody.className = 'popup-tap-span-controls';
+    const spanBody = buildEl('div', { className: 'popup-tap-span-controls' });
 
-    const spanEndInput = document.createElement('input');
-    spanEndInput.type = 'number';
-    spanEndInput.step = '0.001';
-    spanEndInput.placeholder = t('popup.tapBpm.spanEndPlaceholder');
-    spanEndInput.className = 'popup-input popup-tap-span-end-input';
+    const spanEndInput = buildEl('input', {
+        type: 'number',
+        step: '0.001',
+        placeholder: t('popup.tapBpm.spanEndPlaceholder'),
+        className: 'popup-input popup-tap-span-end-input',
+    });
 
-    const setSpanEndHereBtn = document.createElement('button');
-    setSpanEndHereBtn.type = 'button';
-    setSpanEndHereBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm';
-    setSpanEndHereBtn.textContent = t('popup.tapBpm.spanSetEndHere');
+    const setSpanEndHereBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm',
+        textContent: t('popup.tapBpm.spanSetEndHere'),
+    });
 
-    const snapSpanEndBtn = document.createElement('button');
-    snapSpanEndBtn.type = 'button';
-    snapSpanEndBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm';
-    snapSpanEndBtn.textContent = t('popup.tapBpm.spanSnapPeak');
+    const snapSpanEndBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm',
+        textContent: t('popup.tapBpm.spanSnapPeak'),
+    });
 
-    const clearSpanEndBtn = document.createElement('button');
-    clearSpanEndBtn.type = 'button';
-    clearSpanEndBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm';
-    clearSpanEndBtn.textContent = '×';
-    clearSpanEndBtn.title = t('popup.tapBpm.spanClear');
+    const clearSpanEndBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm',
+        textContent: '×',
+        title: t('popup.tapBpm.spanClear'),
+    });
 
-    const spanCountRow = document.createElement('div');
-    spanCountRow.className = 'popup-tap-span-count-row';
+    const spanCountRow = buildEl('div', { className: 'popup-tap-span-count-row' });
 
-    const spanLenLabel = document.createElement('span');
-    spanLenLabel.className = 'popup-tap-span-sub-label';
-    spanLenLabel.textContent = t('popup.tapBpm.spanEquals');
+    const spanLenLabel = buildEl('span', { className: 'popup-tap-span-sub-label', textContent: t('popup.tapBpm.spanEquals') });
 
-    const spanCountInput = document.createElement('input');
-    spanCountInput.type = 'number';
-    spanCountInput.min = '0.25';
-    spanCountInput.step = '1';
-    spanCountInput.value = '1';
-    spanCountInput.className = 'popup-input popup-tap-span-count-input';
+    const spanCountInput = buildEl('input', {
+        type: 'number',
+        min: '0.25',
+        step: '1',
+        value: '1',
+        className: 'popup-input popup-tap-span-count-input',
+    });
 
-    const spanUnitSelect = document.createElement('select');
-    spanUnitSelect.className = 'popup-setting-dropdown';
+    const spanUnitSelect = buildEl('select', { className: 'popup-setting-dropdown' });
     spanUnitSelect.innerHTML = `
         <option value="measure">${t('popup.tapBpm.unitMeasure')}</option>
         <option value="beat">${t('popup.tapBpm.unitBeat')}</option>
@@ -474,24 +438,16 @@ export function openTapBpm(options = {}) {
     bpmPanel.appendChild(spanDetails);
 
     // 1D. Tap 測速（原生 details 折疊卡片）
-    const tapDetails = document.createElement('details');
-    tapDetails.className = 'popup-tap-disclosure';
+    const tapDetails = buildEl('details', { className: 'popup-tap-disclosure' });
 
-    const tapSummary = document.createElement('summary');
-    tapSummary.className = 'popup-tap-disclosure-summary';
-    const tapTitle = document.createElement('span');
-    tapTitle.className = 'popup-tap-disclosure-title';
-    tapTitle.textContent = t('popup.tapBpm.tapSectionTitle');
-    const tapSummaryBadge = document.createElement('span');
-    tapSummaryBadge.className = 'popup-tap-count-badge';
-    tapSummaryBadge.textContent = '0';
+    const tapSummary = buildEl('summary', { className: 'popup-tap-disclosure-summary' });
+    const tapTitle = buildEl('span', { className: 'popup-tap-disclosure-title', textContent: t('popup.tapBpm.tapSectionTitle') });
+    const tapSummaryBadge = buildEl('span', { className: 'popup-tap-count-badge', textContent: '0' });
     tapSummary.append(tapTitle, tapSummaryBadge);
 
-    const tapBodyWrap = document.createElement('div');
-    tapBodyWrap.className = 'popup-tap-disclosure-body';
+    const tapBodyWrap = buildEl('div', { className: 'popup-tap-disclosure-body' });
 
-    const tapStats = document.createElement('div');
-    tapStats.className = 'popup-tap-manual-header';
+    const tapStats = buildEl('div', { className: 'popup-tap-manual-header' });
     tapStats.innerHTML = `
         <span>${t('popup.tapBpm.count')}<strong id="tapBpmCount">0</strong></span>
         <span id="tapBpmMsg" class="popup-tap-message">${t('popup.tapBpm.msgNotStarted')}</span>
@@ -499,18 +455,11 @@ export function openTapBpm(options = {}) {
     const initialMsgElem = tapStats.querySelector('#tapBpmMsg');
     if (initialMsgElem) initialMsgElem.title = initialMsgElem.textContent;
 
-    const tapActions = document.createElement('div');
-    tapActions.className = 'popup-tap-manual-actions';
+    const tapActions = buildEl('div', { className: 'popup-tap-manual-actions' });
 
-    const tapButton = document.createElement('button');
-    tapButton.type = 'button';
-    tapButton.className = 'popup-tap-btn';
-    tapButton.textContent = t('popup.tapBpm.btnTap');
+    const tapButton = buildEl('button', { type: 'button', className: 'popup-tap-btn', textContent: t('popup.tapBpm.btnTap') });
 
-    const resetTapButton = document.createElement('button');
-    resetTapButton.type = 'button';
-    resetTapButton.className = 'popup-tap-reset-btn';
-    resetTapButton.textContent = t('popup.tapBpm.btnReset');
+    const resetTapButton = buildEl('button', { type: 'button', className: 'popup-tap-reset-btn', textContent: t('popup.tapBpm.btnReset') });
 
     tapActions.append(tapButton, resetTapButton);
     tapBodyWrap.append(tapStats, tapActions);
@@ -520,42 +469,40 @@ export function openTapBpm(options = {}) {
     scrollBody.appendChild(bpmPanel);
 
     // === 面板 2：開頭偏移與音訊開頭編輯（選中 #0 偏移時顯示） ===
-    const audioPanel = document.createElement('div');
-    audioPanel.id = 'tapAudioPanel';
-    audioPanel.className = 'popup-tap-panel';
+    const audioPanel = buildEl('div', { id: 'tapAudioPanel', className: 'popup-tap-panel' });
 
     // 卡片 2-0：開頭偏移設定
-    const offsetCard = document.createElement('div');
-    offsetCard.className = 'popup-tap-card';
+    const offsetCard = buildEl('div', { className: 'popup-tap-card' });
 
-    const offsetRow = document.createElement('div');
-    offsetRow.className = 'popup-tap-row';
-    const offsetLabel = document.createElement('label');
-    offsetLabel.className = 'popup-tap-label';
-    offsetLabel.htmlFor = 'tapOffsetInput';
-    offsetLabel.textContent = t('popup.tapBpm.offsetLabel');
+    const offsetRow = buildEl('div', { className: 'popup-tap-row' });
+    const offsetLabel = buildEl('label', {
+        className: 'popup-tap-label',
+        htmlFor: 'tapOffsetInput',
+        textContent: t('popup.tapBpm.offsetLabel'),
+    });
 
-    const offsetControl = document.createElement('div');
-    offsetControl.className = 'popup-tap-field-col';
-    const offsetLine = document.createElement('div');
-    offsetLine.className = 'popup-tap-input-group';
+    const offsetControl = buildEl('div', { className: 'popup-tap-field-col' });
+    const offsetLine = buildEl('div', { className: 'popup-tap-input-group' });
 
-    const offsetField = document.createElement('input');
-    offsetField.id = 'tapOffsetInput';
-    offsetField.type = 'number';
-    offsetField.step = '0.001';
-    offsetField.className = 'popup-setting-input';
-    offsetField.value = currentOffset.toFixed(3);
+    const offsetField = buildEl('input', {
+        id: 'tapOffsetInput',
+        type: 'number',
+        step: '0.001',
+        className: 'popup-setting-input',
+        value: currentOffset.toFixed(3),
+    });
 
-    const setOffsetHereBtn = document.createElement('button');
-    setOffsetHereBtn.type = 'button';
-    setOffsetHereBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn';
-    setOffsetHereBtn.textContent = t('popup.tapBpm.setOffsetHere');
+    const setOffsetHereBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn',
+        textContent: t('popup.tapBpm.setOffsetHere'),
+    });
 
-    const detectOffsetBtn = document.createElement('button');
-    detectOffsetBtn.type = 'button';
-    detectOffsetBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn';
-    detectOffsetBtn.textContent = t('popup.tapBpm.autoDetect');
+    const detectOffsetBtn = buildEl('button', {
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm popup-tap-detect-btn',
+        textContent: t('popup.tapBpm.autoDetect'),
+    });
 
     offsetLine.append(offsetField, setOffsetHereBtn, detectOffsetBtn);
     offsetControl.append(offsetLine);
@@ -564,79 +511,58 @@ export function openTapBpm(options = {}) {
     audioPanel.appendChild(offsetCard);
 
     // 卡片 2A：首拍對齊（含基準 BPM 與偏移顯示、預計補白秒數）
-    const alignCard = document.createElement('div');
-    alignCard.className = 'popup-tap-card popup-align-card';
+    const alignCard = buildEl('div', { className: 'popup-tap-card popup-align-card' });
 
-    const alignHeader = document.createElement('div');
-    alignHeader.className = 'popup-tap-card-header';
-    const alignTitle = document.createElement('span');
-    alignTitle.className = 'popup-tap-card-title';
-    alignTitle.textContent = t('popup.editMusic.alignmentTitle');
+    const alignHeader = buildEl('div', { className: 'popup-tap-card-header' });
+    const alignTitle = buildEl('span', { className: 'popup-tap-card-title', textContent: t('popup.editMusic.alignmentTitle') });
     alignHeader.appendChild(alignTitle);
 
-    const alignBody = document.createElement('div');
-    alignBody.className = 'popup-align-body';
+    const alignBody = buildEl('div', { className: 'popup-align-body' });
 
-    const alignPrefix = document.createElement('span');
-    alignPrefix.textContent = t('popup.editMusic.alignmentPrefix');
+    const alignPrefix = buildEl('span', { textContent: t('popup.editMusic.alignmentPrefix') });
 
-    const alignBeatsInput = document.createElement('input');
-    alignBeatsInput.type = 'number';
-    alignBeatsInput.id = 'alignBeatsInput';
-    alignBeatsInput.value = '4';
-    alignBeatsInput.min = '1';
-    alignBeatsInput.step = '1';
-    alignBeatsInput.className = 'popup-setting-input popup-align-beats-input';
+    const alignBeatsInput = buildEl('input', {
+        type: 'number',
+        id: 'alignBeatsInput',
+        value: '4',
+        min: '1',
+        step: '1',
+        className: 'popup-setting-input popup-align-beats-input',
+    });
 
-    const alignSuffix = document.createElement('span');
-    alignSuffix.textContent = t('popup.editMusic.alignmentSuffix');
+    const alignSuffix = buildEl('span', { textContent: t('popup.editMusic.alignmentSuffix') });
 
-    const alignBeatsBtn = document.createElement('button');
-    alignBeatsBtn.id = 'alignBeatsBtn';
-    alignBeatsBtn.type = 'button';
-    alignBeatsBtn.className = 'popup-btn popup-btn-secondary popup-btn-sm';
-    alignBeatsBtn.textContent = t('popup.editMusic.alignmentBtn');
+    const alignBeatsBtn = buildEl('button', {
+        id: 'alignBeatsBtn',
+        type: 'button',
+        className: 'popup-btn popup-btn-secondary popup-btn-sm',
+        textContent: t('popup.editMusic.alignmentBtn'),
+    });
 
-    const alignPreviewSpan = document.createElement('span');
-    alignPreviewSpan.className = 'popup-tap-align-preview';
+    const alignPreviewSpan = buildEl('span', { className: 'popup-tap-align-preview' });
 
     alignBody.append(alignPrefix, alignBeatsInput, alignSuffix, alignBeatsBtn, alignPreviewSpan);
 
-    const alignFooter = document.createElement('div');
-    alignFooter.className = 'popup-align-footer';
-    alignFooter.textContent = t('popup.editMusic.alignmentDesc');
+    const alignFooter = buildEl('div', { className: 'popup-align-footer', textContent: t('popup.editMusic.alignmentDesc') });
 
     alignCard.append(alignHeader, alignBody, alignFooter);
     audioPanel.appendChild(alignCard);
 
     // 卡片 2B：音訊開頭裁切 / 補白 / 還原
-    const audioActionsCard = document.createElement('div');
-    audioActionsCard.className = 'popup-tap-card';
+    const audioActionsCard = buildEl('div', { className: 'popup-tap-card' });
 
-    const audioActionsHeader = document.createElement('div');
-    audioActionsHeader.className = 'popup-tap-card-header';
-    const audioActionsTitle = document.createElement('span');
-    audioActionsTitle.className = 'popup-tap-card-title';
-    audioActionsTitle.textContent = t('popup.tapBpm.audioSectionTitle');
+    const audioActionsHeader = buildEl('div', { className: 'popup-tap-card-header' });
+    const audioActionsTitle = buildEl('span', { className: 'popup-tap-card-title', textContent: t('popup.tapBpm.audioSectionTitle') });
     audioActionsHeader.appendChild(audioActionsTitle);
 
-    const actionBox = document.createElement('div');
-    actionBox.className = 'popup-action-box';
+    const actionBox = buildEl('div', { className: 'popup-action-box' });
 
     const createAudioActionBtn = (id, iconName, labelText) => {
-        const btn = document.createElement('button');
-        btn.id = id;
-        btn.type = 'button';
-        btn.className = 'popup-tap-audio-btn';
-        btn.disabled = !bufferManager;
+        const btn = buildEl('button', { id: id, type: 'button', className: 'popup-tap-audio-btn', disabled: !bufferManager });
 
-        const icon = document.createElement('span');
-        icon.className = 'material-symbols-outlined';
-        icon.setAttribute('translate', 'no');
-        icon.textContent = iconName;
+        const icon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: iconName });
 
-        const label = document.createElement('span');
-        label.textContent = labelText;
+        const label = buildEl('span', { textContent: labelText });
 
         btn.append(icon, label);
         return btn;
@@ -890,25 +816,16 @@ export function openTapBpm(options = {}) {
         segmentsBar.innerHTML = '';
 
         // 第一項強制為「偏移」
-        const offsetRowItem = document.createElement('div');
-        offsetRowItem.className = 'popup-tap-seg-item';
+        const offsetRowItem = buildEl('div', { className: 'popup-tap-seg-item' });
         if (isOffsetRowSelected) offsetRowItem.classList.add('active');
 
-        const offsetItemBtn = document.createElement('button');
-        offsetItemBtn.type = 'button';
-        offsetItemBtn.className = 'popup-tap-seg-item-btn';
+        const offsetItemBtn = buildEl('button', { type: 'button', className: 'popup-tap-seg-item-btn' });
 
-        const offsetIdxSpan = document.createElement('span');
-        offsetIdxSpan.className = 'popup-tap-seg-idx';
-        offsetIdxSpan.textContent = '#0';
+        const offsetIdxSpan = buildEl('span', { className: 'popup-tap-seg-idx', textContent: '#0' });
 
-        const offsetLabelSpan = document.createElement('span');
-        offsetLabelSpan.className = 'popup-tap-seg-bpm';
-        offsetLabelSpan.textContent = t('popup.tapBpm.offsetItemLabel');
+        const offsetLabelSpan = buildEl('span', { className: 'popup-tap-seg-bpm', textContent: t('popup.tapBpm.offsetItemLabel') });
 
-        const offsetTimeSpan = document.createElement('span');
-        offsetTimeSpan.className = 'popup-tap-seg-time';
-        offsetTimeSpan.textContent = `@ ${currentOffset.toFixed(3)}s`;
+        const offsetTimeSpan = buildEl('span', { className: 'popup-tap-seg-time', textContent: `@ ${currentOffset.toFixed(3)}s` });
 
         offsetItemBtn.append(offsetIdxSpan, offsetLabelSpan, offsetTimeSpan);
         offsetItemBtn.addEventListener('click', () => {
@@ -925,13 +842,10 @@ export function openTapBpm(options = {}) {
 
         // 第二項強制為 BPM #1，後續為可刪除變速段
         segments.forEach((seg, idx) => {
-            const row = document.createElement('div');
-            row.className = 'popup-tap-seg-item';
+            const row = buildEl('div', { className: 'popup-tap-seg-item' });
             if (!isOffsetRowSelected && idx === activeSegIndex) row.classList.add('active');
 
-            const labelBtn = document.createElement('button');
-            labelBtn.type = 'button';
-            labelBtn.className = 'popup-tap-seg-item-btn';
+            const labelBtn = buildEl('button', { type: 'button', className: 'popup-tap-seg-item-btn' });
             const audioT = currentOffset + seg.time;
             labelBtn.innerHTML = `
                 <span class="popup-tap-seg-idx">#${idx + 1}</span>
@@ -944,11 +858,12 @@ export function openTapBpm(options = {}) {
             row.appendChild(labelBtn);
 
             if (idx > 0) {
-                const delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'popup-tap-seg-item-del';
-                delBtn.textContent = '×';
-                delBtn.title = t('popup.tapBpm.deleteSegment');
+                const delBtn = buildEl('button', {
+                    type: 'button',
+                    className: 'popup-tap-seg-item-del',
+                    textContent: '×',
+                    title: t('popup.tapBpm.deleteSegment'),
+                });
                 delBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     segments.splice(idx, 1);
@@ -968,21 +883,18 @@ export function openTapBpm(options = {}) {
             segmentsBar.appendChild(row);
         });
 
-        const addRow = document.createElement('div');
-        addRow.className = 'popup-tap-seg-item popup-tap-seg-item-add';
+        const addRow = buildEl('div', { className: 'popup-tap-seg-item popup-tap-seg-item-add' });
 
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.className = 'popup-tap-seg-add-btn';
+        const addBtn = buildEl('button', { type: 'button', className: 'popup-tap-seg-add-btn' });
 
-        const addIcon = document.createElement('span');
-        addIcon.className = 'material-symbols-outlined';
-        addIcon.setAttribute('translate', 'no');
-        addIcon.setAttribute('aria-hidden', 'true');
-        addIcon.textContent = 'add';
+        const addIcon = buildEl('span', {
+            className: 'material-symbols-outlined',
+            'translate': 'no',
+            'aria-hidden': 'true',
+            textContent: 'add',
+        });
 
-        const addLabel = document.createElement('span');
-        addLabel.textContent = t('popup.tapBpm.addAtPlayhead');
+        const addLabel = buildEl('span', { textContent: t('popup.tapBpm.addAtPlayhead') });
 
         addBtn.append(addIcon, addLabel);
         addBtn.addEventListener('click', () => {

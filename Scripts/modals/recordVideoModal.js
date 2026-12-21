@@ -16,6 +16,7 @@ import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
 import { SimaiRenderer as PlaySimaiRenderer } from '../render/playRenderer.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 開啟錄製影片彈窗
@@ -53,8 +54,7 @@ export async function openRecordVideoModal({
         playButton.click();
     }
 
-    const container = document.createElement('div');
-    container.className = 'popup-form-container record-video-modal';
+    const container = buildEl('div', { className: 'popup-form-container record-video-modal' });
 
     const inputRefs = {};
     const endTime = typeof getEndTime === 'function' ? getEndTime() : 0;
@@ -77,8 +77,7 @@ export async function openRecordVideoModal({
     // ==========================================
     // 1. 核心：建立【渲染視圖預覽】與獨立渲染器
     // ==========================================
-    const previewCanvas = document.createElement('canvas');
-    previewCanvas.className = 'render-preview-canvas';
+    const previewCanvas = buildEl('canvas', { className: 'render-preview-canvas' });
     previewCanvas.style.cssText = 'width:100%;height:100%;display:block;object-fit:contain;';
 
     const previewCtx = previewCanvas.getContext('2d');
@@ -132,39 +131,32 @@ export async function openRecordVideoModal({
     });
 
     // 預覽卡片介面
-    const previewCard = document.createElement('div');
-    previewCard.className = 'render-preview-card record-video-preview-card';
+    const previewCard = buildEl('div', { className: 'render-preview-card record-video-preview-card' });
 
-    const previewHeader = document.createElement('div');
-    previewHeader.className = 'record-video-preview-header';
+    const previewHeader = buildEl('div', { className: 'record-video-preview-header' });
 
-    const previewTitle = document.createElement('span');
-    previewTitle.className = 'record-video-preview-title';
-    previewTitle.textContent = t('popup.recordVideo.previewTitle');
+    const previewTitle = buildEl('span', { className: 'record-video-preview-title', textContent: t('popup.recordVideo.previewTitle') });
 
-    const previewHeaderRight = document.createElement('div');
-    previewHeaderRight.className = 'record-video-preview-actions';
+    const previewHeaderRight = buildEl('div', { className: 'record-video-preview-actions' });
 
-    const previewTimeBadge = document.createElement('span');
-    previewTimeBadge.className = 'record-video-time-badge';
+    const previewTimeBadge = buildEl('span', { className: 'record-video-time-badge' });
 
     previewHeaderRight.append(previewTimeBadge);
     previewHeader.append(previewTitle, previewHeaderRight);
 
-    const previewViewport = document.createElement('div');
-    previewViewport.className = 'render-preview-viewport record-video-preview-viewport';
+    const previewViewport = buildEl('div', { className: 'render-preview-viewport record-video-preview-viewport' });
     previewViewport.appendChild(previewCanvas);
 
     // 時間軸與控制項
-    const previewControls = document.createElement('div');
-    previewControls.className = 'record-video-preview-controls';
+    const previewControls = buildEl('div', { className: 'record-video-preview-controls' });
 
     const createSmallBtn = (html, title, onClick) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'popup-setting-kb-icon-btn record-video-ctrl-btn';
-        btn.innerHTML = html;
-        btn.title = title;
+        const btn = buildEl('button', {
+            type: 'button',
+            className: 'popup-setting-kb-icon-btn record-video-ctrl-btn',
+            innerHTML: html,
+            title: title,
+        });
         btn.addEventListener('click', onClick);
         return btn;
     };
@@ -181,13 +173,14 @@ export async function openRecordVideoModal({
         }
     });
 
-    const timelineSlider = document.createElement('input');
-    timelineSlider.type = 'range';
-    timelineSlider.min = '0';
-    timelineSlider.max = String(maxDuration);
-    timelineSlider.step = '0.01';
-    timelineSlider.value = '0';
-    timelineSlider.className = 'popup-setting-range record-video-timeline-slider';
+    const timelineSlider = buildEl('input', {
+        type: 'range',
+        min: '0',
+        max: String(maxDuration),
+        step: '0.01',
+        value: '0',
+        className: 'popup-setting-range record-video-timeline-slider',
+    });
 
     const updateTimelineSliderFill = () => {
         const minNum = parseFloat(timelineSlider.min) || 0;
@@ -203,22 +196,17 @@ export async function openRecordVideoModal({
     // ==========================================
     // 2. 核心：建立【雙向時間範圍選取器】組件
     // ==========================================
-    const timeWrapper = document.createElement('div');
-    timeWrapper.className = 'record-video-range-block';
+    const timeWrapper = buildEl('div', { className: 'record-video-range-block' });
 
-    const timeLabel = document.createElement('span');
-    timeLabel.className = 'popup-setting-text record-video-range-label';
+    const timeLabel = buildEl('span', { className: 'popup-setting-text record-video-range-label' });
 
-    const sliderContainer = document.createElement('div');
-    sliderContainer.className = 'dual-range-slider record-video-dual-slider';
+    const sliderContainer = buildEl('div', { className: 'dual-range-slider record-video-dual-slider' });
 
     // 灰色底軌
-    const baseTrack = document.createElement('div');
-    baseTrack.className = 'record-video-dual-base';
+    const baseTrack = buildEl('div', { className: 'record-video-dual-base' });
 
     // 主題色進度條（代表被選中的範圍）
-    const highlightTrack = document.createElement('div');
-    highlightTrack.className = 'record-video-dual-highlight';
+    const highlightTrack = buildEl('div', { className: 'record-video-dual-highlight' });
 
     const startInput = document.createElement('input');
     startInput.type = 'range'; startInput.min = '0'; startInput.max = String(maxDuration); startInput.step = '0.01'; startInput.value = '0';
@@ -305,8 +293,7 @@ export async function openRecordVideoModal({
     inputRefs.custom_w = customWidthInput;
     inputRefs.custom_h = customHeightInput;
 
-    const customResContainer = document.createElement('div');
-    customResContainer.className = 'popup-setting-subbody record-video-subbody';
+    const customResContainer = buildEl('div', { className: 'popup-setting-subbody record-video-subbody' });
     customResContainer.append(
         createSettingRow(t('popup.recordVideo.customWidth'), customWidthInput),
         createSettingRow(t('popup.recordVideo.customHeight'), customHeightInput)
@@ -351,8 +338,7 @@ export async function openRecordVideoModal({
     const customFpsInput = createSettingNumberInput(60, 1, 1, 240);
     inputRefs.custom_fps = customFpsInput;
 
-    const customFpsContainer = document.createElement('div');
-    customFpsContainer.className = 'popup-setting-subbody record-video-subbody';
+    const customFpsContainer = buildEl('div', { className: 'popup-setting-subbody record-video-subbody' });
     customFpsContainer.appendChild(createSettingRow(t('popup.recordVideo.customFps'), customFpsInput));
 
     fpsSelect.addEventListener('change', (e) => {
@@ -376,8 +362,7 @@ export async function openRecordVideoModal({
     const customBitrateInput = createSettingNumberInput(18, 1, 1, 200);
     inputRefs.custom_bitrate = customBitrateInput;
 
-    const customBitrateContainer = document.createElement('div');
-    customBitrateContainer.className = 'popup-setting-subbody record-video-subbody';
+    const customBitrateContainer = buildEl('div', { className: 'popup-setting-subbody record-video-subbody' });
     customBitrateContainer.appendChild(createSettingRow(t('popup.recordVideo.customBitrate') || '自訂碼率 (Mbps)', customBitrateInput));
 
     qualitySelect.addEventListener('change', (e) => {
@@ -476,18 +461,12 @@ export async function openRecordVideoModal({
     ]);
     const introCardStyleRow = createSettingRow(t('popup.recordVideo.introCardStyle'), introCardStyleSelect);
 
-    const introCustomTextInput = document.createElement('input');
-    introCustomTextInput.type = 'text';
-    introCustomTextInput.className = 'popup-setting-input popup-setting-input-text';
-    introCustomTextInput.value = '';
+    const introCustomTextInput = buildEl('input', { type: 'text', className: 'popup-setting-input popup-setting-input-text', value: '' });
     const introCustomTextRow = createSettingRow(t('popup.recordVideo.introCustomText'), introCustomTextInput);
 
     const introSubTagSwitch = createSettingSwitch(t('popup.recordVideo.introSubTagEnable'), false);
 
-    const introSubTagTextInput = document.createElement('input');
-    introSubTagTextInput.type = 'text';
-    introSubTagTextInput.className = 'popup-setting-input popup-setting-input-text';
-    introSubTagTextInput.value = '';
+    const introSubTagTextInput = buildEl('input', { type: 'text', className: 'popup-setting-input popup-setting-input-text', value: '' });
     const introSubTagTextRow = createSettingRow(t('popup.recordVideo.introSubTagText'), introSubTagTextInput);
 
     const hideDesignerSwitch = createSettingSwitch(t('popup.recordVideo.hideDesigner'), false);
@@ -903,8 +882,7 @@ export async function openRecordVideoModal({
     // ==========================================
     // 8. 組裝彈窗容器
     // ==========================================
-    const scrollBody = document.createElement('div');
-    scrollBody.className = 'record-video-scroll-body';
+    const scrollBody = buildEl('div', { className: 'record-video-scroll-body' });
     scrollBody.append(
         timeWrapper,
         videoSectionTitle,

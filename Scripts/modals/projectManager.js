@@ -7,6 +7,7 @@ import { ensureSignedIn } from '../services/driveAuth.js';
 import { uploadFile } from '../services/driveApi.js';
 import { createTransferProgress, TransferTask, bindTaskToProgress } from '../services/transferProgress.js';
 import { buildProjectZipById, triggerImportFolder, triggerImportZip } from '../features/fileHandler.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 模組層級管理所有進行中的專案上傳工作
@@ -151,14 +152,8 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     };
 
     const makeIconButton = (iconName, tooltip, onClick, variantClass = 'drive-file-btn--download') => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.title = tooltip;
-        btn.className = `drive-file-btn ${variantClass}`;
-        const icon = document.createElement('span');
-        icon.className = 'material-symbols-outlined';
-        icon.setAttribute('translate', 'no');
-        icon.textContent = iconName;
+        const btn = buildEl('button', { type: 'button', title: tooltip, className: `drive-file-btn ${variantClass}` });
+        const icon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: iconName });
         btn.appendChild(icon);
 
         btn.onclick = (e) => {
@@ -177,9 +172,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         if (thisRenderVersion !== activeRenderVersion) return;
 
         if (list.length === 0) {
-            const emptyEl = document.createElement('div');
-            emptyEl.className = 'popup-empty pm-empty-grid';
-            emptyEl.textContent = t('popup.projectManager.emptyList');
+            const emptyEl = buildEl('div', { className: 'popup-empty pm-empty-grid', textContent: t('popup.projectManager.emptyList') });
             container.innerHTML = '';
             container.appendChild(emptyEl);
             return;
@@ -195,8 +188,9 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             if (thisRenderVersion !== activeRenderVersion) return;
             const isCurrent = proj.id === currentProjectId;
 
-            const card = document.createElement('div');
-            card.className = isCurrent ? 'drive-file-card pm-local-card pm-local-card--active' : 'drive-file-card pm-local-card';
+            const card = buildEl('div', {
+                className: isCurrent ? 'drive-file-card pm-local-card pm-local-card--active' : 'drive-file-card pm-local-card',
+            });
 
             card.dataset.projectId = proj.id;
 
@@ -214,14 +208,14 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             }
 
             // 1:1 正方形封面圖區
-            const coverContainer = document.createElement('div');
-            coverContainer.className = 'drive-file-icon-area';
+            const coverContainer = buildEl('div', { className: 'drive-file-icon-area' });
 
-            const imgEl = document.createElement('img');
-            imgEl.className = 'pm-cover-img';
-            imgEl.alt = proj.name || t('popup.projectManager.untitled');
-            imgEl.draggable = false;
-            imgEl.setAttribute('draggable', 'false');
+            const imgEl = buildEl('img', {
+                className: 'pm-cover-img',
+                alt: proj.name || t('popup.projectManager.untitled'),
+                draggable: false,
+                'draggable': 'false',
+            });
             imgEl.onerror = () => {
                 imgEl.onerror = null;
                 imgEl.src = fallbackCoverUrl;
@@ -246,9 +240,10 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
             // 使用中徽章標籤
             if (isCurrent) {
-                const badge = document.createElement('div');
-                badge.className = 'drive-badge pm-badge-active';
-                badge.textContent = t('popup.projectManager.badgeCurrent');
+                const badge = buildEl('div', {
+                    className: 'drive-badge pm-badge-active',
+                    textContent: t('popup.projectManager.badgeCurrent'),
+                });
                 coverContainer.appendChild(badge);
             }
 
@@ -277,25 +272,25 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             card.appendChild(coverContainer);
 
             // 下方資訊區
-            const body = document.createElement('div');
-            body.className = 'drive-file-card-body pm-card-body';
+            const body = buildEl('div', { className: 'drive-file-card-body pm-card-body' });
 
             const titleRow = document.createElement('div');
-            const titleSpan = document.createElement('div');
-            titleSpan.className = isCurrent ? 'drive-file-card-name pm-card-title--active' : 'drive-file-card-name';
-            titleSpan.textContent = proj.name || t('popup.projectManager.untitled');
-            titleSpan.title = proj.name || t('popup.projectManager.untitled');
+            const titleSpan = buildEl('div', {
+                className: isCurrent ? 'drive-file-card-name pm-card-title--active' : 'drive-file-card-name',
+                textContent: proj.name || t('popup.projectManager.untitled'),
+                title: proj.name || t('popup.projectManager.untitled'),
+            });
             titleRow.appendChild(titleSpan);
 
-            const lastEditSpan = document.createElement('div');
-            lastEditSpan.className = 'drive-file-card-meta';
-            lastEditSpan.textContent = t('popup.projectManager.updatedAt', { time: formatLastEdit(proj.updatedAt || proj.createdAt) });
+            const lastEditSpan = buildEl('div', {
+                className: 'drive-file-card-meta',
+                textContent: t('popup.projectManager.updatedAt', { time: formatLastEdit(proj.updatedAt || proj.createdAt) }),
+            });
             titleRow.appendChild(lastEditSpan);
             body.appendChild(titleRow);
 
             // 按鈕組
-            const btnRow = document.createElement('div');
-            btnRow.className = 'drive-file-card-btns pm-card-btns';
+            const btnRow = buildEl('div', { className: 'drive-file-card-btns pm-card-btns' });
 
             // 上傳／同步至雲端按鈕（唯讀專案不開放上傳複寫）
             const isReadOnly = driveMeta?.canEdit === false;
@@ -386,39 +381,33 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         container.appendChild(fragment);
     };
 
-    const mainWrapper = document.createElement('div');
-    mainWrapper.className = 'pm-main-container';
+    const mainWrapper = buildEl('div', { className: 'pm-main-container' });
 
     // 頂部分頁切換列
-    const tabBar = document.createElement('div');
-    tabBar.className = 'pm-tab-bar';
+    const tabBar = buildEl('div', { className: 'pm-tab-bar' });
 
-    const localTabBtn = document.createElement('button');
-    localTabBtn.type = 'button';
-    localTabBtn.className = 'pm-tab-btn pm-tab-btn--active';
-    localTabBtn.textContent = t('popup.drive.localTab');
+    const localTabBtn = buildEl('button', {
+        type: 'button',
+        className: 'pm-tab-btn pm-tab-btn--active',
+        textContent: t('popup.drive.localTab'),
+    });
 
-    const driveTabBtn = document.createElement('button');
-    driveTabBtn.type = 'button';
-    driveTabBtn.className = 'pm-tab-btn';
-    driveTabBtn.textContent = t('popup.drive.driveTab');
+    const driveTabBtn = buildEl('button', { type: 'button', className: 'pm-tab-btn', textContent: t('popup.drive.driveTab') });
 
     tabBar.append(localTabBtn, driveTabBtn);
 
     // 本地專案容器（含頂部操作工具列）
-    const localTabContainer = document.createElement('div');
-    localTabContainer.className = 'pm-tab-content pm-tab-content--drive popup-list';
+    const localTabContainer = buildEl('div', { className: 'pm-tab-content pm-tab-content--drive popup-list' });
 
-    const localTabRoot = document.createElement('div');
-    localTabRoot.className = 'drive-tab-root';
+    const localTabRoot = buildEl('div', { className: 'drive-tab-root' });
 
-    const localToolBar = document.createElement('div');
-    localToolBar.className = 'drive-account-bar pm-local-toolbar';
+    const localToolBar = buildEl('div', { className: 'drive-account-bar pm-local-toolbar' });
 
-    const importFolderBtn = document.createElement('button');
-    importFolderBtn.type = 'button';
-    importFolderBtn.className = 'drive-signout-btn';
-    importFolderBtn.textContent = t('popup.projectManager.importFolder');
+    const importFolderBtn = buildEl('button', {
+        type: 'button',
+        className: 'drive-signout-btn',
+        textContent: t('popup.projectManager.importFolder'),
+    });
     importFolderBtn.onclick = () => {
         if (typeof getFileHandlerCtx !== 'function') {
             simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
@@ -429,10 +418,11 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         });
     };
 
-    const importZipBtn = document.createElement('button');
-    importZipBtn.type = 'button';
-    importZipBtn.className = 'drive-signout-btn';
-    importZipBtn.textContent = t('popup.projectManager.importZip');
+    const importZipBtn = buildEl('button', {
+        type: 'button',
+        className: 'drive-signout-btn',
+        textContent: t('popup.projectManager.importZip'),
+    });
     importZipBtn.onclick = () => {
         if (typeof getFileHandlerCtx !== 'function') {
             simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
@@ -443,10 +433,11 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         });
     };
 
-    const newBlankBtn = document.createElement('button');
-    newBlankBtn.type = 'button';
-    newBlankBtn.className = 'drive-signout-btn';
-    newBlankBtn.textContent = t('popup.projectManager.newBlankProject');
+    const newBlankBtn = buildEl('button', {
+        type: 'button',
+        className: 'drive-signout-btn',
+        textContent: t('popup.projectManager.newBlankProject'),
+    });
     newBlankBtn.onclick = async () => {
         const name = prompt(t('popup.projectManager.newProjectPrompt'), t('popup.projectManager.untitled'));
         if (name === null) return;
@@ -460,8 +451,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
     localToolBar.append(importFolderBtn, importZipBtn, newBlankBtn);
 
-    const localContainer = document.createElement('div');
-    localContainer.className = 'project-manager-grid popup-list';
+    const localContainer = buildEl('div', { className: 'project-manager-grid popup-list' });
     buildList(localContainer);
 
     localTabRoot.append(localToolBar, localContainer);
@@ -489,8 +479,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     window.addEventListener('wmc:project-changed', onProjectChanged);
 
     // 雲端專案容器
-    const driveContainer = document.createElement('div');
-    driveContainer.className = 'pm-tab-content pm-tab-content--drive popup-list';
+    const driveContainer = buildEl('div', { className: 'pm-tab-content pm-tab-content--drive popup-list' });
     driveContainer.style.display = 'none';
 
     if (typeof getFileHandlerCtx === 'function') {
@@ -502,9 +491,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         });
         driveContainer.appendChild(driveTab);
     } else {
-        const notice = document.createElement('div');
-        notice.className = 'popup-empty';
-        notice.textContent = t('popup.projectManager.fileHandlerNotReady');
+        const notice = buildEl('div', { className: 'popup-empty', textContent: t('popup.projectManager.fileHandlerNotReady') });
         driveContainer.appendChild(notice);
     }
 

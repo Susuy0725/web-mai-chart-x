@@ -1,5 +1,6 @@
 import { simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 初始化手勢輪盤面板 (Quick Panel)
@@ -40,9 +41,7 @@ export function initQuickPanel({
     let dirBuffer = '';
 
     const quickPanelLabel = document.getElementById('quick-panel-label') || (() => {
-        const el = document.createElement('div');
-        el.id = 'quick-panel-label';
-        el.className = 'quick-panel-label';
+        const el = buildEl('div', { id: 'quick-panel-label', className: 'quick-panel-label' });
         el.style.display = 'none';
         document.body.appendChild(el);
         return el;

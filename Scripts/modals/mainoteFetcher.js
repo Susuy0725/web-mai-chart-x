@@ -1,6 +1,7 @@
 import { ensureSupabase, popupWindow, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import { projectCreate, projectUpdateName } from '../indexDB.js';
+import { buildEl } from '../core/dom.js';
 
 const SUPABASE_CONFIG = {
     url: "https://tntzyagdhlrdeswyrsjw.supabase.co",
@@ -79,36 +80,23 @@ export async function openMainoteFetcher({
 
     const client = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key);
 
-    const container = document.createElement('div');
-    container.className = 'popup-form-container';
+    const container = buildEl('div', { className: 'popup-form-container' });
 
     const createInput = (label, placeholder = '') => {
-        const row = document.createElement('div');
-        row.className = 'popup-field';
-        const lbl = document.createElement('label');
-        lbl.className = 'popup-field-label';
-        lbl.textContent = label;
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.placeholder = placeholder;
-        input.className = 'popup-input';
+        const row = buildEl('div', { className: 'popup-field' });
+        const lbl = buildEl('label', { className: 'popup-field-label', textContent: label });
+        const input = buildEl('input', { type: 'text', placeholder: placeholder, className: 'popup-input' });
         row.append(lbl, input);
         return { row, input };
     };
 
     const createSelect = (label, options) => {
-        const row = document.createElement('div');
-        row.className = 'popup-field';
-        const lbl = document.createElement('label');
-        lbl.className = 'popup-field-label';
-        lbl.textContent = label;
-        const select = document.createElement('select');
-        select.className = 'popup-setting-dropdown popup-setting-dropdown-block';
+        const row = buildEl('div', { className: 'popup-field' });
+        const lbl = buildEl('label', { className: 'popup-field-label', textContent: label });
+        const select = buildEl('select', { className: 'popup-setting-dropdown popup-setting-dropdown-block' });
 
         options.forEach(opt => {
-            const el = document.createElement('option');
-            el.value = opt.value;
-            el.textContent = opt.text;
+            const el = buildEl('option', { value: opt.value, textContent: opt.text });
             select.appendChild(el);
         });
 
@@ -183,9 +171,7 @@ export async function openMainoteFetcher({
 
     container.append(songRow, levelRow, difficultyRow, versionRow, categoryRow);
 
-    const searchBtn = document.createElement('button');
-    searchBtn.textContent = t('popup.fetchMainote.btnSearch');
-    searchBtn.className = 'popup-btn popup-btn-primary';
+    const searchBtn = buildEl('button', { textContent: t('popup.fetchMainote.btnSearch'), className: 'popup-btn popup-btn-primary' });
     searchBtn.style.marginTop = '8px';
 
     searchBtn.addEventListener('click', async () => {
@@ -345,8 +331,7 @@ export async function openMainoteFetcher({
                 return orderA - orderB;
             });
 
-            const diffListContainer = document.createElement('div');
-            diffListContainer.className = 'popup-diff-list';
+            const diffListContainer = buildEl('div', { className: 'popup-diff-list' });
 
             const subTitle = document.createElement('div');
             subTitle.style.cssText = 'font-size:12px;color:var(--popup-text-muted, #8e8e93);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
@@ -361,25 +346,21 @@ export async function openMainoteFetcher({
                 const diffKey = (chart.difficulty || '').toUpperCase();
                 const colors = diffColors[diffKey] || { bg: '#555', text: '#fff' };
 
-                const btn = document.createElement('button');
-                btn.className = 'popup-diff-btn';
+                const btn = buildEl('button', { className: 'popup-diff-btn' });
 
                 const left = document.createElement('div');
                 left.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
 
-                const badge = document.createElement('span');
-                badge.textContent = chart.difficulty;
+                const badge = buildEl('span', { textContent: chart.difficulty });
                 badge.style.cssText = `padding:3px 9px;border-radius:5px;font-size:12px;font-weight:700;background:${colors.bg};color:${colors.text};flex-shrink:0;`;
 
-                const des = document.createElement('span');
-                des.textContent = chart.notes_designer ? `${chart.notes_designer}` : '';
+                const des = buildEl('span', { textContent: chart.notes_designer ? `${chart.notes_designer}` : '' });
                 des.style.cssText = 'font-size:12px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
                 if (chart.notes_designer) des.title = chart.notes_designer;
 
                 left.append(badge, des);
 
-                const right = document.createElement('span');
-                right.textContent = chart.level ? `Lv.${chart.level}` : '';
+                const right = buildEl('span', { textContent: chart.level ? `Lv.${chart.level}` : '' });
                 right.style.cssText = 'font-size:14px;font-weight:700;color:#ffcc00;flex-shrink:0;margin-left:8px;';
 
                 btn.append(left, right);
@@ -399,23 +380,17 @@ export async function openMainoteFetcher({
         };
 
         const createSongCard = (group) => {
-            const card = document.createElement('div');
-            card.className = 'popup-song-card';
+            const card = buildEl('div', { className: 'popup-song-card' });
 
-            const header = document.createElement('div');
-            header.className = 'popup-card-header';
+            const header = buildEl('div', { className: 'popup-card-header' });
 
-            const titleRow = document.createElement('div');
-            titleRow.className = 'popup-card-title-row';
+            const titleRow = buildEl('div', { className: 'popup-card-title-row' });
 
-            const titleText = document.createElement('div');
-            titleText.className = 'popup-card-title';
-            titleText.textContent = group.title;
+            const titleText = buildEl('div', { className: 'popup-card-title', textContent: group.title });
             titleRow.appendChild(titleText);
 
             if (group.chartType) {
-                const typeTag = document.createElement('span');
-                typeTag.className = 'popup-card-type-badge';
+                const typeTag = buildEl('span', { className: 'popup-card-type-badge' });
                 const isDx = group.chartType === 'DX' || group.chartType === 'DELUXE';
                 typeTag.textContent = isDx ? 'DX' : group.chartType;
                 typeTag.style.background = isDx ? '#00AAE7' : '#444';
@@ -428,10 +403,7 @@ export async function openMainoteFetcher({
             const metaStr = metaParts.join(' · ');
 
             if (metaStr) {
-                const metaEl = document.createElement('div');
-                metaEl.className = 'popup-card-meta';
-                metaEl.textContent = metaStr;
-                metaEl.title = metaStr;
+                const metaEl = buildEl('div', { className: 'popup-card-meta', textContent: metaStr, title: metaStr });
                 header.append(titleRow, metaEl);
             } else {
                 header.appendChild(titleRow);
@@ -450,15 +422,13 @@ export async function openMainoteFetcher({
                 return orderA - orderB;
             });
 
-            const badgesRow = document.createElement('div');
-            badgesRow.className = 'popup-card-badges-row';
+            const badgesRow = buildEl('div', { className: 'popup-card-badges-row' });
 
             sortedCharts.forEach((chart) => {
                 const diffKey = (chart.difficulty || '').toUpperCase();
                 const colors = diffColors[diffKey] || { bg: '#555', text: '#fff' };
 
-                const badge = document.createElement('span');
-                badge.className = 'popup-card-badge';
+                const badge = buildEl('span', { className: 'popup-card-badge' });
                 badge.style.background = colors.bg;
                 badge.style.color = colors.text;
                 badge.title = t('popup.fetchMainote.clickToLoad', { diff: chart.difficulty }) || `載入 ${chart.difficulty} 譜面`;
@@ -487,33 +457,27 @@ export async function openMainoteFetcher({
         };
 
         // --- 搜尋結果包裝容器與過濾系統 ---
-        const wrapper = document.createElement('div');
-        wrapper.className = 'popup-search-wrapper';
+        const wrapper = buildEl('div', { className: 'popup-search-wrapper' });
 
-        const filterRow = document.createElement('div');
-        filterRow.className = 'popup-search-filter-row';
+        const filterRow = buildEl('div', { className: 'popup-search-filter-row' });
 
-        const filterInputWrap = document.createElement('div');
-        filterInputWrap.className = 'popup-search-filter-input-wrap';
+        const filterInputWrap = buildEl('div', { className: 'popup-search-filter-input-wrap' });
 
-        const filterIcon = document.createElement('span');
-        filterIcon.className = 'material-symbols-outlined popup-search-filter-icon';
-        filterIcon.textContent = 'search';
+        const filterIcon = buildEl('span', { className: 'material-symbols-outlined popup-search-filter-icon', textContent: 'search' });
 
-        const filterInput = document.createElement('input');
-        filterInput.type = 'text';
-        filterInput.className = 'popup-search-filter-input';
-        filterInput.placeholder = t('popup.fetchMainote.filterPlaceholder') || '在結果中快速篩選歌名或藝術家...';
+        const filterInput = buildEl('input', {
+            type: 'text',
+            className: 'popup-search-filter-input',
+            placeholder: t('popup.fetchMainote.filterPlaceholder') || '在結果中快速篩選歌名或藝術家...',
+        });
 
         filterInputWrap.append(filterIcon, filterInput);
 
-        const countLabel = document.createElement('div');
-        countLabel.className = 'popup-search-count-label';
+        const countLabel = buildEl('div', { className: 'popup-search-count-label' });
 
         filterRow.append(filterInputWrap, countLabel);
 
-        const resultsList = document.createElement('div');
-        resultsList.className = 'popup-search-results';
+        const resultsList = buildEl('div', { className: 'popup-search-results' });
 
         wrapper.append(filterRow, resultsList);
 

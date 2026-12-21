@@ -10,6 +10,7 @@ import { openImportSelectionModal } from './maintenanceModal.js';
 import { hasAnyAcceptRecord, appendAcceptLog } from '../core/legalVersionManager.js';
 import { appContext } from '../core/appContext.js';
 import { openHelpModal } from './helpModal.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 各支援語言的「你好」清單
@@ -105,9 +106,7 @@ export function showWelcomeModal(options = {}) {
     let currentStepIndex = 0;
 
     // 建立 DOM 結構
-    const overlay = document.createElement('dialog');
-    overlay.id = 'wmc-welcome-overlay';
-    overlay.className = 'wmc-welcome-overlay';
+    const overlay = buildEl('dialog', { id: 'wmc-welcome-overlay', className: 'wmc-welcome-overlay' });
     overlay.setAttribute('closedby', 'none');
     overlay.setAttribute('aria-label', t('popup.welcome.welcomeTitle') || 'Welcome');
 
@@ -311,9 +310,7 @@ export function showWelcomeModal(options = {}) {
         if (isLoading) {
             importBackupBtn.setAttribute('aria-busy', 'true');
             importBackupBtn.setAttribute('aria-label', t('popup.maintenance.parsingZip'));
-            const spinnerEl = document.createElement('span');
-            spinnerEl.className = 'wmc-welcome-btn-spinner';
-            spinnerEl.setAttribute('aria-hidden', 'true');
+            const spinnerEl = buildEl('span', { className: 'wmc-welcome-btn-spinner', 'aria-hidden': 'true' });
             importBackupBtn.replaceChildren(spinnerEl);
         } else {
             importBackupBtn.removeAttribute('aria-busy');
@@ -324,9 +321,7 @@ export function showWelcomeModal(options = {}) {
 
     if (importBackupBtn) {
         importBackupBtn.addEventListener('click', () => {
-            const fileInput = document.createElement('input');
-            fileInput.type = 'file';
-            fileInput.accept = '.zip,application/zip';
+            const fileInput = buildEl('input', { type: 'file', accept: '.zip,application/zip' });
             fileInput.style.display = 'none';
 
             fileInput.onchange = async (e) => {
@@ -391,8 +386,7 @@ export function showWelcomeModal(options = {}) {
 
     function syncRollerWidth(targetText) {
         if (!rollerEl) return 0;
-        const measurer = document.createElement('span');
-        measurer.className = 'wmc-welcome-greeting-text';
+        const measurer = buildEl('span', { className: 'wmc-welcome-greeting-text' });
         measurer.style.position = 'absolute';
         measurer.style.visibility = 'hidden';
         measurer.style.width = 'auto';
@@ -407,9 +401,7 @@ export function showWelcomeModal(options = {}) {
     if (rollerEl) {
         rollerEl.innerHTML = '';
         const initialText = GREETINGS[greetingIndex].text;
-        const initItem = document.createElement('span');
-        initItem.className = 'wmc-welcome-greeting-text current';
-        initItem.textContent = initialText;
+        const initItem = buildEl('span', { className: 'wmc-welcome-greeting-text current', textContent: initialText });
         rollerEl.appendChild(initItem);
         syncRollerWidth(initialText);
     }
@@ -425,9 +417,7 @@ export function showWelcomeModal(options = {}) {
         rollerEl.querySelectorAll('.wmc-welcome-greeting-text:not(.current)').forEach(el => el.remove());
 
         // 1. 建立從下方擠上來的新文字節點
-        const nextItem = document.createElement('span');
-        nextItem.className = 'wmc-welcome-greeting-text enter-bottom';
-        nextItem.textContent = newText;
+        const nextItem = buildEl('span', { className: 'wmc-welcome-greeting-text enter-bottom', textContent: newText });
         rollerEl.appendChild(nextItem);
 
         // 2. 測量新文字寬度並平滑變更 roller 寬度

@@ -1,5 +1,6 @@
 import { t } from '../i18n.js';
 import { normalizeHexColor } from '../core/themeManager.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 建立設定分區標題列
@@ -7,9 +8,7 @@ import { normalizeHexColor } from '../core/themeManager.js';
  * @returns {HTMLDivElement}
  */
 export function createSettingSectionTitle(titleText) {
-    const headerEl = document.createElement('div');
-    headerEl.className = 'popup-setting-section-title';
-    headerEl.textContent = titleText;
+    const headerEl = buildEl('div', { className: 'popup-setting-section-title', textContent: titleText });
     return headerEl;
 }
 
@@ -22,28 +21,27 @@ export function createSettingSectionTitle(titleText) {
  * @returns {{ headerEl: HTMLDivElement, bodyEl: HTMLDivElement, setCollapsed: Function }}
  */
 export function createCollapsibleSettingGroup(titleText, { collapsed = false, i18nKey = '' } = {}) {
-    const headerEl = document.createElement('div');
-    headerEl.className = 'popup-setting-section-title popup-setting-section-collapsible';
-    headerEl.setAttribute('role', 'button');
-    headerEl.setAttribute('tabindex', '0');
+    const headerEl = buildEl('div', {
+        className: 'popup-setting-section-title popup-setting-section-collapsible',
+        'role': 'button',
+        'tabindex': '0',
+    });
 
-    const titleSpan = document.createElement('span');
-    titleSpan.className = 'popup-setting-section-title-text';
-    titleSpan.textContent = titleText;
+    const titleSpan = buildEl('span', { className: 'popup-setting-section-title-text', textContent: titleText });
     if (i18nKey) {
         titleSpan.dataset.i18n = i18nKey;
     }
 
-    const chevron = document.createElement('span');
-    chevron.className = 'material-symbols-outlined popup-setting-section-chevron';
-    chevron.setAttribute('translate', 'no');
-    chevron.textContent = 'keyboard_arrow_down';
+    const chevron = buildEl('span', {
+        className: 'material-symbols-outlined popup-setting-section-chevron',
+        'translate': 'no',
+        textContent: 'keyboard_arrow_down',
+    });
 
     headerEl.appendChild(titleSpan);
     headerEl.appendChild(chevron);
 
-    const bodyEl = document.createElement('div');
-    bodyEl.className = 'popup-setting-section-body';
+    const bodyEl = buildEl('div', { className: 'popup-setting-section-body' });
 
     let isCollapsed = Boolean(collapsed);
     const setCollapsed = (nextCollapsed) => {
@@ -72,21 +70,15 @@ export function createCollapsibleSettingGroup(titleText, { collapsed = false, i1
  * @returns {HTMLSpanElement}
  */
 function createSettingTooltipIcon(tooltipText) {
-    const infoBtn = document.createElement('span');
-    infoBtn.className = 'popup-setting-info-btn';
-    infoBtn.setAttribute('role', 'button');
-    infoBtn.setAttribute('tabindex', '0');
-    infoBtn.setAttribute('aria-label', tooltipText);
+    const infoBtn = buildEl('span', { className: 'popup-setting-info-btn', 'role': 'button', 'tabindex': '0', 'aria-label': tooltipText });
 
-    const icon = document.createElement('span');
-    icon.className = 'material-symbols-outlined popup-setting-info-icon';
-    icon.setAttribute('translate', 'no');
-    icon.textContent = 'info';
+    const icon = buildEl('span', {
+        className: 'material-symbols-outlined popup-setting-info-icon',
+        'translate': 'no',
+        textContent: 'info',
+    });
 
-    const bubble = document.createElement('div');
-    bubble.className = 'popup-setting-info-tooltip';
-    bubble.setAttribute('role', 'tooltip');
-    bubble.textContent = tooltipText;
+    const bubble = buildEl('div', { className: 'popup-setting-info-tooltip', 'role': 'tooltip', textContent: tooltipText });
 
     let isPinned = false;
     let isHovered = false;
@@ -206,8 +198,7 @@ function populateLabelWithTooltip(targetEl, labelText, tooltipText) {
         return;
     }
     targetEl.classList.add('popup-setting-label-with-info');
-    const textSpan = document.createElement('span');
-    textSpan.textContent = labelText;
+    const textSpan = buildEl('span', { textContent: labelText });
     targetEl.appendChild(textSpan);
     targetEl.appendChild(createSettingTooltipIcon(tooltipText));
 }
@@ -222,15 +213,12 @@ function populateLabelWithTooltip(targetEl, labelText, tooltipText) {
  */
 export function createSettingRow(labelText, element, options = {}) {
     const tooltipText = (options && typeof options.tooltip === 'string') ? options.tooltip : '';
-    const row = document.createElement('div');
-    row.className = 'popup-setting-row';
+    const row = buildEl('div', { className: 'popup-setting-row' });
 
     // 1. Checkbox
     if (element.type === 'checkbox') {
-        const wrapper = document.createElement('label');
-        wrapper.className = 'popup-setting-wrapper';
-        const text = document.createElement('span');
-        text.className = 'popup-setting-text';
+        const wrapper = buildEl('label', { className: 'popup-setting-wrapper' });
+        const text = buildEl('span', { className: 'popup-setting-text' });
         populateLabelWithTooltip(text, labelText, tooltipText);
         wrapper.appendChild(text);
         wrapper.appendChild(element);
@@ -240,15 +228,12 @@ export function createSettingRow(labelText, element, options = {}) {
 
     // 2. Range (自訂 div 滑桿主容器；使用 div 避免 label 攔截雙擊數值輸入框的焦點)
     if (element.type === 'range') {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'popup-setting-wrapper popup-setting-wrapper-range';
-        const text = document.createElement('span');
-        text.className = 'popup-setting-text';
+        const wrapper = buildEl('div', { className: 'popup-setting-wrapper popup-setting-wrapper-range' });
+        const text = buildEl('span', { className: 'popup-setting-text' });
         populateLabelWithTooltip(text, labelText, tooltipText);
 
         if (element._resetBtn) {
-            const header = document.createElement('div');
-            header.className = 'popup-setting-range-header';
+            const header = buildEl('div', { className: 'popup-setting-range-header' });
             header.appendChild(text);
             header.appendChild(element._resetBtn);
             wrapper.appendChild(header);
@@ -264,13 +249,10 @@ export function createSettingRow(labelText, element, options = {}) {
     if (element.dataset && element.dataset.type === 'object-container') {
         row.className = 'popup-setting-row popup-setting-row-object';
 
-        const header = document.createElement('div');
-        header.className = 'popup-setting-object-header';
+        const header = buildEl('div', { className: 'popup-setting-object-header' });
         const titleSpan = document.createElement('span');
         populateLabelWithTooltip(titleSpan, labelText, tooltipText);
-        const arrowSpan = document.createElement('span');
-        arrowSpan.className = 'popup-setting-arrow-icon';
-        arrowSpan.textContent = '▼';
+        const arrowSpan = buildEl('span', { className: 'popup-setting-arrow-icon', textContent: '▼' });
         header.appendChild(titleSpan);
         header.appendChild(arrowSpan);
 
@@ -289,8 +271,7 @@ export function createSettingRow(labelText, element, options = {}) {
 
     // 4. Color Wrap
     if (element.classList && element.classList.contains('popup-setting-color-wrap')) {
-        const label = document.createElement('label');
-        label.className = 'popup-setting-label';
+        const label = buildEl('label', { className: 'popup-setting-label' });
         populateLabelWithTooltip(label, labelText, tooltipText);
         row.appendChild(label);
         row.appendChild(element);
@@ -299,8 +280,7 @@ export function createSettingRow(labelText, element, options = {}) {
 
     // 5. Button
     if (element.tagName === 'BUTTON') {
-        const label = document.createElement('label');
-        label.className = 'popup-setting-label';
+        const label = buildEl('label', { className: 'popup-setting-label' });
         populateLabelWithTooltip(label, labelText, tooltipText);
         element.className = 'popup-setting-element';
         row.appendChild(label);
@@ -309,8 +289,7 @@ export function createSettingRow(labelText, element, options = {}) {
     }
 
     // 6. 一般 Number / Dropdown / Text
-    const label = document.createElement('label');
-    label.className = 'popup-setting-label';
+    const label = buildEl('label', { className: 'popup-setting-label' });
     populateLabelWithTooltip(label, labelText, tooltipText);
     if (!element.classList.contains('popup-setting-dropdown') &&
         !element.classList.contains('popup-setting-input') &&
@@ -341,19 +320,11 @@ export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onI
     const hasDefault = options.defaultValue !== undefined && options.defaultValue !== null && !Number.isNaN(parseFloat(options.defaultValue));
     const defaultNum = hasDefault ? parseFloat(options.defaultValue) : NaN;
     const defaultEpsilon = Math.max(1e-6, Math.abs(step) * 0.001);
-    const wrap = document.createElement('div');
-    wrap.className = 'popup-setting-range-wrap';
+    const wrap = buildEl('div', { className: 'popup-setting-range-wrap' });
 
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.className = 'popup-setting-range';
-    input.min = min;
-    input.max = max;
-    input.step = step;
-    input.value = value;
+    const input = buildEl('input', { type: 'range', className: 'popup-setting-range', min: min, max: max, step: step, value: value });
 
-    const valSpan = document.createElement('span');
-    valSpan.className = 'popup-setting-range-val';
+    const valSpan = buildEl('span', { className: 'popup-setting-range-val' });
     const formatVal = (v) => {
         const num = parseFloat(v);
         if (isNaN(num)) return v;
@@ -413,13 +384,14 @@ export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onI
         if (isEditing) return;
         isEditing = true;
 
-        const editInput = document.createElement('input');
-        editInput.type = 'number';
-        editInput.className = 'popup-setting-range-edit';
-        editInput.step = 'any';
-        editInput.min = input.min;
-        editInput.max = input.max;
-        editInput.value = formatVal(input.value);
+        const editInput = buildEl('input', {
+            type: 'number',
+            className: 'popup-setting-range-edit',
+            step: 'any',
+            min: input.min,
+            max: input.max,
+            value: formatVal(input.value),
+        });
 
         let finished = false;
         const finishEdit = (commit) => {
@@ -526,26 +498,26 @@ export function createSettingRangeInput(value, min = 0, max = 1, step = 0.1, onI
  * @returns {HTMLDivElement}
  */
 export function createSettingNumberInput(value, step = 0.1, min = -999, max = 9999) {
-    const wrap = document.createElement('div');
-    wrap.className = 'popup-setting-number-wrap';
+    const wrap = buildEl('div', { className: 'popup-setting-number-wrap' });
 
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.className = 'popup-setting-input popup-setting-number-input';
-    input.step = step;
-    input.min = min;
-    input.max = max;
-    input.value = value;
+    const input = buildEl('input', {
+        type: 'number',
+        className: 'popup-setting-input popup-setting-number-input',
+        step: step,
+        min: min,
+        max: max,
+        value: value,
+    });
 
-    const spinners = document.createElement('div');
-    spinners.className = 'popup-setting-number-spinners';
+    const spinners = buildEl('div', { className: 'popup-setting-number-spinners' });
 
     const createSpinButton = (dirClass, iconName, ariaLabel) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `popup-setting-spin-btn ${dirClass}`;
-        btn.setAttribute('aria-label', ariaLabel);
-        btn.innerHTML = `<span class="material-symbols-outlined" translate="no">${iconName}</span>`;
+        const btn = buildEl('button', {
+            type: 'button',
+            className: `popup-setting-spin-btn ${dirClass}`,
+            'aria-label': ariaLabel,
+            innerHTML: `<span class="material-symbols-outlined" translate="no">${iconName}</span>`,
+        });
         return btn;
     };
 
@@ -736,9 +708,7 @@ export function createSettingNumberInput(value, step = 0.1, min = -999, max = 99
  * @returns {HTMLInputElement}
  */
 export function createSettingCheckbox(checked, id) {
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.className = 'popup-setting-checkbox';
+    const input = buildEl('input', { type: 'checkbox', className: 'popup-setting-checkbox' });
     if (id) input.id = id;
     input.checked = !!checked;
     return input;
@@ -753,8 +723,7 @@ export function createSettingCheckbox(checked, id) {
  */
 export function createSettingDropdown(value, rawOpts = [], extraClassName = '') {
     const options = typeof rawOpts === 'function' ? rawOpts() : rawOpts;
-    const select = document.createElement('select');
-    select.className = extraClassName ? `popup-setting-dropdown ${extraClassName}` : 'popup-setting-dropdown';
+    const select = buildEl('select', { className: extraClassName ? `popup-setting-dropdown ${extraClassName}` : 'popup-setting-dropdown' });
     (options || []).forEach(opt => {
         const o = document.createElement('option');
         if (opt && typeof opt === 'object' && ('value' in opt || 'label' in opt)) {
@@ -779,19 +748,16 @@ export function createSettingDropdown(value, rawOpts = [], extraClassName = '') 
  */
 export function createSettingColorInput(value, onInputCallback) {
     const initialColor = normalizeHexColor(value, '#000000');
-    const wrap = document.createElement('div');
-    wrap.className = 'popup-setting-color-wrap';
+    const wrap = buildEl('div', { className: 'popup-setting-color-wrap' });
 
-    const hexText = document.createElement('span');
-    hexText.className = 'popup-setting-color-hex';
-    hexText.textContent = initialColor.toUpperCase();
-    hexText.tabIndex = 0;
-    hexText.setAttribute('role', 'button');
+    const hexText = buildEl('span', {
+        className: 'popup-setting-color-hex',
+        textContent: initialColor.toUpperCase(),
+        tabIndex: 0,
+        'role': 'button',
+    });
 
-    const input = document.createElement('input');
-    input.type = 'color';
-    input.className = 'popup-setting-color-input';
-    input.value = initialColor;
+    const input = buildEl('input', { type: 'color', className: 'popup-setting-color-input', value: initialColor });
 
     const updateColor = (newVal) => {
         const normalized = normalizeHexColor(newVal, input.value || '#000000');
@@ -812,12 +778,13 @@ export function createSettingColorInput(value, onInputCallback) {
         if (isEditingHex) return;
         isEditingHex = true;
 
-        const editInput = document.createElement('input');
-        editInput.type = 'text';
-        editInput.className = 'popup-setting-color-hex-edit';
-        editInput.maxLength = 7;
-        editInput.spellcheck = false;
-        editInput.value = (input.value || '').toUpperCase();
+        const editInput = buildEl('input', {
+            type: 'text',
+            className: 'popup-setting-color-hex-edit',
+            maxLength: 7,
+            spellcheck: false,
+            value: (input.value || '').toUpperCase(),
+        });
 
         let finished = false;
         const finishEdit = (commit) => {

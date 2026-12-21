@@ -1,3 +1,4 @@
+import { buildEl } from './core/dom.js';
 import { idbGet, idbSet, idbDelete } from "./indexDB.js";
 import { audioManager } from "./audioManager.js";
 import { loadSkinImages } from "./render/skinLoader.js";
@@ -668,9 +669,7 @@ export function popupWindow({
 
     const createBtn = (btn, ctx) => {
         const normalized = typeof btn === 'string' ? { text: btn } : btn;
-        const button = document.createElement('button');
-        button.className = 'popup-btn popup-btn-secondary';
-        button.innerText = normalized.text ?? '按鈕';
+        const button = buildEl('button', { className: 'popup-btn popup-btn-secondary', innerText: normalized.text ?? '按鈕' });
 
         button.disabled = !!normalized.disabled;
         button.onclick = () => {
@@ -694,12 +693,12 @@ export function popupWindow({
     };
 
     // 1. 建立背景 (Backdrop)
-    const backdrop = document.createElement('div');
-    backdrop.className = isPageRoute ? 'popup-backdrop popup-backdrop-page' : 'popup-backdrop popup-backdrop-dialog';
+    const backdrop = buildEl('div', {
+        className: isPageRoute ? 'popup-backdrop popup-backdrop-page' : 'popup-backdrop popup-backdrop-dialog',
+    });
 
     // 2. 建立彈窗主體 (Popup)
-    const popup = document.createElement('div');
-    popup.className = isPageRoute ? 'popup-window popup-page' : 'popup-window popup-dialog';
+    const popup = buildEl('div', { className: isPageRoute ? 'popup-window popup-page' : 'popup-window popup-dialog' });
     popup.style.setProperty('--popup-max-width', maxWidth ? (typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth) : '90%');
     popup.style.setProperty('--popup-width', title ? popupWidth : 'fit-content');
     popup.style.setProperty('--popup-height', popupHeight);
@@ -708,8 +707,7 @@ export function popupWindow({
     }
 
     // 3. 建立頂部導覽列 (Header / AppBar)
-    const headerElem = document.createElement('div');
-    headerElem.className = 'popup-header';
+    const headerElem = buildEl('div', { className: 'popup-header' });
     if (!title) headerElem.classList.add('no-title');
 
     let closeBtn = null;
@@ -743,8 +741,7 @@ export function popupWindow({
         headerElem.appendChild(closeBtn);
     }
 
-    const titleElem = document.createElement('h2');
-    titleElem.className = 'popup-title';
+    const titleElem = buildEl('h2', { className: 'popup-title' });
     if (!title) titleElem.style.display = 'none';
     titleElem.innerText = title;
     headerElem.appendChild(titleElem);
@@ -753,27 +750,21 @@ export function popupWindow({
         headerElem.style.display = 'none';
     }
 
-    const progressContainer = document.createElement('div');
-    progressContainer.className = 'popup-progress-container';
-    const progressBar = document.createElement('div');
-    progressBar.className = 'popup-progress-bar';
+    const progressContainer = buildEl('div', { className: 'popup-progress-container' });
+    const progressBar = buildEl('div', { className: 'popup-progress-bar' });
     progressContainer.appendChild(progressBar);
 
     // Scrollable content wrapper
-    const bodyElem = document.createElement('div');
-    bodyElem.className = 'popup-body';
+    const bodyElem = buildEl('div', { className: 'popup-body' });
 
-    const contentElem = document.createElement('div');
-    contentElem.className = 'popup-content';
+    const contentElem = buildEl('div', { className: 'popup-content' });
     applyContent(contentElem, typeof content === 'string' ? content.trim() : content);
 
-    const customContentElem = document.createElement('div');
-    customContentElem.className = 'popup-custom-content';
+    const customContentElem = buildEl('div', { className: 'popup-custom-content' });
 
     bodyElem.append(contentElem, customContentElem);
 
-    const btnContainer = document.createElement('div');
-    btnContainer.className = 'popup-buttons';
+    const btnContainer = buildEl('div', { className: 'popup-buttons' });
 
     // --- 功能函式 ---
 
@@ -1028,8 +1019,7 @@ export function simpleToast(options = {}) {
     // ==========================================
     // 建立 toast 元素與子結構
     // ==========================================
-    const popup = document.createElement('div');
-    popup.className = `toast-item toast-${type}`;
+    const popup = buildEl('div', { className: `toast-item toast-${type}` });
     if (id) {
         popup._toastId = id;
         popup.dataset.toastId = id;
@@ -1039,54 +1029,39 @@ export function simpleToast(options = {}) {
         popup.dataset.extensionId = extensionId;
     }
 
-    const contentWrapper = document.createElement('div');
-    contentWrapper.className = 'toast-content-wrapper';
+    const contentWrapper = buildEl('div', { className: 'toast-content-wrapper' });
 
     // Header (Title & Close Button)
-    const headerRow = document.createElement('div');
-    headerRow.className = 'toast-header-row';
+    const headerRow = buildEl('div', { className: 'toast-header-row' });
 
-    const titleEl = document.createElement('span');
-    titleEl.className = 'toast-title';
-    titleEl.textContent = title;
+    const titleEl = buildEl('span', { className: 'toast-title', textContent: title });
     headerRow.appendChild(titleEl);
 
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'toast-close-btn';
-    closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close');
-    closeBtn.textContent = '✕';
+    const closeBtn = buildEl('button', { className: 'toast-close-btn', type: 'button', 'aria-label': 'Close', textContent: '✕' });
     headerRow.appendChild(closeBtn);
 
     contentWrapper.appendChild(headerRow);
 
     // Body Text
-    const bodyEl = document.createElement('div');
-    bodyEl.className = 'toast-body-text';
-    bodyEl.textContent = content;
+    const bodyEl = buildEl('div', { className: 'toast-body-text', textContent: content });
     if (!content) bodyEl.style.display = 'none';
     contentWrapper.appendChild(bodyEl);
 
     // Detail Text
-    const detailEl = document.createElement('div');
-    detailEl.className = 'toast-detail-text';
-    detailEl.textContent = detail;
+    const detailEl = buildEl('div', { className: 'toast-detail-text', textContent: detail });
     if (!detail) detailEl.style.display = 'none';
     contentWrapper.appendChild(detailEl);
 
     // Actions Row
-    const actionsRow = document.createElement('div');
-    actionsRow.className = 'toast-actions-row';
+    const actionsRow = buildEl('div', { className: 'toast-actions-row' });
     actionsRow.style.display = 'none';
     contentWrapper.appendChild(actionsRow);
 
     popup.appendChild(contentWrapper);
 
     // Progress Track & Bar
-    const progressTrack = document.createElement('div');
-    progressTrack.className = 'toast-progress-track';
-    const progressBar = document.createElement('div');
-    progressBar.className = 'toast-progress-bar';
+    const progressTrack = buildEl('div', { className: 'toast-progress-track' });
+    const progressBar = buildEl('div', { className: 'toast-progress-bar' });
     progressTrack.appendChild(progressBar);
     popup.appendChild(progressTrack);
 
@@ -1217,8 +1192,7 @@ export function simpleToast(options = {}) {
         if (Array.isArray(btnList) && btnList.length > 0) {
             actionsRow.style.display = 'flex';
             for (const btnConf of btnList) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
+                const btn = buildEl('button', { type: 'button' });
                 const isPrimary = btnConf.primary !== false && (btnConf.primary === true || btnConf.type === 'primary');
                 btn.className = `toast-btn ${isPrimary ? 'toast-btn-primary' : 'toast-btn-secondary'}`;
                 btn.textContent = btnConf.text || '';
@@ -1677,8 +1651,7 @@ export function loadScript(src) {
             existing.addEventListener('error', (e) => reject(e), { once: true });
             return;
         }
-        const script = document.createElement('script');
-        script.src = src;
+        const script = buildEl('script', { src: src });
         script.onload = () => {
             script.dataset.loaded = 'true';
             resolve();

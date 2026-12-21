@@ -10,6 +10,7 @@
 import { extractSimaiEditorData } from '../core/wmcxExtract.js';
 import { t } from '../i18n.js';
 import { ensureJSZip } from '../helper.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 將提取層資料結構打包為符合 wmcx_output 階層的 ZIP Blob
@@ -134,9 +135,7 @@ export function triggerDownload(blob, filename = 'wmcx_output.zip') {
     }
 
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
+    const a = buildEl('a', { href: url, download: filename });
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

@@ -17,6 +17,7 @@ import {
     createSettingNumberInput,
     createSettingCheckbox
 } from './settingControls.js';
+import { buildEl } from '../core/dom.js';
 
 /**
  * 計算兩正整數最大公因數
@@ -127,11 +128,9 @@ export function openSubdivisionModal({
     }
 
     // 版型與錄影窗口一致：上方固定預覽卡片，下方為可捲動的設定列
-    const container = document.createElement('div');
-    container.className = 'popup-form-container record-video-modal';
+    const container = buildEl('div', { className: 'popup-form-container record-video-modal' });
 
-    const previewCard = document.createElement('div');
-    previewCard.className = 'record-video-preview-card';
+    const previewCard = buildEl('div', { className: 'record-video-preview-card' });
     previewCard.innerHTML = `
         <div class="record-video-preview-header">
             <span class="record-video-preview-title">${t('subdivision.previewTitle')}</span>
@@ -180,8 +179,7 @@ export function openSubdivisionModal({
         wrap.querySelector('input').id = id;
         return wrap;
     };
-    const customContainer = document.createElement('div');
-    customContainer.className = 'popup-setting-subbody record-video-subbody';
+    const customContainer = buildEl('div', { className: 'popup-setting-subbody record-video-subbody' });
     customContainer.append(
         createSettingRow(t('subdivision.customNumerator'), createFactorInput(customNum, 'subdiv-custom-num')),
         createSettingRow(t('subdivision.customDenominator'), createFactorInput(customDen, 'subdiv-custom-den'))
@@ -193,8 +191,7 @@ export function openSubdivisionModal({
     const restoreRow = createSettingRow(t('subdivision.restoreHeader'), restoreCheck);
     const mergeRow = createSettingRow(t('subdivision.mergeConflict'), mergeCheck);
 
-    const scrollBody = document.createElement('div');
-    scrollBody.className = 'record-video-scroll-body';
+    const scrollBody = buildEl('div', { className: 'record-video-scroll-body' });
     scrollBody.append(
         createSettingRow(t('subdivision.scope'), scopeSelect),
         createSettingRow(t('subdivision.scaleLabel'), scaleSelect),

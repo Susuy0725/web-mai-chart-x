@@ -196,6 +196,35 @@ export function handleToggleBkEx(flagType, { editorInput }) {
 }
 
 /**
+ * 寫回編輯器文字、重新選取取代後的區段，並觸發高亮、歷史紀錄與解碼
+ */
+function commitSelectionReplace(newText, start, length, { editorInput, applyHighlight, recordEditorHistory, inputDebounce }) {
+    editorInput.value = newText;
+    editorInput.selectionStart = start;
+    editorInput.selectionEnd = start + length;
+    editorInput.setSelectionRange(start, start + length);
+    if (typeof applyHighlight === 'function') applyHighlight(newText);
+    if (typeof recordEditorHistory === 'function') recordEditorHistory();
+    if (typeof inputDebounce === 'function') inputDebounce();
+    editorInput.focus();
+}
+
+/**
+ * 對非空選取範圍套用文字轉換函式
+ */
+function applySelectionTransform(transform, ctx) {
+    const { editorInput } = ctx;
+    if (!editorInput) return;
+    const start = editorInput.selectionStart;
+    const end = editorInput.selectionEnd;
+    if (start === end) return;
+
+    const fullText = editorInput.value;
+    const transformed = transform(fullText.slice(start, end));
+    commitSelectionReplace(`${fullText.slice(0, start)}${transformed}${fullText.slice(end)}`, start, transformed.length, ctx);
+}
+
+/**
  * 針對選取範圍進行度數旋轉
  */
 export function applySelectedRotation(direction, { editorInput, applyHighlight, recordEditorHistory, inputDebounce }) {
@@ -213,14 +242,7 @@ export function applySelectedRotation(direction, { editorInput, applyHighlight, 
         ? rotated
         : `${fullText.slice(0, start)}${rotated}${fullText.slice(end)}`;
 
-    editorInput.value = newText;
-    editorInput.selectionStart = start;
-    editorInput.selectionEnd = start + rotated.length;
-    editorInput.setSelectionRange(start, start + rotated.length);
-    if (typeof applyHighlight === 'function') applyHighlight(newText);
-    if (typeof recordEditorHistory === 'function') recordEditorHistory();
-    if (typeof inputDebounce === 'function') inputDebounce();
-    editorInput.focus();
+    commitSelectionReplace(newText, start, rotated.length, { editorInput, applyHighlight, recordEditorHistory, inputDebounce });
 }
 
 const VERTICAL_DE_MAP = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1, 6: 8, 7: 7, 8: 6 };
@@ -259,47 +281,13 @@ export function transformTokenHorizontalFlip(text) {
 /**
  * 垂直鏡像翻轉
  */
-export function applyVerticalFlip({ editorInput, applyHighlight, recordEditorHistory, inputDebounce }) {
-    if (!editorInput) return;
-    const start = editorInput.selectionStart;
-    const end = editorInput.selectionEnd;
-    if (start === end) return;
-
-    const fullText = editorInput.value;
-    const selected = fullText.slice(start, end);
-    const rotated = transformTokenVerticalFlip(selected);
-
-    const newText = `${fullText.slice(0, start)}${rotated}${fullText.slice(end)}`;
-    editorInput.value = newText;
-    editorInput.selectionStart = start;
-    editorInput.selectionEnd = start + rotated.length;
-    editorInput.setSelectionRange(start, start + rotated.length);
-    if (typeof applyHighlight === 'function') applyHighlight(newText);
-    if (typeof recordEditorHistory === 'function') recordEditorHistory();
-    if (typeof inputDebounce === 'function') inputDebounce();
-    editorInput.focus();
+export function applyVerticalFlip(ctx) {
+    applySelectionTransform(transformTokenVerticalFlip, ctx);
 }
 
 /**
  * 水平鏡像翻轉
  */
-export function applyHorizontalFlip({ editorInput, applyHighlight, recordEditorHistory, inputDebounce }) {
-    if (!editorInput) return;
-    const start = editorInput.selectionStart;
-    const end = editorInput.selectionEnd;
-    if (start === end) return;
-
-    const fullText = editorInput.value;
-    const selected = fullText.slice(start, end);
-    const rotated = transformTokenHorizontalFlip(selected);
-
-    const newText = `${fullText.slice(0, start)}${rotated}${fullText.slice(end)}`;
-    editorInput.value = newText;
-    editorInput.selectionStart = start;
-    editorInput.selectionEnd = start + rotated.length;
-    editorInput.setSelectionRange(start, start + rotated.length);
-    if (typeof applyHighlight === 'function') applyHighlight(newText);
-    if (typeof recordEditorHistory === 'function') recordEditorHistory();
-    if (typeof inputDebounce === 'function') inputDebounce();
-    editorInput.focus();
+export function applyHorizontalFlip(ctx) {
+    applySelectionTransform(transformTokenHorizontalFlip, ctx);
 }

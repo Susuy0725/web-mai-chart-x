@@ -26,6 +26,9 @@ import { popupWindow, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import { buildEl } from '../core/dom.js';
 
+/** 產生可隨語系熱切換的文字屬性（data-i18n 與目前語系文字） */
+const i18nText = (key) => ({ 'data-i18n': key, textContent: t(key) });
+
 const PERMISSION_I18N_MAP = Object.freeze({
     [EXTENSION_PERMISSIONS.EDITOR_READ]: 'editor_read',
     [EXTENSION_PERMISSIONS.EDITOR_WRITE]: 'editor_write',
@@ -166,11 +169,7 @@ function buildExtensionDetailContent(manifest, options = {}) {
     if (linkEntries.length > 0) {
         const linksSection = buildEl('div', { className: 'ext-detail-links-section' });
 
-        const linksTitle = buildEl('div', {
-            className: 'ext-detail-meta-label',
-            'data-i18n': 'extensions.metaLinks',
-            textContent: t('extensions.metaLinks'),
-        });
+        const linksTitle = buildEl('div', { className: 'ext-detail-meta-label', ...i18nText('extensions.metaLinks') });
 
         const linksWrap = buildEl('div', { className: 'about-legal-links' });
 
@@ -204,11 +203,7 @@ function buildExtensionDetailContent(manifest, options = {}) {
     const permList = buildEl('ul', { className: 'ext-perm-detail-list' });
     const perms = manifest.permissions || [];
     if (perms.length === 0) {
-        const emptyLi = buildEl('li', {
-            className: 'ext-perm-detail-empty',
-            'data-i18n': 'extensions.noPermissions',
-            textContent: t('extensions.noPermissions'),
-        });
+        const emptyLi = buildEl('li', { className: 'ext-perm-detail-empty', ...i18nText('extensions.noPermissions') });
         permList.appendChild(emptyLi);
     } else {
         for (const perm of perms) {
@@ -233,11 +228,7 @@ function buildExtensionDetailContent(manifest, options = {}) {
     body.appendChild(scrollBody);
 
     if (mode === 'install') {
-        const warning = buildEl('p', {
-            className: 'ext-perm-warning',
-            'data-i18n': 'extensions.securityWarning',
-            textContent: t('extensions.securityWarning'),
-        });
+        const warning = buildEl('p', { className: 'ext-perm-warning', ...i18nText('extensions.securityWarning') });
         body.appendChild(warning);
     }
 
@@ -1003,12 +994,7 @@ export function openExtensionManagerModal() {
         textContent: t('extensions.tabInstalled'),
     });
 
-    const reposTabBtn = buildEl('button', {
-        type: 'button',
-        className: 'pm-tab-btn',
-        'data-i18n': 'extensions.tabRepositories',
-        textContent: t('extensions.tabRepositories'),
-    });
+    const reposTabBtn = buildEl('button', { type: 'button', className: 'pm-tab-btn', ...i18nText('extensions.tabRepositories') });
 
     tabBar.append(installedTabBtn, reposTabBtn);
 
@@ -1020,27 +1006,13 @@ export function openExtensionManagerModal() {
     installedIcon.textContent = 'extension';
     installedIconWrap.appendChild(installedIcon);
 
-    const installedBarLabel = buildEl('div', {
-        className: 'drive-account-name',
-        'data-i18n': 'extensions.tabInstalled',
-        textContent: t('extensions.tabInstalled'),
-    });
+    const installedBarLabel = buildEl('div', { className: 'drive-account-name', ...i18nText('extensions.tabInstalled') });
 
     const installedActions = buildEl('div', { className: 'drive-account-actions' });
 
-    const importBtn = buildEl('button', {
-        type: 'button',
-        className: 'drive-signout-btn',
-        'data-i18n': 'extensions.importZip',
-        textContent: t('extensions.importZip'),
-    });
+    const importBtn = buildEl('button', { type: 'button', className: 'drive-signout-btn', ...i18nText('extensions.importZip') });
 
-    const disableAllBtn = buildEl('button', {
-        type: 'button',
-        className: 'drive-signout-btn',
-        'data-i18n': 'extensions.disableAll',
-        textContent: t('extensions.disableAll'),
-    });
+    const disableAllBtn = buildEl('button', { type: 'button', className: 'drive-signout-btn', ...i18nText('extensions.disableAll') });
 
     installedActions.append(importBtn, disableAllBtn);
     installedToolBar.append(installedIconWrap, installedBarLabel, installedActions);
@@ -1058,17 +1030,9 @@ export function openExtensionManagerModal() {
         if (list.length === 0) {
             const emptyBox = buildEl('div', { className: 'popup-empty ext-empty-grid' });
 
-            const emptyTitle = buildEl('p', {
-                className: 'popup-empty-title',
-                'data-i18n': 'extensions.empty',
-                textContent: t('extensions.empty'),
-            });
+            const emptyTitle = buildEl('p', { className: 'popup-empty-title', ...i18nText('extensions.empty') });
 
-            const emptyHint = buildEl('p', {
-                className: 'popup-empty-hint',
-                'data-i18n': 'extensions.emptyHint',
-                textContent: t('extensions.emptyHint'),
-            });
+            const emptyHint = buildEl('p', { className: 'popup-empty-hint', ...i18nText('extensions.emptyHint') });
 
             emptyBox.append(emptyTitle, emptyHint);
             grid.appendChild(emptyBox);
@@ -1116,12 +1080,7 @@ export function openExtensionManagerModal() {
 
             const actions = buildEl('div', { className: 'ext-card-actions' });
 
-            const viewBtn = buildEl('button', {
-                type: 'button',
-                className: 'ext-card-btn',
-                'data-i18n': 'extensions.view',
-                textContent: t('extensions.view'),
-            });
+            const viewBtn = buildEl('button', { type: 'button', className: 'ext-card-btn', ...i18nText('extensions.view') });
             viewBtn.addEventListener('click', () => {
                 openExtensionDetailModal(item);
             });
@@ -1138,12 +1097,7 @@ export function openExtensionManagerModal() {
                 renderGrid();
             });
 
-            const removeBtn = buildEl('button', {
-                type: 'button',
-                className: 'ext-card-btn is-danger',
-                'data-i18n': 'extensions.remove',
-                textContent: t('extensions.remove'),
-            });
+            const removeBtn = buildEl('button', { type: 'button', className: 'ext-card-btn is-danger', ...i18nText('extensions.remove') });
             removeBtn.addEventListener('click', async () => {
                 await uninstallExtension(item.manifest.id);
                 simpleToast({
@@ -1221,11 +1175,7 @@ export function openExtensionManagerModal() {
         reposTab.refresh();
     });
 
-    const betaBanner = buildEl('p', {
-        className: 'ext-perm-warning',
-        'data-i18n': 'extensions.betaNotice',
-        textContent: t('extensions.betaNotice'),
-    });
+    const betaBanner = buildEl('p', { className: 'ext-perm-warning', ...i18nText('extensions.betaNotice') });
 
     mainWrapper.append(tabBar, installedToolBar, reposTab.topBar, listContainer, reposContainer, betaBanner);
 

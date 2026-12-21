@@ -12,6 +12,9 @@ import { openExtensionPopover, closeExtensionPopover, getExtensionSettings } fro
 import { openExtensionManagerModal } from '../modals/extensionManagerModal.js';
 import { buildEl } from '../core/dom.js';
 
+/** 產生可隨語系熱切換的文字屬性（data-i18n 與目前語系文字） */
+const i18nText = (key) => ({ 'data-i18n': key, textContent: t(key) });
+
 /** @type {Map<string, Array<Object>>} */
 const menuItemsByExtension = new Map();
 /** @type {Map<string, HTMLElement>} */
@@ -143,11 +146,7 @@ export function renderExtensionMenu() {
         const submenu = buildEl('div', { className: 'utilitySubmenu' });
 
         if (items.length === 0) {
-            const emptyBtn = buildEl('div', {
-                className: 'utilityButton disabled',
-                'data-i18n': 'extensions.empty',
-                textContent: t('extensions.empty'),
-            });
+            const emptyBtn = buildEl('div', { className: 'utilityButton disabled', ...i18nText('extensions.empty') });
             submenu.appendChild(emptyBtn);
         } else {
             for (const item of items) {

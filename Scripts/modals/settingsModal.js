@@ -725,12 +725,6 @@ export function openSettingsModal(options = {}) {
                 const presetSelect = document.createElement('select');
                 presetSelect.className = 'popup-setting-dropdown popup-setting-preset-dropdown';
 
-                // 加入 Custom 選項
-                const customOpt = document.createElement('option');
-                customOpt.value = 'custom';
-                customOpt.textContent = t('settings.syntaxColorPresets.custom');
-                presetSelect.appendChild(customOpt);
-
                 // 加入各預設組
                 Object.keys(syntaxColorPresets).forEach(presetKey => {
                     const opt = document.createElement('option');
@@ -738,6 +732,12 @@ export function openSettingsModal(options = {}) {
                     opt.textContent = t(`settings.syntaxColorPresets.${presetKey}`);
                     presetSelect.appendChild(opt);
                 });
+
+                // 自訂選項固定排在最後
+                const customOpt = document.createElement('option');
+                customOpt.value = 'custom';
+                customOpt.textContent = t('settings.syntaxColorPresets.custom');
+                presetSelect.appendChild(customOpt);
 
                 const detectMatchingPreset = (curColors) => {
                     if (!curColors) return 'custom';

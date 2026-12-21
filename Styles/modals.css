@@ -136,93 +136,6 @@
 /* --------------------------------------------------------------------------
    2. 切分細分與轉換工具彈窗 (subdivisionModal.js)
    -------------------------------------------------------------------------- */
-.subdiv-modal-container {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    color: var(--popup-text-main);
-    font-size: 13px;
-    max-width: 100%;
-    width: 100%;
-    min-width: 0;
-    overflow-x: hidden;
-    box-sizing: border-box;
-}
-
-/* 雙類別提高權重，避免被 .popup-card 的直向排列覆蓋 */
-.popup-card.subdiv-banner {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.subdiv-banner-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--popup-text-sub);
-}
-
-.subdiv-section {
-    padding: 8px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.subdiv-convert-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.subdiv-field-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.subdiv-fraction-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--popup-text-sub);
-    font-weight: 500;
-}
-
-.subdiv-custom-input {
-    width: 56px;
-    padding: 5px 8px;
-    font-size: 13px;
-    text-align: center;
-}
-
-.subdiv-options-row {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    background: var(--popup-surface);
-    padding: 8px 10px;
-    border-radius: var(--popup-radius-md, 6px);
-}
-
-.subdiv-checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--popup-text-sub);
-    user-select: none;
-}
-
 .subdiv-preview-container {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -255,8 +168,7 @@
 
 .subdiv-preview-content {
     background: var(--popup-background);
-    border: 1px solid var(--popup-border);
-    border-radius: var(--popup-radius-md, 6px);
+    border-radius: var(--popup-radius-lg);
     padding: 8px;
     font-family: Consolas, "Courier New", monospace;
     font-size: 12px;
@@ -264,7 +176,7 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    height: 140px;
+    height: 130px;
     box-sizing: border-box;
     overflow-x: hidden;
     overflow-y: auto;
@@ -276,18 +188,6 @@
 
 .subdiv-preview-content.original {
     color: var(--popup-text-sub);
-}
-
-.subdiv-stats-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--popup-text-sub);
-    padding: 0 2px;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 
 /* --------------------------------------------------------------------------
@@ -2280,7 +2180,7 @@
     font-weight: 600;
     color: var(--popup-title-color, #ffffff);
     font-size: 15px;
-    line-height: 1.35;
+    line-height: var(--popup-line-height-tight);
     word-break: break-word;
     min-width: 0;
     flex: 1;
@@ -2306,7 +2206,7 @@
     text-overflow: ellipsis;
     width: 100%;
     min-width: 0;
-    line-height: 1.3;
+    line-height: var(--popup-line-height-tight);
 }
 
 .popup-card-badges-row {

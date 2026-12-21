@@ -2781,6 +2781,8 @@ warnEl.addEventListener('click', () => {
 
         const item = e.target.closest('.warning-item.is-clickable');
         if (item) {
+            // 需先關閉彈窗解除背景 inert，編輯器才能取得焦點
+            popupCtx.close();
             const errpos = parseInt(item.dataset.errpos, 10);
             if (!isNaN(errpos)) {
                 const charIdx = findCommaCharIndex(editorInput.value, errpos);
@@ -2796,7 +2798,6 @@ warnEl.addEventListener('click', () => {
                     draw();
                 }
             }
-            popupCtx.close();
         }
     });
 });

@@ -590,6 +590,28 @@ function schedulePopupHistoryReconcile() {
     });
 }
 
+// 彈窗開啟時仍需維持可操作的 body 子元素
+const POPUP_INERT_EXEMPT = 'script, style, dialog, #hint-container, .wmc-welcome-overlay, [data-popup-no-inert]';
+const _popupBackdrops = [];
+let _popupInertElements = new Set();
+
+/**
+ * 將最上層彈窗之前的元素設為 inert，避免背景被反白、選取或聚焦。
+ * 彈窗開啟後才加入 body 的元素（選單、提示框等）不受影響。
+ */
+function syncPopupInert() {
+    const top = _popupBackdrops[_popupBackdrops.length - 1];
+    const next = new Set();
+    for (let el = top?.previousElementSibling; el; el = el.previousElementSibling) {
+        // 原本就帶有 inert 的元素不接手管理，以免關閉時誤解除
+        const managed = _popupInertElements.has(el);
+        if (!el.matches(POPUP_INERT_EXEMPT) && (managed || !el.inert)) next.add(el);
+    }
+    _popupInertElements.forEach(el => { if (!next.has(el)) el.inert = false; });
+    next.forEach(el => { el.inert = true; });
+    _popupInertElements = next;
+}
+
 /**
  * popupWindow
  *
@@ -774,6 +796,15 @@ export function popupWindow({
         closed = true;
         ctx.isClosed = true;
 
+        // 不等關閉動畫結束就解除背景 inert，讓呼叫端可立即聚焦編輯器
+        const backdropIdx = _popupBackdrops.indexOf(backdrop);
+        if (backdropIdx !== -1) _popupBackdrops.splice(backdropIdx, 1);
+        syncPopupInert();
+        const active = document.activeElement;
+        if ((active === document.body || backdrop.contains(active)) && previousFocus?.isConnected && !previousFocus.closest('[inert]')) {
+            previousFocus.focus({ preventScroll: true });
+        }
+
         if (historyEntry) {
             const idx = _popupHistoryStack.indexOf(historyEntry);
             if (idx !== -1) {
@@ -880,7 +911,10 @@ export function popupWindow({
     }
 
     backdrop.appendChild(popup);
+    const previousFocus = document.activeElement;
     document.body.appendChild(backdrop);
+    _popupBackdrops.push(backdrop);
+    syncPopupInert();
 
     // 啟動動畫
     requestAnimationFrame(() => {
@@ -1620,6 +1654,7 @@ const activeDebug = () => {
     debugInfoEl.style.color = '#fff';
     debugInfoEl.style.fontSize = '12px';
     debugInfoEl.style.zIndex = '10000';
+    debugInfoEl.dataset.popupNoInert = '';
     debugInfoEl.style.cursor = 'move'; // 提示使用者這可以拖曳
     debugInfoEl.style.userSelect = 'none'; // 防止拖曳時不小心選取到文字
 

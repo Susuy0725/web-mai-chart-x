@@ -570,7 +570,7 @@ export const settingsConfig = [
                 visibleWhen: (s) => s.showMiniPreview !== false && s.previewAudioVisualMode === 'spectrogram',
                 min: 0,
                 max: 16000,
-                step: 50,
+                step: 10,
                 rangeOptions: { suffix: ' Hz' },
                 def: defaultSettings.previewSpectrogramMinFreq ?? 20
             },
@@ -708,13 +708,13 @@ export const settingsConfig = [
         items: [
             { type: 'header', label: 'settings.sections.volume' },
             {
-                id: 'globalVolume', type: 'range', label: 'settings.items.globalVolume', min: 0, max: 1, step: 0.1, def: defaultSettings.globalVolume,
+                id: 'globalVolume', type: 'range', label: 'settings.items.globalVolume', min: 0, max: 1, step: 0.05, def: defaultSettings.globalVolume,
             },
             {
-                id: 'musicVolume', type: 'range', label: 'settings.items.musicVolume', min: 0, max: 1, step: 0.1, def: defaultSettings.musicVolume,
+                id: 'musicVolume', type: 'range', label: 'settings.items.musicVolume', min: 0, max: 1, step: 0.05, def: defaultSettings.musicVolume,
             },
             {
-                id: 'SfxVolume', type: 'range', label: 'settings.items.SfxVolume', min: 0, max: 1, step: 0.1, def: defaultSettings.SfxVolume,
+                id: 'SfxVolume', type: 'range', label: 'settings.items.SfxVolume', min: 0, max: 1, step: 0.05, def: defaultSettings.SfxVolume,
             },
             {
                 id: 'sfxVolumes', type: 'object', label: 'settings.items.sfxVolumes', def: defaultSettings.sfxVolumes,

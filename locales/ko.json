@@ -619,14 +619,14 @@
       "bottomRight": "오른쪽 아래"
     },
     "syntaxColorPresets": {
-      "title": "프리셋 색상",
+      "title": "색 구성",
       "custom": "사용자 지정",
-      "default": "기본값 (Classic WMCX)",
-      "arcade": "maimai DX 아케이드 스타일",
+      "default": "WMCX",
+      "arcade": "Arcade",
       "vscode": "VS Code Dark+",
       "monokai": "Monokai Pro",
       "tokyoNight": "Tokyo Night",
-      "cyberpunk": "네온 (Cyberpunk)"
+      "cyberpunk": "Neon"
     },
     "syntaxColorOpts": {
       "resetColors": "다시 놓기",

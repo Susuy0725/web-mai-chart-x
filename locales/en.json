@@ -619,14 +619,14 @@
       "bottomRight": "Bottom Right"
     },
     "syntaxColorPresets": {
-      "title": "Color Presets",
+      "title": "Color scheme",
       "custom": "Custom",
-      "default": "Default (Classic WMCX)",
-      "arcade": "maimai DX Arcade",
+      "default": "WMCX",
+      "arcade": "Arcade",
       "vscode": "VS Code Dark+",
       "monokai": "Monokai Pro",
       "tokyoNight": "Tokyo Night",
-      "cyberpunk": "Neon (Cyberpunk)"
+      "cyberpunk": "Neon"
     },
     "syntaxColorOpts": {
       "resetColors": "Reset",

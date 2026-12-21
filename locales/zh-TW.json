@@ -619,14 +619,14 @@
       "bottomRight": "右下"
     },
     "syntaxColorPresets": {
-      "title": "主題色系",
+      "title": "配色",
       "custom": "自訂",
-      "default": "預設 (Classic WMCX)",
-      "arcade": "maimai DX 街機風",
+      "default": "WMCX",
+      "arcade": "Arcade",
       "vscode": "VS Code Dark+",
       "monokai": "Monokai Pro",
       "tokyoNight": "Tokyo Night",
-      "cyberpunk": "霓虹 (Cyberpunk)"
+      "cyberpunk": "Neon"
     },
     "syntaxColorOpts": {
       "resetColors": "重設",

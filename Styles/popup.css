@@ -198,7 +198,7 @@
     white-space: pre-wrap;
     display: none;
     color: var(--popup-text-main, #dddddd);
-    line-height: 1.5;
+    line-height: var(--popup-line-height);
 }
 
 .popup-content.has-content {

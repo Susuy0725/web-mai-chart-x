@@ -11,6 +11,12 @@ import {
     detectDivisionBefore,
     scaleSimaiDivision
 } from '../features/subdivision.js';
+import {
+    createSettingRow,
+    createSettingDropdown,
+    createSettingNumberInput,
+    createSettingCheckbox
+} from './settingControls.js';
 
 /**
  * 計算兩正整數最大公因數
@@ -120,134 +126,93 @@ export function openSubdivisionModal({
         });
     }
 
+    // 版型與錄影窗口一致：上方固定預覽卡片，下方為可捲動的設定列
     const container = document.createElement('div');
-    container.className = 'subdiv-modal-container';
+    container.className = 'popup-form-container record-video-modal';
 
-    // 頂部範圍列
-    const banner = document.createElement('div');
-    banner.className = 'popup-card subdiv-banner';
-
-    const scopeLabel = document.createElement('label');
-    scopeLabel.className = 'subdiv-banner-label';
-    scopeLabel.htmlFor = 'subdiv-scope-select';
-    scopeLabel.textContent = t('subdivision.scope');
-
-    const scopeSelect = document.createElement('select');
-    scopeSelect.id = 'subdiv-scope-select';
-    scopeSelect.className = 'popup-setting-dropdown';
-    scopeSelect.innerHTML = `
-        <option value="selection" ${hasSelection ? '' : 'disabled'}>${t('subdivision.scopeSelection')}</option>
-        <option value="all">${t('subdivision.scopeAll')}</option>
-    `;
-    scopeSelect.value = scope;
-
-    banner.append(scopeLabel, scopeSelect);
-
-    // 倍率設定區
-    const configSection = document.createElement('div');
-    configSection.className = 'popup-card subdiv-section';
-
-    // 選項區
-    const optionsSection = document.createElement('div');
-    optionsSection.className = 'subdiv-options-row';
-
-    // 預覽區（直接保留元素參照）
-    const previewContainer = document.createElement('div');
-    previewContainer.className = 'subdiv-preview-container';
-
-    const originalBox = document.createElement('div');
-    originalBox.className = 'subdiv-preview-box';
-    originalBox.innerHTML = `
-        <div class="subdiv-preview-header">
-            <span>${t('subdivision.previewOriginal')}</span>
-            <span data-role="orig-count"></span>
+    const previewCard = document.createElement('div');
+    previewCard.className = 'record-video-preview-card';
+    previewCard.innerHTML = `
+        <div class="record-video-preview-header">
+            <span class="record-video-preview-title">${t('subdivision.previewTitle')}</span>
+            <div class="record-video-preview-actions" data-role="status"></div>
         </div>
-        <div class="subdiv-preview-content original" data-role="orig-preview"></div>
-    `;
-
-    const resultBox = document.createElement('div');
-    resultBox.className = 'subdiv-preview-box';
-    resultBox.innerHTML = `
-        <div class="subdiv-preview-header">
-            <span>${t('subdivision.previewResult')}</span>
-            <span data-role="res-count"></span>
-        </div>
-        <div class="subdiv-preview-content" data-role="res-preview"></div>
-    `;
-
-    const origEl = originalBox.querySelector('[data-role="orig-preview"]');
-    const resEl = resultBox.querySelector('[data-role="res-preview"]');
-    const origCountEl = originalBox.querySelector('[data-role="orig-count"]');
-    const resCountEl = resultBox.querySelector('[data-role="res-count"]');
-
-    previewContainer.append(originalBox, resultBox);
-
-    // 預覽標題與狀態列
-    const previewTitleRow = document.createElement('div');
-    previewTitleRow.className = 'subdiv-stats-bar';
-
-    const previewTitleSpan = document.createElement('span');
-    previewTitleSpan.textContent = t('subdivision.previewTitle');
-
-    previewTitleRow.append(previewTitleSpan);
-
-    // 預覽區塊（標題與預覽框同包於一個卡片區塊）
-    const previewSection = document.createElement('div');
-    previewSection.className = 'popup-card subdiv-section';
-    previewSection.append(previewTitleRow, previewContainer);
-
-    container.append(banner, configSection, optionsSection, previewSection);
-
-    function renderConfigUI() {
-        const isCustom = scalePreset === 'custom';
-        configSection.innerHTML = `
-            <div class="subdiv-convert-row">
-                <label for="subdiv-scale-select" class="subdiv-banner-label">${t('subdivision.scaleLabel')}</label>
-                <div class="subdiv-field-group">
-                    <select id="subdiv-scale-select" class="popup-setting-dropdown">
-                        <option value="2x" ${scalePreset === '2x' ? 'selected' : ''}>${t('subdivision.scale2x')}</option>
-                        <option value="4x" ${scalePreset === '4x' ? 'selected' : ''}>${t('subdivision.scale4x')}</option>
-                        <option value="1/2" ${scalePreset === '1/2' ? 'selected' : ''}>${t('subdivision.scaleHalf')}</option>
-                        <option value="1/4" ${scalePreset === '1/4' ? 'selected' : ''}>${t('subdivision.scaleQuarter')}</option>
-                        <option value="custom" ${isCustom ? 'selected' : ''}>${t('subdivision.scaleCustom')}</option>
-                    </select>
-                    <div id="subdiv-fraction-wrap" class="subdiv-fraction-group" style="display:${isCustom ? 'inline-flex' : 'none'};">
-                        <span>×</span>
-                        <input type="number" id="subdiv-custom-num" class="popup-input subdiv-custom-input" min="1" max="64" value="${customNum}" aria-label="${t('subdivision.customNumerator')}">
-                        <span>/</span>
-                        <input type="number" id="subdiv-custom-den" class="popup-input subdiv-custom-input" min="1" max="64" value="${customDen}" aria-label="${t('subdivision.customDenominator')}">
-                    </div>
+        <div class="subdiv-preview-container">
+            <div class="subdiv-preview-box">
+                <div class="subdiv-preview-header">
+                    <span>${t('subdivision.previewOriginal')}</span>
+                    <span data-role="orig-count"></span>
                 </div>
+                <div class="subdiv-preview-content original" data-role="orig-preview"></div>
             </div>
-        `;
+            <div class="subdiv-preview-box">
+                <div class="subdiv-preview-header">
+                    <span>${t('subdivision.previewResult')}</span>
+                    <span data-role="res-count"></span>
+                </div>
+                <div class="subdiv-preview-content" data-role="res-preview"></div>
+            </div>
+        </div>
+    `;
 
-        renderOptionsUI();
-        updatePreview();
-    }
+    const statusEl = previewCard.querySelector('[data-role="status"]');
+    const origEl = previewCard.querySelector('[data-role="orig-preview"]');
+    const resEl = previewCard.querySelector('[data-role="res-preview"]');
+    const origCountEl = previewCard.querySelector('[data-role="orig-count"]');
+    const resCountEl = previewCard.querySelector('[data-role="res-count"]');
 
+    const scopeSelect = createSettingDropdown(scope, [
+        { value: 'selection', label: t('subdivision.scopeSelection') },
+        { value: 'all', label: t('subdivision.scopeAll') }
+    ], 'record-video-dropdown');
+    scopeSelect.options[0].disabled = !hasSelection;
+
+    const scaleSelect = createSettingDropdown(scalePreset, [
+        { value: '2x', label: t('subdivision.scale2x') },
+        { value: '4x', label: t('subdivision.scale4x') },
+        { value: '1/2', label: t('subdivision.scaleHalf') },
+        { value: '1/4', label: t('subdivision.scaleQuarter') },
+        { value: 'custom', label: t('subdivision.scaleCustom') }
+    ], 'record-video-dropdown');
+
+    const createFactorInput = (value, id) => {
+        const wrap = createSettingNumberInput(value, 1, 1, 64);
+        wrap.querySelector('input').id = id;
+        return wrap;
+    };
+    const customContainer = document.createElement('div');
+    customContainer.className = 'popup-setting-subbody record-video-subbody';
+    customContainer.append(
+        createSettingRow(t('subdivision.customNumerator'), createFactorInput(customNum, 'subdiv-custom-num')),
+        createSettingRow(t('subdivision.customDenominator'), createFactorInput(customDen, 'subdiv-custom-den'))
+    );
+
+    const insertCheck = createSettingCheckbox(insertHeader, 'subdiv-opt-insert-header');
+    const restoreCheck = createSettingCheckbox(restoreHeader, 'subdiv-opt-restore-header');
+    const mergeCheck = createSettingCheckbox(mergeConflict, 'subdiv-opt-merge-conflict');
+    const restoreRow = createSettingRow(t('subdivision.restoreHeader'), restoreCheck);
+    const mergeRow = createSettingRow(t('subdivision.mergeConflict'), mergeCheck);
+
+    const scrollBody = document.createElement('div');
+    scrollBody.className = 'record-video-scroll-body';
+    scrollBody.append(
+        createSettingRow(t('subdivision.scope'), scopeSelect),
+        createSettingRow(t('subdivision.scaleLabel'), scaleSelect),
+        customContainer,
+        createSettingRow(t('subdivision.insertHeader'), insertCheck),
+        restoreRow,
+        mergeRow
+    );
+
+    container.append(previewCard, scrollBody);
+
+    // 依目前範圍與倍率決定要顯示的選項列
     function renderOptionsUI() {
         const { num, den } = getRatio();
-        const reducedDen = den / gcdInt(num, den);
-        const showMergeOption = reducedDen > 1;
-
-        optionsSection.innerHTML = `
-            <label class="subdiv-checkbox-label">
-                <input type="checkbox" class="popup-setting-checkbox" id="subdiv-opt-insert-header" ${insertHeader ? 'checked' : ''}>
-                <span>${t('subdivision.insertHeader')}</span>
-            </label>
-            ${scope === 'selection' ? `
-                <label class="subdiv-checkbox-label">
-                    <input type="checkbox" class="popup-setting-checkbox" id="subdiv-opt-restore-header" ${restoreHeader ? 'checked' : ''}>
-                    <span>${t('subdivision.restoreHeader')}</span>
-                </label>
-            ` : ''}
-            ${showMergeOption ? `
-                <label class="subdiv-checkbox-label">
-                    <input type="checkbox" class="popup-setting-checkbox" id="subdiv-opt-merge-conflict" ${mergeConflict ? 'checked' : ''}>
-                    <span>${t('subdivision.mergeConflict')}</span>
-                </label>
-            ` : ''}
-        `;
+        restoreRow.hidden = scope !== 'selection';
+        restoreCheck.checked = restoreHeader;
+        mergeRow.hidden = den / gcdInt(num, den) <= 1;
+        customContainer.classList.toggle('open', scalePreset === 'custom');
     }
 
     function updatePreview() {
@@ -277,7 +242,7 @@ export function openSubdivisionModal({
             badge.textContent = t('subdivision.statusLossless');
         }
 
-        previewTitleRow.replaceChildren(previewTitleSpan, badge);
+        statusEl.replaceChildren(badge);
     }
 
     function clampFactor(rawVal) {
@@ -312,17 +277,12 @@ export function openSubdivisionModal({
     });
 
     container.addEventListener('change', (e) => {
-        if (e.target.id === 'subdiv-scale-select') {
-            scalePreset = e.target.value;
-            const fractionWrap = configSection.querySelector('#subdiv-fraction-wrap');
-            if (fractionWrap) {
-                fractionWrap.style.display = scalePreset === 'custom' ? 'inline-flex' : 'none';
-            }
-            if (scalePreset === 'custom') {
-                const numInput = configSection.querySelector('#subdiv-custom-num');
-                if (numInput) numInput.focus();
-            }
+        if (e.target === scaleSelect) {
+            scalePreset = scaleSelect.value;
             renderOptionsUI();
+            if (scalePreset === 'custom') {
+                customContainer.querySelector('input').focus();
+            }
             updatePreview();
         } else if (e.target.id === 'subdiv-opt-insert-header') {
             insertHeader = e.target.checked;
@@ -336,20 +296,15 @@ export function openSubdivisionModal({
         }
     });
 
-    renderConfigUI();
+    renderOptionsUI();
+    updatePreview();
 
     let modalInstance = null;
     modalInstance = popupWindow({
         title: t('subdivision.title'),
         customContent: container,
-        width: 660,
+        width: '440px',
         buttons: [
-            {
-                text: t('popup.cancel') || '取消',
-                onClick: () => {
-                    modalInstance?.close();
-                }
-            },
             {
                 text: t('subdivision.apply'),
                 isPrimary: true,
@@ -381,13 +336,20 @@ export function openSubdivisionModal({
                         inputDebounce();
                     }
 
-                    editorInput.focus();
                     simpleToast({
                         content: t('subdivision.appliedToast'),
                         type: 'success',
                         timeout: 1800
                     });
 
+                    // 需先關閉彈窗解除背景 inert，編輯器才能取得焦點
+                    modalInstance?.close();
+                    editorInput.focus();
+                }
+            },
+            {
+                text: t('popup.cancel') || '取消',
+                onClick: () => {
                     modalInstance?.close();
                 }
             }

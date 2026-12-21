@@ -7,7 +7,6 @@
  * 透過 JSZip 生成壓縮檔 Blob，並提供下載觸發輔助函式。
  */
 
-import { extractSimaiEditorData } from '../core/wmcxExtract.js';
 import { t } from '../i18n.js';
 import { ensureJSZip } from '../helper.js';
 import { buildEl } from '../core/dom.js';

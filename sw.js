@@ -121,6 +121,7 @@ const ASSETS = [
     './Scripts/engine/judgeEngine.js',
     './Scripts/engine/simplay.js',
     './Scripts/engine/slidetables.js',
+    './Scripts/engine/index.js',
     './Scripts/renderer.js',
     './Scripts/helper.js',
     './Scripts/decode.js',

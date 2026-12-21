@@ -5,7 +5,6 @@
 import { simpleToast } from '../helper.js';
 import { projectList } from '../indexDB.js';
 import { buildProjectZipById, saveProjectZipToIDB } from '../features/fileHandler.js';
-import '../helper.js';
 import { t } from '../i18n.js';
 import {
     isSignedIn,

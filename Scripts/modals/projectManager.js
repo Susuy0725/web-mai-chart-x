@@ -213,7 +213,6 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
             const imgEl = buildEl('img', {
                 className: 'pm-cover-img',
                 alt: proj.name || t('popup.projectManager.untitled'),
-                draggable: false,
                 'draggable': 'false',
             });
             imgEl.onerror = () => {

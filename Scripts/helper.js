@@ -1392,6 +1392,34 @@ export function formatSize(size) {
     }
     return `${value.toFixed(1)} TiB`;
 }
+/**
+ * 拆出音符 token 前後的 <...> 標籤（單一數字的 <n> 視為內容而保留）
+ */
+function extractEdgeTags(token) {
+    let prefix = '';
+    let current = token;
+    while (current.startsWith('<')) {
+        const closeIndex = current.indexOf('>');
+        if (closeIndex <= 0) break;
+        const inner = current.slice(1, closeIndex);
+        if (inner.length === 1 && /^[0-9]$/.test(inner)) break;
+        prefix += current.slice(0, closeIndex + 1);
+        current = current.slice(closeIndex + 1);
+    }
+
+    let suffix = '';
+    while (current.endsWith('>')) {
+        const openIndex = current.lastIndexOf('<');
+        if (openIndex < 0) break;
+        const inner = current.slice(openIndex + 1, current.length - 1);
+        if (inner.length === 1 && /^[0-9]$/.test(inner)) break;
+        suffix = current.slice(openIndex) + suffix;
+        current = current.slice(0, openIndex);
+    }
+
+    return { prefix, content: current, suffix };
+}
+
 export const contantRotate = (selected, direction) => {
     if (typeof selected !== 'string' || selected.length === 0) return selected;
 
@@ -1407,30 +1435,6 @@ export const contantRotate = (selected, direction) => {
         return String(((base - 1 + direction) % 8 + 8) % 8 + 1);
     };
 
-    const extractEdgeTags = (token) => {
-        let prefix = '';
-        let current = token;
-        while (current.startsWith('<')) {
-            const closeIndex = current.indexOf('>');
-            if (closeIndex <= 0) break;
-            const inner = current.slice(1, closeIndex);
-            if (inner.length === 1 && /^[0-9]$/.test(inner)) break;
-            prefix += current.slice(0, closeIndex + 1);
-            current = current.slice(closeIndex + 1);
-        }
-
-        let suffix = '';
-        while (current.endsWith('>')) {
-            const openIndex = current.lastIndexOf('<');
-            if (openIndex < 0) break;
-            const inner = current.slice(openIndex + 1, current.length - 1);
-            if (inner.length === 1 && /^[0-9]$/.test(inner)) break;
-            suffix = current.slice(openIndex) + suffix;
-            current = current.slice(0, openIndex);
-        }
-
-        return { prefix, content: current, suffix };
-    };
 
     const processContent = (content) => {
         const stack = [];
@@ -1504,31 +1508,6 @@ export function flipSelectedText(selected, deMap, transformDigit, swapPairs = {}
         '(': ')'
     };
 
-    const extractEdgeTags = (token) => {
-        let prefix = '';
-        let current = token;
-
-        while (current.startsWith('<')) {
-            const closeIndex = current.indexOf('>');
-            if (closeIndex <= 0) break;
-            const inner = current.slice(1, closeIndex);
-            if (inner.length === 1 && /^[0-9]$/.test(inner)) break;
-            prefix += current.slice(0, closeIndex + 1);
-            current = current.slice(closeIndex + 1);
-        }
-
-        let suffix = '';
-        while (current.endsWith('>')) {
-            const openIndex = current.lastIndexOf('<');
-            if (openIndex < 0) break;
-            const inner = current.slice(openIndex + 1, current.length - 1);
-            if (inner.length === 1 && /^[0-9]$/.test(inner)) break;
-            suffix = current.slice(openIndex) + suffix;
-            current = current.slice(0, openIndex);
-        }
-
-        return { prefix, content: current, suffix };
-    };
 
     const processContent = (content) => {
         const stack = [];

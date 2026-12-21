@@ -523,6 +523,60 @@ export function resolveTouchGroup(group, lastResult, triggerSourceNote = null, {
     }
 }
 
+/**
+ * 套用 EX 與地雷音符的覆寫規則後計算得分，產出統一的判定結果物件
+ */
+function finalizeGradeResult(note, isFast, diffMSec, grade, subGrade, scoreMultiplier, breakMultiplier, breakScoreValue) {
+    if (note.isEx && grade !== 'MISS') {
+        grade = 'CRITICAL_PERFECT';
+        subGrade = '';
+        scoreMultiplier = 1.0;
+        breakMultiplier = 1.0;
+        breakScoreValue = 2600;
+    }
+
+    if (note.isMine) {
+        const isTooFast = (grade === 'CRITICAL_PERFECT') || (grade !== 'MISS' && isFast);
+        grade = 'MISS';
+        subGrade = isTooFast ? 'TOO_FAST' : '';
+        scoreMultiplier = 0;
+        breakMultiplier = 0;
+        breakScoreValue = 0;
+    }
+
+    const { normalScore, bonusScore } = getNoteJudgeScore(note, {
+        grade,
+        scoreMultiplier,
+        breakMultiplier,
+        breakScoreValue,
+    });
+    return { grade, subGrade, isFast, diffMSec, isBreak: !!note.isBreak, scoreMultiplier, breakMultiplier, breakScoreValue, normalScore, breakBonus: bonusScore };
+}
+
+/**
+ * Mine Slide 依時間進度自動消耗前方判定區（Wifi 延後一格），並同步滑條進度
+ */
+function autoConsumeMineSlideAreas(note, queues, rawProcess, syncProgress) {
+    const process = Math.min(1, Math.max(0, rawProcess));
+    const totalAreas = note._totalAreasCount || 0;
+    if (totalAreas > 0) {
+        const areaIndex = note.isWifi
+            ? (Math.floor(process * totalAreas) - 1)
+            : Math.floor(process * totalAreas);
+        if (areaIndex >= 0) {
+            const targetRemaining = Math.max(1, totalAreas - areaIndex);
+            for (const queue of queues) {
+                if (queue.length > targetRemaining) {
+                    queue.splice(0, queue.length - targetRemaining);
+                }
+            }
+        }
+    }
+    if (syncProgress) {
+        note.slideProgress = Math.min(1, Math.max(note.slideProgress || 0, process));
+    }
+}
+
 export function evaluateHitGrade(diffSec, note, judgePolicy = 'permissive') {
     const isTouch = (note.type === 'touch');
     const isFast = diffSec < 0;
@@ -640,30 +694,7 @@ export function evaluateHitGrade(diffSec, note, judgePolicy = 'permissive') {
         }
     }
 
-    if (note.isEx && grade !== 'MISS') {
-        grade = 'CRITICAL_PERFECT';
-        subGrade = '';
-        scoreMultiplier = 1.0;
-        breakMultiplier = 1.0;
-        breakScoreValue = 2600;
-    }
-
-    if (note.isMine) {
-        const isTooFast = (grade === 'CRITICAL_PERFECT') || (grade !== 'MISS' && isFast);
-        grade = 'MISS';
-        subGrade = isTooFast ? 'TOO_FAST' : '';
-        scoreMultiplier = 0;
-        breakMultiplier = 0;
-        breakScoreValue = 0;
-    }
-
-    const { normalScore, bonusScore } = getNoteJudgeScore(note, {
-        grade,
-        scoreMultiplier,
-        breakMultiplier,
-        breakScoreValue,
-    });
-    return { grade, subGrade, isFast, diffMSec, isBreak: !!note.isBreak, scoreMultiplier, breakMultiplier, breakScoreValue, normalScore, breakBonus: bonusScore };
+    return finalizeGradeResult(note, isFast, diffMSec, grade, subGrade, scoreMultiplier, breakMultiplier, breakScoreValue);
 }
 
 export function evaluateSlideGrade(diffSec, note) {
@@ -711,30 +742,7 @@ export function evaluateSlideGrade(diffSec, note) {
         breakScoreValue = 1250;
     }
 
-    if (note.isEx && grade !== 'MISS') {
-        grade = 'CRITICAL_PERFECT';
-        subGrade = '';
-        scoreMultiplier = 1.0;
-        breakMultiplier = 1.0;
-        breakScoreValue = 2600;
-    }
-
-    if (note.isMine) {
-        const isTooFast = (grade === 'CRITICAL_PERFECT') || (grade !== 'MISS' && isFast);
-        grade = 'MISS';
-        subGrade = isTooFast ? 'TOO_FAST' : '';
-        scoreMultiplier = 0;
-        breakMultiplier = 0;
-        breakScoreValue = 0;
-    }
-
-    const { normalScore, bonusScore } = getNoteJudgeScore(note, {
-        grade,
-        scoreMultiplier,
-        breakMultiplier,
-        breakScoreValue,
-    });
-    return { grade, subGrade, isFast, diffMSec, isBreak: !!note.isBreak, scoreMultiplier, breakMultiplier, breakScoreValue, normalScore, breakBonus: bonusScore };
+    return finalizeGradeResult(note, isFast, diffMSec, grade, subGrade, scoreMultiplier, breakMultiplier, breakScoreValue);
 }
 
 export function evaluateHoldTotalGrade(note, headJudge, releaseDuration, holdDuration, bodyPressed, isTouchHold) {
@@ -1898,25 +1906,7 @@ export function updateManualPlayState({
                             }
                             note.judgeQueue = [];
                         } else if (globalTime > startTiming && slideDuration > 0) {
-                            const process = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
-                            const totalAreas = note._totalAreasCount || 0;
-                            if (totalAreas > 0) {
-                                const areaIndex = note.isWifi
-                                    ? (Math.floor(process * totalAreas) - 1)
-                                    : Math.floor(process * totalAreas);
-                                if (areaIndex >= 0) {
-                                    const targetRemaining = Math.max(1, totalAreas - areaIndex);
-                                    for (let q = 0; q < queues.length; q++) {
-                                        const queue = queues[q];
-                                        if (queue.length > targetRemaining) {
-                                            queue.splice(0, queue.length - targetRemaining);
-                                        }
-                                    }
-                                }
-                            }
-                            if (settings.majdataMineSlide) {
-                                note.slideProgress = Math.min(1, Math.max(note.slideProgress || 0, process));
-                            }
+                            autoConsumeMineSlideAreas(note, queues, (globalTime - startTiming) / slideDuration, settings.majdataMineSlide);
                         }
                     } else {
                         if (globalTime >= endTiming) {
@@ -1934,25 +1924,7 @@ export function updateManualPlayState({
                                 note.nextSlide.unlocked = true;
                             }
                         } else if (globalTime > startTiming && slideDuration > 0) {
-                            const process = Math.min(1, Math.max(0, (globalTime - startTiming) / slideDuration));
-                            const totalAreas = note._totalAreasCount || 0;
-                            if (totalAreas > 0) {
-                                const areaIndex = note.isWifi
-                                    ? (Math.floor(process * totalAreas) - 1)
-                                    : Math.floor(process * totalAreas);
-                                if (areaIndex >= 0) {
-                                    const targetRemaining = Math.max(1, totalAreas - areaIndex);
-                                    for (let q = 0; q < queues.length; q++) {
-                                        const queue = queues[q];
-                                        if (queue.length > targetRemaining) {
-                                            queue.splice(0, queue.length - targetRemaining);
-                                        }
-                                    }
-                                }
-                            }
-                            if (settings.majdataMineSlide) {
-                                note.slideProgress = Math.min(1, Math.max(note.slideProgress || 0, process));
-                            }
+                            autoConsumeMineSlideAreas(note, queues, (globalTime - startTiming) / slideDuration, settings.majdataMineSlide);
                         }
                     }
                 }

@@ -1,6 +1,6 @@
 import { popupWindow } from '../helper.js';
 import { t, getLangSetting, setLang } from '../i18n.js';
-import { openDB } from '../indexDB.js';
+import { clearEditorStateKeys } from '../indexDB.js';
 import { appContext } from './appContext.js';
 import { eventBus, EVENTS } from './eventBus.js';
 import { normalizeAndMigrateSettings } from './settingsConfig.js';
@@ -394,7 +394,7 @@ function handleInitError(e) {
                     appContext.state.isClearingAllData = true;
                     eventBus.emit(EVENTS.DATA_CLEARING);
                     try {
-                        await clearIndexedDBStore();
+                        await clearEditorStateKeys();
                         try {
                             localStorage.clear();
                         } catch { }
@@ -414,7 +414,7 @@ function handleInitError(e) {
                 onClick: async () => {
                     if (!confirm(t('popup.init.confirmClearChart'))) return;
                     try {
-                        const count = await clearIndexedDBStore((key) =>
+                        const count = await clearEditorStateKeys((key) =>
                             typeof key === 'string' && (key.startsWith('simai_') || key.startsWith('proj_') || key === '__project_list__')
                         );
                         console.log(`[IDB] 已成功清理 ${count} 項譜面資料`);
@@ -429,7 +429,7 @@ function handleInitError(e) {
                 onClick: async () => {
                     if (!confirm(t('popup.init.confirmClearAsset'))) return;
                     try {
-                        const count = await clearIndexedDBStore((key) =>
+                        const count = await clearEditorStateKeys((key) =>
                             typeof key === 'string' && (key.startsWith('sfx_cache_') || key.startsWith('img_cache_'))
                         );
                         console.log(`[IDB] 已成功清理 ${count} 項素材快取資料`);
@@ -449,39 +449,3 @@ function handleInitError(e) {
     });
 }
 
-/**
- * 輔助函數：清理 IndexedDB editorState 中的特定資料或全部資料
- * @param {Function} [filterFn] - 過濾鍵值的函式，未傳入則 clear 全部
- * @returns {Promise<number>} 刪除的筆數
- */
-async function clearIndexedDBStore(filterFn) {
-    const db = await openDB();
-    const transaction = db.transaction("editorState", "readwrite");
-    const store = transaction.objectStore("editorState");
-
-    let deleteCount = 0;
-
-    if (!filterFn) {
-        store.clear();
-    } else {
-        const keys = await new Promise((resolve, reject) => {
-            const req = store.getAllKeys();
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error);
-        });
-
-        for (const key of keys) {
-            if (filterFn(key)) {
-                store.delete(key);
-                deleteCount++;
-            }
-        }
-    }
-
-    await new Promise((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = (err) => reject(err);
-    });
-
-    return deleteCount;
-}

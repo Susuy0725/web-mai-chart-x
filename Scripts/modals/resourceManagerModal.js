@@ -1,4 +1,4 @@
-import { openDB, idbGet, ensurePersistentStorage, getStoragePersistenceStatus } from '../indexDB.js';
+import { openDB, clearEditorStateKeys, idbGet, ensurePersistentStorage, getStoragePersistenceStatus } from '../indexDB.js';
 import { popupWindow, formatSize, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import { appContext } from '../core/appContext.js';
@@ -261,39 +261,6 @@ function translateProjectSubKey(subKey) {
     return i18nKey ? t(i18nKey) : subKey;
 }
 
-/**
- * 清除特定 IndexedDB 鍵值或清空 store
- */
-async function clearStoreKeys(filterFn) {
-    const db = await openDB();
-    const transaction = db.transaction("editorState", "readwrite");
-    const store = transaction.objectStore("editorState");
-    let count = 0;
-
-    if (!filterFn) {
-        store.clear();
-    } else {
-        const keys = await new Promise((res, rej) => {
-            const req = store.getAllKeys();
-            req.onsuccess = () => res(req.result);
-            req.onerror = () => rej(req.error);
-        });
-
-        for (const key of keys) {
-            if (filterFn(key)) {
-                store.delete(key);
-                count++;
-            }
-        }
-    }
-
-    await new Promise((resolve, reject) => {
-        transaction.oncomplete = resolve;
-        transaction.onerror = reject;
-    });
-
-    return count;
-}
 
 /**
  * 開啟資源與儲存空間管理彈窗
@@ -773,7 +740,7 @@ export async function openResourceManager() {
                                     appContext.state.isClearingAllData = true;
                                     eventBus.emit(EVENTS.DATA_CLEARING);
                                     try {
-                                        await clearStoreKeys();
+                                        await clearEditorStateKeys();
                                         try {
                                             localStorage.clear();
                                         } catch {}
@@ -794,7 +761,7 @@ export async function openResourceManager() {
                                 onClick: async (optCtx) => {
                                     if (!confirm(t('popup.resource.confirmClearChart'))) return;
                                     try {
-                                        await clearStoreKeys(
+                                        await clearEditorStateKeys(
                                             (key) =>
                                                 typeof key === 'string' &&
                                                 (key === '__project_list__' ||
@@ -817,7 +784,7 @@ export async function openResourceManager() {
                                 onClick: async (optCtx) => {
                                     if (!confirm(t('popup.resource.confirmClearAsset'))) return;
                                     try {
-                                        await clearStoreKeys(key => typeof key === 'string' && (key.startsWith('sfx_cache_') || key.startsWith('img_cache_')));
+                                        await clearEditorStateKeys(key => typeof key === 'string' && (key.startsWith('sfx_cache_') || key.startsWith('img_cache_')));
                                         await renderContent(container);
                                         optCtx.close();
                                         promptReloadAfterClear();

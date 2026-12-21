@@ -809,3 +809,40 @@ export async function migrateFromLegacy(existingList = null) {
     console.log(`[Project] 遷移完成，已建立專案 "${projectName}" (${projectId})`);
     return projectId;
 }
+
+/**
+ * 輔助函數：清理 IndexedDB editorState 中的特定資料或全部資料
+ * @param {Function} [filterFn] - 過濾鍵值的函式，未傳入則 clear 全部
+ * @returns {Promise<number>} 刪除的筆數
+ */
+export async function clearEditorStateKeys(filterFn) {
+    const db = await openDB();
+    const transaction = db.transaction("editorState", "readwrite");
+    const store = transaction.objectStore("editorState");
+
+    let deleteCount = 0;
+
+    if (!filterFn) {
+        store.clear();
+    } else {
+        const keys = await new Promise((resolve, reject) => {
+            const req = store.getAllKeys();
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+
+        for (const key of keys) {
+            if (filterFn(key)) {
+                store.delete(key);
+                deleteCount++;
+            }
+        }
+    }
+
+    await new Promise((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = (err) => reject(err);
+    });
+
+    return deleteCount;
+}

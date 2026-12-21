@@ -455,15 +455,56 @@ function createHanabiPrng(seed) {
     };
 }
 
-let _hanabiMistCanvas = null;
-function getHanabiMistCanvas(createCanvas = null) {
-    if (_hanabiMistCanvas) return _hanabiMistCanvas;
-    const size = 256;
-    const c = createHanabiCacheCanvas(size, createCanvas);
-    if (!c) return null;
-    const mctx = c.getContext('2d');
-    if (!mctx) return null;
+/**
+ * 建立「首次呼叫才繪製、之後重用」的花火離屏快取畫布取得函式
+ */
+function memoizeHanabiCanvas(size, paint) {
+    let cached = null;
+    return (createCanvas = null) => {
+        if (cached) return cached;
+        const c = createHanabiCacheCanvas(size, createCanvas);
+        if (!c) return null;
+        const cctx = c.getContext('2d');
+        if (!cctx) return null;
+        paint(cctx, size);
+        cached = c;
+        return c;
+    };
+}
 
+/**
+ * 依色彩桶批次繪製花火點陣（有精靈圖用 drawImage，否則以矩形填色）
+ */
+function drawHanabiDotBuckets(target, dotSprites) {
+    for (let cIdx = 0; cIdx < 5; cIdx++) {
+        const bucket = HANABI_GRID_BUCKETS[cIdx];
+        if (bucket.length === 0) continue;
+
+        const sprite = dotSprites[cIdx];
+        if (sprite) {
+            for (let k = 0; k < bucket.length; k += 3) {
+                const dx = bucket[k];
+                const dy = bucket[k + 1];
+                const ds = bucket[k + 2];
+                const d2 = ds * 2;
+                target.drawImage(sprite, dx - ds, dy - ds, d2, d2);
+            }
+        } else {
+            target.fillStyle = RICH_HANABI_COLOR_DATA[cIdx].dotBright;
+            target.beginPath();
+            for (let k = 0; k < bucket.length; k += 3) {
+                const dx = bucket[k];
+                const dy = bucket[k + 1];
+                const ds = bucket[k + 2];
+                const d2 = ds * 2;
+                target.rect(dx - ds, dy - ds, d2, d2);
+            }
+            target.fill();
+        }
+    }
+}
+
+const getHanabiMistCanvas = memoizeHanabiCanvas(256, (mctx, size) => {
     const half = size * 0.5;
     const rand = createHanabiPrng(0x534D4F4B);
 
@@ -493,20 +534,9 @@ function getHanabiMistCanvas(createCanvas = null) {
     mask.addColorStop(1, 'rgba(255, 255, 255, 0)');
     mctx.fillStyle = mask;
     mctx.fillRect(0, 0, size, size);
+});
 
-    _hanabiMistCanvas = c;
-    return c;
-}
-
-let _hanabiMistHaloCanvas = null;
-function getHanabiMistHaloCanvas(createCanvas = null) {
-    if (_hanabiMistHaloCanvas) return _hanabiMistHaloCanvas;
-    const size = 256;
-    const c = createHanabiCacheCanvas(size, createCanvas);
-    if (!c) return null;
-    const mctx = c.getContext('2d');
-    if (!mctx) return null;
-
+const getHanabiMistHaloCanvas = memoizeHanabiCanvas(256, (mctx, size) => {
     const half = size * 0.5;
     const g = mctx.createRadialGradient(half, half, 0, half, half, half);
     g.addColorStop(0, 'rgba(200, 210, 225, 0)');
@@ -517,20 +547,9 @@ function getHanabiMistHaloCanvas(createCanvas = null) {
     mctx.beginPath();
     mctx.arc(half, half, half, 0, TWO_PI);
     mctx.fill();
+});
 
-    _hanabiMistHaloCanvas = c;
-    return c;
-}
-
-let _hanabiWheelCanvas = null;
-function getHanabiWheelCanvas(createCanvas = null) {
-    if (_hanabiWheelCanvas) return _hanabiWheelCanvas;
-    const size = 256;
-    const c = createHanabiCacheCanvas(size, createCanvas);
-    if (!c) return null;
-    const wctx = c.getContext('2d');
-    if (!wctx) return null;
-
+const getHanabiWheelCanvas = memoizeHanabiCanvas(256, (wctx, size) => {
     const half = size * 0.5;
     const p2 = 10 / 53;
     const p3 = 0.76;
@@ -554,20 +573,9 @@ function getHanabiWheelCanvas(createCanvas = null) {
         }
         wctx.fill();
     }
+});
 
-    _hanabiWheelCanvas = c;
-    return c;
-}
-
-let _hanabiCoreCanvas = null;
-function getHanabiCoreCanvas(createCanvas = null) {
-    if (_hanabiCoreCanvas) return _hanabiCoreCanvas;
-    const size = 128;
-    const c = createHanabiCacheCanvas(size, createCanvas);
-    if (!c) return null;
-    const gctx = c.getContext('2d');
-    if (!gctx) return null;
-
+const getHanabiCoreCanvas = memoizeHanabiCanvas(128, (gctx, size) => {
     const half = size * 0.5;
     const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
     grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
@@ -578,10 +586,7 @@ function getHanabiCoreCanvas(createCanvas = null) {
     gctx.beginPath();
     gctx.arc(half, half, half, 0, TWO_PI);
     gctx.fill();
-
-    _hanabiCoreCanvas = c;
-    return c;
-}
+});
 
 const HANABI_STAR_TINTS = [null, null, '#ffd6f0', '#b8f4ff', '#fff7a8', '#d6ff9e'];
 const HANABI_SPARKLES = (() => {
@@ -936,6 +941,25 @@ export class SimaiRenderer {
 
     createOffscreenCanvas(w, h) {
         return createWorkCanvas(w, h, this._createCanvas);
+    }
+
+    /**
+     * 取得（必要時建立或調整尺寸）離屏圖層並回傳已清空、重設變換與平滑設定的 2D context；失敗回傳 null
+     */
+    _prepareLayerContext(existing, w, h) {
+        const layer = existing || this.createLayerCanvas(w, h);
+        if (!layer) return null;
+        if (layer.width !== w || layer.height !== h) {
+            layer.width = w;
+            layer.height = h;
+        }
+        const lctx = layer.getContext('2d');
+        if (!lctx) return null;
+        lctx.setTransform(1, 0, 0, 1, 0, 0);
+        lctx.clearRect(0, 0, w, h);
+        lctx.imageSmoothingEnabled = true;
+        lctx.imageSmoothingQuality = this.getSmoothingQuality();
+        return lctx;
     }
 
     createLayerCanvas(w, h) {
@@ -1505,6 +1529,85 @@ export class SimaiRenderer {
     }
 
     /**
+     * 解析特效位置與角度：有按鍵編號時以按鍵座標補齊，否則以原點方向推算角度（寫入共用暫存物件避免配置）
+     */
+    _resolveEffectPose(pos, x, y, rot) {
+        const pose = this._effectPose || (this._effectPose = { x: 0, y: 0, rot: 0 });
+        let px = x;
+        let py = y;
+        let r = rot;
+        const posInfo = pos ? noteRefPos[pos - 1] : null;
+        if (posInfo) {
+            if (px === null || py === null) {
+                px = posInfo.x;
+                py = posInfo.y;
+            }
+            if (r === null || r === undefined) r = posInfo.rot;
+        } else {
+            if (px === null) px = 0;
+            if (py === null) py = 0;
+            if (r === null || r === undefined) {
+                r = (px !== 0 || py !== 0) ? Math.atan2(py, px) + Math.PI / 2 : 0;
+            }
+        }
+        pose.x = px;
+        pose.y = py;
+        pose.rot = r;
+        return pose;
+    }
+
+    /**
+     * 將特效寫入佇列並同位置去重：按鍵位置以 posMap 查找，其餘以距離閾值比對同類型特效
+     * @param {boolean} onlyIfNewer 是否只在新特效較接近觸發點（noteT 較大）時覆寫既有項目
+     */
+    _upsertEffect(type, pos, posMap, noteT, judge, px, py, r, onlyIfNewer, thresholdSq) {
+        const queue = this._hitEffectQueue;
+        const keyed = posMap && pos && pos >= 1 && pos <= 8;
+        let existing = null;
+        if (keyed) {
+            const existingIdx = posMap[pos];
+            if (existingIdx !== -1 && existingIdx < this._hitEffectCount) existing = queue[existingIdx];
+        } else {
+            for (let i = 0; i < this._hitEffectCount; i++) {
+                const eff = queue[i];
+                if (eff.type !== type) continue;
+                const dx = eff.x - px;
+                const dy = eff.y - py;
+                if (dx * dx + dy * dy < thresholdSq) {
+                    existing = eff;
+                    break;
+                }
+            }
+        }
+        if (existing) {
+            if (!onlyIfNewer || noteT > existing.noteT) {
+                existing.x = px;
+                existing.y = py;
+                existing.rot = r;
+                existing.noteT = noteT;
+                existing.judge = judge || existing.judge;
+            }
+            return;
+        }
+
+        let eff = queue[this._hitEffectCount];
+        if (!eff) {
+            eff = { type, x: 0, y: 0, rot: 0, noteT: 0, judge: null, pos: 0 };
+            queue[this._hitEffectCount] = eff;
+        }
+        eff.type = type;
+        eff.x = px;
+        eff.y = py;
+        eff.rot = r;
+        eff.noteT = noteT;
+        eff.judge = judge;
+        eff.pos = posMap ? (pos || 0) : 0;
+
+        if (keyed) posMap[pos] = this._hitEffectCount;
+        this._hitEffectCount++;
+    }
+
+    /**
      * 佇列單次打擊波紋特效 (Hit Effect) - 具備同位置去重 (Deduplication)
      */
     queueHitEffect(pos, noteT, judge = null, x = null, y = null, rot = null) {
@@ -1514,84 +1617,9 @@ export class SimaiRenderer {
         const decayTime = this.settings.effectDecayTime || 0.4;
         if (noteT / decayTime < -1 || noteT > 0.05) return;
 
-        let px = x;
-        let py = y;
-        let r = rot;
-
-        if (pos && noteRefPos[pos - 1]) {
-            const posInfo = noteRefPos[pos - 1];
-            if (px === null || py === null) {
-                px = posInfo.x;
-                py = posInfo.y;
-            }
-            if (r === null || r === undefined) {
-                r = posInfo.rot;
-            }
-        } else {
-            if (px === null) px = 0;
-            if (py === null) py = 0;
-            if (r === null || r === undefined) {
-                if (px !== 0 || py !== 0) {
-                    r = Math.atan2(py, px) + Math.PI / 2;
-                } else {
-                    r = 0;
-                }
-            }
-        }
-
-        // --- 同位置去重：防止同一位置重疊繪製多個光圈 ---
-        if (pos && pos >= 1 && pos <= 8) {
-            const existingIdx = this._hitPosMap[pos];
-            if (existingIdx !== -1 && existingIdx < this._hitEffectCount) {
-                const existing = this._hitEffectQueue[existingIdx];
-                // 保留最新觸發（noteT 更接近 0）的特效
-                if (noteT > existing.noteT) {
-                    existing.x = px;
-                    existing.y = py;
-                    existing.rot = r;
-                    existing.noteT = noteT;
-                    existing.judge = judge || existing.judge;
-                }
-                return;
-            }
-        } else {
-            const thresholdSq = Math.pow(this.settings.noteBaseSize * 0.5, 2);
-            for (let i = 0; i < this._hitEffectCount; i++) {
-                const eff = this._hitEffectQueue[i];
-                if (eff.type === 'hit') {
-                    const dx = eff.x - px;
-                    const dy = eff.y - py;
-                    if (dx * dx + dy * dy < thresholdSq) {
-                        if (noteT > eff.noteT) {
-                            eff.x = px;
-                            eff.y = py;
-                            eff.rot = r;
-                            eff.noteT = noteT;
-                            eff.judge = judge || eff.judge;
-                        }
-                        return;
-                    }
-                }
-            }
-        }
-
-        let eff = this._hitEffectQueue[this._hitEffectCount];
-        if (!eff) {
-            eff = { type: 'hit', x: 0, y: 0, rot: 0, noteT: 0, judge: null, pos: 0 };
-            this._hitEffectQueue[this._hitEffectCount] = eff;
-        }
-        eff.type = 'hit';
-        eff.x = px;
-        eff.y = py;
-        eff.rot = r;
-        eff.noteT = noteT;
-        eff.judge = judge;
-        eff.pos = pos || 0;
-
-        if (pos && pos >= 1 && pos <= 8) {
-            this._hitPosMap[pos] = this._hitEffectCount;
-        }
-        this._hitEffectCount++;
+        const pose = this._resolveEffectPose(pos, x, y, rot);
+        this._upsertEffect('hit', pos, this._hitPosMap, noteT, judge, pose.x, pose.y, pose.rot, true,
+            Math.pow(this.settings.noteBaseSize * 0.5, 2));
     }
 
     /**
@@ -1602,79 +1630,9 @@ export class SimaiRenderer {
         if (!Number.isFinite(noteT)) return;
         if (judge && (judge.grade === 'MISS' || judge === 'MISS')) return;
 
-        let px = x;
-        let py = y;
-        let r = rot;
-
-        if (pos && noteRefPos[pos - 1]) {
-            const posInfo = noteRefPos[pos - 1];
-            if (px === null || py === null) {
-                px = posInfo.x;
-                py = posInfo.y;
-            }
-            if (r === null || r === undefined) {
-                r = posInfo.rot;
-            }
-        } else {
-            if (px === null) px = 0;
-            if (py === null) py = 0;
-            if (r === null || r === undefined) {
-                if (px !== 0 || py !== 0) {
-                    r = Math.atan2(py, px) + Math.PI / 2;
-                } else {
-                    r = 0;
-                }
-            }
-        }
-
-        // --- 同位置去重：防止同一位置重疊繪製多個波紋 ---
-        if (pos && pos >= 1 && pos <= 8) {
-            const existingIdx = this._holdPosMap[pos];
-            if (existingIdx !== -1 && existingIdx < this._hitEffectCount) {
-                const existing = this._hitEffectQueue[existingIdx];
-                existing.x = px;
-                existing.y = py;
-                existing.rot = r;
-                existing.noteT = noteT;
-                existing.judge = judge || existing.judge;
-                return;
-            }
-        } else {
-            const thresholdSq = Math.pow(this.settings.noteBaseSize * 0.5, 2);
-            for (let i = 0; i < this._hitEffectCount; i++) {
-                const eff = this._hitEffectQueue[i];
-                if (eff.type === 'hold') {
-                    const dx = eff.x - px;
-                    const dy = eff.y - py;
-                    if (dx * dx + dy * dy < thresholdSq) {
-                        eff.x = px;
-                        eff.y = py;
-                        eff.rot = r;
-                        eff.noteT = noteT;
-                        eff.judge = judge || eff.judge;
-                        return;
-                    }
-                }
-            }
-        }
-
-        let eff = this._hitEffectQueue[this._hitEffectCount];
-        if (!eff) {
-            eff = { type: 'hold', x: 0, y: 0, rot: 0, noteT: 0, judge: null, pos: 0 };
-            this._hitEffectQueue[this._hitEffectCount] = eff;
-        }
-        eff.type = 'hold';
-        eff.x = px;
-        eff.y = py;
-        eff.rot = r;
-        eff.noteT = noteT;
-        eff.judge = judge;
-        eff.pos = pos || 0;
-
-        if (pos && pos >= 1 && pos <= 8) {
-            this._holdPosMap[pos] = this._hitEffectCount;
-        }
-        this._hitEffectCount++;
+        const pose = this._resolveEffectPose(pos, x, y, rot);
+        this._upsertEffect('hold', pos, this._holdPosMap, noteT, judge, pose.x, pose.y, pose.rot, false,
+            Math.pow(this.settings.noteBaseSize * 0.5, 2));
     }
 
     /**
@@ -1688,41 +1646,9 @@ export class SimaiRenderer {
         const duration = 0.25;
         if (noteT < -duration || noteT > 0.05) return;
 
-        const px = Number.isFinite(x) ? x : 0;
-        const py = Number.isFinite(y) ? y : 0;
-        const thresholdSq = Math.pow((this.settings.noteBaseSize || 11) * 0.5, 2);
-
-        for (let i = 0; i < this._hitEffectCount; i++) {
-            const eff = this._hitEffectQueue[i];
-            if (eff.type === 'touch') {
-                const dx = eff.x - px;
-                const dy = eff.y - py;
-                if (dx * dx + dy * dy < thresholdSq) {
-                    if (noteT > eff.noteT) {
-                        eff.x = px;
-                        eff.y = py;
-                        eff.rot = rot;
-                        eff.noteT = noteT;
-                        eff.judge = judge || eff.judge;
-                    }
-                    return;
-                }
-            }
-        }
-
-        let eff = this._hitEffectQueue[this._hitEffectCount];
-        if (!eff) {
-            eff = { type: 'touch', x: 0, y: 0, rot: 0, noteT: 0, judge: null, pos: 0 };
-            this._hitEffectQueue[this._hitEffectCount] = eff;
-        }
-        eff.type = 'touch';
-        eff.x = px;
-        eff.y = py;
-        eff.rot = rot;
-        eff.noteT = noteT;
-        eff.judge = judge;
-        eff.pos = 0;
-        this._hitEffectCount++;
+        this._upsertEffect('touch', 0, null, noteT, judge,
+            Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0, rot, true,
+            Math.pow((this.settings.noteBaseSize || 11) * 0.5, 2));
     }
 
     /**
@@ -2822,32 +2748,7 @@ export class SimaiRenderer {
                     lctx.globalAlpha = 1;
 
                     // 先以不透明繪製圓點至離屏層，避免同色圓點重疊區域雙重疊加變亮
-                    for (let cIdx = 0; cIdx < 5; cIdx++) {
-                        const bucket = HANABI_GRID_BUCKETS[cIdx];
-                        if (bucket.length === 0) continue;
-
-                        const sprite = dotSprites[cIdx];
-                        if (sprite) {
-                            for (let k = 0; k < bucket.length; k += 3) {
-                                const dx = bucket[k];
-                                const dy = bucket[k + 1];
-                                const ds = bucket[k + 2];
-                                const d2 = ds * 2;
-                                lctx.drawImage(sprite, dx - ds, dy - ds, d2, d2);
-                            }
-                        } else {
-                            lctx.fillStyle = RICH_HANABI_COLOR_DATA[cIdx].dotBright;
-                            lctx.beginPath();
-                            for (let k = 0; k < bucket.length; k += 3) {
-                                const dx = bucket[k];
-                                const dy = bucket[k + 1];
-                                const ds = bucket[k + 2];
-                                const d2 = ds * 2;
-                                lctx.rect(dx - ds, dy - ds, d2, d2);
-                            }
-                            lctx.fill();
-                        }
-                    }
+                    drawHanabiDotBuckets(lctx, dotSprites);
 
                     // 依與背景扇形完全一致的旋轉角度與三角扇瓣裁切點陣層
                     const rotOffset = tOffset * TWO_PI;
@@ -2874,32 +2775,7 @@ export class SimaiRenderer {
 
                     ctx.drawImage(dotLayer, -layerHalfExtent, -layerHalfExtent, layerExtent, layerExtent);
                 } else {
-                    for (let cIdx = 0; cIdx < 5; cIdx++) {
-                        const bucket = HANABI_GRID_BUCKETS[cIdx];
-                        if (bucket.length === 0) continue;
-
-                        const sprite = dotSprites[cIdx];
-                        if (sprite) {
-                            for (let k = 0; k < bucket.length; k += 3) {
-                                const dx = bucket[k];
-                                const dy = bucket[k + 1];
-                                const ds = bucket[k + 2];
-                                const d2 = ds * 2;
-                                ctx.drawImage(sprite, dx - ds, dy - ds, d2, d2);
-                            }
-                        } else {
-                            ctx.fillStyle = RICH_HANABI_COLOR_DATA[cIdx].dotBright;
-                            ctx.beginPath();
-                            for (let k = 0; k < bucket.length; k += 3) {
-                                const dx = bucket[k];
-                                const dy = bucket[k + 1];
-                                const ds = bucket[k + 2];
-                                const d2 = ds * 2;
-                                ctx.rect(dx - ds, dy - ds, d2, d2);
-                            }
-                            ctx.fill();
-                        }
-                    }
+                    drawHanabiDotBuckets(ctx, dotSprites);
                 }
             }
         }
@@ -3722,43 +3598,30 @@ export class SimaiRenderer {
         function aniCurve1(t) {
             return Math.pow(1 - 2 * t, 4);
         }
+        // 對稱兩側三色斜條（白／青／藍），offset 控制滑入位移
+        function drawApBars(offset) {
+            ctx.rotate(Math.PI * 0.25);
+            for (let side = 0; side < 2; side++) {
+                if (side) ctx.rotate(Math.PI);
+                ctx.fillStyle = "#FFF";
+                ctx.fillRect(offset * 50, -50, 50, 100);
+                ctx.fillStyle = "#84FEED";
+                ctx.fillRect(offset * 20 + 31, -50, 50, 100);
+                ctx.fillStyle = "#2DD4ED";
+                ctx.fillRect(offset * 10 + 41, -50, 50, 100);
+            }
+        }
         ctx.save();
         if (t < 0.2) {
             getAnimation(t, 0.2, (s) => {
-                ctx.rotate(Math.PI * 0.25);
-                ctx.fillStyle = "#FFF";
-                ctx.fillRect(easeInBack(s) * 50, -50, 50, 100);
-                ctx.fillStyle = "#84FEED";
-                ctx.fillRect(easeInBack(s) * 20 + 31, -50, 50, 100);
-                ctx.fillStyle = "#2DD4ED";
-                ctx.fillRect(easeInBack(s) * 10 + 41, -50, 50, 100);
-                ctx.rotate(Math.PI);
-                ctx.fillStyle = "#FFF";
-                ctx.fillRect(easeInBack(s) * 50, -50, 50, 100);
-                ctx.fillStyle = "#84FEED";
-                ctx.fillRect(easeInBack(s) * 20 + 31, -50, 50, 100);
-                ctx.fillStyle = "#2DD4ED";
-                ctx.fillRect(easeInBack(s) * 10 + 41, -50, 50, 100);
+                drawApBars(easeInBack(s));
             });
         }
         ctx.restore();
         if (dur < 0.8 && t < duration) {
             ctx.save();
             getAnimation(0.8 - dur, 0.4, (s) => {
-                ctx.rotate(Math.PI * 0.25);
-                ctx.fillStyle = "#FFF";
-                ctx.fillRect(aniCurve1(s) * 50, -50, 50, 100);
-                ctx.fillStyle = "#84FEED";
-                ctx.fillRect(aniCurve1(s) * 20 + 31, -50, 50, 100);
-                ctx.fillStyle = "#2DD4ED";
-                ctx.fillRect(aniCurve1(s) * 10 + 41, -50, 50, 100);
-                ctx.rotate(Math.PI);
-                ctx.fillStyle = "#FFF";
-                ctx.fillRect(aniCurve1(s) * 50, -50, 50, 100);
-                ctx.fillStyle = "#84FEED";
-                ctx.fillRect(aniCurve1(s) * 20 + 31, -50, 50, 100);
-                ctx.fillStyle = "#2DD4ED";
-                ctx.fillRect(aniCurve1(s) * 10 + 41, -50, 50, 100);
+                drawApBars(aniCurve1(s));
             });
             ctx.restore();
         }
@@ -4437,26 +4300,13 @@ export class SimaiRenderer {
             return;
         }
 
-        const cache = this._staticBackgroundCache || this.createLayerCanvas(wPx, hPx);
-        if (!cache) {
-            this._staticBackgroundCache = null;
-            this._staticBackgroundCacheParams = null;
-            return;
-        }
-        if (cache.width !== wPx || cache.height !== hPx) {
-            cache.width = wPx;
-            cache.height = hPx;
-        }
-        const cctx = cache.getContext('2d');
+        const cctx = this._prepareLayerContext(this._staticBackgroundCache, wPx, hPx);
         if (!cctx) {
             this._staticBackgroundCache = null;
             this._staticBackgroundCacheParams = null;
             return;
         }
-        cctx.setTransform(1, 0, 0, 1, 0, 0);
-        cctx.clearRect(0, 0, wPx, hPx);
-        cctx.imageSmoothingEnabled = true;
-        cctx.imageSmoothingQuality = this.getSmoothingQuality();
+        const cache = cctx.canvas;
         const p = Math.min(wPx, hPx) / scaleBase * scale;
         cctx.setTransform(p, 0, 0, p, wPx / 2, hPx / 2);
 
@@ -4768,26 +4618,13 @@ export class SimaiRenderer {
         // 建立或重用 shapes 快取
         try {
             const paths = getTouchPaths();
-            const shapes = this._sensorShapeCache || this.createLayerCanvas(dimPx, dimPx);
-            if (!shapes) {
-                this._sensorShapeCache = null;
-                this._sensorTextCache = null;
-                return;
-            }
-            if (shapes.width !== dimPx || shapes.height !== dimPx) {
-                shapes.width = dimPx;
-                shapes.height = dimPx;
-            }
-            const sctx = shapes.getContext('2d');
+            const sctx = this._prepareLayerContext(this._sensorShapeCache, dimPx, dimPx);
             if (!sctx) {
                 this._sensorShapeCache = null;
                 this._sensorTextCache = null;
                 return;
             }
-            sctx.setTransform(1, 0, 0, 1, 0, 0);
-            sctx.clearRect(0, 0, dimPx, dimPx);
-            sctx.imageSmoothingEnabled = true;
-            sctx.imageSmoothingQuality = this.getSmoothingQuality();
+            const shapes = sctx.canvas;
             sctx.setTransform(p, 0, 0, p, dimPx / 2, dimPx / 2);
             sctx.save();
             sctx.beginPath();
@@ -4813,28 +4650,14 @@ export class SimaiRenderer {
             sctx.restore();
 
             // 建立或重用文字快取
-            const texts = this._sensorTextCache || this.createLayerCanvas(dimPx, dimPx);
-            if (!texts) {
-                this._sensorShapeCache = shapes;
-                this._sensorTextCache = null;
-                this._sensorCacheParams = { dim: dimPx, scale };
-                return;
-            }
-            if (texts.width !== dimPx || texts.height !== dimPx) {
-                texts.width = dimPx;
-                texts.height = dimPx;
-            }
-            const tctx = texts.getContext('2d');
+            const tctx = this._prepareLayerContext(this._sensorTextCache, dimPx, dimPx);
             if (!tctx) {
                 this._sensorShapeCache = shapes;
                 this._sensorTextCache = null;
                 this._sensorCacheParams = { dim: dimPx, scale };
                 return;
             }
-            tctx.setTransform(1, 0, 0, 1, 0, 0);
-            tctx.clearRect(0, 0, dimPx, dimPx);
-            tctx.imageSmoothingEnabled = true;
-            tctx.imageSmoothingQuality = this.getSmoothingQuality();
+            const texts = tctx.canvas;
             if ('textRendering' in tctx) {
                 try { tctx.textRendering = 'geometricPrecision'; } catch (_) { }
             }

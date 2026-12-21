@@ -84,6 +84,7 @@ const ASSETS = [
     './Scripts/core/decodeWorkerManager.js',
     './Scripts/core/dom.js',
     './Scripts/core/durationSyntax.js',
+    './Scripts/core/simaiTextScan.js',
     './Scripts/core/eventBus.js',
     './Scripts/core/extensionLoader.js',
     './Scripts/core/extensionManager.js',

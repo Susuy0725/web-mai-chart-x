@@ -80,6 +80,41 @@ function checkLayering(files) {
     return errors;
 }
 
+const ENGINE_ENTRY = path.join(SCRIPTS_DIR, 'engine', 'index.js');
+const ENGINE_FORBIDDEN = [
+    'Scripts/i18n.js', 'Scripts/indexDB.js', 'Scripts/audioManager.js', 'Scripts/helper.js',
+    'Scripts/main.js', 'Scripts/core/appContext.js', 'Scripts/modals/', 'Scripts/features/',
+];
+
+/**
+ * 引擎出口的相依圖不得觸及 DOM／語系／儲存／介面層模組，確保引擎可獨立於宿主使用
+ */
+function checkEngineIsolation() {
+    if (!fs.existsSync(ENGINE_ENTRY)) return [];
+    const errors = [];
+    const importRe = /(?:\bfrom\s+|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+    const visited = new Map();
+    const stack = [[ENGINE_ENTRY, null]];
+    while (stack.length > 0) {
+        const [file, parent] = stack.pop();
+        if (visited.has(file)) continue;
+        visited.set(file, parent);
+        const rel = path.relative(ROOT_DIR, file).split(path.sep).join('/');
+        if (ENGINE_FORBIDDEN.some((p) => rel === p || (p.endsWith('/') && rel.startsWith(p)))) {
+            const chain = [];
+            for (let cur = file; cur; cur = visited.get(cur)) chain.unshift(path.relative(ROOT_DIR, cur).split(path.sep).join('/'));
+            errors.push(`引擎出口不得相依介面層模組：${chain.join(' → ')}`);
+            continue;
+        }
+        if (!fs.existsSync(file)) continue;
+        const cleaned = stripCommentsAndTemplateStrings(fs.readFileSync(file, 'utf8'));
+        for (const match of cleaned.matchAll(importRe)) {
+            stack.push([path.resolve(path.dirname(file), match[1]), file]);
+        }
+    }
+    return errors;
+}
+
 function flattenKeys(obj, prefix = '') {
     const keys = new Set();
     for (const [k, v] of Object.entries(obj)) {
@@ -229,6 +264,7 @@ const failures = [
     ...checkSyntax(syntaxFiles),
     ...checkEsmExtensions(scriptFiles),
     ...checkLayering(scriptFiles),
+    ...checkEngineIsolation(),
     ...checkLocales(),
     ...checkSwGuards(),
     ...checkMaterialIcons(),
@@ -244,5 +280,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-    `[check-repo] 全部通過：語法 ${syntaxFiles.length} 檔、ESM 相對路徑 ${scriptFiles.length} 檔、語系 ${REQUIRED_LOCALES.length} 檔、Service Worker 雙層守衛正常。`
+    `[check-repo] 全部通過：語法 ${syntaxFiles.length} 檔、ESM 相對路徑 ${scriptFiles.length} 檔、語系 ${REQUIRED_LOCALES.length} 檔、Service Worker 雙層守衛正常、引擎出口未相依介面層。`
 );

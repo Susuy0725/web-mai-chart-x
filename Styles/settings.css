@@ -211,6 +211,7 @@
 
 .popup-setting-info-btn {
     position: relative;
+    top: 1px; /* 中文字形在行框內偏下，圖示需下移才能視覺置中 */
     display: inline-flex;
     align-items: center;
     justify-content: center;

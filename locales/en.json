@@ -120,7 +120,8 @@
     "extensions": "Extensions",
     "manageExtensions": "Manage Extensions",
     "fullscreen": "Fullscreen",
-    "exitFullscreen": "Exit Fullscreen"
+    "exitFullscreen": "Exit Fullscreen",
+    "toolsFlagDemo": "Test feature"
   },
   "extensions": {
     "title": "Extension Manager",
@@ -390,7 +391,8 @@
     "storageQuotaExceeded": "Local storage quota exceeded. Some data could not be saved to IndexedDB. Please clear cache or remove unused projects.",
     "skinLoadFailed": "Failed to load skin: {error}",
     "projectLoadFailed": "Failed to load project: {error}",
-    "easterEggUnlocked": "✨ Secret setting \"???\" unlocked!"
+    "easterEggUnlocked": "✨ Secret setting \"???\" unlocked!",
+    "flagDemo": "Feature flag is working"
   },
   "quickPanel": {
     "middle": "Cancel",
@@ -675,6 +677,18 @@
     "simplayTriggerOpts": {
       "sensor": "Sensor Trigger",
       "virtualFinger": "Virtual Finger"
+    },
+    "featureFlags": {
+      "title": "Experimental features",
+      "empty": "No experimental features right now",
+      "pending": "Reload to apply changes",
+      "reload": "Reload",
+      "resetAll": "Disable all",
+      "disable": "Disable",
+      "flagDemo": {
+        "name": "Test feature",
+        "desc": "Shows a test button in the Tools menu"
+      }
     }
   },
   "popup": {

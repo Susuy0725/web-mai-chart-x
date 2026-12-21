@@ -120,7 +120,8 @@
     "extensions": "擴充程式",
     "manageExtensions": "管理擴充程式",
     "fullscreen": "全螢幕",
-    "exitFullscreen": "退出全螢幕"
+    "exitFullscreen": "退出全螢幕",
+    "toolsFlagDemo": "測試功能"
   },
   "extensions": {
     "title": "擴充程式管理",
@@ -390,7 +391,8 @@
     "storageQuotaExceeded": "本機儲存空間已滿，部分資料無法寫入 IndexedDB。請清理快取或刪除不需要的專案。",
     "skinLoadFailed": "外觀載入失敗：{error}",
     "projectLoadFailed": "載入專案失敗：{error}",
-    "easterEggUnlocked": "✨ 神秘設定「???」已解鎖！"
+    "easterEggUnlocked": "✨ 神秘設定「???」已解鎖！",
+    "flagDemo": "功能旗標運作正常"
   },
   "quickPanel": {
     "middle": "取消",
@@ -675,6 +677,18 @@
     "simplayTriggerOpts": {
       "sensor": "感應器觸發",
       "virtualFinger": "虛擬手指"
+    },
+    "featureFlags": {
+      "title": "實驗功能",
+      "empty": "目前沒有實驗功能",
+      "pending": "變更需重新整理才生效",
+      "reload": "重新整理",
+      "resetAll": "全部停用",
+      "disable": "停用",
+      "flagDemo": {
+        "name": "測試功能",
+        "desc": "在工具選單顯示一顆測試按鈕"
+      }
     }
   },
   "popup": {

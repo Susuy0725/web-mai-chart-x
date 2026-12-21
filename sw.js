@@ -88,6 +88,7 @@ const ASSETS = [
     './Scripts/core/extensionOverrideRegistry.js',
     './Scripts/core/extensionRepo.js',
     './Scripts/core/extensionStorage.js',
+    './Scripts/core/featureFlags.js',
     './Scripts/core/frameProfiler.js',
     './Scripts/core/init.js',
     './Scripts/core/keybindings.js',

@@ -120,7 +120,8 @@
     "extensions": "拡張機能",
     "manageExtensions": "拡張機能を管理",
     "fullscreen": "全画面表示",
-    "exitFullscreen": "全画面表示を終了"
+    "exitFullscreen": "全画面表示を終了",
+    "toolsFlagDemo": "テスト機能"
   },
   "extensions": {
     "title": "拡張機能管理",
@@ -390,7 +391,8 @@
     "storageQuotaExceeded": "ローカルストレージの容量上限に達したため、一部のデータを IndexedDB に保存できませんでした。キャッシュや不要なプロジェクトを削除してください。",
     "skinLoadFailed": "スキンの読み込みに失敗しました：{error}",
     "projectLoadFailed": "プロジェクトの読み込みに失敗しました：{error}",
-    "easterEggUnlocked": "✨ 隠し設定「???」がアンロックされました！"
+    "easterEggUnlocked": "✨ 隠し設定「???」がアンロックされました！",
+    "flagDemo": "機能フラグは正常に動作しています"
   },
   "quickPanel": {
     "middle": "キャンセル",
@@ -675,6 +677,18 @@
     "simplayTriggerOpts": {
       "sensor": "センサートリガー",
       "virtualFinger": "仮想指"
+    },
+    "featureFlags": {
+      "title": "実験的な機能",
+      "empty": "現在、実験的な機能はありません",
+      "pending": "変更は再読み込み後に反映されます",
+      "reload": "再読み込み",
+      "resetAll": "すべて無効にする",
+      "disable": "無効化",
+      "flagDemo": {
+        "name": "テスト機能",
+        "desc": "ツールメニューにテストボタンを表示します"
+      }
     }
   },
   "popup": {

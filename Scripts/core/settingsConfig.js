@@ -911,6 +911,7 @@ export const settingsConfig = [
     {
         label: '???',
         secret: true,
+        featureFlags: true, // 分類末端顯示開發中功能的開關
         items: [
             {
                 id: ' ',

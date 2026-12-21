@@ -120,7 +120,8 @@
     "extensions": "扩展程序",
     "manageExtensions": "管理插件",
     "fullscreen": "全屏",
-    "exitFullscreen": "退出全屏"
+    "exitFullscreen": "退出全屏",
+    "toolsFlagDemo": "测试功能"
   },
   "extensions": {
     "title": "扩展程序管理",
@@ -390,7 +391,8 @@
     "storageQuotaExceeded": "本地存储空间已满，部分数据无法写入 IndexedDB。请清理缓存或删除不需要的项目。",
     "skinLoadFailed": "外观加载失败：{error}",
     "projectLoadFailed": "载入项目失败：{error}",
-    "easterEggUnlocked": "✨ 神秘设置「???」已解锁！"
+    "easterEggUnlocked": "✨ 神秘设置「???」已解锁！",
+    "flagDemo": "功能开关运作正常"
   },
   "quickPanel": {
     "middle": "取消",
@@ -675,6 +677,18 @@
     "simplayTriggerOpts": {
       "sensor": "感应器触发",
       "virtualFinger": "虚拟手指"
+    },
+    "featureFlags": {
+      "title": "实验功能",
+      "empty": "目前没有实验功能",
+      "pending": "更改需刷新后生效",
+      "reload": "刷新",
+      "resetAll": "全部停用",
+      "disable": "停用",
+      "flagDemo": {
+        "name": "测试功能",
+        "desc": "在工具菜单显示一个测试按钮"
+      }
     }
   },
   "popup": {

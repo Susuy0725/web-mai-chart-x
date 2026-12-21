@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { verifyIconsFontState } from './update-icons-font.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -170,6 +171,57 @@ function checkMaterialIcons() {
     return errors;
 }
 
+function checkFeatureFlags() {
+    const errors = [];
+    const warnings = [];
+    const registryPath = path.join(SCRIPTS_DIR, 'core', 'featureFlags.js');
+    // 只求值註冊表陣列，不執行整個模組（它依賴瀏覽器環境）
+    const registrySource = stripCommentsAndTemplateStrings(fs.readFileSync(registryPath, 'utf8'));
+    const literal = registrySource.match(/FEATURE_FLAGS\s*=\s*Object\.freeze\((\[[\s\S]*?\])\);/);
+    if (!literal) return { errors: ['Scripts/core/featureFlags.js: 找不到 FEATURE_FLAGS 註冊表'], warnings };
+    const FEATURE_FLAGS = vm.runInNewContext(literal[1]);
+
+    const playDir = path.join(ROOT_DIR, '_play');
+    const playFiles = fs.readdirSync(playDir)
+        .filter((name) => name.endsWith('.js') || name.endsWith('.html'))
+        .map((name) => path.join(playDir, name));
+    const targets = [...walkJsFiles(SCRIPTS_DIR), ...playFiles, path.join(ROOT_DIR, 'index.html')];
+    const usageRes = [
+        /\bisFeatureEnabled\(\s*['"`]([\w-]+)['"`]/g,
+        /\bdata-feature\s*=\s*\\?['"]([\w-]+)/g,
+        /\bdataset\.feature\s*=\s*['"`]([\w-]+)['"`]/g,
+    ];
+
+    const registered = new Set(FEATURE_FLAGS.map((flag) => flag.id));
+    const used = new Set();
+    for (const file of targets) {
+        const cleaned = stripCommentsAndTemplateStrings(fs.readFileSync(file, 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
+        for (const re of usageRes) {
+            for (const [, id] of cleaned.matchAll(re)) {
+                used.add(id);
+                if (!registered.has(id)) {
+                    errors.push(`${path.relative(ROOT_DIR, file)}: 使用了未註冊的功能旗標 "${id}"`);
+                }
+            }
+        }
+    }
+
+    // 以本地日期比較，格式固定為 YYYY-MM-DD
+    const today = new Date().toLocaleDateString('sv-SE');
+    for (const { id, expires } of FEATURE_FLAGS) {
+        if (!used.has(id)) errors.push(`功能旗標 "${id}" 已註冊但沒有任何地方使用`);
+        if (expires && expires < today) {
+            warnings.push(`功能旗標 "${id}" 已超過預定日期 ${expires}，請決定畢業或移除`);
+        }
+    }
+    return { errors, warnings };
+}
+
+const featureFlagResult = checkFeatureFlags();
+for (const line of featureFlagResult.warnings) {
+    console.warn(`[check-repo] 提醒：${line}`);
+}
+
 const scriptFiles = walkJsFiles(SCRIPTS_DIR);
 const syntaxFiles = [...scriptFiles, path.join(ROOT_DIR, 'sw.js')];
 
@@ -180,6 +232,7 @@ const failures = [
     ...checkLocales(),
     ...checkSwGuards(),
     ...checkMaterialIcons(),
+    ...featureFlagResult.errors,
 ];
 
 if (failures.length > 0) {

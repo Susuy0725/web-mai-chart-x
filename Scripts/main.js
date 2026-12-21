@@ -31,6 +31,7 @@ import { extensionOverrideRegistry } from './core/extensionOverrideRegistry.js';
 import { loadStoredExtensions } from './core/extensionLoader.js';
 import { initExtensionMenu } from './features/extensionMenu.js';
 import { PlaybackEngine } from './core/playbackEngine.js';
+import { applyFeatureVisibility } from './core/featureFlags.js';
 import { initServiceWorker } from './core/swManager.js';
 import { runInitModal } from './core/init.js';
 import { SecondaryWindowManager } from './features/secondaryWindow.js';
@@ -6782,6 +6783,10 @@ if (projectManagerButton) {
 
 async function _init() {
     await i18nReady;
+    applyFeatureVisibility();
+    document.querySelector('[data-buttonAction="flagDemo"]')?.addEventListener('click', () => {
+        simpleToast({ content: t('toast.flagDemo'), type: 'success', timeout: 2000 });
+    });
     runInitModal({
         audioManager,
         loadAllImages,

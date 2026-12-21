@@ -1,6 +1,9 @@
 import { popupWindow, clamp, simpleToast, defaultSyntaxColors, applySyntaxColors, resolveSyntaxColor, syntaxColorPresets, getHighlight } from '../helper.js';
 import { settingsConfig, isEasterEggUnlocked } from '../core/settingsConfig.js';
 import { t, setLang } from '../i18n.js';
+import {
+    FEATURE_FLAGS, getStoredFlag, setFeatureFlag, resetFeatureFlags, hasPendingChanges,
+} from '../core/featureFlags.js';
 import { appContext } from '../core/appContext.js';
 import { eventBus, EVENTS } from '../core/eventBus.js';
 import { onThemeChange } from '../core/themeManager.js';
@@ -489,6 +492,66 @@ export function openSettingsModal(options = {}) {
         });
     };
 
+    // 旗標另存於 featureFlags，不放進 inputRefs，避免被設定重設或快照帶走
+    const renderFeatureFlags = (section) => {
+        const host = document.createElement('div');
+        host.className = 'popup-setting-section-body';
+        section.appendChild(host);
+
+        const createButtonRow = (label, buttonText, onClick) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = buttonText;
+            button.addEventListener('click', onClick);
+            return createRow(label, button);
+        };
+
+        const render = () => {
+            host.replaceChildren(createSettingSectionTitle(t('settings.featureFlags.title')));
+
+            if (FEATURE_FLAGS.length === 0) {
+                const emptyEl = document.createElement('div');
+                emptyEl.className = 'popup-setting-kb-hint';
+                emptyEl.textContent = t('settings.featureFlags.empty');
+                host.appendChild(emptyEl);
+                return;
+            }
+
+            const reloadRow = createButtonRow(
+                t('settings.featureFlags.reload'),
+                t('settings.featureFlags.reload'),
+                () => {
+                    flushSettingsSave();
+                    window.location.reload();
+                }
+            );
+            // 重新整理按鈕常駐；有未生效的變更時，以列標題提醒
+            const reloadLabel = reloadRow.querySelector('.popup-setting-label, .popup-setting-text');
+            const syncPendingLabel = () => {
+                reloadLabel.textContent = t(hasPendingChanges()
+                    ? 'settings.featureFlags.pending'
+                    : 'settings.featureFlags.reload');
+            };
+            host.appendChild(reloadRow);
+            host.appendChild(createButtonRow(t('settings.featureFlags.resetAll'), t('settings.featureFlags.disable'), () => {
+                resetFeatureFlags();
+                render();
+            }));
+
+            FEATURE_FLAGS.forEach((flag) => {
+                const checkbox = createCheckbox(getStoredFlag(flag.id), `feature-flag-${flag.id}`);
+                checkbox.addEventListener('change', () => {
+                    setFeatureFlag(flag.id, checkbox.checked);
+                    syncPendingLabel();
+                });
+                host.appendChild(createRow(t(flag.nameKey), checkbox, { tooltip: t(flag.descKey) }));
+            });
+            syncPendingLabel();
+        };
+
+        render();
+    };
+
     // 生成各分類與設定項
     activeConfig.forEach((category) => {
         if (category.secret && !isEasterEggUnlocked()) {
@@ -830,6 +893,8 @@ export function openSettingsModal(options = {}) {
             };
             activeContainer.appendChild(rowEl);
         });
+
+        if (category.featureFlags) renderFeatureFlags(section);
     });
 
     syncConditionalRows();

@@ -3,6 +3,7 @@ import { saveProjectFilesToIDB } from '../Scripts/features/fileHandler.js';
 import { normalizeAndMigrateSettings, normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from '../Scripts/core/settingsConfig.js';
 import { applySyncedSettingsPatch, createSettingsSync } from '../Scripts/core/settingsSync.js';
 import { appContext } from '../Scripts/core/appContext.js';
+import { applyFeatureVisibility } from '../Scripts/core/featureFlags.js';
 import { openSettingsModal } from '../Scripts/modals/settingsModal.js';
 import { getPlayDefaultSettings, createPlaySettingsConfig, PLAY_SETTING_KEYS } from './settingsConfig.js';
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
@@ -46,6 +47,7 @@ import {
 } from '../Scripts/engine/judgeEngine.js';
 
 disableNavigationGestures();
+applyFeatureVisibility();
 try { applyThemeFromBackup(); } catch (_) { }
 audioManager.setPlayMode(true);
 const simulatedPlayController = new SimulatedPlayController();

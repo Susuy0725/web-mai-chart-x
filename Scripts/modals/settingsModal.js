@@ -1,4 +1,4 @@
-import { popupWindow, clamp, simpleToast, defaultSyntaxColors, applySyntaxColors, resolveSyntaxColor, syntaxColorPresets, getHighlight } from '../helper.js';
+import { popupWindow, clamp, simpleToast, defaultSyntaxColors, resolveSyntaxColor, syntaxColorPresets, getHighlight } from '../helper.js';
 import { settingsConfig, isEasterEggUnlocked } from '../core/settingsConfig.js';
 import { t, setLang } from '../i18n.js';
 import {

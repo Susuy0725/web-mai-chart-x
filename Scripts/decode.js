@@ -378,13 +378,6 @@ const QQ_C_FACTORS = [0.3, 0.35, 0.2, 0, -0.02, 0, 0.15, 0.2];
 const _slidePathCache = new Map();
 
 /**
- * 清除滑星幾何路徑快取
- */
-export function clearSlidePathCache() {
-    _slidePathCache.clear();
-}
-
-/**
  * Calculates geometry path for a slide note (with memoization cache).
  * @param {number} start Start position (1-8)
  * @param {number} end End position (1-8)

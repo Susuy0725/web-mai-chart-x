@@ -978,24 +978,6 @@ export class MajdataWsClient {
         });
     }
 
-    sendState() {
-        return this._dispatchOrQueue(() => {
-            switch (this.protocol) {
-                case 'majprotocol-v2':
-                    return this._sendRaw(new Uint8Array([OP_CODE.STATE]), 'State');
-                case 'memorypack':
-                    return this._sendRaw(new Uint8Array([MEMORYPACK_TAG.STATE, 0]), 'State(MemoryPack)');
-                case 'flat-json':
-                    return this._sendFlatJson({ type: FLAT_JSON_TYPE.STATE }, 'State');
-                case 'majprotocol-v1':
-                    return this._sendProtocolEnvelope('State', {});
-                case 'legacy-json':
-                default:
-                    return this.send('State', {});
-            }
-        });
-    }
-
     sendLoad(loadParams = {}) {
         return this._dispatchOrQueue(() => {
             const {

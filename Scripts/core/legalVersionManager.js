@@ -84,21 +84,6 @@ export function appendAcceptLog({
 }
 
 /**
- * 清除所有同意紀錄與舊版初次啟動旗標
- * @returns {boolean}
- */
-export function clearAcceptLog() {
-    try {
-        localStorage.removeItem(ACCEPT_LOG_KEY);
-        localStorage.removeItem(LEGACY_FIRST_RUN_KEY);
-        return true;
-    } catch (err) {
-        console.warn('[legalVersionManager] 清除同意紀錄失敗:', err);
-        return false;
-    }
-}
-
-/**
  * 檢查現行版本與最新同意紀錄之間的差異
  * @returns {{termsUpdated: boolean, privacyUpdated: boolean, hasUpdates: boolean, currentVersions: {terms: string, privacy: string}, lastAccepted: {termsVersion: string, privacyVersion: string, acceptedAt: string}|null}}
  */
@@ -113,12 +98,4 @@ export function getOutdatedLegalDocs() {
         currentVersions: CURRENT_LEGAL_VERSIONS,
         lastAccepted: latest
     };
-}
-
-/**
- * 檢查現行版本的服務條款與隱私權政策是否皆已被同意
- * @returns {boolean}
- */
-export function isCurrentLegalAccepted() {
-    return !getOutdatedLegalDocs().hasUpdates;
 }

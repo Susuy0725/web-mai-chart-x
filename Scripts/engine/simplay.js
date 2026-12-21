@@ -166,15 +166,6 @@ export class SimulatedPlayController {
         return res;
     }
 
-    getOrCreateSlideAreas(note, renderer) {
-        if (this._slideAreasMap.has(note)) {
-            return this._slideAreasMap.get(note);
-        }
-        const queue = getSlideJudgeQueue(note, renderer);
-        this._slideAreasMap.set(note, queue);
-        return queue;
-    }
-
     /**
      * 無輔助模式的劃星步調：每格最多前進一個判定區，避免手指在兩次取樣之間跨過整區。
      * 跟不上星星時只會晚到，是否仍在容許範圍由判定引擎決定。

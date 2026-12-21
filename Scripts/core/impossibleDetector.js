@@ -464,23 +464,6 @@ function createImpossibleSimContext(notes, {
 }
 
 /**
- * 同步執行無理檢測（適用於單元測試或小型譜面）。
- * @param {Array<Object>} notes
- * @param {Object} [options={}]
- * @returns {{ items: Array<Object>, positions: Array<number>, markers: Array<{time:number,errpos:number|null}> }}
- */
-export function analyzeChartImpossibleSync(notes, options = {}) {
-    const ctx = createImpossibleSimContext(notes, options);
-    if (!ctx) return { items: [], positions: [], markers: [] };
-
-    for (let tick = ctx.startTick; tick <= ctx.endTick; tick++) {
-        ctx.stepTick(tick);
-        tick = ctx.trySkipIdleGap(tick);
-    }
-    return buildImpossibleReport(ctx.simNotes, ctx.staticRes);
-}
-
-/**
  * 以時間分片非同步執行無理檢測，不阻塞主線程渲染與編輯器打字。
  * @param {Array<Object>} notes
  * @param {Object} [options={}]

@@ -515,26 +515,6 @@ export function detectDivisionBefore(fullText, startIndex) {
 }
 
 /**
- * 偵測文字片段中包含的所有有效切分標籤數值（略過註解與括號）
- * @param {string} text
- * @returns {number[]}
- */
-export function detectDivisionsInText(text) {
-    if (!text) return [];
-    const divs = [];
-    scanOutsideComments(text, (content) => {
-        const match = content.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
-        if (match) {
-            const val = parseFloat(match[1]);
-            if (!isNaN(val) && val > 0) {
-                divs.push(val);
-            }
-        }
-    });
-    return divs;
-}
-
-/**
  * 倍化細分 (Subdivide)
  * 將每個拍點細分為 multiplier 個拍點 (在拍點後插入 multiplier - 1 個空白逗號)
  *
@@ -800,88 +780,6 @@ export function compressSimaiText(text, divisor = 2, options = {}) {
         newSteps: newSteps.length,
         conflicts,
         warnings
-    };
-}
-
-/**
- * 任意切分指定轉換 (Convert from Division A to Division B)
- *
- * @param {string} text
- * @param {number} fromDiv 來源切分 (如 4)
- * @param {number} toDiv 目標切分 (如 8, 12, 16)
- * @param {Object} [options]
- * @returns {{ result: string, changed: boolean, originalSteps: number, newSteps: number, conflicts: Array, warnings: Array }}
- */
-export function convertSimaiDivision(text, fromDiv, toDiv, options = {}) {
-    fromDiv = parseFloat(fromDiv);
-    toDiv = parseFloat(toDiv);
-
-    const { steps } = parseSimaiSteps(text);
-    const stepCount = steps.length;
-
-    if (!Number.isFinite(fromDiv) || !Number.isFinite(toDiv) || fromDiv <= 0 || toDiv <= 0) {
-        return { result: text, changed: false, originalSteps: stepCount, newSteps: stepCount, conflicts: [], warnings: [] };
-    }
-
-    if (Math.abs(fromDiv - toDiv) < 1e-6 || stepCount === 0) {
-        return { result: text, changed: false, originalSteps: stepCount, newSteps: stepCount, conflicts: [], warnings: [] };
-    }
-
-    const ratio = toDiv / fromDiv;
-
-    // 1. 純整數倍化細分 (例如 4 -> 8, 4 -> 12, 4 -> 16, 8 -> 16)
-    if (ratio > 1 && Math.abs(ratio - Math.round(ratio)) < 1e-6) {
-        return subdivideSimaiText(text, Math.round(ratio), { ...options, activeDivision: fromDiv });
-    }
-
-    // 2. 純整數壓縮 (例如 8 -> 4, 16 -> 8, 12 -> 4, 16 -> 4)
-    if (ratio < 1 && Math.abs((1 / ratio) - Math.round(1 / ratio)) < 1e-6) {
-        return compressSimaiText(text, Math.round(1 / ratio), { ...options, activeDivision: fromDiv });
-    }
-
-    // 3. 跨切分轉換 (例如 8 -> 12, 12 -> 8, 12 -> 16 等)
-    // 先等比放大為整數再計算迭代 GCD
-    const SCALE = 10000;
-    const scaledFrom = Math.round(fromDiv * SCALE);
-    const scaledTo = Math.round(toDiv * SCALE);
-    const g = gcd(scaledFrom, scaledTo);
-    const mul = Math.round(scaledTo / g);
-    const div = Math.round(scaledFrom / g);
-
-    // 防止極端互質比例展開過多拍點導致效能問題
-    if (mul > 64) {
-        return {
-            result: text,
-            changed: false,
-            originalSteps: stepCount,
-            newSteps: stepCount,
-            conflicts: [],
-            warnings: [{ type: 'ratioTooComplex' }]
-        };
-    }
-
-    const endingOriginalDivision = trackEndingDivision(text, fromDiv);
-
-    const subRes = subdivideSimaiText(text, mul, {
-        ...options,
-        activeDivision: fromDiv,
-        insertHeader: false,
-        restoreHeader: false
-    });
-
-    const compRes = compressSimaiText(subRes.result, div, {
-        ...options,
-        activeDivision: fromDiv * mul,
-        restoreDivision: endingOriginalDivision
-    });
-
-    return {
-        result: compRes.result,
-        changed: compRes.changed,
-        originalSteps: subRes.originalSteps,
-        newSteps: compRes.newSteps,
-        conflicts: compRes.conflicts,
-        warnings: mergeWarnings(subRes.warnings, compRes.warnings)
     };
 }
 

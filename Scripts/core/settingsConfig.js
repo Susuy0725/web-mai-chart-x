@@ -1,4 +1,4 @@
-import { getCurrentLang, getLangSetting, setLang, getAvailableLanguages, detectDefaultLanguage, t } from '../i18n.js';
+import { getLangSetting, setLang, getAvailableLanguages, detectDefaultLanguage, t } from '../i18n.js';
 import { eventBus, EVENTS } from './eventBus.js';
 import { openExportSelectionModal, openImportSelectionModal } from '../modals/maintenanceModal.js';
 import { openResourceManager } from '../modals/resourceManagerModal.js';

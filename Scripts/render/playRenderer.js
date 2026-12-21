@@ -5,8 +5,6 @@ import {
 } from '../core/chartGeometry.js';
 import {
     getTouchPaths,
-    easeOutQuad,
-    easeInBack,
 } from './renderPrimitives.js';
 
 const HEATMAP_DEFAULT_BINS = 31;

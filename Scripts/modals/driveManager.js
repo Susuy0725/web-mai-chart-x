@@ -3,12 +3,17 @@
 // 採用 Material Design 風格（原生 HTML + CSS），嚴格不使用表情符號。
 
 import { simpleToast } from '../helper.js';
-import { projectCreate, projectList, projectUpdateName } from '../indexDB.js';
-import { handleFolderInput, buildProjectZipById, saveProjectZipToIDB } from '../features/fileHandler.js';
-import { ensureJSZip } from '../helper.js';
+import { projectList } from '../indexDB.js';
+import { buildProjectZipById, saveProjectZipToIDB } from '../features/fileHandler.js';
+import '../helper.js';
 import { t } from '../i18n.js';
 import {
-    isSignedIn, signIn, signOut, getUserInfo, onAuthChanged, ensureSignedIn, getAccessToken
+    isSignedIn,
+    signIn,
+    signOut,
+    getUserInfo,
+    onAuthChanged,
+    getAccessToken,
 } from '../services/driveAuth.js';
 import { listWmcxFiles, downloadFile, uploadFile, trashFile } from '../services/driveApi.js';
 import { getDriveMeta, setDriveMeta, checkFileStillValid, clearDriveMeta } from '../services/driveSync.js';

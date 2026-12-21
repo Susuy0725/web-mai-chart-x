@@ -311,10 +311,6 @@ export class SimaiVisualEditor {
         this._upd();
     }
 
-    getSelectedNotes() {
-        return Array.from(this.selectedNotes);
-    }
-
     clearSelection() {
         this.selectedNotes.clear();
         this.selectedTag = null;
@@ -4701,104 +4697,6 @@ export class SimaiPreviewRenderer {
         this.ctx.restore();
     }
 
-    drawTag(tag) {
-        const { ctx } = this;
-        const { width: w, height: h, halfWidth: hw, halfHeight: hh } = this.getCanvasWH();
-        const zoom = this.zoom || 1;
-
-        const period = (tag.type === 'bpm') ? ((60 * this.tb1) / tag.value) : ((240 / tag.bpm) * (1 / tag.value));
-        const beatPeriod = (tag.type === 'bpm') ? ((240 / tag.value) / this.tb2) : 0;
-        const delta = tag.time - this.globalTime;
-
-        if (period <= 0) return;
-
-        let minI = Math.ceil((-hw / zoom - delta) / period) - 1;
-        let maxI = Math.floor((hw / zoom - delta) / period);
-        minI = Math.max(0, minI);
-
-        if (tag.type === 'bpm') {
-            if (tag.nextTime) {
-                const duration = tag.nextTime - tag.time;
-                const maxLines = Math.floor((duration - 0.001) / period);
-                maxI = Math.min(maxI, maxLines);
-            }
-        } else {
-            maxI = Math.min(Math.floor(tag.renderTimes || 1) - 1, maxI);
-        }
-        maxI = minI + Math.min(maxI - minI, this.RENDER_LIMET);
-
-        if (minI > maxI) return;
-
-        const opacity = tag.type === 'bpm'
-            ? clamp(this.settings?.previewBpmLineOpacity ?? 1, 0, 1)
-            : clamp(this.settings?.previewTagOpacity ?? 1, 0, 1);
-        if (opacity <= 0) return;
-
-        const useAlpha = opacity < 0.999;
-        if (useAlpha) {
-            ctx.save();
-            ctx.globalAlpha *= opacity;
-        }
-
-        const isLightTheme = typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'light';
-
-        if (tag.type === 'bpm') {
-            const parts = (this.tb1 * this.tb2) / 4;
-
-            if (parts > 1) {
-                ctx.strokeStyle = isLightTheme ? '#ca8a04' : '#ffe865';
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                const midY1 = h / 3;
-                const midY2 = (2 * h) / 3;
-                for (let i = minI; i <= maxI; i++) {
-                    for (let b = 1; b < parts; b++) {
-                        const subTime = tag.time + i * period + b * beatPeriod;
-                        if (tag.nextTime && subTime >= tag.nextTime - 0.001) continue;
-                        const subPosX = (delta + i * period + b * beatPeriod) * zoom + hw;
-                        ctx.moveTo(subPosX, midY1);
-                        ctx.lineTo(subPosX, midY2);
-                    }
-                }
-                ctx.stroke();
-            }
-
-            ctx.strokeStyle = isLightTheme ? '#d97706' : 'rgb(255, 217, 0)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            for (let i = minI; i <= maxI; i++) {
-                const posx = (delta + i * period) * zoom + hw;
-                ctx.moveTo(posx, 0);
-                ctx.lineTo(posx, h);
-            }
-            ctx.stroke();
-        } else {
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = 'rgb(128, 128, 128)';
-            ctx.beginPath();
-            for (let i = minI; i <= maxI; i++) {
-                if (i === 0) continue;
-                const posx = (delta + i * period) * zoom + hw;
-                ctx.moveTo(posx, 0);
-                ctx.lineTo(posx, h);
-            }
-            ctx.stroke();
-
-            if (minI <= 0 && maxI >= 0 && !tag.nohead) {
-                ctx.strokeStyle = isLightTheme ? '#334155' : '#ffffff';
-                ctx.beginPath();
-                const posx = delta * zoom + hw;
-                ctx.moveTo(posx, 0);
-                ctx.lineTo(posx, h);
-                ctx.stroke();
-            }
-        }
-
-        if (useAlpha) {
-            ctx.restore();
-        }
-    }
-
     /**
      * 批次繪製全部 Preview 切分線與 BPM 節拍線：
      * - 單幀只讀取一次 DOM 主題，避免高密譜面數百次查詢 dataset.theme
@@ -5364,10 +5262,6 @@ export class SimaiPreviewRenderer {
 
     setSelectionRange(range) {
         this.selectionRange = range;
-    }
-
-    getSelectionRange() {
-        return this.selectionRange;
     }
 
     drawSelectionRange() {

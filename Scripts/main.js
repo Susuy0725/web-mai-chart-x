@@ -1,4 +1,4 @@
-import { createVisualNoteCallbacks, initVisualScroller, stripLeadingTags, openDivisionInputModal } from './features/visualEditor.js';
+import { createVisualNoteCallbacks, initVisualScroller, openDivisionInputModal } from './features/visualEditor.js';
 import { EditorHighlightOverlay } from './features/editorHighlightOverlay.js';
 import { VirtualHighlightLayer } from './features/virtualHighlightLayer.js';
 import { showFloatingMenu, hideFloatingMenu, showBoxFloatingMenu, hideBoxFloatingMenu, showTagFloatingMenu, showPasteFloatingMenu } from './features/visualFloatingMenu.js';
@@ -22,7 +22,7 @@ import {
     computeCanvasAnimationRect,
     parseCanvasAspectRatio,
 } from './core/panelLayout.js';
-import { buildBpmTimeline, beatWindowToTimeRange, quantizeTimeToGrid } from './core/chartGeometry.js';
+import { buildBpmTimeline, quantizeTimeToGrid } from './core/chartGeometry.js';
 import { eventBus, EVENTS } from './core/eventBus.js';
 import { appContext } from './core/appContext.js';
 import { commandRegistry } from './core/commandRegistry.js';
@@ -44,7 +44,7 @@ import { openChangelogModal } from './modals/changelogModal.js';
 import { openChartInfoModal } from './modals/chartInfoModal.js';
 import { openResourceManager } from './modals/resourceManagerModal.js';
 import { openSettingsModal } from './modals/settingsModal.js';
-import { openDB, idbGet, idbSet, idbSetProject, idbGetProject, projectList, projectCreate, projectDelete, projectRename, projectTouch, projectUpdateName, migrateFromLegacy } from './indexDB.js';
+import { idbGet, idbSet, idbSetProject, idbGetProject, projectList, projectCreate, projectTouch, projectUpdateName, migrateFromLegacy } from './indexDB.js';
 import {
     getButton, disableNavigationGestures, debounce, throttle,
     parseMaidata, popupWindow, loadAllImages,
@@ -62,23 +62,23 @@ import { buildPlayScoreRes } from './core/noteScore.js';
 import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './renderer.js';
 import { clearGlobalSpriteCaches } from './render/simaiRenderer.js';
 import { clearSpectrogramCanvasCache } from './core/audioSpectrogram.js';
-import { simaiDecode } from './decode.js';
+import './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
-import { t, setLang, getLangSetting, getCurrentLang, applyI18nToDOM, i18nReady, onLanguageChange } from './i18n.js';
+import { t, setLang, getLangSetting, i18nReady, onLanguageChange } from './i18n.js';
 import { audioManager } from './audioManager.js';
 import { majdataWs } from './majdataWs.js';
-import { openBgmEditor, openTapBpm } from './modals/bgmEditor.js';
+import { openTapBpm } from './modals/bgmEditor.js';
 import { openMainoteFetcher } from './modals/mainoteFetcher.js';
 import { openProjectManager } from './modals/projectManager.js';
 import { checkAndHandleDriveOpenWith } from './services/driveOpenWith.js';
 import { openRecordVideoModal } from './modals/recordVideoModal.js';
-import { initFindReplace, openFindBar, closeFindBar, clampFindBarPosition } from './features/findReplace.js';
+import { initFindReplace, openFindBar, clampFindBarPosition } from './features/findReplace.js';
 import { initEditorAutocomplete } from './features/editorAutocomplete.js';
 import { toggleNoteFlag, handleToggleBkEx, applySelectedRotation, applyVerticalFlip, applyHorizontalFlip } from './features/noteModifier.js';
 import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
 import { openSubdivisionModal } from './modals/subdivisionModal.js';
-import { handleFormatDocument, formatDocument, formatSimai } from './features/formatter.js';
+import { handleFormatDocument, formatDocument } from './features/formatter.js';
 export { toggleNoteFlag };
 
 majdataWs.setToastHandler(simpleToast);
@@ -244,15 +244,11 @@ const popup = getButton("popup", "utility");
 const getNowNoteIndex = getButton("getNowNoteIndex", "utility");
 const visualToolBarEl = document.getElementById('visualToolBar');
 const visualToolBarScrollEl = document.getElementById('visualToolBarScroll');
-const visualToolGroupEl = document.getElementById('visualToolGroup');
 const visualNotePaletteEl = document.getElementById('visualNotePalette');
 const visualToolCollapseBtn = document.getElementById('visualToolCollapseBtn');
 const toolPlaceLabel = document.getElementById('toolPlaceLabel');
 const currentNoteIcon = document.getElementById('currentNoteIcon');
 const visualToolRadios = document.querySelectorAll('input[name="visualTool"]');
-const paletteItems = document.querySelectorAll('#visualNotePalette .palette-item');
-const visualHistoryGroupEl = document.getElementById('visualHistoryGroup');
-const visualZoomGroupEl = document.getElementById('visualZoomGroup');
 const visualUndoBtn = document.getElementById('visualUndoBtn');
 const visualRedoBtn = document.getElementById('visualRedoBtn');
 const visualCopyBtn = document.getElementById('visualCopyBtn');
@@ -262,8 +258,6 @@ const visualZoomOutBtn = document.getElementById('visualZoomOutBtn');
 const visualModifierBtn = document.getElementById('visualModifierBtn');
 const visualModifierPaletteEl = document.getElementById('visualModifierPalette');
 const currentModifierIcon = document.getElementById('currentModifierIcon');
-const modifierPaletteItems = document.querySelectorAll('#visualModifierPalette .palette-item');
-const visualDivisionGroupEl = document.getElementById('visualDivisionGroup');
 const visualDivisionBtn = document.getElementById('visualDivisionBtn');
 const visualDivisionPaletteEl = document.getElementById('visualDivisionPalette');
 const currentDivisionText = document.getElementById('currentDivisionText');
@@ -271,7 +265,6 @@ const visualGridDivBtn = document.getElementById('visualGridDivBtn');
 const visualGridDivPaletteEl = document.getElementById('visualGridDivPalette');
 const currentGridDivText = document.getElementById('currentGridDivText');
 const currentNoteIconContainer = document.getElementById('currentNoteIconContainer');
-const visualLayerGroupEl = document.getElementById('visualLayerGroup');
 const visualLayerBtn = document.getElementById('visualLayerBtn');
 const visualLayerPaletteEl = document.getElementById('visualLayerPalette');
 const visualLayerCurrentIcon = document.getElementById('visualLayerCurrentIcon');
@@ -415,9 +408,7 @@ const backgroundContainer = document.querySelector('#canvasContainer .background
 const visualToolModeBtn = document.querySelector('.utilityButton[data-buttonAction="visualToolMode"]');
 const visualToolModeSelect = visualToolModeBtn ? visualToolModeBtn.querySelector('select[name="visualToolMode"]') : null;
 
-let lastTimestamp = null;
 let playStartTimestamp = null;
-let playStartRealTime = 0;
 let secondCtx = null;
 let externalWindow = null;
 let timeControlSliding = false; // 新增滑動狀態標記
@@ -438,8 +429,6 @@ let decodedTags = [];
 let cachedChartSnapshot = null;
 let playScoreRes = buildPlayScoreRes();
 
-let lastCanvasSize = { w: 0, h: 0 };
-let lastVisualEditorSize = { w: 0, h: 0 };
 
 function getWorkspaceRect() {
     const appEl = document.getElementById('app');
@@ -1084,10 +1073,6 @@ function updateGridDivisionVisibility() {
             VisualSubMenu.hideAllPalettes();
         }
     }
-}
-
-function ensureDivisionOption(val) {
-    syncGridDivMenuSelection(val);
 }
 
 function setGridDivisionUI(val, { save = false } = {}) {
@@ -2089,14 +2074,9 @@ function applyMovieBrightness(val) {
     }
 }
 
-// 上次對影片進行 seek 的時間（秒），用來避免頻繁設定 currentTime
-let lastVideoSeekTime = 0;
-const VIDEO_MIN_SEEK_INTERVAL = 0.8; // 最短 seek 間隔（秒）
-const VIDEO_SEEK_THRESHOLD = 0.3; // 當差距超過此值才執行 seek（秒）
 
 let clockBpm = 60;
 
-const playControlsElement = document.getElementById('playControls');
 const previewVisible = () => (
     previewContainer.style.display !== 'none'
     && miniPreviewDock?.style.display !== 'none'
@@ -3152,9 +3132,7 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
     }
 }
 
-// renderVisualEditor 已移至 renderer.js 的 renderVisualEditorFromRenderer
 
-let _highlightSyncPending = false;
 let _lastProgrammaticScrollTop = null;
 function syncHighlightLayerScroll() {
     const scrollTop = editorInput.scrollTop;
@@ -3552,77 +3530,6 @@ if (aboutButton) {
     aboutButton.addEventListener('click', () => {
         openAboutModal();
     });
-}
-
-function getGridSlots(maxTime) {
-    const slots = [];
-    let globalGridDiv = parseInt(settings.gridDivision, 10) || 4;
-    if (isNaN(globalGridDiv) || globalGridDiv <= 0) globalGridDiv = 4;
-
-    if (maxTime === null || maxTime === undefined || isNaN(maxTime) || !isFinite(maxTime) || maxTime < 0) {
-        maxTime = (endTime && isFinite(endTime) && endTime > 0) ? endTime + 2.0 : 100.0;
-    }
-
-    const limitMaxTime = Math.min(maxTime, 7200.0);
-    const lastCommaTime = (dataIndexToTime && dataIndexToTime.length > 0) ? (dataIndexToTime[dataIndexToTime.length - 1] || 0) : 0;
-    const fallbackEndTime = Math.max(endTime || 0, limitMaxTime, lastCommaTime + 10.0);
-
-    const bpmTags = (decodedTags || []).filter(t => t.type === 'bpm' && t.value > 0).sort((a, b) => a.time - b.time);
-
-    if (bpmTags.length === 0) {
-        const bpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-        const beatPeriod = (240 / bpm) / globalGridDiv;
-        if (!isFinite(beatPeriod) || beatPeriod <= 0.0001) return [0];
-
-        let count = 0;
-        for (let t = 0; t <= fallbackEndTime + 0.001 && count < 20000; t += beatPeriod) {
-            slots.push(t);
-            count++;
-        }
-        return slots;
-    }
-
-    if (bpmTags.length > 0) {
-        const boundarySet = new Set([0, fallbackEndTime]);
-        for (const tag of bpmTags) {
-            if (tag.time <= fallbackEndTime) boundarySet.add(tag.time);
-        }
-        const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
-
-        let currentBpm = bpmTags[0].value || ((clockBpm && clockBpm > 0) ? clockBpm : 60);
-
-        for (let k = 0; k < boundaries.length - 1; k++) {
-            const tStart = boundaries[k];
-            const tEnd = boundaries[k + 1];
-            if (tEnd <= tStart) continue;
-
-            const effectiveBpmTag = bpmTags.filter(t => t.time <= tStart + 0.001).sort((a, b) => b.time - a.time)[0];
-            if (effectiveBpmTag) currentBpm = effectiveBpmTag.value;
-
-            // 全域套用目前的切分 globalGridDiv，不再受局部 {split} tag 限制
-            const gridPeriod = (240 / currentBpm) / globalGridDiv;
-            if (isFinite(gridPeriod) && gridPeriod > 0.0001) {
-                let count = 0;
-                for (let step = 0; count < 20000; step++) {
-                    const t = tStart + step * gridPeriod;
-                    if (t >= tEnd - 0.0001) break;
-                    slots.push(t);
-                    count++;
-                }
-            }
-        }
-    }
-
-    slots.sort((a, b) => a - b);
-    const uniqueSlots = [];
-    for (let i = 0; i < slots.length; i++) {
-        const val = slots[i];
-        if (uniqueSlots.length === 0 || Math.abs(val - uniqueSlots[uniqueSlots.length - 1]) > 0.0005) {
-            uniqueSlots.push(val);
-        }
-    }
-
-    return uniqueSlots;
 }
 
 const quantizeTime = (time) => {

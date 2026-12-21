@@ -88,33 +88,6 @@ export function runInitModal(ctx) {
 // ==========================================
 
 /**
- * 1. 載入靜態素材 (音效 + 圖片)
- */
-async function loadAssets(ctx, step) {
-    let sfxPct = 0;
-    let imgPct = 0;
-
-    const updateCombinedStep = (msg) => {
-        const combinedPct = Math.min(78, Math.round((sfxPct * 0.38) + (imgPct * 0.40)));
-        step(combinedPct, msg);
-    };
-
-    const [_, loadedImages] = await Promise.all([
-        ctx.audioManager.init((pct, key) => {
-            sfxPct = pct;
-            updateCombinedStep(t('popup.init.loadingSfx', { key, percent: Math.round(pct) }));
-        }),
-        ctx.loadAllImages((pct, key) => {
-            imgPct = pct;
-            updateCombinedStep(t('popup.init.loadingAssets', { key, percent: Math.round(pct) }));
-        })
-    ]);
-
-    ctx.setImages(loadedImages);
-    return loadedImages;
-}
-
-/**
  * 2. 專案系統初始化與舊版遷移
  */
 async function setupCurrentProject(ctx, step) {

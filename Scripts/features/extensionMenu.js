@@ -100,17 +100,6 @@ export function registerExtensionMenuItem(extensionId, item) {
 }
 
 /**
- * 移除指定擴充程式註冊的所有選單項目
- * @param {string} extensionId
- */
-export function unregisterExtensionMenuItems(extensionId) {
-    if (menuItemsByExtension.delete(extensionId)) {
-        renderExtensionMenu();
-        eventBus.emit(EVENTS.EXTENSION_MENU_CHANGED, { extensionId });
-    }
-}
-
-/**
  * 依目前啟用狀態重新渲染頂欄擴充二級選單
  */
 export function renderExtensionMenu() {

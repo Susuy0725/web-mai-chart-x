@@ -1381,20 +1381,6 @@ export async function loadAllImages(onProgress, skinName = 'Default') {
     });
 }
 
-async function cacheFontWithAPI(url) {
-    const cache = await caches.open('font-assets-v1');
-
-    // 檢查是否有快取
-    let response = await cache.match(url);
-
-    if (!response) {
-        console.log("[CacheAPI] 抓取並儲存字體...");
-        await cache.add(url);
-    }
-
-    // 即使在 Cache API 中，你最後還是要在 CSS 寫 @font-face 
-    // 或者用上述的 FontFace API 來載入。
-}
 export function formatSize(size) {
     if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) return '0 B';
     if (size < 1024) return `${Math.round(size)} B`;

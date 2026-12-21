@@ -21,15 +21,6 @@ function binarySearchUpperBound(arr, val) {
     return low;
 }
 
-/**
- * 取得 Slide 的純幾何軌道識別鍵
- * @param {Object} s
- * @returns {string}
- */
-export function getSlideTrackKey(s) {
-    return `${s.pos}_${s.slideType}_${s.slideMid ?? ''}_${s.slideEnd}`;
-}
-
 function getSlideVisualTrackKey(s) {
     const flags = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (s.isIllegal ? 8 : 0);
     return `${s.pos}_${s.slideType}_${s.slideMid ?? ''}_${s.slideEnd}_${flags}_${s.color || ''}`;

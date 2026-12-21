@@ -63,61 +63,6 @@ function padAudioBufferFront(buf, frontSeconds) {
     return nb;
 }
 
-function mixAudioBuffer(dstBuffer, srcBuffer, startSec, volume = 1.0, detune = 0, maxDurationSec = null) {
-    if (!dstBuffer || !srcBuffer || volume <= 0) return;
-    const dstSr = dstBuffer.sampleRate;
-    const srcSr = srcBuffer.sampleRate || dstSr;
-
-    const pitchRatio = detune !== 0 ? Math.pow(2, detune / 1200) : 1.0;
-    const ratio = (srcSr / dstSr) * pitchRatio;
-
-    const startSample = Math.floor(startSec * dstSr);
-
-    let srcDurationSec = srcBuffer.duration / pitchRatio;
-    let isTruncated = false;
-    if (typeof maxDurationSec === 'number' && maxDurationSec > 0 && maxDurationSec < srcDurationSec) {
-        srcDurationSec = maxDurationSec;
-        isTruncated = true;
-    }
-    const totalDstSamples = Math.floor(srcDurationSec * dstSr);
-
-    const dstStart = Math.max(0, startSample);
-    const dstEnd = Math.min(dstBuffer.length, startSample + totalDstSamples);
-    if (dstStart >= dstEnd) return;
-
-    // 若被 mono 截斷或時間裁切，在結尾處提供 5ms (~220 samples) 線性淡出防爆音 (click/pop artifact)
-    const fadeSamples = isTruncated ? Math.min(Math.floor(0.005 * dstSr), Math.floor((dstEnd - dstStart) * 0.5)) : 0;
-
-    const dstChannels = dstBuffer.numberOfChannels;
-    const srcChannels = srcBuffer.numberOfChannels;
-
-    for (let ch = 0; ch < dstChannels; ch++) {
-        const dstData = dstBuffer.getChannelData(ch);
-        const srcData = srcBuffer.getChannelData(ch < srcChannels ? ch : 0);
-        const srcLen = srcData.length;
-
-        for (let dstIdx = dstStart; dstIdx < dstEnd; dstIdx++) {
-            const i = dstIdx - startSample;
-            const srcPos = i * ratio;
-            const idx0 = Math.floor(srcPos);
-            if (idx0 >= srcLen) break;
-            const idx1 = idx0 + 1 < srcLen ? idx0 + 1 : idx0;
-            const frac = srcPos - idx0;
-            const s0 = srcData[idx0] || 0;
-            const s1 = srcData[idx1] || 0;
-            let val = (s0 * (1 - frac) + s1 * frac) * volume;
-
-            // 淡出平滑處理
-            if (fadeSamples > 0 && (dstEnd - dstIdx) <= fadeSamples) {
-                const fadeFactor = (dstEnd - dstIdx) / fadeSamples;
-                val *= fadeFactor;
-            }
-
-            dstData[dstIdx] += val;
-        }
-    }
-}
-
 function drawAllPerfectOverlay(ctx, apT, w, h) {
     if (apT <= 0) return;
     ctx.save();

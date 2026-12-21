@@ -1146,22 +1146,6 @@ export class SimaiRenderer {
         return result;
     }
 
-    _resolveEachLineSpec(groupNotes, outSpec = null) {
-        if (!groupNotes || groupNotes.length < 2) return null;
-        let posMask = 0;
-        const rawPositions = this._eachPosBuf;
-        let rawCount = 0;
-        for (let i = 0; i < groupNotes.length; i++) {
-            const p = groupNotes[i].pos | 0;
-            if (p >= 1 && p <= 8 && !(posMask & (1 << p))) {
-                posMask |= (1 << p);
-                rawPositions[rawCount++] = p;
-                if (rawCount >= 8) break;
-            }
-        }
-        return this._resolveEachLineSpecFromPositions(posMask, rawPositions, rawCount, outSpec);
-    }
-
     getTapImage(isMine, isBreak, isDouble) {
         if (isMine) return this.images[isBreak ? "tap_break_mine" : "tap_mine"];
         if (isBreak) return this.images["tap_break"];
@@ -3370,32 +3354,6 @@ export class SimaiRenderer {
             ctx.strokeText(text, x, y);
             ctx.fillText(text, x, y);
         }
-        function darkenHexColor(hex, percent) {
-            // 移除可能帶有的 # 號
-            let cleanHex = hex.replace(/^#/, '');
-
-            // 如果是 3 位數的簡寫 (如 #f00)，擴充成 6 位數 (#ff0000)
-            if (cleanHex.length === 3) {
-                cleanHex = cleanHex.split('').map(char => char + char).join('');
-            }
-
-            // 將 R, G, B 分別轉成十進位數值
-            let num = parseInt(cleanHex, 16);
-            let r = (num >> 16);
-            let g = (num >> 8) & 0x00FF;
-            let b = num & 0x0000FF;
-
-            // 計算調暗後的數值，並確保不會小於 0
-            const factor = 1 - (percent / 100);
-            r = Math.max(0, Math.floor(r * factor));
-            g = Math.max(0, Math.floor(g * factor));
-            b = Math.max(0, Math.floor(b * factor));
-
-            // 轉回 16 進位字串並補足兩位數
-            const toHex = (val) => val.toString(16).padStart(2, '0');
-
-            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-        }
 
         const ctx = this.ctx;
         ctx.save();
@@ -4537,10 +4495,6 @@ export class SimaiRenderer {
         ctx.imageSmoothingQuality = this.getSmoothingQuality();
         ctx.drawImage(this._staticBackgroundCache, 0, 0);
         ctx.restore();
-    }
-
-    setOutlineImage(img) {
-        this._outlineImage = img;
     }
 
     getOutlineImage() {

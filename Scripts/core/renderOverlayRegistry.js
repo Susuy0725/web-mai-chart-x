@@ -4,8 +4,7 @@
  * 供渲染核心於特定繪製階段呼叫已註冊的輔助圖層，並以 save/restore 與 try/catch 隔離狀態污染與例外。
  */
 
-import { appContext } from './appContext.js';
-import { t } from '../i18n.js';
+import { eventBus, EVENTS } from './eventBus.js';
 
 const VALID_TARGETS = new Set(['main', 'visual', 'preview']);
 const VALID_PHASES_BY_TARGET = {
@@ -304,14 +303,8 @@ class RenderOverlayRegistry {
                         console.warn(
                             `[RenderOverlayRegistry] 疊加圖層 "${entry.id}" [${displayName}] 連續 ${OVERLAY_MAX_SLOW_FRAMES} 幀耗時超過 ${OVERLAY_BUDGET_MS}ms，已自動停用`
                         );
-                        const toast = appContext.get('simpleToast');
-                        if (typeof toast === 'function') {
-                            toast({
-                                content: t('extensions.overlayAutoDisabled', { name: displayName }),
-                                type: 'warning',
-                                timeout: 4500
-                            });
-                        }
+                        // 由介面層（extensionManager）負責提示，registry 不直接依賴語系與 UI
+                        eventBus.emit(EVENTS.RENDER_OVERLAY_AUTO_DISABLED, { id: entry.id, name: displayName });
                     }
                 } else {
                     entry.slowFrames = 0;

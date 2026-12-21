@@ -695,3 +695,15 @@ class ExtensionManager {
 
 export const extensionManager = new ExtensionManager();
 
+// 疊加圖層因效能預算被自動停用時，於介面層顯示提示
+eventBus.on(EVENTS.RENDER_OVERLAY_AUTO_DISABLED, ({ name }) => {
+    const toast = appContext.get('simpleToast');
+    if (typeof toast === 'function') {
+        toast({
+            content: t('extensions.overlayAutoDisabled', { name }),
+            type: 'warning',
+            timeout: 4500
+        });
+    }
+});
+

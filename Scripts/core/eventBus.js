@@ -125,5 +125,6 @@ export const EVENTS = {
     EXTENSION_DEACTIVATED: 'extension:deactivated', // { id: string }
     EXTENSION_ERROR: 'extension:error',             // { id: string, error: Error }
     EXTENSION_MENU_CHANGED: 'extension:menu-changed', // { extensionId: string }
+    RENDER_OVERLAY_AUTO_DISABLED: 'render-overlay:auto-disabled', // { id: string, name: string }（內部事件，未開放擴充訂閱）
     DATA_CLEARING: 'data:clearing',
 };

@@ -38,7 +38,7 @@ function isSlideStarActiveAt(s, globalTime) {
 /**
  * 依據 maxSlideCount 進行智慧型 Slide 剔除：
  * 1. 未超出上限時全部保留。
- * 2. 超出上限時，維持嚴格由早到晚且與 globalTime 無關的軌道保留順序：
+ * 2. 超出上限時，連鎖中已滑過的非尾段分段排到最後，其餘維持由早到晚的軌道保留順序：
  *    - 第一輪優先保留每條不同外觀與幾何軌道的最早出現項。
  *    - 第二輪由早到晚補滿剩餘名額，確保 Mine Slide 等軌道在播放期間完全不會因剔除變動而閃爍、跳層或突然消失。
  * 3. 若提供 globalTime，將「被剔除但當下正顯示星頭或待結算尾段 (`lastSlide`)」的分段單獨收集至
@@ -63,9 +63,21 @@ export function cullSlideBucket(slideBucket, maxSlideCount, globalTime = null) {
 
     // 僅以獨立索引陣列依開始滑動時間 (note.time + slideDelay) 由早到晚排序作為「挑選優先序」，
     // 不更動 slideBucket 原本由後往前的圖層順序，避免超過／跌回 maxSlideCount 時整張畫面的圖層突然翻轉
+    // 連鎖 Slide 中已滑過（或已結算）的非尾段分段不再顯示軌道，降到最後順位，
+    // 讓名額留給尚未滑過的分段；否則超長連鎖只會保留最早、已消耗的分段而整條看似消失
+    const hasTime = typeof globalTime === 'number' && Number.isFinite(globalTime);
+    const spent = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        const s = slideBucket[i];
+        if (s.lastSlide || !(s.chainLength > 1)) continue;
+        if (s.slideFinish || (hasTime && globalTime >= s.time + (s.slideDelay ?? 0) + (s.slideDuration ?? 0))) {
+            spent[i] = 1;
+        }
+    }
     const order = new Int32Array(len);
     for (let i = 0; i < len; i++) order[i] = i;
     order.sort((ia, ib) => {
+        if (spent[ia] !== spent[ib]) return spent[ia] - spent[ib];
         const a = slideBucket[ia];
         const b = slideBucket[ib];
         const diff = (a.time + (a.slideDelay ?? 0)) - (b.time + (b.slideDelay ?? 0));
@@ -101,7 +113,6 @@ export function cullSlideBucket(slideBucket, maxSlideCount, globalTime = null) {
     }
 
     // 依原本的 slideBucket 圖層順序原地壓縮，並把被剔除但當下活躍星頭／尾段收集到 _culledStars
-    const hasTime = typeof globalTime === 'number' && Number.isFinite(globalTime);
     const culledStars = hasTime
         ? (slideBucket._culledStars || (slideBucket._culledStars = []))
         : null;

@@ -1417,20 +1417,21 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
 }
 
 export function forceFinishParentSlide(parent) {
-    if (!parent) return;
-    parent.slideFinish = true;
-    parent.slideProgress = 1;
-    if (parent.judgeQueues) {
-        for (let i = 0; i < parent.judgeQueues.length; i++) {
-            parent.judgeQueues[i].length = 0;
+    // 以迴圈沿 prevSlide 往前結算，避免數萬段的連鎖 Slide 遞迴造成堆疊溢位
+    let cur = parent;
+    while (cur) {
+        cur.slideFinish = true;
+        cur.slideProgress = 1;
+        if (cur.judgeQueues) {
+            for (let i = 0; i < cur.judgeQueues.length; i++) {
+                cur.judgeQueues[i].length = 0;
+            }
         }
-    }
-    parent.judgeQueue = [];
-    if (parent.nextSlide) {
-        parent.nextSlide.unlocked = true;
-    }
-    if (parent.prevSlide && !parent.prevSlide.slideFinish) {
-        forceFinishParentSlide(parent.prevSlide);
+        cur.judgeQueue = [];
+        if (cur.nextSlide) {
+            cur.nextSlide.unlocked = true;
+        }
+        cur = (cur.prevSlide && !cur.prevSlide.slideFinish) ? cur.prevSlide : null;
     }
 }
 

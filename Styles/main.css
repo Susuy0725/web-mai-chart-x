@@ -2265,65 +2265,6 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     }
 }
 
-/* SwitchBox (輸入區右下角左右長條圓角矩形符號切換盒 - 懸浮感無描邊) */
-.switchBox {
-    position: absolute;
-    right: 16px;
-    bottom: 16px;
-    z-index: 10;
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 4px;
-    background: var(--main-color);
-    border: none;
-    border-radius: 6px;
-    box-shadow: var(--ui-shadow-floating);
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-.switchBox input[type="radio"] {
-    display: none;
-}
-
-.switchBox .switch-item {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 28px;
-    border-radius: 4px;
-    cursor: pointer;
-    color: var(--ui-text-secondary, rgba(255, 255, 255, 0.6));
-    transition: all 0.15s ease;
-}
-
-.switchBox .switch-item:hover {
-    color: var(--ui-text, rgba(255, 255, 255, 0.95));
-    background: var(--ui-hover-bg, rgba(255, 255, 255, 0.08));
-    border-radius: 4px;
-}
-
-.switchBox input[type="radio"]:checked+.switch-item {
-    background: var(--ui-active-bg, #484852);
-    color: var(--ui-active-text, #ffffff);
-    border-radius: 4px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-}
-
-.switchBox .switch-item .material-symbols-outlined {
-    font-size: 18px;
-}
-
-.switchBox .switch-divider {
-    width: 1px;
-    height: 16px;
-    background: var(--ui-border-strong, rgba(255, 255, 255, 0.15));
-    margin: 0 1px;
-    flex-shrink: 0;
-}
-
 /* 視覺編輯專屬工具欄容器 (同 switchBox 貼地陰影質感) */
 .visual-toolbar {
     position: absolute;

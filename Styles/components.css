@@ -318,53 +318,6 @@
     box-sizing: border-box;
 }
 
-.popup-list-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px;
-    background: var(--popup-surface);
-    border: 1px solid var(--popup-border);
-    border-radius: var(--popup-radius-md);
-    gap: 10px;
-    box-sizing: border-box;
-    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-}
-
-.popup-list-item:hover {
-    background: var(--popup-surface-hover);
-    border-color: var(--popup-border-light);
-}
-
-.popup-list-item.active {
-    background: rgba(68, 153, 238, 0.1);
-    border-color: var(--popup-accent);
-}
-
-.popup-list-item-title {
-    font-weight: 600;
-    font-size: 13.5px;
-    color: var(--popup-text-main);
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.popup-list-item-sub {
-    font-size: 11px;
-    color: var(--popup-text-muted);
-    display: block;
-    margin-top: 2px;
-}
-
-.popup-list-actions {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    flex-shrink: 0;
-}
-
 /* --- 徽章系統 (Badges) --- */
 .popup-badge {
     display: inline-flex;

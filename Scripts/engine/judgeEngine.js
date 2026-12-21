@@ -577,6 +577,37 @@ function autoConsumeMineSlideAreas(note, queues, rawProcess, syncProgress) {
     }
 }
 
+/**
+ * 由狀態游標向後處理即將到來的音符（前瞻 lookahead 秒）；已完成者推進游標，
+ * 進行中的長音符移入 stateActiveLongs 由後續幀持續追蹤
+ */
+function advanceStateCursor(rt, notes, globalTime, lookahead, handleNote) {
+    let canAdvance = true;
+    const notesLength = notes.length;
+    for (let i = rt.stateCursor; i < notesLength; i++) {
+        const note = notes[i];
+        const noteT = note.time - globalTime;
+        if (noteT > lookahead) break;
+
+        handleNote(note);
+
+        if (canAdvance) {
+            if (isNoteFinishedForPlayState(note, globalTime)) {
+                rt.stateCursor = i + 1;
+            } else if (noteT < -0.65) {
+                if (!rt.stateLongSet.has(note)) {
+                    rt.stateLongSet.add(note);
+                    rt.stateActiveLongs.push(note);
+                }
+                rt.stateCursor = i + 1;
+            } else {
+                canAdvance = false;
+            }
+        }
+    }
+    rt.lastStateTime = globalTime;
+}
+
 export function evaluateHitGrade(diffSec, note, judgePolicy = 'permissive') {
     const isTouch = (note.type === 'touch');
     const isFast = diffSec < 0;
@@ -2038,30 +2069,7 @@ export function updateManualPlayState({
         }
         rt.stateActiveLongs.length = writeIdx;
 
-        let canAdvance = true;
-        const notesLength = notes.length;
-        for (let i = rt.stateCursor; i < notesLength; i++) {
-            const note = notes[i];
-            const noteT = note.time - globalTime;
-            if (noteT > 0.65) break;
-
-            handleNote(note);
-
-            if (canAdvance) {
-                if (isNoteFinishedForPlayState(note, globalTime)) {
-                    rt.stateCursor = i + 1;
-                } else if (noteT < -0.65) {
-                    if (!rt.stateLongSet.has(note)) {
-                        rt.stateLongSet.add(note);
-                        rt.stateActiveLongs.push(note);
-                    }
-                    rt.stateCursor = i + 1;
-                } else {
-                    canAdvance = false;
-                }
-            }
-        }
-        rt.lastStateTime = globalTime;
+        advanceStateCursor(rt, notes, globalTime, 0.65, handleNote);
     } else {
         for (let i = 0; i < notes.length; i++) {
             if (notes[i].time - globalTime > 0.65) break;
@@ -3353,30 +3361,7 @@ export function updateComputerPlayState({
             }
         }
 
-        let canAdvance = true;
-        const notesLength = notes.length;
-        for (let i = rt.stateCursor; i < notesLength; i++) {
-            const note = notes[i];
-            const noteT = note.time - globalTime;
-            if (noteT > 0.5) break;
-
-            handleNote(note);
-
-            if (canAdvance) {
-                if (isNoteFinishedForPlayState(note, globalTime)) {
-                    rt.stateCursor = i + 1;
-                } else if (noteT < -0.65) {
-                    if (!rt.stateLongSet.has(note)) {
-                        rt.stateLongSet.add(note);
-                        rt.stateActiveLongs.push(note);
-                    }
-                    rt.stateCursor = i + 1;
-                } else {
-                    canAdvance = false;
-                }
-            }
-        }
-        rt.lastStateTime = globalTime;
+        advanceStateCursor(rt, notes, globalTime, 0.5, handleNote);
     } else {
         for (let i = 0; i < notes.length; i++) {
             if (notes[i].time - globalTime > 0.5) break;

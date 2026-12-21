@@ -1716,8 +1716,14 @@ export async function ensureMediabunny() {
 
 export async function ensureJSZip() {
     if (window.JSZip) return window.JSZip;
-    await loadScript(new URL('./jszip.min.js', import.meta.url).href);
-    return window.JSZip;
+    try {
+        await loadScript(new URL('./jszip.min.js', import.meta.url).href);
+    } catch (_) {
+        // 本地載入失敗時改用備用 CDN
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    }
+    if (window.JSZip) return window.JSZip;
+    throw new Error('無法載入 JSZip 函式庫，打包流程中斷。');
 }
 
 export async function ensureSupabase() {

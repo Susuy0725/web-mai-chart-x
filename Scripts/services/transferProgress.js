@@ -167,3 +167,63 @@ export function createTransferProgress({
     _applyState('idle');
     return { el: wrapper, controller };
 }
+
+/**
+ * 可訂閱狀態的傳輸任務基底類別（雲端下載／上傳、專案上傳共用）
+ */
+export class TransferTask {
+    constructor(tag = 'TransferTask') {
+        this._tag = tag;
+        this.status = 'preparing';
+        this.statusOpts = {};
+        this.listeners = new Set();
+    }
+
+    notify(status, opts = {}) {
+        this.status = status;
+        this.statusOpts = opts;
+        for (const listener of this.listeners) {
+            try {
+                listener(status, opts);
+            } catch (e) {
+                console.error(`[${this._tag}] listener error:`, e);
+            }
+        }
+    }
+
+    subscribe(listener) {
+        this.listeners.add(listener);
+        try {
+            listener(this.status, this.statusOpts);
+        } catch (e) {
+            console.error(`[${this._tag}] initial listener error:`, e);
+        }
+        return () => this.listeners.delete(listener);
+    }
+}
+
+/**
+ * 讓進度控制器跟隨任務狀態；卡片脫離 DOM 後自動取消訂閱
+ * @returns {Function} unsubscribe
+ */
+export function bindTaskToProgress(task, card, prog) {
+    let hasConnected = false;
+    let unsubscribe = null;
+    unsubscribe = task.subscribe((status, opts) => {
+        if (card.isConnected) {
+            hasConnected = true;
+        } else if (hasConnected) {
+            if (typeof unsubscribe === 'function') unsubscribe();
+            return;
+        }
+        switch (status) {
+            case 'idle': prog.reset(); break;
+            case 'preparing': prog.preparing(opts.message); break;
+            case 'processing': prog.processing(opts.message); break;
+            case 'transferring': prog.transferring(opts); break;
+            case 'completed': prog.completed(opts.message); break;
+            case 'error': prog.error(opts.message); break;
+        }
+    });
+    return unsubscribe;
+}

@@ -120,7 +120,13 @@ export function cullSlideBucket(slideBucket, maxSlideCount, globalTime = null) {
 const SLOW_HISPEED_THRESHOLD = 0.25;
 const TIME_FUNC_VIS_X_LIMIT = 4.3;
 
-function calcPiecewiseSpeed(x) {
+function pushNoteToBucket(buckets, note, noteType) {
+    if (noteType === 'slide') buckets.slide.push(note);
+    else if (noteType === 'hold' || noteType === 'tap') buckets.tapnhold.push(note);
+    else if (noteType === 'touch') buckets.touch.push(note);
+}
+
+export function calcPiecewiseSpeed(x) {
     if (x >= 1) return x * 0.8833 + 0.8167;
     if (x <= -1) return x * 0.8833 - 0.8167;
     return x * 1.7;
@@ -500,6 +506,27 @@ export class SimaiLogicControler {
         }
     }
 
+    _tickMetronome(clockBpm, globalTime, playedClock, audioManager) {
+        const beatDuration = 240 / ((clockBpm && clockBpm > 0) ? clockBpm : 60);
+        for (let i = 0; i < 4; i++) {
+            const clockT = (i / 4) * beatDuration - globalTime;
+            if (clockT > 0) {
+                playedClock[i] = false;
+            } else if (!playedClock[i]) {
+                audioManager.queueSoundSingle('clock', clockT);
+                playedClock[i] = true;
+            }
+        }
+    }
+
+    _clearBuckets() {
+        for (const b of [this._buckets, this._visualBuckets]) {
+            b.slide.length = 0;
+            b.tapnhold.length = 0;
+            b.touch.length = 0;
+        }
+    }
+
     get(params) {
         if (this.useLegacyScan || !this._canOptimize) {
             return this.getLegacy(params);
@@ -556,28 +583,10 @@ export class SimaiLogicControler {
         }
 
         // 節拍器邏輯
-        if (playing && readyBeat) {
-            const effectiveBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-            const beatDuration = 240 / effectiveBpm;
-            for (let i = 0; i < 4; i++) {
-                const clockT = (i / 4) * beatDuration - globalTime;
-                if (clockT > 0) {
-                    playedClock[i] = false;
-                } else if (!playedClock[i]) {
-                    audioManager.queueSoundSingle('clock', clockT);
-                    playedClock[i] = true;
-                }
-            }
-        }
+        if (playing && readyBeat) this._tickMetronome(clockBpm, globalTime, playedClock, audioManager);
 
-        // 清空桶子
-        this._buckets.slide.length = 0;
-        this._buckets.tapnhold.length = 0;
-        this._buckets.touch.length = 0;
-
-        this._visualBuckets.slide.length = 0;
-        this._visualBuckets.tapnhold.length = 0;
-        this._visualBuckets.touch.length = 0;
+        // 清空桶子（不重新配置陣列）
+        this._clearBuckets();
         this._visualBuckets.tags = decodedTags || [];
 
         // 二分搜尋取得 Combo / Score / noteQuantity (O(log N))
@@ -877,25 +886,8 @@ export class SimaiLogicControler {
 
         const isVisualVisible = !wctx.skipVisualPush && (note.time <= wctx.visualMaxTime) && ((note.time + skipT) >= wctx.visualMinTime);
 
-        if (isVisible) {
-            if (noteType === 'slide') {
-                this._buckets.slide.push(note);
-            } else if (noteType === 'hold' || noteType === 'tap') {
-                this._buckets.tapnhold.push(note);
-            } else if (noteType === 'touch') {
-                this._buckets.touch.push(note);
-            }
-        }
-
-        if (isVisualVisible) {
-            if (noteType === 'slide') {
-                this._visualBuckets.slide.push(note);
-            } else if (noteType === 'hold' || noteType === 'tap') {
-                this._visualBuckets.tapnhold.push(note);
-            } else if (noteType === 'touch') {
-                this._visualBuckets.touch.push(note);
-            }
-        }
+        if (isVisible) pushNoteToBucket(this._buckets, note, noteType);
+        if (isVisualVisible) pushNoteToBucket(this._visualBuckets, note, noteType);
     }
 
     getLegacy({
@@ -930,28 +922,9 @@ export class SimaiLogicControler {
         }
 
         // 節拍器邏輯
-        if (playing && readyBeat) {
-            const effectiveBpm = (clockBpm && clockBpm > 0) ? clockBpm : 60;
-            const beatDuration = 240 / effectiveBpm;
-            for (let i = 0; i < 4; i++) {
-                const clockT = (i / 4) * beatDuration - globalTime;
-                if (clockT > 0) {
-                    playedClock[i] = false;
-                } else if (!playedClock[i]) {
-                    audioManager.queueSoundSingle('clock', clockT);
-                    playedClock[i] = true;
-                }
-            }
-        }
+        if (playing && readyBeat) this._tickMetronome(clockBpm, globalTime, playedClock, audioManager);
 
-        // Clear existing arrays without allocating new ones
-        this._buckets.slide.length = 0;
-        this._buckets.tapnhold.length = 0;
-        this._buckets.touch.length = 0;
-
-        this._visualBuckets.slide.length = 0;
-        this._visualBuckets.tapnhold.length = 0;
-        this._visualBuckets.touch.length = 0;
+        this._clearBuckets();
         this._visualBuckets.tags.length = 0;
 
         this._noteQuantity.slide = 0;
@@ -972,11 +945,6 @@ export class SimaiLogicControler {
 
         const baseSpeed = settings.speed || 1;
         const baseTouchSpeed = settings.touchSpeed || 1;
-        const calcPiecewiseSpeed = (x) => {
-            if (x >= 1) return x * 0.8833 + 0.8167;
-            if (x <= -1) return x * 0.8833 - 0.8167;
-            return x * 1.7;
-        };
         const baseSpeedCoeff = calcPiecewiseSpeed(baseSpeed);
         const baseTouchSpeedCoeff = calcPiecewiseSpeed(baseTouchSpeed);
         const visualRange = this._getVisualTimeRange(settings, globalTime, V, decodedTags, clockBpm);
@@ -1047,25 +1015,8 @@ export class SimaiLogicControler {
             const isVisualVisible = (note.time <= visualRange.maxTime) && ((note.time + skipT) >= visualRange.minTime);
 
             // 快速分類到桶子
-            if (isVisible) {
-                if (noteType === 'slide') {
-                    buckets.slide.push(note);
-                } else if (noteType === 'hold' || noteType === 'tap') {
-                    buckets.tapnhold.push(note);
-                } else if (noteType === 'touch') {
-                    buckets.touch.push(note);
-                }
-            }
-
-            if (isVisualVisible) {
-                if (noteType === 'slide') {
-                    visualBuckets.slide.push(note);
-                } else if (noteType === 'hold' || noteType === 'tap') {
-                    visualBuckets.tapnhold.push(note);
-                } else if (noteType === 'touch') {
-                    visualBuckets.touch.push(note);
-                }
-            }
+            if (isVisible) pushNoteToBucket(buckets, note, noteType);
+            if (isVisualVisible) pushNoteToBucket(visualBuckets, note, noteType);
         }
 
         cullSlideBucket(buckets.slide, maxSlideCount, globalTime);

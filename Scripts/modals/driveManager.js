@@ -17,7 +17,7 @@ import {
 } from '../services/driveAuth.js';
 import { listWmcxFiles, downloadFile, uploadFile, trashFile } from '../services/driveApi.js';
 import { getDriveMeta, setDriveMeta, checkFileStillValid, clearDriveMeta } from '../services/driveSync.js';
-import { createTransferProgress } from '../services/transferProgress.js';
+import { createTransferProgress, TransferTask, bindTaskToProgress } from '../services/transferProgress.js';
 
 /**
  * 模組層級管理所有進行中的雲端下載與同步任務
@@ -25,39 +25,13 @@ import { createTransferProgress } from '../services/transferProgress.js';
  */
 const activeDriveTransfers = new Map();
 
-class DriveTransferTask {
+class DriveTransferTask extends TransferTask {
     constructor(fileId, type, file, meta = {}) {
+        super('DriveTransferTask');
         this.fileId = fileId;
         this.type = type; // 'download' | 'upload'
         this.file = file;
         this.meta = meta;
-        this.status = 'preparing';
-        this.statusOpts = {};
-        this.listeners = new Set();
-    }
-
-    notify(status, opts = {}) {
-        this.status = status;
-        this.statusOpts = opts;
-        for (const listener of this.listeners) {
-            try {
-                listener(status, opts);
-            } catch (e) {
-                console.error('[DriveTransferTask] listener error:', e);
-            }
-        }
-    }
-
-    subscribe(listener) {
-        this.listeners.add(listener);
-        try {
-            listener(this.status, this.statusOpts);
-        } catch (e) {
-            console.error('[DriveTransferTask] initial listener error:', e);
-        }
-        return () => {
-            this.listeners.delete(listener);
-        };
     }
 }
 
@@ -84,40 +58,7 @@ function attachTransferProgressToDriveCard(card, task) {
 
     card.appendChild(progressEl);
 
-    let hasConnected = false;
-    let unsubscribe = null;
-
-    unsubscribe = task.subscribe((status, opts) => {
-        if (card.isConnected) {
-            hasConnected = true;
-        } else if (hasConnected) {
-            if (typeof unsubscribe === 'function') {
-                unsubscribe();
-            }
-            return;
-        }
-
-        switch (status) {
-            case 'idle':
-                prog.reset();
-                break;
-            case 'preparing':
-                prog.preparing(opts.message);
-                break;
-            case 'processing':
-                prog.processing(opts.message);
-                break;
-            case 'transferring':
-                prog.transferring(opts);
-                break;
-            case 'completed':
-                prog.completed(opts.message);
-                break;
-            case 'error':
-                prog.error(opts.message);
-                break;
-        }
-    });
+    const unsubscribe = bindTaskToProgress(task, card, prog);
 
     return { progressEl, unsubscribe };
 }

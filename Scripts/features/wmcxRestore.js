@@ -7,7 +7,7 @@
  * （maidata.txt、track.*、bg.*、pv.*）完整還原至本機 IndexedDB (SimaiEditorDB)。
  */
 
-import { ensureJSZip } from './wmcxPackage.js';
+import { ensureJSZip } from '../helper.js';
 import { projectCreate, projectList, idbSetProject, idbSet } from '../indexDB.js';
 import { t, getLangSetting, setLang } from '../i18n.js';
 import { normalizeBootLang, syncBootPrefsFromSettings } from '../core/bootCache.js';

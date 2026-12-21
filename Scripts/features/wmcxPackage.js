@@ -9,43 +9,7 @@
 
 import { extractSimaiEditorData } from '../core/wmcxExtract.js';
 import { t } from '../i18n.js';
-
-/**
- * 確保 JSZip 函式庫已載入
- * 優先讀取 window.JSZip，若無則依序嘗試相對路徑與 CDN
- * @returns {Promise<any>}
- */
-export async function ensureJSZip() {
-    if (typeof window !== 'undefined' && window.JSZip) {
-        return window.JSZip;
-    }
-
-    // 嘗試從本地相對路徑載入
-    const localUrl = new URL('../jszip.min.js', import.meta.url).href;
-    try {
-        await loadScript(localUrl);
-        if (window.JSZip) return window.JSZip;
-    } catch (_) {}
-
-    // 備用 CDN
-    const cdnUrl = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-    await loadScript(cdnUrl);
-
-    if (window.JSZip) {
-        return window.JSZip;
-    }
-    throw new Error('無法載入 JSZip 函式庫，打包流程中斷。');
-}
-
-function loadScript(src) {
-    return new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = src;
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error(`腳本載入失敗: ${src}`));
-        document.head.appendChild(script);
-    });
-}
+import { ensureJSZip } from '../helper.js';
 
 /**
  * 將提取層資料結構打包為符合 wmcx_output 階層的 ZIP Blob

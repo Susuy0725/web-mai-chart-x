@@ -1,4 +1,4 @@
-import { cullSlideBucket } from '../core/simaiLogicControler.js';
+import { cullSlideBucket, calcPiecewiseSpeed } from '../core/simaiLogicControler.js';
 import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
 import { touchRefPos } from '../core/chartGeometry.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
@@ -83,12 +83,6 @@ export function upperBound(arr, val) {
         else hi = mid;
     }
     return lo;
-}
-
-export function calcPiecewiseSpeed(x) {
-    if (x >= 1) return x * 0.8833 + 0.8167;
-    if (x <= -1) return x * 0.8833 - 0.8167;
-    return x * 1.7;
 }
 
 function compareComboEvents(a, b) {

@@ -2,6 +2,7 @@
  * 外部視窗預覽與 Canvas 同步模組
  */
 import { t } from '../i18n.js';
+import { configureInlineVideo } from '../core/dom.js';
 
 const VIDEO_SEEK_THRESHOLD = 0.3;
 
@@ -301,29 +302,7 @@ export class SecondaryWindowManager {
             }
         });
 
-        if (secBgVideo) {
-            secBgVideo.playsInline = true;
-            secBgVideo.defaultMuted = true;
-            secBgVideo.muted = true;
-            secBgVideo.setAttribute('playsinline', '');
-            secBgVideo.setAttribute('webkit-playsinline', '');
-            secBgVideo.setAttribute('x5-playsinline', '');
-            secBgVideo.setAttribute('disablePictureInPicture', '');
-            secBgVideo.setAttribute('disableRemotePlayback', '');
-            secBgVideo.addEventListener('webkitbeginfullscreen', (e) => {
-                e.preventDefault();
-                try {
-                    if (typeof secBgVideo.webkitExitFullscreen === 'function') {
-                        secBgVideo.webkitExitFullscreen();
-                    }
-                } catch (_) { }
-            });
-            secBgVideo.addEventListener('webkitpresentationmodechanged', () => {
-                if (secBgVideo.webkitPresentationMode === 'fullscreen' && typeof secBgVideo.webkitSetPresentationMode === 'function') {
-                    secBgVideo.webkitSetPresentationMode('inline');
-                }
-            });
-        }
+        configureInlineVideo(secBgVideo);
 
         extCanvas.width = 800;
         extCanvas.height = 800;

@@ -45,6 +45,7 @@ import {
     stepSimplayLiveGrid,
     updateComputerPlayState as engineUpdateComputerPlayState,
 } from '../Scripts/engine/judgeEngine.js';
+import { configureInlineVideo } from '../Scripts/core/dom.js';
 
 disableNavigationGestures();
 applyFeatureVisibility();
@@ -388,29 +389,7 @@ const slideDebugBtn = getControlButton("slideDebug");
 
 const gameBackgroundImage = document.getElementById("backgroundImage");
 const gameBackgroundVideo = document.getElementById("backgroundVideo");
-if (gameBackgroundVideo) {
-    gameBackgroundVideo.playsInline = true;
-    gameBackgroundVideo.defaultMuted = true;
-    gameBackgroundVideo.muted = true;
-    gameBackgroundVideo.setAttribute('playsinline', '');
-    gameBackgroundVideo.setAttribute('webkit-playsinline', '');
-    gameBackgroundVideo.setAttribute('x5-playsinline', '');
-    gameBackgroundVideo.setAttribute('disablePictureInPicture', '');
-    gameBackgroundVideo.setAttribute('disableRemotePlayback', '');
-    gameBackgroundVideo.addEventListener('webkitbeginfullscreen', (e) => {
-        e.preventDefault();
-        try {
-            if (typeof gameBackgroundVideo.webkitExitFullscreen === 'function') {
-                gameBackgroundVideo.webkitExitFullscreen();
-            }
-        } catch (_) { }
-    });
-    gameBackgroundVideo.addEventListener('webkitpresentationmodechanged', () => {
-        if (gameBackgroundVideo.webkitPresentationMode === 'fullscreen' && typeof gameBackgroundVideo.webkitSetPresentationMode === 'function') {
-            gameBackgroundVideo.webkitSetPresentationMode('inline');
-        }
-    });
-}
+configureInlineVideo(gameBackgroundVideo);
 const canvasOutline = document.getElementById("canvasOutline");
 
 const timeControl = document.getElementById("timeControl");

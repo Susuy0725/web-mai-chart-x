@@ -79,6 +79,7 @@ import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
 import { openSubdivisionModal } from './modals/subdivisionModal.js';
 import { handleFormatDocument, formatDocument } from './features/formatter.js';
+import { configureInlineVideo } from './core/dom.js';
 export { toggleNoteFlag };
 
 majdataWs.setToastHandler(simpleToast);
@@ -326,29 +327,7 @@ const subdivisionButton = getButton("subdivisionTool", "utility");
 const formatDocumentButton = getButton("formatDocument", "utility");
 const editorBackgroundImage = document.getElementById('backgroundImage');
 const editorBackgroundVideo = document.getElementById('backgroundVideo');
-if (editorBackgroundVideo) {
-    editorBackgroundVideo.playsInline = true;
-    editorBackgroundVideo.defaultMuted = true;
-    editorBackgroundVideo.muted = true;
-    editorBackgroundVideo.setAttribute('playsinline', '');
-    editorBackgroundVideo.setAttribute('webkit-playsinline', '');
-    editorBackgroundVideo.setAttribute('x5-playsinline', '');
-    editorBackgroundVideo.setAttribute('disablePictureInPicture', '');
-    editorBackgroundVideo.setAttribute('disableRemotePlayback', '');
-    editorBackgroundVideo.addEventListener('webkitbeginfullscreen', (e) => {
-        e.preventDefault();
-        try {
-            if (typeof editorBackgroundVideo.webkitExitFullscreen === 'function') {
-                editorBackgroundVideo.webkitExitFullscreen();
-            }
-        } catch (_) { }
-    });
-    editorBackgroundVideo.addEventListener('webkitpresentationmodechanged', () => {
-        if (editorBackgroundVideo.webkitPresentationMode === 'fullscreen' && typeof editorBackgroundVideo.webkitSetPresentationMode === 'function') {
-            editorBackgroundVideo.webkitSetPresentationMode('inline');
-        }
-    });
-}
+configureInlineVideo(editorBackgroundVideo);
 const tapBpmButton = getButton("tapBpm", "utility");
 const manageResourcesButton = getButton("manageResources", "utility");
 const undoButton = getButton("undo", "utility");
@@ -5837,86 +5816,22 @@ function seekToTime(targetTime) {
     playbackEngine.seekToTime(targetTime);
 }
 
-function findCommaCharIndex(text, commaIndex) {
-    if (!text || commaIndex <= 0) return 0;
+let _lastCommaScanIndex = 0;
+
+/**
+ * 掃描 Simai 文字中的頂層逗號（略過 || 與 |* *| 註解、<KEY*...> 屬性標籤及括號內逗號）
+ * @param {number} limit 掃描上限（字元索引）
+ * @param {number} [maxCount] 累計到此數量即停止
+ * @returns {number} 已計數的頂層逗號數；停止位置寫入 _lastCommaScanIndex
+ */
+function scanTopLevelCommas(text, limit, maxCount = Infinity) {
     let count = 0;
     let i = 0;
     let inBracket = 0;
     let inParen = 0;
     let inBrace = 0;
-    const len = text.length;
 
-    while (i < len && count < commaIndex) {
-        const c = text[i];
-        const next = text[i + 1];
-
-        // 1. 單行註解 ||
-        if (c === '|' && next === '|') {
-            i += 2;
-            while (i < len && text[i] !== '\n' && text[i] !== '\r') i++;
-            if (i < len && text[i] === '\r') {
-                i++;
-                if (i < len && text[i] === '\n') i++;
-            } else if (i < len && text[i] === '\n') {
-                i++;
-            }
-            continue;
-        }
-
-        // 2. 多行註解 |* ... *|
-        if (c === '|' && next === '*') {
-            i += 2;
-            while (i < len) {
-                if (text[i] === '*' && text[i + 1] === '|') {
-                    i += 2;
-                    break;
-                }
-                i++;
-            }
-            continue;
-        }
-
-        // 3. 屬性標籤 <[A-Za-z]+\*[^>]*> (例如 <SIZE*(1.5,2)>)
-        if (c === '<') {
-            const rest = text.slice(i);
-            const propMatch = rest.match(/^<[A-Za-z]+\*[^>]*>/);
-            if (propMatch) {
-                i += propMatch[0].length;
-                continue;
-            }
-        }
-
-        // 4. 括號追蹤
-        if (c === '[') inBracket++;
-        else if (c === ']') inBracket = Math.max(0, inBracket - 1);
-        else if (c === '(') inParen++;
-        else if (c === ')') inParen = Math.max(0, inParen - 1);
-        else if (c === '{') inBrace++;
-        else if (c === '}') inBrace = Math.max(0, inBrace - 1);
-
-        // 5. 頂層逗號分隔符
-        if (c === ',' && inBracket === 0 && inParen === 0 && inBrace === 0) {
-            count++;
-        }
-
-        i++;
-    }
-
-    return i;
-}
-
-function indexFromCursor(text, point) {
-    if (!text || point <= 0) return 0;
-    if (_rawOffsetsFresh && text === _lastDecodedText && rawCharOffsets.length === rawData.length + 1) {
-        return binarySearchRawCharIndex(point);
-    }
-    const limit = Math.min(point, text.length);
-    let count = 0;
-    let inBracket = 0;
-    let inParen = 0;
-    let inBrace = 0;
-
-    for (let i = 0; i < limit;) {
+    while (i < limit && count < maxCount) {
         const c = text[i];
         const next = text[i + 1];
 
@@ -5946,10 +5861,9 @@ function indexFromCursor(text, point) {
             continue;
         }
 
-        // 3. 屬性標籤 <[A-Za-z]+\*[^>]*>
+        // 3. 屬性標籤 <[A-Za-z]+\*[^>]*> (例如 <SIZE*(1.5,2)>)
         if (c === '<') {
-            const rest = text.slice(i);
-            const propMatch = rest.match(/^<[A-Za-z]+\*[^>]*>/);
+            const propMatch = text.slice(i).match(/^<[A-Za-z]+\*[^>]*>/);
             if (propMatch) {
                 i += propMatch[0].length;
                 continue;
@@ -5972,7 +5886,22 @@ function indexFromCursor(text, point) {
         i++;
     }
 
+    _lastCommaScanIndex = i;
     return count;
+}
+
+function findCommaCharIndex(text, commaIndex) {
+    if (!text || commaIndex <= 0) return 0;
+    scanTopLevelCommas(text, text.length, commaIndex);
+    return _lastCommaScanIndex;
+}
+
+function indexFromCursor(text, point) {
+    if (!text || point <= 0) return 0;
+    if (_rawOffsetsFresh && text === _lastDecodedText && rawCharOffsets.length === rawData.length + 1) {
+        return binarySearchRawCharIndex(point);
+    }
+    return scanTopLevelCommas(text, Math.min(point, text.length));
 }
 
 getCursorNoteIndex.addEventListener('click', () => {

@@ -24,3 +24,32 @@ export function buildEl(tag, props = null) {
     }
     return node;
 }
+
+/**
+ * 將背景影片設定為行內靜音播放，並阻擋 iOS 等平台自動進入原生全螢幕或子母畫面
+ * @param {HTMLVideoElement} video
+ * @param {{ blockFullscreen?: boolean }} [options] blockFullscreen 為 false 時僅設定屬性、不掛全螢幕攔截事件
+ */
+export function configureInlineVideo(video, { blockFullscreen = true } = {}) {
+    if (!video) return;
+    video.playsInline = true;
+    video.defaultMuted = true;
+    video.muted = true;
+    for (const attr of ['playsinline', 'webkit-playsinline', 'x5-playsinline', 'disablePictureInPicture', 'disableRemotePlayback']) {
+        video.setAttribute(attr, '');
+    }
+    if (!blockFullscreen) return;
+    video.addEventListener('webkitbeginfullscreen', (e) => {
+        e.preventDefault();
+        try {
+            if (typeof video.webkitExitFullscreen === 'function') {
+                video.webkitExitFullscreen();
+            }
+        } catch (_) { }
+    });
+    video.addEventListener('webkitpresentationmodechanged', () => {
+        if (video.webkitPresentationMode === 'fullscreen' && typeof video.webkitSetPresentationMode === 'function') {
+            video.webkitSetPresentationMode('inline');
+        }
+    });
+}

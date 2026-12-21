@@ -15,6 +15,7 @@ import { renderOverlayRegistry } from '../core/renderOverlayRegistry.js';
 import { SimaiRenderer } from '../renderer.js';
 import { SimplayVideoSession, createSimplayAudioRecorder } from './simplayRenderEngine.js';
 import { t as i18n } from '../i18n.js';
+import { configureInlineVideo } from '../core/dom.js';
 
 async function resampleAudioBuffer(audioBuffer, targetSampleRate = 44100) {
     if (audioBuffer.sampleRate === targetSampleRate) {
@@ -407,14 +408,7 @@ export async function videoRender(audioManager, canvas, renderer, {
                 try {
                     exportVideo = document.createElement('video');
                     exportVideo.src = editorBackgroundVideo.src;
-                    exportVideo.playsInline = true;
-                    exportVideo.defaultMuted = true;
-                    exportVideo.muted = true;
-                    exportVideo.setAttribute('playsinline', '');
-                    exportVideo.setAttribute('webkit-playsinline', '');
-                    exportVideo.setAttribute('x5-playsinline', '');
-                    exportVideo.setAttribute('disablePictureInPicture', '');
-                    exportVideo.setAttribute('disableRemotePlayback', '');
+                    configureInlineVideo(exportVideo, { blockFullscreen: false });
                     exportVideo.crossOrigin = 'anonymous';
                     exportVideo.preload = 'auto';
                     exportVideo.style.position = 'fixed';

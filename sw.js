@@ -82,6 +82,8 @@ const ASSETS = [
     './Scripts/core/chartGeometry.js',
     './Scripts/core/commandRegistry.js',
     './Scripts/core/decodeWorkerManager.js',
+    './Scripts/core/dom.js',
+    './Scripts/core/durationSyntax.js',
     './Scripts/core/eventBus.js',
     './Scripts/core/extensionLoader.js',
     './Scripts/core/extensionManager.js',

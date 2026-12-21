@@ -1392,6 +1392,7 @@ export function formatSize(size) {
     }
     return `${value.toFixed(1)} TiB`;
 }
+
 /**
  * 拆出音符 token 前後的 <...> 標籤（單一數字的 <n> 視為內容而保留）
  */

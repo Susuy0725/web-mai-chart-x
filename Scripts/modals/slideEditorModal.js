@@ -11,6 +11,7 @@ import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { t } from '../i18n.js';
 import { buildEl } from '../core/dom.js';
+import { applyBeatPair } from '../core/durationSyntax.js';
 
 /**
  * 軌跡形狀符號清單 (純 simai 連接符，無多餘描述)
@@ -195,9 +196,7 @@ export function parseSlideDuration(rawDur) {
         }
         if (residue.includes(':')) {
             state.slideTracingMode = 'beat';
-            const [tStr, btStr] = residue.split(':');
-            state.time = parseInt(tStr, 10) || 4;
-            state.beat = parseInt(btStr, 10) || 1;
+            applyBeatPair(state, residue);
         } else {
             state.slideTracingMode = 'seconds';
             state.slideSeconds = parseFloat(residue) || 1.0;
@@ -208,9 +207,7 @@ export function parseSlideDuration(rawDur) {
         state.slideTracingMode = 'beat';
         const [bStr, tbStr] = cleanDur.split('#');
         state.slideBpm = bStr;
-        const [tStr, btStr] = tbStr.split(':');
-        state.time = parseInt(tStr, 10) || 4;
-        state.beat = parseInt(btStr, 10) || 1;
+        applyBeatPair(state, tbStr);
     } else if (cleanDur.includes('#')) {
         // [bpm#seconds]
         state.useCustomWait = false;
@@ -222,9 +219,7 @@ export function parseSlideDuration(rawDur) {
         // [t:b]
         state.useCustomWait = false;
         state.slideTracingMode = 'beat';
-        const [tStr, btStr] = cleanDur.split(':');
-        state.time = parseInt(tStr, 10) || 4;
-        state.beat = parseInt(btStr, 10) || 1;
+        applyBeatPair(state, cleanDur);
     } else {
         // [seconds]
         state.useCustomWait = false;

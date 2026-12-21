@@ -15,6 +15,7 @@
 import { popupWindow } from '../helper.js';
 import { t } from '../i18n.js';
 import { buildEl } from '../core/dom.js';
+import { applyBeatPair, parseHoldDurationInto } from '../core/durationSyntax.js';
 
 /**
  * 開啟音符時長修改彈窗
@@ -65,14 +66,10 @@ export function openNoteDurationModal({
                     state.slideTracingMode = 'beat';
                     const [bStr, tbStr] = residue.split('#');
                     state.slideBpm = bStr;
-                    const [tStr, btStr] = tbStr.split(':');
-                    state.time = parseInt(tStr, 10) || 4;
-                    state.beat = parseInt(btStr, 10) || 1;
+                    applyBeatPair(state, tbStr);
                 } else if (residue.includes(':')) {
                     state.slideTracingMode = 'beat';
-                    const [tStr, btStr] = residue.split(':');
-                    state.time = parseInt(tStr, 10) || 4;
-                    state.beat = parseInt(btStr, 10) || 1;
+                    applyBeatPair(state, residue);
                 } else {
                     state.slideTracingMode = 'seconds';
                     state.slideSeconds = parseFloat(residue) || 1.0;
@@ -84,9 +81,7 @@ export function openNoteDurationModal({
                     state.slideTracingMode = 'beat';
                     const [bStr, tbStr] = cleanDur.split('#');
                     state.slideWaitBpm = bStr;
-                    const [tStr, btStr] = tbStr.split(':');
-                    state.time = parseInt(tStr, 10) || 4;
-                    state.beat = parseInt(btStr, 10) || 1;
+                    applyBeatPair(state, tbStr);
                 } else {
                     state.slideTracingMode = 'seconds';
                     const [bStr, sStr] = cleanDur.split('#');
@@ -98,9 +93,7 @@ export function openNoteDurationModal({
                 state.waitMode = 'seconds';
                 if (cleanDur.includes(':')) {
                     state.slideTracingMode = 'beat';
-                    const [tStr, btStr] = cleanDur.split(':');
-                    state.time = parseInt(tStr, 10) || 4;
-                    state.beat = parseInt(btStr, 10) || 1;
+                    applyBeatPair(state, cleanDur);
                 } else {
                     state.slideTracingMode = 'seconds';
                     state.slideSeconds = parseFloat(cleanDur) || 1.0;
@@ -108,27 +101,7 @@ export function openNoteDurationModal({
             }
         } else {
             // Hold
-            if (cleanDur.startsWith('#')) {
-                state.mode = 'seconds';
-                state.holdUseHash = true;
-                state.holdSeconds = parseFloat(cleanDur.substring(1)) || 1.0;
-            } else if (cleanDur.includes('#') && cleanDur.includes(':')) {
-                state.mode = 'beat';
-                const [bStr, tbStr] = cleanDur.split('#');
-                state.holdBpm = bStr;
-                const [tStr, btStr] = tbStr.split(':');
-                state.time = parseInt(tStr, 10) || 4;
-                state.beat = parseInt(btStr, 10) || 1;
-            } else if (cleanDur.includes(':')) {
-                state.mode = 'beat';
-                const [tStr, btStr] = cleanDur.split(':');
-                state.time = parseInt(tStr, 10) || 4;
-                state.beat = parseInt(btStr, 10) || 1;
-            } else if (!isNaN(parseFloat(cleanDur))) {
-                state.mode = 'seconds';
-                state.holdUseHash = false;
-                state.holdSeconds = parseFloat(cleanDur) || 1.0;
-            }
+            parseHoldDurationInto(state, cleanDur);
         }
     }
 

@@ -11,6 +11,7 @@ import { SimaiRenderer } from '../renderer.js';
 import { simaiDecode } from '../decode.js';
 import { t } from '../i18n.js';
 import { buildEl } from '../core/dom.js';
+import { parseHoldDurationInto } from '../core/durationSyntax.js';
 
 // maimai 所有 33 個 Touch 感應區清單
 export const ALL_TOUCH_POSITIONS = [
@@ -36,27 +37,7 @@ function parseHoldDurationState(rawDur) {
         holdUseHash: true
     };
 
-    if (clean.startsWith('#')) {
-        state.mode = 'seconds';
-        state.holdUseHash = true;
-        state.holdSeconds = parseFloat(clean.substring(1)) || 1.0;
-    } else if (clean.includes('#') && clean.includes(':')) {
-        state.mode = 'beat';
-        const [bStr, tbStr] = clean.split('#');
-        state.holdBpm = bStr;
-        const [tStr, btStr] = tbStr.split(':');
-        state.time = parseInt(tStr, 10) || 4;
-        state.beat = parseInt(btStr, 10) || 1;
-    } else if (clean.includes(':')) {
-        state.mode = 'beat';
-        const [tStr, btStr] = clean.split(':');
-        state.time = parseInt(tStr, 10) || 4;
-        state.beat = parseInt(btStr, 10) || 1;
-    } else if (!isNaN(parseFloat(clean))) {
-        state.mode = 'seconds';
-        state.holdUseHash = false;
-        state.holdSeconds = parseFloat(clean) || 1.0;
-    }
+    parseHoldDurationInto(state, clean);
 
     return state;
 }

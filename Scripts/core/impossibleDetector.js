@@ -5,7 +5,8 @@
  * 設計重點：
  * 1. 全程操作淺拷貝後的獨立音符副本，絕不污染主編輯器與播放器使用中的 notes 狀態。
  * 2. 以固定 60Hz 整數格線 (SIMPLAY_TICK_SEC) 執行確定性模擬（assist: false 取得真實判定、randomOffset: 0），
- *    並自動跳過無音符的長靜音區間；同時以時間分片 (time-slicing) 非同步推進，避免阻塞輸入與渲染。
+ *    並自動跳過無音符的長靜音區間。編輯器由 workers/impossibleWorker.js 在背景執行；
+ *    以時間分片推進，讓 Worker 能在途中收到取消，無法使用 Worker 時也能在主執行緒執行。
  * 3. 結合靜態配置分析（同鍵同拍重疊、Hold 鍵鎖、不合法滑星路徑）與真實判定結果（Slide 撞尾／提前觸發、
  *    Slide 無法完成、Mine 遭重疊觸發、Hold／Tap／Touch 漏判），精準定位每一處可能無理的 errpos 與時間點。
  */
@@ -457,11 +458,12 @@ function createImpossibleSimContext(notes, {
 }
 
 /**
- * 以時間分片非同步執行無理檢測，不阻塞主線程渲染與編輯器打字。
+ * 以時間分片非同步執行無理檢測。
  * @param {Array<Object>} notes
  * @param {Object} [options={}]
  * @param {number} [options.budgetMs=6]
  * @param {() => boolean} [options.isCancelled]
+ * @param {(fn: () => void) => void} [options.scheduleSlice] 安排下一個分片，預設為每個畫面更新執行一片
  * @returns {Promise<{ items: Array<Object>, positions: Array<number>, markers: Array<{time:number,errpos:number|null}>, cancelled: boolean }>}
  */
 export function analyzeChartImpossibleAsync(notes, options = {}) {
@@ -481,13 +483,7 @@ export function analyzeChartImpossibleAsync(notes, options = {}) {
         }
 
         let tick = ctx.startTick;
-        const scheduleNext = (fn) => {
-            if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(fn);
-            } else {
-                setTimeout(fn, 0);
-            }
-        };
+        const scheduleNext = options.scheduleSlice ?? ((fn) => requestAnimationFrame(fn));
 
         const runSlice = () => {
             if (isCancelled()) {
@@ -498,7 +494,7 @@ export function analyzeChartImpossibleAsync(notes, options = {}) {
             while (tick <= ctx.endTick) {
                 ctx.stepTick(tick);
                 tick = ctx.trySkipIdleGap(tick) + 1;
-                if ((tick & 15) === 0 && (performance.now() - t0) >= budgetMs) {
+                if (performance.now() - t0 >= budgetMs) {
                     scheduleNext(runSlice);
                     return;
                 }
@@ -513,78 +509,4 @@ export function analyzeChartImpossibleAsync(notes, options = {}) {
 
         scheduleNext(runSlice);
     });
-}
-
-/**
- * 編輯器用無理自動檢測排程控制器（支援去抖、過期取消與結果回呼）。
- */
-export class ImpossibleCheckController {
-    /**
-     * @param {(busy: boolean) => void} [onBusyChange] 排程中／執行中狀態改變時的回呼（供介面顯示解析中）
-     */
-    constructor(onBusyChange = null) {
-        this._runId = 0;
-        this._debounceTimer = null;
-        this._running = false;
-        this._busy = false;
-        this._onBusyChange = typeof onBusyChange === 'function' ? onBusyChange : null;
-    }
-
-    _setBusy(busy) {
-        if (this._busy === busy) return;
-        this._busy = busy;
-        this._onBusyChange?.(busy);
-    }
-
-    cancel() {
-        this._runId++;
-        this._running = false;
-        this._setBusy(false);
-        if (this._debounceTimer !== null) {
-            clearTimeout(this._debounceTimer);
-            this._debounceTimer = null;
-        }
-    }
-
-    isRunning() {
-        return this._running;
-    }
-
-    /**
-     * 排程於譜面解析完成後執行非同步無理檢測。
-     */
-    schedule(notes, options = {}, onComplete = null) {
-        this.cancel();
-        const myRunId = this._runId;
-        this._setBusy(true);
-        const delayMs = Math.max(0, Number(options.delayMs) || 120);
-
-        const startRun = () => {
-            this._debounceTimer = null;
-            if (myRunId !== this._runId) return;
-            this._running = true;
-            analyzeChartImpossibleAsync(notes, {
-                ...options,
-                isCancelled: () => myRunId !== this._runId,
-            }).then((res) => {
-                if (myRunId !== this._runId || res.cancelled) return;
-                this._running = false;
-                this._setBusy(false);
-                if (typeof onComplete === 'function') {
-                    onComplete(res);
-                }
-            }).catch((err) => {
-                if (myRunId !== this._runId) return;
-                this._running = false;
-                this._setBusy(false);
-                console.warn('[ImpossibleCheck] 檢測過程發生例外:', err);
-            });
-        };
-
-        if (delayMs > 0) {
-            this._debounceTimer = setTimeout(startRun, delayMs);
-        } else {
-            startRun();
-        }
-    }
 }

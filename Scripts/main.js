@@ -58,7 +58,7 @@ import {
 } from './helper.js';
 import { SimaiLogicControler } from './core/simaiLogicControler.js';
 import { SimPlayCheckController } from './core/simplayCheckController.js';
-import { ImpossibleCheckController } from './core/impossibleDetector.js';
+import { ImpossibleCheckController } from './core/impossibleCheckController.js';
 import { buildPlayScoreRes } from './core/noteScore.js';
 import { SimaiRenderer, SimaiVisualEditor, SimaiPreviewRenderer } from './renderer.js';
 import { clearGlobalSpriteCaches } from './render/simaiRenderer.js';
@@ -2395,10 +2395,15 @@ const splitSimaiPreservingAll = (text) => {
     return out;
 };
 
+const DECODE_BASE_OFFSET = 0;
+
+/** 解碼出目前 notes 的文字與參數，供無理檢測在背景重新解碼 */
+let decodedSource = null;
+
 /**
  * 套用解碼結果至主線程狀態與渲染器
  */
-function applyDecodeResult(result, simaiDataValue) {
+function applyDecodeResult(result, simaiDataValue, decodeOptions) {
     if (!result || result._isStale) return;
     if (result.failed) {
         simpleToast({ content: t('toast.parseError') || '解析譜面失敗，請檢查格式是否正確', type: 'error', timeout: 2000 });
@@ -2406,6 +2411,7 @@ function applyDecodeResult(result, simaiDataValue) {
     }
 
     notes = result.notes;
+    decodedSource = { chartText: simaiDataValue, baseOffset: DECODE_BASE_OFFSET, decodeOptions };
     decodedTags = result.tags || [];
     cachedChartSnapshot = null;
     renderer?.clearJudgeEffects();
@@ -2477,11 +2483,12 @@ function runImpossibleCheckIfEnabled(targetNotes = notes, options = {}) {
     }
     const unlockHoldLock = (Number(nowDifficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
     impossibleCheckController.schedule(
-        targetNotes,
         {
+            notes: targetNotes,
+            ...decodedSource,
             settings,
             unlockHoldLock,
-            delayMs: options.immediate ? 0 : 120,
+            delayMs: options.immediate ? 0 : undefined,
         },
         (res) => {
             if (!settings.enableImpossibleCheck || targetNotes !== notes) return;
@@ -2616,8 +2623,8 @@ const getresInner = async (simaiDataValue, options, decodeOpts) => {
     // 若指定同步或 Worker 不可用，直接同步解析 (維持最高相容性)
     if (options.sync || !decodeWorkerManager.isAvailable()) {
         try {
-            const result = decodeWorkerManager.decodeSync(simaiDataValue, 0, decodeOpts);
-            applyDecodeResult(result, simaiDataValue);
+            const result = decodeWorkerManager.decodeSync(simaiDataValue, DECODE_BASE_OFFSET, decodeOpts);
+            applyDecodeResult(result, simaiDataValue, decodeOpts);
             return result;
         } catch (e) {
             console.error("解析失敗", e);
@@ -2627,14 +2634,14 @@ const getresInner = async (simaiDataValue, options, decodeOpts) => {
 
     // 預設採用背景 Worker 非同步解析，主線程 0 卡頓
     try {
-        const result = await decodeWorkerManager.decodeAsync(simaiDataValue, 0, decodeOpts);
-        applyDecodeResult(result, simaiDataValue);
+        const result = await decodeWorkerManager.decodeAsync(simaiDataValue, DECODE_BASE_OFFSET, decodeOpts);
+        applyDecodeResult(result, simaiDataValue, decodeOpts);
         return result;
     } catch (e) {
         console.error("Worker 解析失敗，降級同步解析", e);
         try {
-            const fallbackResult = decodeWorkerManager.decodeSync(simaiDataValue, 0, decodeOpts);
-            applyDecodeResult(fallbackResult, simaiDataValue);
+            const fallbackResult = decodeWorkerManager.decodeSync(simaiDataValue, DECODE_BASE_OFFSET, decodeOpts);
+            applyDecodeResult(fallbackResult, simaiDataValue, decodeOpts);
             return fallbackResult;
         } catch (err) {
             console.error("同步解析降級亦失敗", err);

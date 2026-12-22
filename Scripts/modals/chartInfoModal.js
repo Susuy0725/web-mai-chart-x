@@ -5,7 +5,7 @@ import {
     createSettingRow,
     createSettingDropdown,
 } from './settingsModal.js';
-import { buildEl } from '../core/dom.js';
+import { buildEl, openFilePicker } from '../core/dom.js';
 
 /**
  * 開啟譜面資訊編輯彈窗
@@ -183,37 +183,30 @@ export function openChartInfoModal(options = {}) {
         imgClip.appendChild(overlay);
         imgWrapper.appendChild(imgClip);
         imgWrapper.addEventListener('click', () => {
-            const fileInput = buildEl('input', { type: 'file', accept: 'image/*' });
-            fileInput.onchange = async (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    const objectUrl = URL.createObjectURL(file);
-                    img.src = objectUrl;
-                    isImageSet = true;
-                    if (typeof setBackgroundImage === 'function') {
-                        setBackgroundImage(file);
-                    }
-                    if (editorBackgroundImage) {
-                        editorBackgroundImage.src = objectUrl;
-                        editorBackgroundImage.style.display = 'block';
-                    }
-                    if (typeof projSet === 'function') {
-                        projSet('background_image', file).catch((err) => {
-                            console.error('儲存封面至 IndexedDB 失敗:', err);
-                        });
-                    }
+            openFilePicker({ accept: 'image/*' }, ([file]) => {
+                const objectUrl = URL.createObjectURL(file);
+                img.src = objectUrl;
+                isImageSet = true;
+                if (typeof setBackgroundImage === 'function') {
+                    setBackgroundImage(file);
                 }
-            };
-            fileInput.click();
+                if (editorBackgroundImage) {
+                    editorBackgroundImage.src = objectUrl;
+                    editorBackgroundImage.style.display = 'block';
+                }
+                if (typeof projSet === 'function') {
+                    projSet('background_image', file).catch((err) => {
+                        console.error('儲存封面至 IndexedDB 失敗:', err);
+                    });
+                }
+            });
         });
         imgContainer.appendChild(imgWrapper);
         imgContainer.appendChild(createButton(t('popup.chartInfo.readFromTrack'), () => {
             processAudioMetadata(audioManager.bgmFile);
         }));
         imgContainer.appendChild(createButton(t('popup.chartInfo.readOtherMetadata'), () => {
-            const fileInput = buildEl('input', { type: 'file', accept: 'audio/*' });
-            fileInput.onchange = (e) => processAudioMetadata(e.target.files[0]);
-            fileInput.click();
+            openFilePicker({ accept: 'audio/*' }, ([file]) => processAudioMetadata(file));
         }));
 
         // 右側：輸入欄位

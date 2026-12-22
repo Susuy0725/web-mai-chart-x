@@ -1,7 +1,7 @@
 import { ensureJSZip, popupWindow, simpleToast, getSimaiDataString, parseMaidata } from '../helper.js';
 import { t } from '../i18n.js';
-import { projectCreate, projectUpdateName, idbGetProject, storeImportedProject } from '../indexDB.js';
-import { buildEl } from '../core/dom.js';
+import { hasMaidataContent, idbGetProject, projectHasContent, storeImportedProject } from '../indexDB.js';
+import { buildEl, openFilePicker } from '../core/dom.js';
 
 function getFileExt(fileOrName, fallbackExt) {
     const raw = typeof fileOrName === 'string' ? fileOrName.split('?')[0] : fileOrName?.name;
@@ -32,228 +32,92 @@ async function resolveBgmAsset(audioManager) {
 }
 
 /**
- * 處理資料夾/多檔案或 Zip 解壓後的檔案清單
- * @param {FileList|Array|Object} files 
- * @param {Object} ctx 
+ * 畫面上是否已載入譜面、歌曲資訊、音樂或背景。
+ * 載入中、解碼失敗或剛輸入的內容不會反映在這裡，僅供 decideImportTarget 搭配資料庫內容判斷
  */
-export async function handleFolderInput(files, ctx) {
-    const {
-        audioManager,
-        maidataProcess,
-        resize,
-        setBackgroundVideo,
-        setBackgroundImage,
-        editorBackgroundVideo,
-        editorBackgroundImage,
-        setEndtime,
-        getEndTime,
-        applyMovieBrightness
-    } = ctx;
-    const settings = typeof ctx.getSettings === 'function' ? ctx.getSettings() : ctx.settings;
-    const projSet = typeof ctx.projSet === 'function' ? ctx.projSet : () => Promise.resolve();
-
-    const entries = [];
-    if (files && typeof files.length === 'number' && typeof files.item === 'function') {
-        for (let i = 0; i < files.length; i++) {
-            const f = files.item(i);
-            if (f) entries.push(f);
-        }
-    } else if (Array.isArray(files)) {
-        for (let i = 0; i < files.length; i++) if (files[i]) entries.push(files[i]);
-    } else if (files && typeof files === 'object') {
-        for (const name in files) {
-            if (!Object.prototype.hasOwnProperty.call(files, name)) continue;
-            const zf = files[name];
-            if (zf.dir) continue;
-            if (typeof zf.async === 'function') {
-                try {
-                    const blob = await zf.async('blob');
-                    const baseName = name.replace(/\\/g, '/').split('/').pop();
-                    entries.push(new File([blob], baseName, { type: blob.type || '' }));
-                } catch (e) {
-                    console.warn('從 zip 讀取檔案失敗', name, e);
-                }
-            }
-        }
-    } else {
-        console.warn('handleFolderInput：未知的 files 參數型別', files);
-        return;
-    }
-
-    for (let i = 0; i < entries.length; i++) {
-        const file = entries[i];
-        const baseName = (file.name || '').replace(/.*[\\/]/, '');
-        const lowerName = baseName.toLowerCase();
-        const ext = (baseName.split('.').pop() || '').toLowerCase();
-
-        const isVideo = ((file.type || '').startsWith('video/')) || ['mp4', 'webm', 'mov', 'mkv', 'avi', 'ogv', 'ogg'].includes(ext);
-        const isImage = ((file.type || '').startsWith('image/')) || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'tif', 'tiff'].includes(ext);
-
-        if (lowerName.startsWith('track.')) {
-            const url = URL.createObjectURL(file);
-            await audioManager.setBackgroundMusic(url, file);
-            setEndtime(getEndTime());
-            projSet('resource_bgm', file).then(() => {
-                console.log('已儲存音樂檔到 IndexedDB');
-            }).catch((error) => {
-                console.error('儲存音樂檔到 IndexedDB 失敗:', error);
-            });
-        }
-        if (lowerName.startsWith('maidata.')) {
-            await new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        maidataProcess(e.target.result);
-                        resize();
-                    } catch (err) {
-                        console.error('解析 maidata 失敗:', err);
-                    }
-                    resolve();
-                };
-                reader.onerror = () => resolve();
-                reader.readAsText(file);
-            });
-        }
-        if (lowerName.startsWith('bg.')) {
-            if (isVideo) {
-                console.log('載入背景影片:', file.name);
-                setBackgroundVideo(file);
-                if (editorBackgroundVideo) {
-                    editorBackgroundVideo.src = URL.createObjectURL(file);
-                    editorBackgroundVideo.style.display = 'none';
-                }
-                projSet('background_video', file).catch((error) => {
-                    console.error('儲存背景圖到 IndexedDB 失敗:', error);
-                });
-                continue;
-            }
-            if (isImage) {
-                setBackgroundImage(file);
-                if (editorBackgroundImage) {
-                    editorBackgroundImage.src = URL.createObjectURL(file);
-                    editorBackgroundImage.style.display = 'block';
-                }
-                projSet('background_image', file).catch((error) => {
-                    console.error('儲存背景圖到 IndexedDB 失敗:', error);
-                });
-                continue;
-            }
-            console.warn('選擇的背景檔案不是圖片類型：', file.name);
-        }
-        if (lowerName.startsWith('pv.')) {
-            if (isVideo) {
-                console.log('載入背景影片:', file.name);
-                setBackgroundVideo(file);
-                if (editorBackgroundVideo) {
-                    editorBackgroundVideo.src = URL.createObjectURL(file);
-                    editorBackgroundVideo.style.display = 'none';
-                }
-                projSet('background_video', file).catch((error) => {
-                    console.error('儲存背景圖到 IndexedDB 失敗:', error);
-                });
-                continue;
-            }
-            console.warn('選擇的背景影片檔案不是影片類型：', file.name);
-        }
-    }
-    applyMovieBrightness(settings.moviebrightness);
+function hasLoadedContent(ctx) {
+    return Boolean(ctx.getBackgroundImage() || ctx.getBackgroundVideo() || ctx.audioManager.haveBGM())
+        || hasMaidataContent(ctx.getMaidata());
 }
 
-/**
- * 檢查當前是否已有譜面內容或音樂
- * @param {Object} ctx
- * @returns {boolean}
- */
-export function checkMaidataContext(ctx) {
-    if (ctx?.getBackgroundImage?.() || ctx?.getBackgroundVideo?.()) return true;
-    if (ctx?.audioManager?.haveBGM && ctx.audioManager.haveBGM()) return true;
-    const maidata = typeof ctx?.getMaidata === 'function' ? ctx.getMaidata() : null;
-    if (maidata) {
-        for (let i = 1; i <= 7; i++) {
-            if (maidata[`inote_${i}`] && maidata[`inote_${i}`].trim() !== "") {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-async function importSelectedFiles(ctx, files, name, mode, onComplete) {
-    const targetId = mode === 'new' ? null : ctx.getCurrentProjectId();
-    if (ctx.importProjectFiles) {
-        try {
-            await ctx.importProjectFiles(files, name, targetId);
-        } catch (error) {
-            simpleToast({ content: error.message || t('popup.drive.operationFailed'), type: 'error' });
-            return;
-        }
-    } else {
-        const projectId = targetId || await projectCreate(t('popup.projectManager.untitled'));
-        if (!targetId) {
-            ctx.setCurrentProjectId(projectId);
-            localStorage.setItem('simai_lastProjectId', projectId);
-        }
-        ctx.setDataEmpty();
-        await handleFolderInput(files, ctx);
-        ctx.setEndtime(ctx.getEndTime());
-        ctx.resize();
-        ctx.draw();
-        const title = ctx.getMaidata()?.title?.trim() || name;
-        await projectUpdateName(projectId, title);
-    }
-    simpleToast({ content: mode === 'new' ? t('toast.projectOpenedNew') : t('toast.projectLoadedCurrent'), type: 'success', timeout: 1500 });
-    onComplete?.();
-}
-
-function chooseProjectImport(ctx, titleKey, pickFiles) {
-    if (!checkMaidataContext(ctx)) {
-        pickFiles('overwrite');
-        return;
-    }
+function promptImportTarget(title, projectId, onDecide) {
     popupWindow({
-        title: t(titleKey),
+        title,
         content: t('popup.loadConfirm.content'),
         buttons: [
-            { text: t('popup.loadConfirm.overwrite'), onClick: (popup) => { popup.close(); pickFiles('overwrite'); } },
-            { text: t('popup.loadConfirm.newProject'), onClick: (popup) => { popup.close(); pickFiles('new'); } },
+            { text: t('popup.loadConfirm.overwrite'), onClick: (popup) => { popup.close(); onDecide(projectId); } },
+            { text: t('popup.loadConfirm.newProject'), onClick: (popup) => { popup.close(); onDecide(null); } },
             { text: t('popup.cancel'), hideOnClick: true },
         ],
     });
 }
 
+/**
+ * 決定匯入的目標專案，須在內容備妥、即將寫入時呼叫。目前專案已有內容時詢問要覆寫或新建，沒有內容則直接使用目前專案
+ * @param {Object} ctx
+ * @param {string} title - 詢問視窗的標題
+ * @param {(targetId: string|null) => any} onDecide - 收到要覆寫的專案 ID，null 表示建立新專案；使用者取消時不會呼叫
+ */
+export async function decideImportTarget(ctx, title, onDecide) {
+    const projectId = ctx.getCurrentProjectId();
+    let hasContent = hasLoadedContent(ctx);
+    if (!hasContent && projectId) {
+        try {
+            await ctx.flushProjectEdits?.();
+            hasContent = hasLoadedContent(ctx) || await projectHasContent(projectId);
+        } catch (err) {
+            console.warn('[Project] 無法確認目前專案是否有內容，改為詢問使用者:', err);
+            hasContent = true;
+        }
+    }
+    if (hasContent) promptImportTarget(title, projectId, onDecide);
+    else onDecide(projectId);
+}
+
+let importInProgress = false;
+
+async function importSelectedFiles(ctx, files, name, targetId, onComplete) {
+    if (importInProgress) {
+        simpleToast({ content: t('popup.drive.importing'), type: 'info' });
+        return;
+    }
+    importInProgress = true;
+    try {
+        await ctx.importProjectFiles(files, name, targetId);
+    } catch (error) {
+        console.error('[Project] 匯入失敗:', error);
+        simpleToast({ content: error.message || t('popup.drive.operationFailed'), type: 'error' });
+        return;
+    } finally {
+        importInProgress = false;
+    }
+    simpleToast({ content: targetId ? t('toast.projectLoadedCurrent') : t('toast.projectOpenedNew'), type: 'success', timeout: 1500 });
+    onComplete?.();
+}
+
 export function triggerImportFolder(ctx, { onComplete } = {}) {
-    chooseProjectImport(ctx, 'popup.loadConfirm.titleFolder', (mode) => {
-        const input = buildEl('input', { type: 'file', webkitdirectory: true });
-        input.setAttribute('directory', '');
-        input.multiple = true;
-        input.onchange = async () => {
-            if (!input.files.length) return;
-            const name = input.files[0].webkitRelativePath?.split('/')[0]?.trim() || t('popup.projectManager.untitled');
-            await importSelectedFiles(ctx, input.files, name, mode, onComplete);
-        };
-        input.click();
+    openFilePicker({ webkitdirectory: true, multiple: true }, (files) => {
+        const name = files[0].webkitRelativePath?.split('/')[0]?.trim() || t('popup.projectManager.untitled');
+        decideImportTarget(ctx, t('popup.loadConfirm.titleFolder'), (targetId) => {
+            importSelectedFiles(ctx, files, name, targetId, onComplete);
+        });
     });
 }
 
 export function triggerImportZip(ctx, { onComplete } = {}) {
-    chooseProjectImport(ctx, 'popup.loadConfirm.titleZip', (mode) => {
-        const input = buildEl('input', { type: 'file', accept: '.zip' });
-        input.onchange = async () => {
-            const file = input.files[0];
-            if (!file) return;
-            let zip;
-            try {
-                const JSZip = await ensureJSZip();
-                zip = await JSZip.loadAsync(file);
-            } catch (err) {
-                simpleToast({ content: t('popup.maintenance.parseZipError', { error: err.message }), type: 'error' });
-                return;
-            }
-            const name = file.name.replace(/\.(wmcx\.)?zip$/i, '').trim() || t('popup.projectManager.untitled');
-            await importSelectedFiles(ctx, zip.files, name, mode, onComplete);
-        };
-        input.click();
+    openFilePicker({ accept: '.zip' }, async ([file]) => {
+        let zip;
+        try {
+            const JSZip = await ensureJSZip();
+            zip = await JSZip.loadAsync(file);
+        } catch (err) {
+            simpleToast({ content: t('popup.maintenance.parseZipError', { error: err.message }), type: 'error' });
+            return;
+        }
+        const name = file.name.replace(/\.(wmcx\.)?zip$/i, '').trim() || t('popup.projectManager.untitled');
+        decideImportTarget(ctx, t('popup.loadConfirm.titleZip'), (targetId) => {
+            importSelectedFiles(ctx, zip.files, name, targetId, onComplete);
+        });
     });
 }
 
@@ -262,9 +126,7 @@ export function triggerImportZip(ctx, { onComplete } = {}) {
  */
 export function initFileHandlers(ctx) {
     const {
-        folderInput,
         readMaidataButton,
-        readZipButton,
         addMusicButton,
         addVideoButton,
         importFromVideoButton,
@@ -272,153 +134,112 @@ export function initFileHandlers(ctx) {
         audioManager,
         getMaidata,
         maidataProcess,
-        setDataEmpty,
-        draw,
         resize,
         setEndtime,
         getEndTime,
-        getCurrentProjectId,
-        setCurrentProjectId,
         getBackgroundImage,
-        setBackgroundImage,
-        editorBackgroundImage,
         getBackgroundVideo,
         setBackgroundVideo,
         editorBackgroundVideo,
-        settings,
+        getSettings,
         applyMovieBrightness,
         openTapBpm
     } = ctx;
     const projSet = typeof ctx.projSet === 'function' ? ctx.projSet : () => Promise.resolve();
 
-    if (folderInput) {
-        folderInput.addEventListener('click', (e) => {
-            e.stopPropagation();
-            triggerImportFolder(ctx);
-        });
-    }
-
     if (readMaidataButton) {
         readMaidataButton.addEventListener('click', () => {
-            const input = buildEl('input', { type: 'file' });
-            input.onchange = (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = (re) => {
-                        setDataEmpty();
-                        maidataProcess(re.target.result);
-                        resize();
-                    };
-                    reader.readAsText(file);
-                }
-            };
-            input.click();
-        });
-    }
-
-    if (readZipButton) {
-        readZipButton.addEventListener('click', (e) => {
-            e.stopPropagation();
-            triggerImportZip(ctx);
+            openFilePicker({}, ([file]) => {
+                const reader = new FileReader();
+                reader.onload = (re) => {
+                    maidataProcess(re.target.result);
+                    resize();
+                };
+                reader.readAsText(file);
+            });
         });
     }
 
     if (addMusicButton) {
         addMusicButton.addEventListener('click', () => {
-            const input = buildEl('input', { type: 'file', accept: '.mp3,.wav,.ogg' });
-            input.onchange = async (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    const url = URL.createObjectURL(file);
-                    await audioManager.setBackgroundMusic(url, file);
-                    setEndtime(getEndTime());
-                    projSet('resource_bgm', file);
-                    const hasAudioBuffer = !audioManager || !('bgmBuffer' in audioManager) || Boolean(audioManager.bgmBuffer);
-                    if (hasAudioBuffer && typeof openTapBpm === 'function') {
-                        popupWindow({
-                            title: t('popup.addMusicBpmPrompt.title'),
-                            content: t('popup.addMusicBpmPrompt.content'),
-                            buttons: [
-                                {
-                                    text: t('popup.addMusicBpmPrompt.yes'),
-                                    onClick: (popup) => {
-                                        popup.close();
-                                        openTapBpm();
-                                    },
+            openFilePicker({ accept: '.mp3,.wav,.ogg' }, async ([file]) => {
+                const url = URL.createObjectURL(file);
+                await audioManager.setBackgroundMusic(url, file);
+                setEndtime(getEndTime());
+                projSet('resource_bgm', file);
+                const hasAudioBuffer = !audioManager || !('bgmBuffer' in audioManager) || Boolean(audioManager.bgmBuffer);
+                if (hasAudioBuffer && typeof openTapBpm === 'function') {
+                    popupWindow({
+                        title: t('popup.addMusicBpmPrompt.title'),
+                        content: t('popup.addMusicBpmPrompt.content'),
+                        buttons: [
+                            {
+                                text: t('popup.addMusicBpmPrompt.yes'),
+                                onClick: (popup) => {
+                                    popup.close();
+                                    openTapBpm();
                                 },
-                                {
-                                    text: t('popup.addMusicBpmPrompt.no'),
-                                    hideOnClick: true,
-                                },
-                            ],
-                        });
-                    }
+                            },
+                            {
+                                text: t('popup.addMusicBpmPrompt.no'),
+                                hideOnClick: true,
+                            },
+                        ],
+                    });
                 }
-            };
-            input.click();
+            });
         });
     }
 
     if (addVideoButton) {
         addVideoButton.addEventListener('click', () => {
-            const input = buildEl('input', { type: 'file', accept: 'video/*' });
-            input.onchange = async (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    setBackgroundVideo(file);
-                    if (editorBackgroundVideo) {
-                        editorBackgroundVideo.src = URL.createObjectURL(file);
-                        editorBackgroundVideo.style.display = 'none';
-                    }
-                    projSet('background_video', file).then(() => {
-                        simpleToast({ content: t('toast.videoSaved'), type: 'success' });
-                    }).catch((error) => {
-                        console.error('儲存背景影片失敗:', error);
-                        simpleToast({ content: t('toast.videoSaveFailed'), type: 'error' });
-                    });
-                    applyMovieBrightness(settings.moviebrightness);
+            openFilePicker({ accept: 'video/*' }, ([file]) => {
+                setBackgroundVideo(file);
+                if (editorBackgroundVideo) {
+                    editorBackgroundVideo.src = URL.createObjectURL(file);
+                    editorBackgroundVideo.style.display = 'none';
                 }
-            };
-            input.click();
+                projSet('background_video', file).then(() => {
+                    simpleToast({ content: t('toast.videoSaved'), type: 'success' });
+                }).catch((error) => {
+                    console.error('儲存背景影片失敗:', error);
+                    simpleToast({ content: t('toast.videoSaveFailed'), type: 'error' });
+                });
+                applyMovieBrightness(getSettings().moviebrightness);
+            });
         });
     }
 
     if (importFromVideoButton) {
         importFromVideoButton.addEventListener('click', () => {
-            const input = buildEl('input', { type: 'file', accept: 'video/*' });
-            input.onchange = async (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    setBackgroundVideo(file);
-                    if (editorBackgroundVideo) {
-                        editorBackgroundVideo.src = URL.createObjectURL(file);
-                        editorBackgroundVideo.style.display = 'none';
-                    }
-                    try {
-                        await projSet('background_video', file);
-
-                        const url = URL.createObjectURL(file);
-                        const previousBgm = audioManager.bgmBuffer;
-                        const previousBgmFile = audioManager.bgmFile;
-                        await audioManager.setBackgroundMusic(url, file);
-                        // setBackgroundMusic 內部會吞掉解碼錯誤，以緩衝區是否更換判斷成敗
-                        if (audioManager.bgmBuffer === previousBgm) {
-                            audioManager.bgmFile = previousBgmFile;
-                            throw new Error('無法從影片解碼音訊');
-                        }
-                        setEndtime(getEndTime());
-                        await projSet('resource_bgm', file);
-                        applyMovieBrightness(settings.moviebrightness);
-
-                        simpleToast({ content: t('toast.videoImportSuccess'), type: 'success' });
-                    } catch (error) {
-                        console.error('從影片匯入失敗:', error);
-                        simpleToast({ content: t('toast.videoImportFailed'), type: 'error' });
-                    }
+            openFilePicker({ accept: 'video/*' }, async ([file]) => {
+                setBackgroundVideo(file);
+                if (editorBackgroundVideo) {
+                    editorBackgroundVideo.src = URL.createObjectURL(file);
+                    editorBackgroundVideo.style.display = 'none';
                 }
-            };
-            input.click();
+                try {
+                    await projSet('background_video', file);
+
+                    const url = URL.createObjectURL(file);
+                    const previousBgm = audioManager.bgmBuffer;
+                    const previousBgmFile = audioManager.bgmFile;
+                    await audioManager.setBackgroundMusic(url, file);
+                    // setBackgroundMusic 內部會吞掉解碼錯誤，以緩衝區是否更換判斷成敗
+                    if (audioManager.bgmBuffer === previousBgm) {
+                        audioManager.bgmFile = previousBgmFile;
+                        throw new Error('無法從影片解碼音訊');
+                    }
+                    setEndtime(getEndTime());
+                    await projSet('resource_bgm', file);
+                    applyMovieBrightness(getSettings().moviebrightness);
+
+                    simpleToast({ content: t('toast.videoImportSuccess'), type: 'success' });
+                } catch (error) {
+                    console.error('從影片匯入失敗:', error);
+                    simpleToast({ content: t('toast.videoImportFailed'), type: 'error' });
+                }
+            });
         });
     }
 
@@ -749,7 +570,14 @@ export async function saveProjectZipToIDB(zipBlob, defaultName = '未命名專�
     return saveProjectFilesToIDB(zip.files, defaultName.replace(/\.wmcx\.zip$/i, ''), targetProjectId);
 }
 
-// Local folders supply Files, while JSZip supplies entries with asynchronous readers.
+/**
+ * 辨識譜面與影音素材並一次寫入 IndexedDB，不影響目前開啟的專案
+ * @param {FileList|File[]|Object} files - 本機檔案，或 JSZip 的 files 物件
+ * @param {string} defaultName - 譜面未標示標題時使用的名稱
+ * @param {string|null} [targetProjectId=null] - 要覆寫的專案，null 表示建立新專案
+ * @param {{ replaceMissing?: boolean }} [options] - replaceMissing 為 true 時，清除匯入內容未包含的項目
+ * @returns {Promise<{ projectId: string, projectName: string }>}
+ */
 export async function saveProjectFilesToIDB(files, defaultName, targetProjectId = null, { replaceMissing = false } = {}) {
     let projectName = defaultName.trim() || t('popup.projectManager.untitled');
     const assets = {};
@@ -782,12 +610,9 @@ export async function saveProjectFilesToIDB(files, defaultName, targetProjectId 
     }
 
     if (Object.keys(assets).length === 0) throw new Error(t('popup.projectManager.noProjectFiles'));
-    if (replaceMissing) {
-        for (const key of ['maidata', 'now_difficulty', 'resource_bgm', 'background_image', 'background_video']) {
-            assets[key] ??= null;
-        }
-    }
-    const renameExisting = replaceMissing || Boolean(assets.maidata?.title?.trim());
-    const projectId = await storeImportedProject(targetProjectId, projectName, assets, renameExisting);
+    const projectId = await storeImportedProject(targetProjectId, projectName, assets, {
+        replaceMissing,
+        rename: replaceMissing || Boolean(assets.maidata?.title?.trim()),
+    });
     return { projectId, projectName };
 }

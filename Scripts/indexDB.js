@@ -8,7 +8,6 @@ let _persistAttemptPromise = null;
 let _persistGranted = null;
 let _gestureHookInstalled = false;
 let _autoPersistAttempted = false;
-let _projectListQueue = Promise.resolve();
 
 /**
  * 偵測目前是否為 Safari 瀏覽器（包含 macOS / iOS / iPadOS Safari）
@@ -499,10 +498,41 @@ export async function idbDelete(key) {
 
 const PROJECT_LIST_KEY = '__project_list__';
 
-function enqueueProjectListOp(op) {
-    const run = _projectListQueue.then(op, op);
-    _projectListQueue = run.catch(() => { });
-    return run;
+/**
+ * 在單一讀寫交易內讀取、修改並寫回專案清單。
+ * 讀寫不可拆成兩個交易：其他分頁可能在中間寫入，讀取失敗也會被當成空清單寫回，兩者都會遺失其他專案。
+ * @param {(list: Array, store: IDBObjectStore) => any} mutate - 同步修改清單，可一併寫入同交易的其他鍵值；回傳 false 表示清單不需寫回
+ * @returns {Promise<any>} 交易完成後回傳 mutate 的結果，失敗時整筆復原並拋出錯誤
+ */
+async function mutateProjectList(mutate) {
+    const run = (db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        let result;
+        let failure = null;
+
+        tx.oncomplete = () => resolve(result);
+        tx.onabort = () => reject(failure || tx.error || new Error('Project list transaction aborted'));
+
+        const request = store.get(PROJECT_LIST_KEY);
+        request.onsuccess = () => {
+            try {
+                const list = Array.isArray(request.result) ? request.result : [];
+                result = mutate(list, store);
+                if (result !== false) store.put(list, PROJECT_LIST_KEY);
+            } catch (e) {
+                failure = e;
+                tx.abort();
+            }
+        };
+    });
+
+    try {
+        return await withDBRetry(run);
+    } catch (err) {
+        if (isQuotaExceededError(err)) notifyQuotaExceeded(PROJECT_LIST_KEY, err);
+        throw err;
+    }
 }
 
 // 專案命名空間下的 key：proj_{projectId}_{key}
@@ -541,27 +571,18 @@ export async function projectList() {
 }
 
 /**
- * 儲存專案清單
- */
-async function saveProjectList(list) {
-    await idbSet(PROJECT_LIST_KEY, list);
-}
-
-/**
  * 建立新專案
  * @param {string} name - 專案名稱
  * @returns {Promise<string>} 新專案的 ID
  */
-export function projectCreate(name = '未命名專案') {
-    return enqueueProjectListOp(async () => {
-        const id = generateProjectId();
-        const now = Date.now();
-        const list = await projectList();
+export async function projectCreate(name = '未命名專案') {
+    const id = generateProjectId();
+    const now = Date.now();
+    await mutateProjectList((list) => {
         list.push({ id, name, createdAt: now, updatedAt: now });
-        await saveProjectList(list);
-        console.log(`[Project] 已建立專案: "${name}" (${id})`);
-        return id;
     });
+    console.log(`[Project] 已建立專案: "${name}" (${id})`);
+    return id;
 }
 
 async function prepareAssetsForIDB(assets, forceSerializeBlobs = false) {
@@ -577,170 +598,126 @@ async function prepareAssetsForIDB(assets, forceSerializeBlobs = false) {
     return prepared;
 }
 
-// Commit the imported assets and their project-list entry together.
-export async function storeImportedProject(targetId, name, assets, renameExisting) {
+// 專案的譜面與素材內容。拍號、雲端關聯等專案設定不屬於內容，整組覆寫時予以保留
+const PROJECT_CONTENT_KEYS = ['maidata', 'now_difficulty', 'timeControl', 'resource_bgm', 'background_image', 'background_video'];
+
+/**
+ * 譜面資料是否含有使用者填寫的內容，包含譜面與歌曲資訊
+ */
+export function hasMaidataContent(maidata) {
+    return Object.entries(maidata || {}).some(([key, value]) =>
+        key === 'first' ? Boolean(Number(value)) : String(value ?? '').trim() !== '');
+}
+
+/**
+ * 專案在資料庫中是否已有譜面或素材。讀取失敗時拋出錯誤，不會與沒有內容混淆
+ * @param {string} projectId
+ * @returns {Promise<boolean>}
+ */
+export function projectHasContent(projectId) {
+    return withDBRetry((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const maidata = store.get(projKey(projectId, 'maidata'));
+        const assets = ['resource_bgm', 'background_image', 'background_video'].map(key => store.get(projKey(projectId, key)));
+        tx.oncomplete = () => resolve(hasMaidataContent(maidata.result) || assets.some(request => Boolean(request.result)));
+        tx.onabort = () => reject(tx.error || new Error('Project content transaction aborted'));
+    }));
+}
+
+/**
+ * 建立或覆寫專案的唯一入口：內容與專案清單項目寫入同一筆交易，成功則全部生效，失敗則維持原狀
+ * @param {string|null} targetId - 要覆寫的專案 ID，null 表示建立新專案
+ * @param {string} name - 專案名稱
+ * @param {Object} contents - 專案鍵值
+ * @param {Object} [options] - 僅於覆寫既有專案時有作用
+ * @param {boolean} [options.replaceMissing=false] - 是否清空 contents 未提供的內容
+ * @param {boolean} [options.rename=replaceMissing] - 是否一併更新名稱
+ * @returns {Promise<string>} 寫入的專案 ID
+ */
+export async function storeImportedProject(targetId, name, contents, { replaceMissing = false, rename = replaceMissing } = {}) {
     maybeRequestPersistenceOnWrite();
     const projectId = targetId || generateProjectId();
-    const preparedAssets = await prepareAssetsForIDB(assets, false);
+    const assets = { ...contents };
+    if (targetId && replaceMissing) {
+        for (const key of PROJECT_CONTENT_KEYS) assets[key] ??= null;
+    }
 
-    return enqueueProjectListOp(async () => {
-        const runImportTx = (entriesMap) => withDBRetry((db) => new Promise((resolve, reject) => {
-            let settled = false;
-            let requestError = null;
-            const finishResolve = () => {
-                if (!settled) { settled = true; resolve(projectId); }
-            };
-            const finishReject = (err) => {
-                if (!settled) { settled = true; reject(err || requestError || new Error('Project import aborted')); }
-            };
-            try {
-                const tx = db.transaction(storeName, 'readwrite');
-                const store = tx.objectStore(storeName);
-                tx.oncomplete = finishResolve;
-                tx.onabort = () => finishReject(tx.error || requestError || new Error('Project import aborted'));
-                tx.onerror = () => finishReject(tx.error || requestError || new Error('Project import failed'));
+    const writeAll = async (forceSerializeBlobs) => {
+        const entries = Object.entries(await prepareAssetsForIDB(assets, forceSerializeBlobs));
+        await mutateProjectList((list, store) => {
+            const now = Date.now();
+            if (targetId) {
+                const project = list.find(item => item.id === targetId);
+                if (!project) throw new Error(`找不到要覆寫的專案：${targetId}`);
+                project.updatedAt = now;
+                if (rename) project.name = name;
+            } else {
+                list.push({ id: projectId, name, createdAt: now, updatedAt: now });
+            }
+            for (const [key, value] of entries) {
+                store.put(value, projKey(projectId, key));
+            }
+        });
+    };
 
-                const request = store.get(PROJECT_LIST_KEY);
-                request.onsuccess = () => {
-                    try {
-                        const list = Array.isArray(request.result) ? request.result : [];
-                        const now = Date.now();
-                        if (targetId) {
-                            const project = list.find(item => item.id === targetId);
-                            if (!project) {
-                                tx.abort();
-                                return;
-                            }
-                            project.updatedAt = now;
-                            if (renameExisting) project.name = name;
-                        } else {
-                            list.push({ id: projectId, name, createdAt: now, updatedAt: now });
-                        }
-                        const listPutReq = store.put(list, PROJECT_LIST_KEY);
-                        listPutReq.onerror = () => { requestError = listPutReq.error; };
-                        for (const [key, value] of Object.entries(entriesMap)) {
-                            const assetPutReq = store.put(value, projKey(projectId, key));
-                            assetPutReq.onerror = () => { requestError = assetPutReq.error; };
-                        }
-                    } catch (e) {
-                        requestError = e;
-                        try { tx.abort(); } catch (_) { }
-                        finishReject(e);
-                    }
-                };
-                request.onerror = () => {
-                    requestError = request.error;
-                    finishReject(request.error);
-                };
-            } catch (e) {
-                finishReject(e);
-            }
-        }));
-
-        try {
-            return await runImportTx(preparedAssets);
-        } catch (err) {
-            if (!isWebKitEngine() && isBlobCloneError(err)) {
-                const fallbackAssets = await prepareAssetsForIDB(assets, true);
-                return await runImportTx(fallbackAssets);
-            }
-            if (isQuotaExceededError(err)) {
-                notifyQuotaExceeded(projKey(projectId, 'import'), err);
-            }
-            throw err;
-        }
-    });
+    try {
+        await writeAll(false);
+    } catch (err) {
+        if (isWebKitEngine() || !isBlobCloneError(err)) throw err;
+        await writeAll(true);
+    }
+    return projectId;
 }
 
 /**
  * 刪除專案（清除其所有 key 與 metadata）
  * @param {string} projectId
  */
-export function projectDelete(projectId) {
-    return enqueueProjectListOp(async () => {
-        // 1. 從清單中移除
-        const list = await projectList();
-        const filtered = list.filter(p => p.id !== projectId);
-        await saveProjectList(filtered);
-
-        // 2. 刪除該專案的所有 key（等待 transaction 完成確保持久化）
-        try {
-            await withDBRetry((db) => new Promise((resolve, reject) => {
-                let requestError = null;
-                try {
-                    const transaction = db.transaction(storeName, "readwrite");
-                    const store = transaction.objectStore(storeName);
-                    transaction.oncomplete = () => resolve();
-                    transaction.onabort = () => reject(transaction.error || requestError);
-                    transaction.onerror = () => reject(transaction.error || requestError);
-                    const keysReq = store.getAllKeys();
-                    keysReq.onsuccess = () => {
-                        const prefix = `proj_${projectId}_`;
-                        for (const key of keysReq.result) {
-                            if (typeof key === 'string' && key.startsWith(prefix)) {
-                                store.delete(key);
-                            }
-                        }
-                    };
-                    keysReq.onerror = () => {
-                        requestError = keysReq.error;
-                        reject(keysReq.error);
-                    };
-                } catch (e) {
-                    reject(e);
-                }
-            }));
-        } catch (e) {
-            console.warn("[Project] 刪除專案資料時發生錯誤:", e);
-        }
-
-        console.log(`[Project] 已刪除專案: ${projectId}`);
+export async function projectDelete(projectId) {
+    await mutateProjectList((list, store) => {
+        const index = list.findIndex(p => p.id === projectId);
+        if (index >= 0) list.splice(index, 1);
+        const prefix = projKey(projectId, '');
+        store.delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
     });
+    console.log(`[Project] 已刪除專案: ${projectId}`);
 }
 
 /**
  * 重新命名專案
  */
-export function projectRename(projectId, newName) {
-    return enqueueProjectListOp(async () => {
-        const list = await projectList();
+export async function projectRename(projectId, newName) {
+    await mutateProjectList((list) => {
         const project = list.find(p => p.id === projectId);
-        if (project) {
-            project.name = newName;
-            project.updatedAt = Date.now();
-            await saveProjectList(list);
-            console.log(`[Project] 專案重新命名為: "${newName}"`);
-        }
+        if (!project) return false;
+        project.name = newName;
+        project.updatedAt = Date.now();
     });
+    console.log(`[Project] 專案重新命名為: "${newName}"`);
 }
 
 /**
  * 更新專案的 updatedAt 時間戳
  */
-export function projectTouch(projectId) {
-    return enqueueProjectListOp(async () => {
-        const list = await projectList();
+export async function projectTouch(projectId) {
+    await mutateProjectList((list) => {
         const project = list.find(p => p.id === projectId);
-        if (project) {
-            project.updatedAt = Date.now();
-            await saveProjectList(list);
-        }
+        if (!project) return false;
+        project.updatedAt = Date.now();
     });
 }
 
 /**
  * 更新專案名稱（通常在 saveMaidata 時一併呼叫）
  */
-export function projectUpdateName(projectId, name) {
-    if (!name) return Promise.resolve();
-    return enqueueProjectListOp(async () => {
-        const list = await projectList();
+export async function projectUpdateName(projectId, name) {
+    if (!name) return;
+    await mutateProjectList((list) => {
         const project = list.find(p => p.id === projectId);
-        if (project && project.name !== name) {
-            project.name = name;
-            project.updatedAt = Date.now();
-            await saveProjectList(list);
-        }
+        if (!project || project.name === name) return false;
+        project.name = name;
+        project.updatedAt = Date.now();
     });
 }
 
@@ -784,27 +761,19 @@ export async function migrateFromLegacy(existingList = null) {
 
     console.log("[Project] 偵測到舊版資料，正在遷移...");
 
-    // 建立「預設專案」
-    const projectName = (legacyMaidata && legacyMaidata.title) || '預設專案';
-    const projectId = await projectCreate(projectName);
-
     // 將舊 key 搬到新命名空間
-    const migrations = [
-        ['maidata', legacyMaidata],
-        ['resource_bgm', legacyBgm],
-        ['background_image', legacyBg],
-        ['background_video', legacyBgVideo],
-        ['now_difficulty', legacyDiff],
-        ['timeControl', legacyTime],
-        ['ready_beat', legacyReady],
-        ['hide_editor', legacyHide],
-    ];
-
-    for (const [key, value] of migrations) {
-        if (value !== undefined && value !== null) {
-            await idbSetProject(projectId, key, value);
-        }
-    }
+    const contents = Object.fromEntries(Object.entries({
+        maidata: legacyMaidata,
+        resource_bgm: legacyBgm,
+        background_image: legacyBg,
+        background_video: legacyBgVideo,
+        now_difficulty: legacyDiff,
+        timeControl: legacyTime,
+        ready_beat: legacyReady,
+        hide_editor: legacyHide,
+    }).filter(([, value]) => value !== undefined && value !== null));
+    const projectName = (legacyMaidata && legacyMaidata.title) || '預設專案';
+    const projectId = await storeImportedProject(null, projectName, contents);
 
     console.log(`[Project] 遷移完成，已建立專案 "${projectName}" (${projectId})`);
     return projectId;

@@ -8,11 +8,18 @@
  */
 
 import { ensureJSZip } from '../helper.js';
-import { projectCreate, projectList, idbSetProject, idbSet } from '../indexDB.js';
+import { projectList, storeImportedProject, idbSet } from '../indexDB.js';
 import { t, getLangSetting, setLang } from '../i18n.js';
 import { normalizeBootLang, syncBootPrefsFromSettings } from '../core/bootCache.js';
 import { applyThemeSettings, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../core/themeManager.js';
 import { parseMaidata } from '../render/renderPrimitives.js';
+
+// 備份內各素材檔的檔名前綴、對應的專案鍵值與預設類型
+const BACKUP_ASSET_TYPES = [
+    { prefix: 'track.', key: 'resource_bgm', mime: 'audio/mpeg' },
+    { prefix: 'bg.', key: 'background_image', mime: 'image/png' },
+    { prefix: 'pv.', key: 'background_video', mime: 'video/mp4' },
+];
 
 /**
  * 快速預覽並檢測 ZIP 檔案結構（不解壓大二進制檔）
@@ -124,7 +131,8 @@ export async function inspectWmcxZip(zipFile) {
  * @param {boolean} [options.includeSettings=true] - 是否還原全域設定
  * @param {Array<string>|null} [options.selectedFolderNames=null] - 欲還原的專案目錄清單（若為 null 則還原全部）
  * @param {(progress: { percent: number, message: string, currentProject: string }) => void} [options.onProgress]
- * @returns {Promise<{ importedProjectsCount: number, settingsRestored: boolean, projects: Array<{ id: string, name: string }> }>}
+ * @returns {Promise<{ importedProjectsCount: number, settingsRestored: boolean, projects: Array<{ id: string, name: string }>, incompleteProjects: string[] }>}
+ *   incompleteProjects 為寫入失敗或缺少部分檔案的專案名稱
  */
 export async function restoreWmcxZip(zipFile, options = {}) {
     const {
@@ -246,6 +254,7 @@ export async function restoreWmcxZip(zipFile, options = {}) {
     }
     const totalProjects = folderList.length;
     const importedProjects = [];
+    const incompleteProjects = [];
 
     // 取得目前已有的專案名稱以供防衝突對照
     const existingList = await projectList();
@@ -259,23 +268,25 @@ export async function restoreWmcxZip(zipFile, options = {}) {
         const percent = 25 + Math.round(((i + 1) / totalProjects) * 70);
         report(percent, t('popup.maintenance.restoringProject', { current: i + 1, total: totalProjects, name: folderName }), folderName);
 
-        // 讀取 maidata.txt
-        let maidataText = '';
-        let parsedMaidata = null;
+        // 個別檔案讀取失敗時略過該檔案，讓專案其餘內容仍可還原
+        const contents = {};
+        let isComplete = true;
+        const skipUnreadableFile = (fileName, err) => {
+            isComplete = false;
+            console.warn(`[wmcxRestore] 讀取 ${folderName}/${fileName} 失敗:`, err);
+        };
+
         const maidataFile = zip.file(`${folderPath}maidata.txt`);
         if (maidataFile) {
             try {
-                maidataText = await maidataFile.async('string');
-                parsedMaidata = parseMaidata(maidataText);
+                contents.maidata = parseMaidata(await maidataFile.async('string'));
             } catch (e) {
-                console.warn(`[wmcxRestore] 解析 ${folderName}/maidata.txt 失敗:`, e);
+                skipUnreadableFile('maidata.txt', e);
             }
         }
 
         // 決定專案名稱（優先取 maidata 標題，次取資料夾名稱）
-        let baseName = (parsedMaidata && parsedMaidata.title && parsedMaidata.title.trim())
-            ? parsedMaidata.title.trim()
-            : folderName;
+        const baseName = contents.maidata?.title?.trim() || folderName;
 
         // 避免與現有專案同名衝突
         let targetProjectName = baseName;
@@ -288,74 +299,39 @@ export async function restoreWmcxZip(zipFile, options = {}) {
         }
         existingNames.add(targetProjectName);
 
-        // 建立新專案
-        const newProjectId = await projectCreate(targetProjectName);
-
-        // 儲存 maidata
-        if (parsedMaidata) {
-            await idbSetProject(newProjectId, 'maidata', parsedMaidata);
-        }
-
         // 掃描專案目錄下的所有檔案以找出素材
         const projectFiles = fileKeys.filter(k => k.startsWith(folderPath) && !k.endsWith('/'));
-
         for (const fullPath of projectFiles) {
             const fileName = fullPath.slice(folderPath.length);
-            const lowerName = fileName.toLowerCase();
-            const fileEntry = zip.file(fullPath);
-            if (!fileEntry) continue;
-
-            // 音訊: track.*
-            if (lowerName.startsWith('track.')) {
-                try {
-                    const blob = await fileEntry.async('blob');
-                    const fileObj = new File([blob], fileName, { type: blob.type || 'audio/mpeg' });
-                    await idbSetProject(newProjectId, 'resource_bgm', fileObj);
-                } catch (e) {
-                    console.warn(`[wmcxRestore] 儲存音訊失敗 (${fileName}):`, e);
-                }
-            }
-            // 背景圖: bg.*
-            else if (lowerName.startsWith('bg.')) {
-                try {
-                    const blob = await fileEntry.async('blob');
-                    const fileObj = new File([blob], fileName, { type: blob.type || 'image/png' });
-                    await idbSetProject(newProjectId, 'background_image', fileObj);
-                } catch (e) {
-                    console.warn(`[wmcxRestore] 儲存背景圖失敗 (${fileName}):`, e);
-                }
-            }
-            // 背景影片: pv.*
-            else if (lowerName.startsWith('pv.')) {
-                try {
-                    const blob = await fileEntry.async('blob');
-                    const fileObj = new File([blob], fileName, { type: blob.type || 'video/mp4' });
-                    await idbSetProject(newProjectId, 'background_video', fileObj);
-                } catch (e) {
-                    console.warn(`[wmcxRestore] 儲存背景影片失敗 (${fileName}):`, e);
-                }
+            const assetType = BACKUP_ASSET_TYPES.find(({ prefix }) => fileName.toLowerCase().startsWith(prefix));
+            if (!assetType) continue;
+            try {
+                const blob = await zip.file(fullPath).async('blob');
+                contents[assetType.key] = new File([blob], fileName, { type: blob.type || assetType.mime });
+            } catch (e) {
+                skipUnreadableFile(fileName, e);
             }
         }
 
         // 還原專案狀態中繼資料 (若 projectsMeta 中有記錄)
         const meta = projectsMeta[folderName] || projectsMeta[baseName] || {};
-        const nowDiff = typeof meta.nowDifficulty === 'number' ? meta.nowDifficulty : 5;
-        const readyBeat = typeof meta.readyBeat === 'boolean' ? meta.readyBeat : true;
-
-        await idbSetProject(newProjectId, 'now_difficulty', nowDiff);
-        await idbSetProject(newProjectId, 'ready_beat', readyBeat);
-
+        contents.now_difficulty = typeof meta.nowDifficulty === 'number' ? meta.nowDifficulty : 5;
+        contents.ready_beat = typeof meta.readyBeat === 'boolean' ? meta.readyBeat : true;
         if (meta.timeControl !== undefined && meta.timeControl !== null) {
-            await idbSetProject(newProjectId, 'timeControl', meta.timeControl);
+            contents.timeControl = meta.timeControl;
         }
         if (meta.hideEditor !== undefined && meta.hideEditor !== null) {
-            await idbSetProject(newProjectId, 'hide_editor', meta.hideEditor);
+            contents.hide_editor = meta.hideEditor;
         }
 
-        importedProjects.push({
-            id: newProjectId,
-            name: targetProjectName
-        });
+        try {
+            const id = await storeImportedProject(null, targetProjectName, contents);
+            importedProjects.push({ id, name: targetProjectName });
+        } catch (e) {
+            isComplete = false;
+            console.error(`[wmcxRestore] 寫入專案 ${targetProjectName} 失敗:`, e);
+        }
+        if (!isComplete) incompleteProjects.push(targetProjectName);
     }
 
     report(100, t('popup.maintenance.restoreDone'));
@@ -368,6 +344,7 @@ export async function restoreWmcxZip(zipFile, options = {}) {
     return {
         importedProjectsCount: importedProjects.length,
         settingsRestored,
-        projects: importedProjects
+        projects: importedProjects,
+        incompleteProjects
     };
 }

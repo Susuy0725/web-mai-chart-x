@@ -1,7 +1,7 @@
 import { ensureSupabase, popupWindow, simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
-import { projectCreate, projectUpdateName } from '../indexDB.js';
 import { buildEl } from '../core/dom.js';
+import { decideImportTarget } from '../features/fileHandler.js';
 
 const SUPABASE_CONFIG = {
     url: "https://tntzyagdhlrdeswyrsjw.supabase.co",
@@ -51,23 +51,9 @@ export async function getLevelCharts(client, {
 
 /**
  * 開啟 Mainote 譜面搜尋與下載彈窗
+ * @param {Object} ctx - 專案匯入所需的狀態與寫入函式
  */
-export async function openMainoteFetcher({
-    audioManager,
-    getMaidata,
-    setMaidata,
-    setNowDifficulty,
-    changeDifficulty,
-    editorInput,
-    getCurrentProjectId,
-    setCurrentProjectId,
-    setDataEmpty,
-    getres,
-    applyHighlight,
-    saveMaidata,
-    resetHistory,
-    projSet,
-}) {
+export async function openMainoteFetcher(ctx) {
     let mainctx = null;
     await ensureSupabase();
 
@@ -238,54 +224,21 @@ export async function openMainoteFetcher({
 
         const selectAndLoadChart = (targetChart) => {
             const songTitle = targetChart.songs?.title || targetChart.title || t('popup.fetchMainote.unknownSong');
-            const maidataNow = typeof getMaidata === 'function' ? getMaidata() : {};
-            const maidataHaveContext = (() => {
-                if (audioManager.haveBGM && audioManager.haveBGM()) return true;
-                for (let i = 1; i <= 7; i++) {
-                    if (maidataNow && maidataNow[`inote_${i}`] && maidataNow[`inote_${i}`].trim() !== "") return true;
-                }
-                return false;
-            })();
 
-            const loadChart = async (mode) => {
-                if (mode === 'new') {
-                    const newId = await projectCreate(t('popup.projectManager.untitled'));
-                    if (typeof setCurrentProjectId === 'function') {
-                        setCurrentProjectId(newId);
-                    }
-                    localStorage.setItem('simai_lastProjectId', newId);
-                    console.log(`[Project] 已建立新專案: ${newId}`);
-                }
-
-                if (typeof setDataEmpty === 'function') setDataEmpty();
-
+            const loadChart = async (targetId) => {
                 const diffKey = (targetChart.difficulty || 'MASTER').toUpperCase();
                 const diffMap = { 'EASY': 1, 'BASIC': 2, 'ADVANCED': 3, 'EXPERT': 4, 'MASTER': 5, 'RE:MASTER': 6, 'REMASTER': 6, 'UTAGE': 7 };
                 const targetDiff = diffMap[diffKey] || 5;
 
-                const newMaidata = {
-                    title: songTitle,
-                    [`inote_${targetDiff}`]: targetChart.chart_data || ''
-                };
-                if (typeof setMaidata === 'function') setMaidata(newMaidata);
-
-                if (typeof setNowDifficulty === 'function') setNowDifficulty(targetDiff);
-                if (changeDifficulty) changeDifficulty.value = targetDiff;
-                if (typeof projSet === 'function') projSet('now_difficulty', targetDiff).catch(() => { });
-
-                if (editorInput) {
-                    editorInput.value = newMaidata[`inote_${targetDiff}`] || '';
-                    if (typeof getres === 'function') getres(editorInput.value);
-                    if (typeof applyHighlight === 'function') applyHighlight(editorInput.value);
-                }
-
-                if (typeof resetHistory === 'function') resetHistory();
-                if (typeof saveMaidata === 'function') saveMaidata();
-
-                const curPid = typeof getCurrentProjectId === 'function' ? getCurrentProjectId() : null;
-                const displayName = newMaidata.title || songTitle;
-                if (displayName && curPid) {
-                    projectUpdateName(curPid, displayName).catch(() => { });
+                try {
+                    await ctx.importProjectContents({
+                        maidata: { title: songTitle, [`inote_${targetDiff}`]: targetChart.chart_data || '' },
+                        now_difficulty: targetDiff,
+                    }, songTitle, targetId);
+                } catch (err) {
+                    console.error('[Mainote] 寫入專案失敗:', err);
+                    simpleToast({ content: t('toast.projectLoadFailed', { error: err.message || err }), type: 'error' });
+                    return;
                 }
 
                 simpleToast({ content: t('toast.chartLoaded', { title: songTitle }), type: 'success', timeout: 1500 });
@@ -293,28 +246,7 @@ export async function openMainoteFetcher({
                 if (mainctx) mainctx.close();
             };
 
-            if (maidataHaveContext) {
-                popupWindow({
-                    title: t('popup.fetchMainote.loadChartTitle'),
-                    content: t('popup.fetchMainote.loadChartConfirm'),
-                    buttons: [
-                        {
-                            text: t('popup.fetchMainote.overwriteProject'),
-                            onClick: (ctx) => { ctx.close(); loadChart('overwrite'); }
-                        },
-                        {
-                            text: t('popup.fetchMainote.openNewProject'),
-                            onClick: (ctx) => { ctx.close(); loadChart('new'); }
-                        },
-                        {
-                            text: t('popup.fetchMainote.cancel'),
-                            hideOnClick: true
-                        }
-                    ]
-                });
-            } else {
-                loadChart('overwrite');
-            }
+            decideImportTarget(ctx, t('popup.fetchMainote.loadChartTitle'), loadChart);
         };
 
         const openDifficultySelectPopup = (group) => {

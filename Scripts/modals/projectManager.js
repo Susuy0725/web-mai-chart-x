@@ -151,6 +151,11 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
 
+    const reportActionError = (err) => {
+        console.error('[ProjectManager] 專案操作失敗:', err);
+        simpleToast({ content: err.message || t('popup.drive.operationFailed'), type: 'error' });
+    };
+
     const makeIconButton = (iconName, tooltip, onClick, variantClass = 'drive-file-btn--download') => {
         const btn = buildEl('button', { type: 'button', title: tooltip, className: `drive-file-btn ${variantClass}` });
         const icon = buildEl('span', { className: 'material-symbols-outlined', 'translate': 'no', textContent: iconName });
@@ -158,7 +163,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
         btn.onclick = (e) => {
             e.stopPropagation();
-            onClick();
+            onClick().catch(reportActionError);
         };
         return btn;
     };
@@ -440,7 +445,13 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
     newBlankBtn.onclick = async () => {
         const name = prompt(t('popup.projectManager.newProjectPrompt'), t('popup.projectManager.untitled'));
         if (name === null) return;
-        const newId = await projectCreate(name.trim() || t('popup.projectManager.untitled'));
+        let newId;
+        try {
+            newId = await projectCreate(name.trim() || t('popup.projectManager.untitled'));
+        } catch (err) {
+            reportActionError(err);
+            return;
+        }
         if (typeof loadProject === 'function') {
             const proj = await loadProject(newId);
             simpleToast({ content: t('popup.projectManager.toastSwitched', { name: proj?.name || t('popup.projectManager.untitled') }), type: 'success', timeout: 1500 });

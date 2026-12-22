@@ -10,7 +10,7 @@ import { openImportSelectionModal } from './maintenanceModal.js';
 import { hasAnyAcceptRecord, appendAcceptLog } from '../core/legalVersionManager.js';
 import { appContext } from '../core/appContext.js';
 import { openHelpModal } from './helpModal.js';
-import { buildEl } from '../core/dom.js';
+import { buildEl, openFilePicker } from '../core/dom.js';
 
 /**
  * 各支援語言的「你好」清單
@@ -321,47 +321,35 @@ export function showWelcomeModal(options = {}) {
 
     if (importBackupBtn) {
         importBackupBtn.addEventListener('click', () => {
-            const fileInput = buildEl('input', { type: 'file', accept: '.zip,application/zip' });
-            fileInput.style.display = 'none';
+            openFilePicker({ accept: '.zip,application/zip' }, async ([file]) => {
+                // 解析壓縮包期間維持導覽彈窗顯示，並於按鈕呈現載入狀態
+                setImportLoading(true);
 
-            fileInput.onchange = async (e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                    // 解析壓縮包期間維持導覽彈窗顯示，並於按鈕呈現載入狀態
-                    setImportLoading(true);
-
-                    try {
-                        await openImportSelectionModal(file, {
-                            onReady: () => {
-                                // 壓縮包解析完成且準備開啟匯入選擇彈窗時，暫時關閉原生對話框以免底層被 inert 鎖定
-                                setImportLoading(false);
-                                if (overlay.open) overlay.close();
-                            },
-                            onComplete: () => {
-                                // 匯入還原完成後恢復顯示導覽彈窗，並前進至第四步（歡迎使用）
-                                setImportLoading(false);
-                                if (!overlay.open) overlay.showModal();
-                                goToNextStep();
-                            },
-                            onCancel: () => {
-                                // 若使用者取消或匯入中止，恢復顯示並維持在第三步
-                                setImportLoading(false);
-                                if (!overlay.open) overlay.showModal();
-                            }
-                        });
-                    } catch (err) {
-                        console.error('[welcomeModal] 匯入備份包失敗:', err);
-                        setImportLoading(false);
-                        if (!overlay.open) overlay.showModal();
-                    }
+                try {
+                    await openImportSelectionModal(file, {
+                        onReady: () => {
+                            // 壓縮包解析完成且準備開啟匯入選擇彈窗時，暫時關閉原生對話框以免底層被 inert 鎖定
+                            setImportLoading(false);
+                            if (overlay.open) overlay.close();
+                        },
+                        onComplete: () => {
+                            // 匯入還原完成後恢復顯示導覽彈窗，並前進至第四步（歡迎使用）
+                            setImportLoading(false);
+                            if (!overlay.open) overlay.showModal();
+                            goToNextStep();
+                        },
+                        onCancel: () => {
+                            // 若使用者取消或匯入中止，恢復顯示並維持在第三步
+                            setImportLoading(false);
+                            if (!overlay.open) overlay.showModal();
+                        }
+                    });
+                } catch (err) {
+                    console.error('[welcomeModal] 匯入備份包失敗:', err);
+                    setImportLoading(false);
+                    if (!overlay.open) overlay.showModal();
                 }
-            };
-
-            document.body.appendChild(fileInput);
-            fileInput.click();
-            setTimeout(() => {
-                fileInput.remove();
-            }, 1000);
+            });
         });
     }
 

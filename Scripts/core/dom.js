@@ -25,6 +25,29 @@ export function buildEl(tag, props = null) {
     return node;
 }
 
+let activeFileInput = null;
+
+/**
+ * 開啟系統檔案選擇器，選好檔案後以陣列回傳。
+ * 選擇期間須持有 input 的參照：未掛載於頁面的 input 可能在選擇器開啟時被瀏覽器回收，選好的檔案便無聲遺失。
+ * @param {Record<string, any>} props - input 屬性，例如 accept、multiple、webkitdirectory
+ * @param {(files: File[]) => any} onPick
+ */
+export function openFilePicker(props, onPick) {
+    const input = buildEl('input', { ...props, type: 'file' });
+    const release = () => {
+        if (activeFileInput === input) activeFileInput = null;
+    };
+    input.addEventListener('change', () => {
+        release();
+        const files = Array.from(input.files);
+        if (files.length > 0) onPick(files);
+    });
+    input.addEventListener('cancel', release);
+    activeFileInput = input;
+    input.click();
+}
+
 /**
  * 將背景影片設定為行內靜音播放，並阻擋 iOS 等平台自動進入原生全螢幕或子母畫面
  * @param {HTMLVideoElement} video

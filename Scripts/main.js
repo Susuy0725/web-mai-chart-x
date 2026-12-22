@@ -37,7 +37,7 @@ import { initServiceWorker } from './core/swManager.js';
 import { runInitModal } from './core/init.js';
 import { SecondaryWindowManager } from './features/secondaryWindow.js';
 import { frameProfiler } from './core/frameProfiler.js';
-import { initFileHandlers } from './features/fileHandler.js';
+import { initFileHandlers, saveProjectFilesToIDB } from './features/fileHandler.js';
 import { initQuickPanel } from './features/quickPanel.js';
 import { openHelpModal } from './modals/helpModal.js';
 import { openAboutModal } from './modals/aboutModal.js';
@@ -45,7 +45,7 @@ import { openChangelogModal } from './modals/changelogModal.js';
 import { openChartInfoModal } from './modals/chartInfoModal.js';
 import { openResourceManager } from './modals/resourceManagerModal.js';
 import { openSettingsModal } from './modals/settingsModal.js';
-import { idbGet, idbSet, idbSetProject, idbGetProject, projectList, projectCreate, projectTouch, projectUpdateName, migrateFromLegacy } from './indexDB.js';
+import { idbGet, idbSet, idbSetProject, idbGetProject, projectList, projectCreate, projectTouch, projectUpdateName, storeImportedProject, migrateFromLegacy } from './indexDB.js';
 import {
     getButton, disableNavigationGestures, debounce, throttle,
     parseMaidata, popupWindow, loadAllImages,
@@ -123,8 +123,12 @@ function revokeBlobUrls() {
     }
 }
 
+// 正由匯入流程整批覆寫的專案。期間暫停該專案的自動儲存，避免舊內容蓋回剛匯入的資料
+let replacingProjectId = null;
+const isCurrentProjectReplacing = () => replacingProjectId !== null && replacingProjectId === currentProjectId;
+
 // 專案命名空間化的讀寫包裝
-const projSet = (key, value) => idbSetProject(currentProjectId, key, value);
+const projSet = (key, value) => isCurrentProjectReplacing() ? Promise.resolve(false) : idbSetProject(currentProjectId, key, value);
 const projGet = (key) => idbGetProject(currentProjectId, key);
 
 window.popupWindow = popupWindow;
@@ -2248,7 +2252,10 @@ function openTapBpmModal(extraOptions = {}) {
 
 tapBpmButton.addEventListener('click', () => openTapBpmModal());
 
-function setDataEmpty(skipPersist = false) {
+/**
+ * 清空編輯器畫面與播放狀態，不影響資料庫內容
+ */
+function setDataEmpty() {
     if (playbackEngine) {
         playbackEngine.stop();
     } else {
@@ -2286,40 +2293,12 @@ function setDataEmpty(skipPersist = false) {
     editorBackgroundVideo.src = "";
     editorBackgroundVideo.style.display = 'none';
     applyMovieBrightness(settings.moviebrightness);
-    if (!skipPersist) {
-        inputDebounce();
-        saveMaidata();
-    }
     renderer?.clearJudgeEffects();
     renderer?.clearHitEffects();
 }
 
 fetchFromMainoteButton.addEventListener('click', () => {
-    openMainoteFetcher({
-        audioManager,
-        getMaidata: () => maidata,
-        setMaidata: (val) => {
-            maidata = val;
-            updateDifficultyIndicators();
-        },
-        setNowDifficulty: (val) => { nowDifficulty = val; },
-        changeDifficulty,
-        editorInput,
-        getCurrentProjectId: () => currentProjectId,
-        setCurrentProjectId: (val) => { currentProjectId = val; },
-        setDataEmpty,
-        getres,
-        applyHighlight,
-        saveMaidata,
-        resetHistory: () => {
-            undoStack = [];
-            redoStack = [];
-            historyMap = {};
-            lastEditorValue = editorInput.value || '';
-            updateUndoRedoUI();
-        },
-        projSet,
-    });
+    openMainoteFetcher(getProjectImportCtx());
 });
 
 const PROP_TAG_STICKY_RE = /<[A-Za-z]+\*[^>]*>/y;
@@ -2782,7 +2761,7 @@ const offsetInputDebounce = debounce(() => {
 function saveMaidataImmediate() {
     if (appContext.state.isClearingAllData) return Promise.resolve();
     if (!maidata) return Promise.resolve();
-    if (currentProjectId) {
+    if (currentProjectId && !isCurrentProjectReplacing()) {
         const name = maidata?.title || null;
         projectTouch(currentProjectId).catch(() => { });
         if (name) projectUpdateName(currentProjectId, name).catch(() => { });
@@ -2796,9 +2775,7 @@ function saveMaidataImmediate() {
     });
 }
 
-const saveMaidata = debounce(() => {
-    saveMaidataImmediate();
-}, 500);
+const saveMaidata = debounce(() => saveMaidataImmediate(), 500);
 
 const inputDebounce = (() => {
     let timer = null;
@@ -4013,7 +3990,12 @@ offsetInput.addEventListener('input', () => {
     offsetInputDebounce();
 });
 
+/**
+ * 以 maidata.txt 的內容取代目前專案的譜面，音樂與背景維持不變
+ * @param {string} e - maidata.txt 文字內容
+ */
 function maidataProcess(e) {
+    playbackEngine?.stop();
     maidata = null; // 先清空舊譜面資料，避免讀取失敗時殘留舊資料干擾
     editorInput.value = "";
     offsetInput.value = 0;
@@ -4036,6 +4018,8 @@ function maidataProcess(e) {
         offsetInput.value = musicDelay;
         offsetInputDebounce();
     }
+    playbackEngine?.setTime(0);
+    updateSlider(0, true);
     nowDifficulty = 5; // 預設讀取 inote_5，實際可依需求調整
     projSet('now_difficulty', nowDifficulty).then(() => {
         console.log("已儲存當前難度到 IndexedDB:", nowDifficulty);
@@ -4072,16 +4056,10 @@ initFileHandlers({
         updateDifficultyIndicators();
     },
     maidataProcess,
-    setDataEmpty,
-    draw,
     resize,
     setEndtime,
     getEndTime: () => endTime,
-    getCurrentProjectId: () => currentProjectId,
-    setCurrentProjectId: (val) => { currentProjectId = val; },
     getBackgroundImage: () => backgroundImage,
-    setBackgroundImage: (val) => { backgroundImage = val; },
-    editorBackgroundImage,
     getBackgroundVideo: () => backgroundVideo,
     setBackgroundVideo: (val) => { backgroundVideo = val; },
     editorBackgroundVideo,
@@ -6460,7 +6438,28 @@ async function loadProjectData(step, expectedGen = null) {
 }
 
 /**
+ * 立即寫入目前專案所有尚在等待的編輯，寫入完成後才結束
+ */
+async function flushProjectEdits() {
+    difficultyInputDebounce.flush();
+    offsetInputDebounce.flush();
+    inputDebounce.flush();
+    await saveMaidata.flush();
+}
+
+/**
+ * 捨棄目前專案尚在等待的編輯
+ */
+function discardProjectEdits() {
+    difficultyInputDebounce.cancel();
+    offsetInputDebounce.cancel();
+    inputDebounce.cancel();
+    saveMaidata.cancel();
+}
+
+/**
  * 切換到指定專案（完整流程：停止播放 → 清除狀態 → 載入新專案）
+ * 傳入目前專案的 ID 時視為資料庫內容已被外部更新，直接重新讀取並捨棄尚未寫入的編輯
  * @param {string} projectId
  */
 async function loadProject(projectId) {
@@ -6476,15 +6475,17 @@ async function loadProject(projectId) {
         audioManager.stopBGM();
     }
 
-    // 在切換 currentProjectId 前，先 flush 舊專案未寫入的修改，並取消任何未執行的防抖
-    saveMaidata.flush?.();
-    inputDebounce.cancel?.();
+    // 寫入目標在呼叫當下即已決定，不需等待完成即可切換 currentProjectId
+    if (projectId === currentProjectId) {
+        discardProjectEdits();
+    } else {
+        flushProjectEdits().catch(() => { });
+    }
 
     currentProjectId = projectId;
     localStorage.setItem('simai_lastProjectId', currentProjectId);
 
-    // 清除狀態（傳入 skipPersist = true，避免覆蓋新選中的專案）
-    setDataEmpty(true);
+    setDataEmpty();
 
     // 載入專案資料與獲取專案清單平行化
     const [, list] = await Promise.all([
@@ -6501,6 +6502,66 @@ async function loadProject(projectId) {
 }
 
 /**
+ * 寫入專案後載入至編輯器。寫入前先保存目前的編輯，寫入失敗時目前專案維持原狀
+ * @param {string|null} targetId - 要覆寫的專案，null 表示建立新專案
+ * @param {() => Promise<string>} write - 執行寫入並回傳專案 ID
+ */
+async function writeProjectAndLoad(targetId, write) {
+    const openedId = currentProjectId;
+    playbackEngine?.stop();
+    await flushProjectEdits();
+
+    let projectId;
+    replacingProjectId = targetId;
+    try {
+        projectId = await write();
+    } finally {
+        replacingProjectId = null;
+    }
+    // 寫入期間使用者已切換到其他專案時，不打斷目前的編輯
+    if (currentProjectId === openedId) await loadProject(projectId);
+}
+
+/**
+ * 以匯入的檔案建立專案或整組覆寫既有專案，完成後載入至編輯器
+ * @param {FileList|File[]|Object} files - 本機檔案，或 JSZip 的 files 物件
+ * @param {string} name - 譜面未標示標題時使用的名稱
+ * @param {string|null} targetId - 要覆寫的專案，null 表示建立新專案
+ */
+function importProjectFiles(files, name, targetId) {
+    return writeProjectAndLoad(targetId, async () => {
+        const { projectId } = await saveProjectFilesToIDB(files, name, targetId, { replaceMissing: true });
+        return projectId;
+    });
+}
+
+/**
+ * 以現成的專案內容建立專案或整組覆寫既有專案，完成後載入至編輯器
+ * @param {Object} contents - 專案鍵值，例如 maidata、now_difficulty
+ * @param {string} name - 專案名稱
+ * @param {string|null} targetId - 要覆寫的專案，null 表示建立新專案
+ */
+function importProjectContents(contents, name, targetId) {
+    return writeProjectAndLoad(targetId, () => storeImportedProject(targetId, name, contents, { replaceMissing: true }));
+}
+
+/**
+ * 專案匯入流程所需的目前狀態與寫入函式
+ */
+function getProjectImportCtx() {
+    return {
+        audioManager,
+        getMaidata: () => maidata,
+        getBackgroundImage: () => backgroundImage,
+        getBackgroundVideo: () => backgroundVideo,
+        getCurrentProjectId: () => currentProjectId,
+        flushProjectEdits,
+        importProjectFiles,
+        importProjectContents,
+    };
+}
+
+/**
  * 開啟專案總管 UI
  */
 const projectManagerButton = getButton("projectManager", "utility");
@@ -6510,32 +6571,7 @@ if (projectManagerButton) {
             getCurrentProjectId: () => currentProjectId,
             loadProject,
             images,
-            getFileHandlerCtx: () => ({
-                audioManager,
-                getMaidata: () => maidata,
-                setMaidata: (val) => {
-                    maidata = val;
-                    updateDifficultyIndicators();
-                },
-                maidataProcess,
-                setDataEmpty,
-                draw,
-                resize,
-                setEndtime,
-                getEndTime: () => endTime,
-                getCurrentProjectId: () => currentProjectId,
-                setCurrentProjectId: (val) => { currentProjectId = val; },
-                getBackgroundImage: () => backgroundImage,
-                setBackgroundImage: (val) => { backgroundImage = val; },
-                editorBackgroundImage,
-                getBackgroundVideo: () => backgroundVideo,
-                setBackgroundVideo: (val) => { backgroundVideo = val; },
-                editorBackgroundVideo,
-                getSettings: () => settings,
-                settings,
-                applyMovieBrightness,
-                projSet
-            }),
+            getFileHandlerCtx: getProjectImportCtx,
         });
     });
 }
@@ -7140,11 +7176,7 @@ window.formatDocument = () => handleFormatDocument(editorInput, { simpleToast, t
 // 全域頁面卸載/重新整理保護：立即 flush 尚未寫入 IndexedDB 的 maidata 與 settings
 const flushPendingSaves = () => {
     if (appContext.state.isClearingAllData) return;
-    if (typeof saveMaidata !== 'undefined' && typeof saveMaidata.flush === 'function') {
-        saveMaidata.flush();
-    } else if (typeof saveMaidataImmediate === 'function') {
-        saveMaidataImmediate();
-    }
+    flushProjectEdits().catch(() => { });
     if (isInitComplete && settings && Object.keys(settings).length >= 5) {
         if (typeof saveSettingsDebounce !== 'undefined' && typeof saveSettingsDebounce.flush === 'function') {
             saveSettingsDebounce.flush();

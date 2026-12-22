@@ -95,7 +95,15 @@ async function setupCurrentProject(ctx, step) {
     step(78, t('popup.init.initProjects'));
 
     const list = await ctx.projectList();
-    const migratedId = await ctx.migrateFromLegacy(list);
+    let migratedId = null;
+    try {
+        migratedId = await ctx.migrateFromLegacy(list);
+    } catch (err) {
+        // 舊版資料仍保留在原處。此時不建立新專案，否則清單不再為空，下次啟動就不會重試遷移
+        console.warn('[Project] 舊版資料遷移失敗，將於下次啟動重試:', err);
+        ctx.setCurrentProjectId(null);
+        return;
+    }
     const lastId = localStorage.getItem('simai_lastProjectId');
     const isDatabaseEmpty = (!migratedId && (!list || list.length === 0));
     if (typeof ctx.setIsDatabaseEmpty === 'function') {
@@ -115,7 +123,11 @@ async function setupCurrentProject(ctx, step) {
         list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         ctx.setCurrentProjectId(list[0].id);
     } else {
-        const newId = await ctx.projectCreate(t('popup.projectManager.untitled'));
+        // 本機資料庫無法寫入時仍讓編輯器開啟，僅內容不會保存
+        const newId = await ctx.projectCreate(t('popup.projectManager.untitled')).catch((err) => {
+            console.warn('[Project] 無法建立初始專案:', err);
+            return null;
+        });
         ctx.setCurrentProjectId(newId);
     }
     localStorage.setItem('simai_lastProjectId', ctx.getCurrentProjectId());

@@ -67,17 +67,20 @@ export function openFrozenProgressModal(title = t('popup.maintenance.processing'
             await new Promise(r => setTimeout(r, duration));
             modalCtx.close();
         },
+        /** 顯示錯誤並等待使用者按下確認 */
         error(errMsg) {
             barEl.classList.add('error');
             barEl.style.width = '100%';
             msgEl.classList.add('mm-error-text');
             msgEl.textContent = errMsg || t('popup.maintenance.restoreFailed', { error: 'Unknown' });
-            modalCtx.setButtons([
-                {
-                    text: t('popup.maintenance.confirm') || '確定',
-                    onClick: (ctx) => ctx.close()
-                }
-            ]);
+            return new Promise((resolve) => {
+                modalCtx.setButtons([
+                    {
+                        text: t('popup.maintenance.confirm') || '確定',
+                        onClick: (ctx) => { ctx.close(); resolve(); }
+                    }
+                ]);
+            });
         },
         close() {
             modalCtx.close();
@@ -453,18 +456,25 @@ export async function openImportSelectionModal(zipFile, options = {}) {
                             count: res.importedProjectsCount,
                             settings: settingsText
                         });
-                        await progressModal.finish(doneMsg, 1000);
-                        simpleToast({
-                            content: doneMsg,
-                            type: 'success',
-                            timeout: 3500
-                        });
+                        if (res.incompleteProjects.length > 0) {
+                            await progressModal.error(t('popup.maintenance.importIncomplete', {
+                                count: res.importedProjectsCount,
+                                names: res.incompleteProjects.join(', ')
+                            }));
+                        } else {
+                            await progressModal.finish(doneMsg, 1000);
+                            simpleToast({
+                                content: doneMsg,
+                                type: 'success',
+                                timeout: 3500
+                            });
+                        }
                         if (typeof options.onComplete === 'function') {
                             options.onComplete(res);
                         }
                     } catch (err) {
                         console.error('[ImportModal] 還原失敗:', err);
-                        progressModal.error(t('popup.maintenance.restoreFailed', { error: err.message || err }));
+                        await progressModal.error(t('popup.maintenance.restoreFailed', { error: err.message || err }));
                         if (typeof options.onCancel === 'function') {
                             options.onCancel(err);
                         }

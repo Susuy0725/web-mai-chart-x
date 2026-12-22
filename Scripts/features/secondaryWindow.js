@@ -163,15 +163,6 @@ export class SecondaryWindowManager {
                 user-select: none;
                 -webkit-user-select: none;
             }
-            #secOutline {
-                position: absolute;
-                width: 100%;
-                height: 100%;
-                top: 0;
-                left: 0;
-                object-fit: contain;
-                scale: 0.899;
-            }
             #secondary {
                 position: absolute;
                 top: 0;
@@ -249,7 +240,6 @@ export class SecondaryWindowManager {
                     <img id="secBackgroundImage" src="" alt="" onerror="this.style.display='none'">
                     <video id="secBackgroundVideo" src="" alt="" onerror="this.style.display='none'" muted playsinline webkit-playsinline x5-playsinline disablePictureInPicture disableRemotePlayback></video>
                 </div>
-                <img src="./Skin/Shared/outline.png" alt="" id="secOutline" onerror="this.style.display='none'">
                 <canvas id="secondary"></canvas>
             </div>
             <div id="secControls">

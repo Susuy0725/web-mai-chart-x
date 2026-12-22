@@ -16,6 +16,9 @@ export {
     createChartPlayer,
 } from './chartPlayer.js';
 
+export { RenderOverlayRegistry } from './overlayRegistry.js';
+export { createJudgeEffectSink } from './judgeEffectSink.js';
+
 export {
     loadSkinImages,
     loadRendererFonts,

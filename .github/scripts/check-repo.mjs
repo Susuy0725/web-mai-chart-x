@@ -80,36 +80,65 @@ function checkLayering(files) {
     return errors;
 }
 
-const ENGINE_ENTRY = path.join(SCRIPTS_DIR, 'engine', 'index.js');
-const ENGINE_FORBIDDEN = [
+const HOST_MODULES = [
     'Scripts/i18n.js', 'Scripts/indexDB.js', 'Scripts/audioManager.js', 'Scripts/helper.js',
-    'Scripts/main.js', 'Scripts/core/appContext.js', 'Scripts/modals/', 'Scripts/features/',
+    'Scripts/main.js', 'Scripts/renderer.js', 'Scripts/core/appContext.js', 'Scripts/core/eventBus.js',
+    'Scripts/core/renderOverlayRegistry.js', 'Scripts/core/panelLayout.js', 'Scripts/modals/', 'Scripts/features/',
 ];
 
 /**
- * 引擎出口的相依圖不得觸及 DOM／語系／儲存／介面層模組，確保引擎可獨立於宿主使用
+ * 可供外部匯入的模組入口。整張相依圖都必須遵守分層：
+ *   engine（判定，不認識渲染器）← render（圓盤渲染）← 網站介面層
  */
-function checkEngineIsolation() {
-    if (!fs.existsSync(ENGINE_ENTRY)) return [];
+const MODULE_ENTRIES = [
+    {
+        name: '引擎出口',
+        entry: 'Scripts/engine/index.js',
+        forbidden: [...HOST_MODULES, 'Scripts/render/'],
+        forbiddenIdentifiers: /\brenderer\b/,
+    },
+    {
+        name: '渲染出口',
+        entry: 'Scripts/render/index.js',
+        forbidden: HOST_MODULES,
+        forbiddenIdentifiers: null,
+    },
+];
+
+/**
+ * 模組入口的相依圖不得觸及介面層，引擎亦不得引用渲染器，確保可獨立於宿主使用
+ */
+function checkModuleIsolation() {
     const errors = [];
     const importRe = /(?:\bfrom\s+|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
-    const visited = new Map();
-    const stack = [[ENGINE_ENTRY, null]];
-    while (stack.length > 0) {
-        const [file, parent] = stack.pop();
-        if (visited.has(file)) continue;
-        visited.set(file, parent);
-        const rel = path.relative(ROOT_DIR, file).split(path.sep).join('/');
-        if (ENGINE_FORBIDDEN.some((p) => rel === p || (p.endsWith('/') && rel.startsWith(p)))) {
-            const chain = [];
-            for (let cur = file; cur; cur = visited.get(cur)) chain.unshift(path.relative(ROOT_DIR, cur).split(path.sep).join('/'));
-            errors.push(`引擎出口不得相依介面層模組：${chain.join(' → ')}`);
-            continue;
-        }
-        if (!fs.existsSync(file)) continue;
-        const cleaned = stripCommentsAndTemplateStrings(fs.readFileSync(file, 'utf8'));
-        for (const match of cleaned.matchAll(importRe)) {
-            stack.push([path.resolve(path.dirname(file), match[1]), file]);
+    const toRel = (file) => path.relative(ROOT_DIR, file).split(path.sep).join('/');
+
+    for (const { name, entry, forbidden, forbiddenIdentifiers } of MODULE_ENTRIES) {
+        const visited = new Map();
+        const stack = [[path.join(ROOT_DIR, entry), null]];
+        while (stack.length > 0) {
+            const [file, parent] = stack.pop();
+            if (visited.has(file)) continue;
+            visited.set(file, parent);
+            const rel = toRel(file);
+            if (forbidden.some((p) => rel === p || (p.endsWith('/') && rel.startsWith(p)))) {
+                const chain = [];
+                for (let cur = file; cur; cur = visited.get(cur)) chain.unshift(toRel(cur));
+                errors.push(`${name}不得相依 ${rel}：${chain.join(' → ')}`);
+                continue;
+            }
+            if (!fs.existsSync(file)) {
+                errors.push(`${name}相依的檔案不存在：${rel}`);
+                continue;
+            }
+            const cleaned = stripCommentsAndTemplateStrings(fs.readFileSync(file, 'utf8'));
+            const identifier = forbiddenIdentifiers?.exec(cleaned.replace(/\s\/\/.*$/gm, ''));
+            if (identifier) {
+                errors.push(`${rel}: ${name}的模組不得使用 "${identifier[0]}"，請改由參數或 effects 回報`);
+            }
+            for (const match of cleaned.matchAll(importRe)) {
+                stack.push([path.resolve(path.dirname(file), match[1]), file]);
+            }
         }
     }
     return errors;
@@ -264,7 +293,7 @@ const failures = [
     ...checkSyntax(syntaxFiles),
     ...checkEsmExtensions(scriptFiles),
     ...checkLayering(scriptFiles),
-    ...checkEngineIsolation(),
+    ...checkModuleIsolation(),
     ...checkLocales(),
     ...checkSwGuards(),
     ...checkMaterialIcons(),
@@ -280,5 +309,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-    `[check-repo] 全部通過：語法 ${syntaxFiles.length} 檔、ESM 相對路徑 ${scriptFiles.length} 檔、語系 ${REQUIRED_LOCALES.length} 檔、Service Worker 雙層守衛正常、引擎出口未相依介面層。`
+    `[check-repo] 全部通過：語法 ${syntaxFiles.length} 檔、ESM 相對路徑 ${scriptFiles.length} 檔、語系 ${REQUIRED_LOCALES.length} 檔、Service Worker 雙層守衛正常、引擎與渲染出口分層正常。`
 );

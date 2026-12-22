@@ -35,6 +35,9 @@ jobs:
       - name: Run Repository Checks
         run: node .github/scripts/check-repo.mjs
 
+      - name: Run Headless Engine Check
+        run: node .github/scripts/check-engine.mjs
+
       - name: Update Service Worker Cache Name
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)

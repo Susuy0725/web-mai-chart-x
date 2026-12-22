@@ -285,7 +285,6 @@ export class SimPlayCheckController {
             settings,
             playScoreRes,
             buckets: this.buckets,
-            maxSlideCount: settings.maxSlideCount,
             skipAnswerAudio,
         });
 

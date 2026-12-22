@@ -1615,7 +1615,6 @@ function draw() {
     if (!datas || !datas.notes) return;
     const notes = datas.notes;
 
-    const maxSlideCount = settings.maxSlideCount;
     const notesLength = notes.length;
 
     let activeSensors = null;
@@ -1718,7 +1717,6 @@ function draw() {
         settings,
         playScoreRes,
         buckets,
-        maxSlideCount,
         skipAnswerAudio,
     });
     playCombo = frameStats.playCombo;

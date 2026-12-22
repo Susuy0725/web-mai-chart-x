@@ -557,7 +557,8 @@
     "itemTooltips": {
       "judgePolicy": "宽松：放宽大 P (Critical Perfect) 判定窗口，补偿低帧率或模拟采样误差。\n严格：采用街机 1 帧基准判定。",
       "simplayUnlockHoldLock": "U•TA•GE 难度游玩时会默认解除 Hold 长按的同键锁定（如 1h[1:1],1）。\n开启此选项后，在游玩模拟中测试其他难度时也会一并解除。",
-      "visualTrackMaxScale": "限制视觉编辑器轨道的最大显示倍率，达到上限时不再继续放大。\n设为 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制视觉编辑器轨道的最大显示倍率，达到上限时不再继续放大。\n设为 0 表示不限制上限。",
+      "maxSlideCount": "限制同时显示的滑星轨道数量，完全重叠的只算一条，录制视频时不受限制。\n设为 0 表示不限制上限。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形图",

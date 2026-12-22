@@ -14,7 +14,7 @@ import {
 } from '../engine/judgeEngine.js';
 
 const SKIP_NOTE_RUNTIME_KEYS = new Set([
-    'prevSlide', 'nextSlide', 'chainLeader', 'chainTail', 'chainList', 'headNote', 'touchGroup',
+    'prevSlide', 'nextSlide', 'chainLeader', 'chainTail', 'chainList', 'headNote', 'touchGroup', '_slideGroup',
     'judgeQueue', 'judgeQueues', '_fullJudgeQueue', '_fullJudgeQueues',
     'judgeResult', '_headJudge', '_settledCommitted', '_missReported', '_mineTouched',
     '_startEffectPlayed', '_endEffectPlayed', '_slideStartPlayed', '_answerSoundPlayed',
@@ -228,7 +228,6 @@ export class SimplayVideoSession {
             settings,
             playScoreRes: this.playScoreRes,
             buckets: this.buckets,
-            maxSlideCount: settings.maxSlideCount ?? 500,
         });
 
         this.usedSensorsThisFrame.clear();
@@ -294,7 +293,6 @@ export class SimplayVideoSession {
             settings,
             playScoreRes: this.playScoreRes,
             buckets: this.buckets,
-            maxSlideCount: settings.maxSlideCount ?? 500,
         });
 
         this.usedSensorsThisFrame.clear();

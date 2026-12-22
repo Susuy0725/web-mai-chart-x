@@ -838,7 +838,14 @@ export const settingsConfig = [
                 def: defaultSettings.lowRes || false,
             },
             {
-                id: 'maxSlideCount', type: 'number', label: 'settings.items.maxSlideCount', min: 1, max: 100000, step: 1, def: defaultSettings.maxSlideCount
+                id: 'maxSlideCount',
+                type: 'number',
+                label: 'settings.items.maxSlideCount',
+                tooltip: 'settings.itemTooltips.maxSlideCount',
+                min: 0,
+                max: 100000,
+                step: 1,
+                def: defaultSettings.maxSlideCount
             },
             {
                 id: 'inputDebounceTime', type: 'number', label: 'settings.items.inputDebounceTime', min: 0, max: 2000, step: 50, def: defaultSettings.inputDebounceTime

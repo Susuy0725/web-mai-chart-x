@@ -557,7 +557,8 @@
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
       "simplayUnlockHoldLock": "U•TA•GE 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。",
-      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。",
+      "maxSlideCount": "限制同時顯示的滑星軌道數量，完全重疊的只算一條，錄製影片時不受限制。\n設為 0 表示不限制上限。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",

@@ -1,8 +1,8 @@
-import { cullSlideBucket } from '../core/simaiLogicControler.js';
 import { calcPiecewiseSpeed, timeFunction } from '../core/noteMotion.js';
 import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
+import { getSlideGroups, followSlideGroup, separateSlideGroups } from './slideGroups.js';
 
 export const FRAME_SEC = 1 / 60; // 0.0166667s (16.67ms)
 export const SIMPLAY_TICK_SEC = FRAME_SEC; // 模擬遊玩固定邏輯步進週期 (60Hz 絕對格線，確保跨幀率／跨倍速完全可復現)
@@ -397,6 +397,7 @@ export function preparePlayNotesIndex(dataObj) {
     dataObj._slowFutureNotes = slowFutureNotes;
     dataObj._isSorted = isSorted;
     dataObj._minAbsHispeed = minAbsHispeed;
+    dataObj._slideGroups = null;
     dataObj._playRuntime = {
         judgeCursor: 0,
         judgeActiveHolds: [],
@@ -1574,16 +1575,22 @@ export function updateManualPlayState({
     settings = {},
     isAuto = false,
     simplayPerfect = true,
+    slideGroups = null, // 僅遊玩模擬提供：相同的 Slide 每組只計算一次
 }) {
     if (!playing || timeControlSliding || !notes) return;
 
     const currentSensors = sensors;
     if (!currentSensors) return;
 
+    if (!slideGroups && datas?._slideGroups?.isShared) separateSlideGroups(datas._slideGroups);
     _finishedSlidesThisFrame.clear();
 
     const audioNow = audioTime;
-    const emitJudgeFx = (n, res) => effects?.judge?.(n, res, visualGlobalTime);
+    let activeGroup = null;
+    const emitJudgeFx = (n, res) => {
+        if (activeGroup) activeGroup.judged.push({ isTail: n !== activeGroup.rep, result: res });
+        effects?.judge?.(n, res, visualGlobalTime);
+    };
     const rt = datas?._playRuntime;
     if (rt && globalTime < rt.lastStateTime - 0.05) {
         rt.stateCursor = 0;
@@ -2044,6 +2051,28 @@ export function updateManualPlayState({
         }
     };
 
+    /** 每組只在這一步第一次遇到時計算代表，其餘成員跟上狀態並各自觸發判定文字 */
+    const handleGroupedNote = (note) => {
+        const group = note.type === 'slide' ? note._slideGroup : null;
+        if (!group) {
+            handleNote(note);
+            return;
+        }
+        if (group.judgePass !== slideGroups.pass) {
+            group.judgePass = slideGroups.pass;
+            group.judged.length = 0;
+            activeGroup = group;
+            handleNote(group.rep);
+            activeGroup = null;
+        }
+        if (note === group.rep) return;
+        followSlideGroup(note);
+        for (const { isTail, result } of group.judged) {
+            effects?.judge?.(isTail ? note.chainTail : note, result, visualGlobalTime);
+        }
+    };
+    const processNote = slideGroups ? handleGroupedNote : handleNote;
+
     if (rt && datas?._isSorted !== false) {
         // 必須正向遍歷 stateActiveLongs，確保連鎖 Slide 的前段 (prevSlide) 永遠先於後段處理，
         // 讓後段能在同幀內收到起點按壓狀態並維持順序一致
@@ -2053,7 +2082,7 @@ export function updateManualPlayState({
             if (isNoteFinishedForPlayState(ln, globalTime)) {
                 rt.stateLongSet.delete(ln);
             } else {
-                handleNote(ln);
+                processNote(ln);
                 if (isNoteFinishedForPlayState(ln, globalTime)) {
                     rt.stateLongSet.delete(ln);
                 } else {
@@ -2063,11 +2092,11 @@ export function updateManualPlayState({
         }
         rt.stateActiveLongs.length = writeIdx;
 
-        advanceStateCursor(rt, notes, globalTime, 0.65, handleNote);
+        advanceStateCursor(rt, notes, globalTime, 0.65, processNote);
     } else {
         for (let i = 0; i < notes.length; i++) {
             if (notes[i].time - globalTime > 0.65) break;
-            handleNote(notes[i]);
+            processNote(notes[i]);
         }
     }
     _finishedSlidesThisFrame.clear();
@@ -2092,7 +2121,6 @@ export function evaluatePlayFrameScoreAndBuckets({
     settings = {},
     playScoreRes,
     buckets,
-    maxSlideCount = 500,
     skipAnswerAudio = false,
 }) {
     const notes = datas?.notes || [];
@@ -2586,8 +2614,6 @@ export function evaluatePlayFrameScoreAndBuckets({
         }
     }
 
-    cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
-
     return {
         playCombo,
         playScore,
@@ -2727,6 +2753,12 @@ function runFixedSimplayTick({
         ? computeDeterministicRandomOffset(tickIdx, maxOffset)
         : 0;
 
+    const slideGroups = getSlideGroups(datas);
+    if (slideGroups) {
+        slideGroups.pass++;
+        slideGroups.isShared = true;
+    }
+
     simplayController.update({
         globalTime: simT,
         notes,
@@ -2752,6 +2784,7 @@ function runFixedSimplayTick({
         virtualFinger,
         virtualFingerRadius,
         unlockHoldLock,
+        slideGroups,
     });
 
     let activeSensors = simplayController.activeSensors;
@@ -2778,6 +2811,7 @@ function runFixedSimplayTick({
         isAuto: true,
         // 保持 Slide 以真實完成時機判定，確保可真實偵測撞尾與提前觸發無理
         simplayPerfect: false,
+        slideGroups,
     });
 
     usedSensorsThisFrame?.clear?.();

@@ -36,7 +36,7 @@ const SIM_MUTABLE_KEYS = [
     '_judgeEffectSpawned', '_judgeSettleTime', 'judgeResult', '_lastSimStepIdx',
     '_singleAreaTriggered', 'judgeQueue', 'judgeQueues', '_fullJudgeQueue',
     '_fullJudgeQueues', '_totalAreasCount', 'prevSlide', 'nextSlide', 'chainLeader',
-    'chainTail', 'chainList', 'headNote', 'touchGroup',
+    'chainTail', 'chainList', 'headNote', 'touchGroup', '_slideGroup',
 ];
 
 /**

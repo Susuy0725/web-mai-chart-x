@@ -24,114 +24,11 @@ function binarySearchUpperBound(arr, val) {
     return low;
 }
 
-function getSlideVisualTrackKey(s) {
-    const flags = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (s.isIllegal ? 8 : 0);
-    return `${s.pos}_${s.slideType}_${s.slideMid ?? ''}_${s.slideEnd}_${flags}_${s.color || ''}`;
-}
-
-function isSlideStarActiveAt(s, globalTime) {
-    const start = s.time + (s.slideDelay ?? 0);
-    const end = start + (s.slideDuration ?? 0);
-    if (globalTime >= start && globalTime < end) return true;
-    if (!s.hideHead && globalTime >= s.time && globalTime < start) return true;
-    if (s.lastSlide && !s.slideFinish && globalTime >= start) return true;
-    return false;
-}
-
-/**
- * 依據 maxSlideCount 進行智慧型 Slide 剔除：
- * 1. 未超出上限時全部保留。
- * 2. 超出上限時，連鎖中已滑過的非尾段分段排到最後，其餘維持由早到晚的軌道保留順序：
- *    - 第一輪優先保留每條不同外觀與幾何軌道的最早出現項。
- *    - 第二輪由早到晚補滿剩餘名額，確保 Mine Slide 等軌道在播放期間完全不會因剔除變動而閃爍、跳層或突然消失。
- * 3. 若提供 globalTime，將「被剔除但當下正顯示星頭或待結算尾段 (`lastSlide`)」的分段單獨收集至
- *    `slideBucket._culledStars`，供渲染器僅繪製星頭與結算判定，不額外繪製軌道。
- * 4. 最終維持降序（時間靠後在前先畫、靠前在後蓋於頂層）的渲染順序。
- * @param {Array<Object>} slideBucket
- * @param {number} maxSlideCount
- * @param {number|null} [globalTime=null]
- */
-export function cullSlideBucket(slideBucket, maxSlideCount, globalTime = null) {
-    if (!Array.isArray(slideBucket)) return;
-    if (slideBucket._culledStars) {
-        slideBucket._culledStars.length = 0;
-    }
-    const limit = Math.max(0, Math.floor(maxSlideCount ?? 500));
-    const len = slideBucket.length;
-    if (len <= limit) return;
-    if (limit === 0) {
-        slideBucket.length = 0;
-        return;
-    }
-
-    // 僅以獨立索引陣列依開始滑動時間 (note.time + slideDelay) 由早到晚排序作為「挑選優先序」，
-    // 不更動 slideBucket 原本由後往前的圖層順序，避免超過／跌回 maxSlideCount 時整張畫面的圖層突然翻轉
-    // 連鎖 Slide 中已滑過（或已結算）的非尾段分段不再顯示軌道，降到最後順位，
-    // 讓名額留給尚未滑過的分段；否則超長連鎖只會保留最早、已消耗的分段而整條看似消失
-    const hasTime = typeof globalTime === 'number' && Number.isFinite(globalTime);
-    const spent = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-        const s = slideBucket[i];
-        if (s.lastSlide || !(s.chainLength > 1)) continue;
-        if (s.slideFinish || (hasTime && globalTime >= s.time + (s.slideDelay ?? 0) + (s.slideDuration ?? 0))) {
-            spent[i] = 1;
-        }
-    }
-    const order = new Int32Array(len);
-    for (let i = 0; i < len; i++) order[i] = i;
-    order.sort((ia, ib) => {
-        if (spent[ia] !== spent[ib]) return spent[ia] - spent[ib];
-        const a = slideBucket[ia];
-        const b = slideBucket[ib];
-        const diff = (a.time + (a.slideDelay ?? 0)) - (b.time + (b.slideDelay ?? 0));
-        return diff !== 0 ? diff : (ib - ia);
-    });
-
-    const keepFlags = new Uint8Array(len);
-    const seenTracks = new Set();
-    let kept = 0;
-
-    // 第一輪：依開始時間由早到晚優先保留每條不同外觀與幾何軌道的最早出現項
-    for (let k = 0; k < len; k++) {
-        const idx = order[k];
-        const key = getSlideVisualTrackKey(slideBucket[idx]);
-        if (!seenTracks.has(key)) {
-            seenTracks.add(key);
-            keepFlags[idx] = 1;
-            kept++;
-            if (kept >= limit) break;
-        }
-    }
-
-    // 第二輪：若名額尚有剩餘，依開始時間由早到晚補回重複項
-    if (kept < limit) {
-        for (let k = 0; k < len; k++) {
-            const idx = order[k];
-            if (!keepFlags[idx]) {
-                keepFlags[idx] = 1;
-                kept++;
-                if (kept >= limit) break;
-            }
-        }
-    }
-
-    // 依原本的 slideBucket 圖層順序原地壓縮，並把被剔除但當下活躍星頭／尾段收集到 _culledStars
-    const culledStars = hasTime
-        ? (slideBucket._culledStars || (slideBucket._culledStars = []))
-        : null;
-    let writeIdx = 0;
-    for (let i = 0; i < len; i++) {
-        const s = slideBucket[i];
-        if (keepFlags[i]) {
-            slideBucket[writeIdx++] = s;
-        } else if (culledStars && isSlideStarActiveAt(s, globalTime)) {
-            culledStars.push(s);
-        }
-    }
-    slideBucket.length = writeIdx;
-}
-
 const SLOW_HISPEED_THRESHOLD = 0.25;
+/** 同時間完全相同的音符最多保留幾層，未列出的類型只保留 1 層；Slide 疊到 160 層後畫面不再變化 */
+const MAX_DUPLICATE_LAYERS = { slide: 160, touch: 4 };
+/** 同時間完全相同的 Slide 最多顯示幾次判定文字 */
+const MAX_DUPLICATE_SLIDE_JUDGES = 8;
 const TIME_FUNC_VIS_X_LIMIT = 4.3;
 
 function pushNoteToBucket(buckets, note, noteType) {
@@ -291,7 +188,11 @@ export class SimaiLogicControler {
 
         // 針對高密度同時間戳完全重疊且不透明的相同音符建立渲染代表索引（不影響 Combo／分數／物量計算）
         // - 同時間音符數 <= 16 時完整保留（例如 1w5*w5*w5*w5 等蓄意疊加透明度的 gimmick 全部顯示）
-        // - 超高密度同時間堆疊（> 16 顆）時，依類型保留上限：Slide 最多 8 層（保留漸顯與光暈疊加）、Touch 最多 4 層、Tap/Hold 保留 1 層
+        // - 超高密度同時間堆疊（> 16 顆）時，依類型保留上限（MAX_DUPLICATE_LAYERS），其餘層數記在代表音符的 _renderDupCount
+        for (let i = 0; i < len; i++) {
+            notes[i]._renderDupCount = 1;
+            notes[i]._omitJudgeText = false;
+        }
         if (isSorted && len > 16) {
             const renderIdxList = [];
             const slowRenderList = [];
@@ -310,7 +211,6 @@ export class SimaiLogicControler {
                 if (groupSize <= 16) {
                     for (let i = groupStart; i < groupEnd; i++) {
                         const n = notes[i];
-                        n._renderDupCount = 1;
                         const rPos = renderIdxList.length;
                         renderIdxList.push(i);
                         if (Math.abs(n.hispeed ?? 1) < SLOW_HISPEED_THRESHOLD) {
@@ -324,12 +224,11 @@ export class SimaiLogicControler {
                     seenAtTime.clear();
                     for (let i = groupStart; i < groupEnd; i++) {
                         const n = notes[i];
-                        n._renderDupCount = 1;
                         // 半透明 <COLOR*RRGGBBAA> 音符疊加會影響透明度，不合併
                         const color = n.color || '';
                         const isTranslucent = color.length === 9 && color.slice(7).toLowerCase() !== 'ff';
                         if (!isTranslucent) {
-                            const maxStack = n.type === 'slide' ? 8 : (n.type === 'touch' ? 4 : 1);
+                            const maxStack = MAX_DUPLICATE_LAYERS[n.type] ?? 1;
                             const sizeKey = Array.isArray(n.size) ? `${n.size[0]},${n.size[1]}` : (n.size ?? '');
                             const flags =
                                 (n.isStar ? 1 : 0) |
@@ -351,9 +250,10 @@ export class SimaiLogicControler {
                             if (entry) {
                                 entry.count++;
                                 if (entry.count > maxStack) {
-                                    notes[entry.repIdx]._renderDupCount = (notes[entry.repIdx]._renderDupCount || 1) + 1;
+                                    notes[entry.repIdx]._renderDupCount++;
                                     continue;
                                 }
+                                n._omitJudgeText = entry.count > MAX_DUPLICATE_SLIDE_JUDGES;
                             } else {
                                 seenAtTime.set(dedupKey, { repIdx: i, count: 1 });
                             }
@@ -392,9 +292,6 @@ export class SimaiLogicControler {
                 this._longRenderDurationNotes = [];
             }
         } else {
-            for (let i = 0; i < len; i++) {
-                notes[i]._renderDupCount = 1;
-            }
             this._hasRenderDedup = false;
             this._renderIndices = new Int32Array(0);
             this._renderTimes = new Float64Array(0);
@@ -571,7 +468,6 @@ export class SimaiLogicControler {
         const V = validVisualHeight / zoom;
         const effectDecayTime = settings.effectDecayTime;
         const hanabiEffectDecayTime = settings.hanabiEffectDecayTime;
-        const maxSlideCount = settings.maxSlideCount;
         const middleDistance = settings.middleDistance;
         const notesLength = notes.length;
 
@@ -757,8 +653,6 @@ export class SimaiLogicControler {
             }
         }
 
-        cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
-
         this._visualBuckets.tags = decodedTags || [];
 
         this._result.playCombo = playCombo;
@@ -915,7 +809,6 @@ export class SimaiLogicControler {
         const V = visualHeight / settings.visualZoom;
         const effectDecayTime = settings.effectDecayTime;
         const hanabiEffectDecayTime = settings.hanabiEffectDecayTime;
-        const maxSlideCount = settings.maxSlideCount;
         const middleDistance = settings.middleDistance;
         const notesLength = notes.length;
 
@@ -1021,8 +914,6 @@ export class SimaiLogicControler {
             if (isVisible) pushNoteToBucket(buckets, note, noteType);
             if (isVisualVisible) pushNoteToBucket(visualBuckets, note, noteType);
         }
-
-        cullSlideBucket(buckets.slide, maxSlideCount, globalTime);
 
         const tagsLength = decodedTags.length;
         for (let i = 0; i < tagsLength; i++) {

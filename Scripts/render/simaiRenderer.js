@@ -27,6 +27,7 @@ import {
     clearPrimitiveCanvasCaches,
 } from './renderPrimitives.js';
 import { DEFAULT_RENDER_SETTINGS, classifyRenderSettingsPatch } from './defaultRenderSettings.js';
+import { SlideStackPainter } from './slideStacks.js';
 
 // Safari / WebKit 專屬優化與 Polyfill: ctx.setAlpha()
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.setAlpha) {
@@ -871,16 +872,13 @@ export class SimaiRenderer {
         this._frameTapVisSet = new Set();
         this._frameArcVisSet = new Set();
         this._frameTouchVisSet = new Set();
-        this._frameSlideTrackVisSet = new Set();
-        this._frameSlideStarVisSet = new Set();
         this._slideTrackCachePixels = 0;
         this._frameSlideTrackBakes = 0;
         this._skipPerTrackBake = false;
-        this._staticSlideLayerCanvas = null;
-        this._staticSlideLayerCtx = null;
-        this._staticSlideLayerMeta = null;
-        this._staticSlideLayerKeys = null;
-        this._staticSlideBatchScratch = [];
+        this._slideTrackState = {};
+        this._slideStarState = {};
+        this._slideArrowFlags = new Uint8Array(128);
+        this._slideStacks = new SlideStackPainter(this);
         this._sharedArrowGeomCache = new Map();
     }
 
@@ -976,11 +974,6 @@ export class SimaiRenderer {
         this._introStrImgCache = null;
         this._uiCacheCanvas = null;
         this._uiCacheCtx = null;
-        this._staticSlideLayerCanvas = null;
-        this._staticSlideLayerCtx = null;
-        this._staticSlideLayerMeta = null;
-        this._staticSlideLayerKeys = null;
-        this._staticSlideBatchScratch.length = 0;
         this._sharedArrowGeomCache?.clear();
         if (this.judgeEffects) this.judgeEffects.length = 0;
         if (this._judgeEffectPool) this._judgeEffectPool.length = 0;
@@ -1000,8 +993,7 @@ export class SimaiRenderer {
         this._colorCache?.clear();
         this._slideTrackCache?.clear();
         this._slideTrackCachePixels = 0;
-        this._staticSlideLayerMeta = null;
-        this._staticSlideLayerKeys = null;
+        this._slideStacks.clear();
         this._middleGlyphCache?.clear();
         this._hanabiSparkleCache?.clear();
         this._hanabiColorBallFast = null;
@@ -1314,10 +1306,7 @@ export class SimaiRenderer {
         this._uiCacheCtx = null;
         this._slideTrackCache?.clear();
         this._slideTrackCachePixels = 0;
-        this._staticSlideLayerCanvas = null;
-        this._staticSlideLayerCtx = null;
-        this._staticSlideLayerMeta = null;
-        this._staticSlideLayerKeys = null;
+        this._slideStacks.clear();
         this._middleGlyphCache?.clear();
         this._canvasWH = null;
     }
@@ -3131,31 +3120,15 @@ export class SimaiRenderer {
             if (hasOverlayReg) this._runFrameOverlay('afterMiddleDisplay', w, h, globalTime, isRenderingVideo);
 
             const slideBucket = buckets.slide;
-            const culledSlideStars = slideBucket?._culledStars;
 
             if (this.settings.showSlideTrack !== false) {
                 this._frameSlideTrackBakes = 0;
-                this._drawSlideTracksPass(slideBucket, isRenderingVideo);
-
-                if (slideBucket.length > 16 && !isRenderingVideo) {
-                    const starSet = this._frameStaticSlideStarSet || (this._frameStaticSlideStarSet = new Set());
-                    starSet.clear();
-                    this._activeStaticSlideStarSet = starSet;
-                } else {
-                    this._activeStaticSlideStarSet = null;
-                }
-                if (culledSlideStars && culledSlideStars.length > 0) {
-                    for (let i = 0; i < culledSlideStars.length; i++) this.drawSlideStar(culledSlideStars[i]);
-                }
-                for (let i = 0; i < slideBucket.length; i++) this.drawSlideStar(slideBucket[i]);
-                this._activeStaticSlideStarSet = null;
+                this._slideStacks.drawTracks(slideBucket);
+                this._slideStacks.drawStars(slideBucket);
             }
 
             // Slide 判定特效獨立通道：先蒐集已完成 Slide 的判定，再置於 Tap/Hold 與導引弧後方繪製（含暫停拖曳時間軸）
             this.prepareSlideJudgeEffects(slideBucket);
-            if (culledSlideStars && culledSlideStars.length > 0) {
-                this.prepareSlideJudgeEffects(culledSlideStars);
-            }
             this.drawJudgeEffects(null, 'slide');
 
             if (buckets.tapnhold && buckets.tapnhold.length > 0) {
@@ -5644,7 +5617,7 @@ export class SimaiRenderer {
         return Math.min(1, Math.max(0, displaySlideProgress));
     }
 
-    _isSlideSpriteReady(prefixOrKey, isWiFi) {
+    isSlideSpriteReady(prefixOrKey, isWiFi) {
         if (!this.images) return false;
         if (isWiFi) {
             for (let i = 0; i <= 10; i++) {
@@ -5659,214 +5632,12 @@ export class SimaiRenderer {
         return Boolean(raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0);
     }
 
-    _drawSlideTracksPass(slideBucket, isRenderingVideo = false) {
-        if (!slideBucket || slideBucket.length === 0) return;
-        const len = slideBucket.length;
-
-        if (len <= 16 || isRenderingVideo) {
-            this._activeStaticSlideSet = null;
-            for (let i = 0; i < len; i++) this.drawSlideTrack(slideBucket[i]);
-            return;
-        }
-
-        // 由頂層往底層 (len - 1 -> 0) 掃描建立嚴格等價的遮蔽去重遮罩：
-        // 只有「較高圖層存在完全相同且 100% 不透明的靜態軌道」時，才略過較低圖層的重複繪製。
-        // 這樣保證頂層（較早）的 Mine／一般 Slide 永遠維持在正確圖層上方，絕不會因底層先去重而被夾在中間的其他 Slide 蓋過。
-        if (!this._slideSkipMask || this._slideSkipMask.length < len) {
-            this._slideSkipMask = new Uint8Array(Math.max(len, 512));
-        }
-        const skipMask = this._slideSkipMask;
-        skipMask.fill(0, 0, len);
-
-        const size = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
-        const spacing = 0.3963 * size;
-        const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
-        const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
-        const seenOpaqueTop = this._frameStaticSlideSet || (this._frameStaticSlideSet = new Set());
-        seenOpaqueTop.clear();
-
-        const wPx = this.canvas ? this.canvas.width : 0;
-        const hPx = this.canvas ? this.canvas.height : 0;
-        let canComposite = Boolean(
-            this.canCreateOffscreenCanvas() &&
-            wPx > 0 && hPx > 0 && wPx <= 4096 && hPx <= 4096
-        );
-        const entries = this._staticSlideBatchScratch;
-        let entryCount = 0;
-
-        for (let i = len - 1; i >= 0; i--) {
-            const s = slideBucket[i];
-            const noteT = s.time - this.globalTime;
-            const slideDelay = s.slideDelay;
-            const slideDuration = s.slideDuration;
-
-            let displaySlideProgress = 0;
-            if (-noteT > slideDelay) {
-                displaySlideProgress = (-noteT - slideDelay) / slideDuration;
-            }
-            if (this.shouldSkipSlideTrack(s, noteT, displaySlideProgress)) {
-                skipMask[i] = 1;
-                continue;
-            }
-
-            const colorInfo = s.color ? parseNoteColor(s.color) : null;
-            if (colorInfo && colorInfo.alpha <= 0) {
-                skipMask[i] = 1;
-                continue;
-            }
-
-            const isTaped = -noteT > 0;
-            let baseAlpha = 1;
-            if (!isTaped) {
-                const hs = s.hispeed ?? 1;
-                const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
-                const t = 1 - timeFunction(noteT * speedMult);
-                baseAlpha = 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
-            }
-            const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
-            if (finalAlpha <= 0) {
-                skipMask[i] = 1;
-                continue;
-            }
-
-            const trackProgress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
-            const br = (isTaped && s.isBreak && !s.isMine)
-                ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
-                : 0;
-
-            const isStaticOpaque = trackProgress <= 0 && br === 0 && finalAlpha >= 0.999 && (!colorInfo || colorInfo.alpha >= 1);
-            if (!isStaticOpaque) {
-                canComposite = false;
-                continue;
-            }
-
-            const p = s.path || generatePath(s.pos, s.slideEnd);
-            if (p.totalLength < 1e-4) {
-                skipMask[i] = 1;
-                continue;
-            }
-
-            const isWiFi = s.slideType === "w";
-            const prefixOrKey = isWiFi
-                ? (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_")))
-                : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide")));
-
-            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
-            if (seenOpaqueTop.has(sKey)) {
-                skipMask[i] = 1;
-                continue;
-            }
-            seenOpaqueTop.add(sKey);
-
-            if (canComposite) {
-                if (!this._isSlideSpriteReady(prefixOrKey, isWiFi)) {
-                    canComposite = false;
-                } else {
-                    let item = entries[entryCount];
-                    if (!item) {
-                        item = { p: null, prefixOrKey: '', isWiFi: false, colorInfo: null, sKey: '' };
-                        entries[entryCount] = item;
-                    }
-                    item.p = p;
-                    item.prefixOrKey = prefixOrKey;
-                    item.isWiFi = isWiFi;
-                    item.colorInfo = colorInfo;
-                    item.sKey = sKey;
-                    entryCount++;
-                }
-            }
-        }
-
-        // 整層靜態不透明 Slide 合成快取（按 entryCount - 1 -> 0 嚴格由底層往頂層繪製）
-        if (canComposite && entryCount >= 12) {
-            const ft = this._frameTransform;
-            let a, b, c, d, e, f;
-            if (ft && ft.active) {
-                a = ft.a; b = ft.b; c = ft.c; d = ft.d; e = ft.e; f = ft.f;
-            } else {
-                const m = this.ctx.getTransform();
-                a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
-            }
-
-            const meta = this._staticSlideLayerMeta;
-            const prevKeys = this._staticSlideLayerKeys;
-            let isHit = Boolean(
-                this._staticSlideLayerCanvas &&
-                meta &&
-                prevKeys &&
-                meta.wPx === wPx &&
-                meta.hPx === hPx &&
-                meta.a === a && meta.b === b && meta.c === c &&
-                meta.d === d && meta.e === e && meta.f === f &&
-                meta.size === size &&
-                prevKeys.length === entryCount
-            );
-            if (isHit) {
-                for (let k = 0; k < entryCount; k++) {
-                    if (prevKeys[k] !== entries[k].sKey) {
-                        isHit = false;
-                        break;
-                    }
-                }
-            }
-
-            if (!isHit) {
-                if (!this._staticSlideLayerCanvas || this._staticSlideLayerCanvas.width !== wPx || this._staticSlideLayerCanvas.height !== hPx) {
-                    this._staticSlideLayerCanvas = this.createOffscreenCanvas(wPx, hPx);
-                    this._staticSlideLayerCtx = this._staticSlideLayerCanvas ? this._staticSlideLayerCanvas.getContext('2d') : null;
-                }
-                const lctx = this._staticSlideLayerCtx;
-                if (this._staticSlideLayerCanvas && lctx) {
-                    lctx.setTransform(1, 0, 0, 1, 0, 0);
-                    lctx.clearRect(0, 0, wPx, hPx);
-                    lctx.setTransform(a, b, c, d, e, f);
-                    lctx.globalAlpha = 1;
-                    lctx.globalCompositeOperation = 'source-over';
-                    lctx.imageSmoothingEnabled = true;
-                    lctx.imageSmoothingQuality = this.getSmoothingQuality();
-
-                    const origCtx = this.ctx;
-                    this.ctx = lctx;
-                    this._skipPerTrackBake = true;
-                    try {
-                        for (let k = entryCount - 1; k >= 0; k--) {
-                            const it = entries[k];
-                            this.drawPathWithArrows(it.p, 0, it.prefixOrKey, it.isWiFi, 0, spacing, it.colorInfo);
-                        }
-                    } finally {
-                        this.ctx = origCtx;
-                        this._skipPerTrackBake = false;
-                    }
-
-                    this._staticSlideLayerMeta = { wPx, hPx, a, b, c, d, e, f, size };
-                    const nextKeys = prevKeys || [];
-                    nextKeys.length = entryCount;
-                    for (let k = 0; k < entryCount; k++) {
-                        nextKeys[k] = entries[k].sKey;
-                    }
-                    this._staticSlideLayerKeys = nextKeys;
-                    isHit = true;
-                }
-            }
-
-            if (isHit && this._staticSlideLayerCanvas) {
-                const ctx = this.ctx;
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
-                ctx.drawImage(this._staticSlideLayerCanvas, 0, 0);
-                ctx.setTransform(a, b, c, d, e, f);
-                return;
-            }
-        }
-
-        // 混合動態／漸顯／Break 閃爍幀：依 skipMask 跳過已被頂層完全遮蔽的重複項，嚴格維持由底層往頂層繪製
-        this._activeStaticSlideSet = null;
-        for (let i = 0; i < len; i++) {
-            if (!skipMask[i]) this.drawSlideTrack(slideBucket[i]);
-        }
-    }
-
-    drawSlideTrack(s) {
-        if (this.settings?.showSlideTrack === false) return;
+    /**
+     * 解析單條 Slide 軌道目前的繪製狀態並寫入 out，不需繪製時回傳 false。
+     * @param {Object} s Slide 音符
+     * @param {Object} out 重複使用的結果物件
+     */
+    resolveSlideTrackState(s, out) {
         const { time: noteTime, pos, slideEnd, slideDelay, slideDuration, path, hispeed } = s;
         const noteT = noteTime - this.globalTime;
 
@@ -5875,57 +5646,63 @@ export class SimaiRenderer {
             displaySlideProgress = (-noteT - slideDelay) / slideDuration;
         }
 
-        if (this.shouldSkipSlideTrack(s, noteT, displaySlideProgress)) {
-            return;
-        }
+        if (this.shouldSkipSlideTrack(s, noteT, displaySlideProgress)) return false;
+        const progress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
+        if (progress >= 1) return false;
 
-        const size = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
-        const prefix = s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_"));
-        const standardKey = s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide"));
-
-        const hs = hispeed ?? 1;
-        const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
-        const t = 1 - timeFunction(noteT * speedMult);
-        const p = path || generatePath(pos, slideEnd);
-        if (p.totalLength < 1e-4) return;
-
-        const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
-        const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
         const colorInfo = s.color ? parseNoteColor(s.color) : null;
-        if (colorInfo && colorInfo.alpha <= 0) return;
-
         const isTaped = -noteT > 0;
-        const baseAlpha = isTaped ? 1 : 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
-        const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
-        if (finalAlpha <= 0) return;
+        let alpha = 1;
+        if (!isTaped) {
+            const hs = hispeed ?? 1;
+            const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
+            const t = 1 - timeFunction(noteT * speedMult);
+            const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
+            const slideSpeedOffset = this.settings.slideSpeed ?? DEFAULT_RENDER_SETTINGS.slideSpeed;
+            alpha = 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
+        }
+        if (colorInfo) alpha *= colorInfo.alpha;
+        if (!(alpha > 0)) return false;
+
+        const p = path || generatePath(pos, slideEnd);
+        if (p.totalLength < 1e-4) return false;
 
         const isWiFi = s.slideType === "w";
-        const prefixOrKey = isWiFi ? prefix : standardKey;
-        const trackProgress = this.getSlideTrackProgress(s, noteT, displaySlideProgress);
-
-        // 極密堆疊循環 Slide 去重（如 7>7*... 數十條完全重合的未啟動靜態軌跡）：僅在同幀超過 16 條 Slide 時啟用
-        if (this._activeStaticSlideSet && trackProgress <= 0 && finalAlpha >= 0.99 && (!colorInfo || colorInfo.alpha >= 1)) {
-            const sKey = `${prefixOrKey}|${isWiFi ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${getPathGeomKey(p)}`;
-            if (this._activeStaticSlideSet.has(sKey)) {
-                return;
-            }
-            this._activeStaticSlideSet.add(sKey);
-        }
-
-        const br = (isTaped && s.isBreak && !s.isMine)
+        out.path = p;
+        out.typew = isWiFi;
+        out.prefixOrKey = isWiFi
+            ? (s.isMine ? "wifi_mine_" : (s.isBreak ? "wifi_break_" : (s.isDouble ? "wifi_each_" : "wifi_")))
+            : (s.isMine ? (s.isBreak ? "slide_break_mine" : "slide_mine") : (s.isBreak ? "slide_break" : (s.isDouble ? "slide_each" : "slide")));
+        out.colorInfo = colorInfo;
+        out.alpha = alpha;
+        out.progress = progress;
+        out.tapped = isTaped;
+        out.brightness = (isTaped && s.isBreak && !s.isMine)
             ? ((this._currentFrameBreakBrightness !== undefined ? this._currentFrameBreakBrightness - 1 : (1 + Math.sin(this.globalTime * Math.PI * 4)) * 0.25))
             : 0;
-        const prevAlpha = this.ctx.globalAlpha;
-        if (finalAlpha !== prevAlpha) this.ctx.globalAlpha = finalAlpha;
-        this.drawPathWithArrows(p, trackProgress, prefixOrKey, isWiFi, br, 0.3963 * size, colorInfo);
-        if (this.ctx.globalAlpha !== prevAlpha) this.ctx.globalAlpha = prevAlpha;
+        return true;
+    }
+
+    drawSlideTrackState(st) {
+        const { ctx } = this;
+        const prevAlpha = ctx.globalAlpha;
+        if (st.alpha !== prevAlpha) ctx.globalAlpha = st.alpha;
+        this.drawPathWithArrows(st.path, st.progress, st.prefixOrKey, st.typew, st.brightness, this.getSlideArrowSpacing(), st.colorInfo);
+        if (ctx.globalAlpha !== prevAlpha) ctx.globalAlpha = prevAlpha;
+    }
+
+    drawSlideTrack(s) {
+        if (this.settings?.showSlideTrack === false) return;
+        if (this.resolveSlideTrackState(s, this._slideTrackState)) {
+            this.drawSlideTrackState(this._slideTrackState);
+        }
     }
 
     prepareSlideJudgeEffects(slideBucket) {
         if (!slideBucket || slideBucket.length === 0 || this.settings.showJudge === false) return;
         for (let i = 0; i < slideBucket.length; i++) {
             const s = slideBucket[i];
-            if (!s.lastSlide && !s.slideFinish && s.nextSlide) continue;
+            if (s._omitJudgeText || (!s.lastSlide && !s.slideFinish && s.nextSlide)) continue;
             const noteT = s.time - this.globalTime;
             const displaySlideProgress = (-noteT > s.slideDelay)
                 ? (s.slideDuration > 0 ? (-noteT - s.slideDelay) / s.slideDuration : Infinity)
@@ -5944,7 +5721,12 @@ export class SimaiRenderer {
         return (displaySlideProgress >= 1 && (s.lastSlide || s.slideFinish)) || (s.isMine && -noteT > c);
     }
 
-    drawSlideStar(s) {
+    /**
+     * 解析單條 Slide 星頭目前的位置、大小與貼圖並寫入 out，不需繪製時回傳 false。
+     * @param {Object} s Slide 音符
+     * @param {Object} out 重複使用的結果物件
+     */
+    resolveSlideStarState(s, out) {
         const { time: noteTime, pos, slideEnd, slideDelay, slideDuration, path, wPaths } = s;
         const noteT = noteTime - this.globalTime;
 
@@ -5953,75 +5735,70 @@ export class SimaiRenderer {
             displaySlideProgress = (-noteT - slideDelay) / slideDuration;
         }
 
-        if (this.shouldSkipSlideStar(s, noteT, displaySlideProgress, path)) {
-            return;
-        }
+        if (this.shouldSkipSlideStar(s, noteT, displaySlideProgress, path)) return false;
 
         const p = path || generatePath(pos, slideEnd);
-        if (p.totalLength < 1e-4) return;
+        if (p.totalLength < 1e-4) return false;
 
         const sz = Math.min(1, 1 - (noteT + slideDelay) / slideDelay);
-        if (noteT <= 0 && (!s.hideHead || sz >= 1) && (displaySlideProgress < 1 || (s.lastSlide && !s.slideFinish))) {
-            const colorInfo = s.color ? parseNoteColor(s.color) : null;
-            if (colorInfo && colorInfo.alpha <= 0) return;
+        const isShown = noteT <= 0 && (!s.hideHead || sz >= 1) && (displaySlideProgress < 1 || (s.lastSlide && !s.slideFinish));
+        if (!isShown) return false;
 
-            const { x, y, rot } = p.getPointAt(Math.min(1, displaySlideProgress));
-            const baseAlpha = slideDelay < 1e-4 ? 1 : sz;
-            const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
-            if (finalAlpha <= 0) return;
+        const colorInfo = s.color ? parseNoteColor(s.color) : null;
+        const baseAlpha = slideDelay < 1e-4 ? 1 : sz;
+        const alpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
+        if (alpha <= 0) return false;
 
-            const isWiFi = s.slideType === "w";
-            const starSize = (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize) * sz * 1.45;
-            if (this._activeStaticSlideStarSet && !isWiFi && displaySlideProgress <= 0 && finalAlpha >= 0.99 && (!colorInfo || colorInfo.alpha >= 1)) {
-                const stBits = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0);
-                const starKey = `${Math.round(x * 4)}|${Math.round(y * 4)}|${Math.round(starSize * 4)}|${stBits}|${colorInfo ? colorInfo.hex : ''}`;
-                if (this._activeStaticSlideStarSet.has(starKey)) {
-                    return;
-                }
-                this._activeStaticSlideStarSet.add(starKey);
-            }
+        out.startTime = noteTime + slideDelay;
+        out.duration = slideDuration;
+        out.alpha = alpha;
+        out.size = (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize) * sz * 1.45;
+        out.image = this._resolveStyledSpriteFast(
+            this.getStarImage(s.isMine, s.isBreak, s.isDouble, false, true),
+            s.isBreak,
+            s.isMine,
+            (s.isBreak && !s.isMine) ? this.getBreakTint(s.isBreak, s.isMine) : 0,
+            1,
+            colorInfo
+        );
 
-            this.ctx.save();
-            this.ctx.globalAlpha = finalAlpha;
-            const rawStarImg = this.getStarImage(s.isMine, s.isBreak, s.isDouble, false, true);
-            const starImg = this._resolveStyledSpriteFast(
-                rawStarImg,
-                s.isBreak,
-                s.isMine,
-                (s.isBreak && !s.isMine) ? this.getBreakTint(s.isBreak, s.isMine) : 0,
-                1,
-                colorInfo
-            );
+        const progress = Math.min(1, displaySlideProgress);
+        const points = out.points || (out.points = []);
+        let count = 0;
+        if (s.slideType === "w" && wPaths) {
+            points[count++] = wPaths.w1.getPointAt(progress);
+            points[count++] = wPaths.w2.getPointAt(progress);
+        }
+        points[count++] = p.getPointAt(progress);
+        out.pointCount = count;
+        return true;
+    }
 
-            if (isWiFi && wPaths) {
-                const ft = this._frameTransform;
-                let a, b, c, d, e, f;
-                if (ft && ft.active) {
-                    a = ft.a; b = ft.b; c = ft.c; d = ft.d; e = ft.e; f = ft.f;
-                } else {
-                    const m = this.ctx.getTransform();
-                    a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
-                }
+    /** 以指定的基礎變換畫出第 first 到 end - 1 顆星頭（WiFi 共三顆，其餘一顆） */
+    paintSlideStar(ctx, st, first, end, a, b, c, d, e, f) {
+        const img = getFastSprite(st.image, this._createCanvas);
+        for (let i = first; i < end; i++) {
+            const pt = st.points[i];
+            ctx.setTransform(a, b, c, d, e, f);
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(pt.rot + Math.PI * 0.5);
+            drawImgAtcenter(ctx, img, st.size);
+        }
+    }
 
-                const w1Point = wPaths.w1.getPointAt(Math.min(1, displaySlideProgress));
-                this.ctx.translate(w1Point.x, w1Point.y);
-                this.ctx.rotate(w1Point.rot + Math.PI * 0.5);
-                this.drawImgAtcenter(starImg, starSize);
+    drawSlideStarState(st) {
+        const { ctx } = this;
+        const { a, b, c, d, e, f } = this.getBaseTransform();
+        const prevAlpha = ctx.globalAlpha;
+        ctx.globalAlpha = st.alpha;
+        this.paintSlideStar(ctx, st, 0, st.pointCount, a, b, c, d, e, f);
+        ctx.globalAlpha = prevAlpha;
+        ctx.setTransform(a, b, c, d, e, f);
+    }
 
-                this.ctx.setTransform(a, b, c, d, e, f);
-
-                const w2Point = wPaths.w2.getPointAt(Math.min(1, displaySlideProgress));
-                this.ctx.translate(w2Point.x, w2Point.y);
-                this.ctx.rotate(w2Point.rot + Math.PI * 0.5);
-                this.drawImgAtcenter(starImg, starSize);
-
-                this.ctx.setTransform(a, b, c, d, e, f);
-            }
-            this.ctx.translate(x, y);
-            this.ctx.rotate(rot + Math.PI * 0.5);
-            this.drawImgAtcenter(starImg, starSize);
-
-            this.ctx.restore();
+    drawSlideStar(s) {
+        if (this.resolveSlideStarState(s, this._slideStarState)) {
+            this.drawSlideStarState(this._slideStarState);
         }
     }
 
@@ -6098,8 +5875,8 @@ export class SimaiRenderer {
                 dh = 8.46;
             }
 
-            // sensorId 延遲到滑動中 (starProgress > 0 && hideBySensor) 才按需計算，
-            // 避免靜態軌道與大量 Mine Slide 預先觸發數十萬次 isPointInPath
+            // sensorId 延遲到滑動中且啟用「滑星依感應器消失」時才計算，
+            // 避免尚未出發的軌道與大量 Mine Slide 預先觸發數十萬次感應區查詢
             arrows.push({
                 dist,
                 x: pt.x,
@@ -6125,223 +5902,97 @@ export class SimaiRenderer {
         return arrows;
     }
 
-    drawPathWithArrows(recorder, starProgress, prefixOrKey, typew, br, spacing = 4.36, colorInfo = null) {
-        if (starProgress >= 1) return;
-
-        const arrows = this.ensureArrowCache(recorder, typew, spacing);
-        if (!arrows || arrows.length === 0) return;
-
-        const size = (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize) * 0.0909;
-        const totalLen = recorder.totalLength;
-        const starDist = starProgress * totalLen;
-        const hideBySensor = this.shouldHideSlideArrowsBySensor();
-        let currentStarSensorId = null;
-
-        if (starProgress > 0 && hideBySensor) {
-            let bestDiff = Infinity;
-            let bestSensorId = null;
-            for (let i = 0; i < arrows.length; i++) {
-                const arr = arrows[i];
-                const d = Math.abs(arr.dist - starDist);
-                if (d > 8 || d >= bestDiff) continue;
-                if (arr.sensorId === undefined) {
-                    arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
-                }
-                if (arr.sensorId == null) continue;
-                bestDiff = d;
-                bestSensorId = arr.sensorId;
-            }
-            if (bestSensorId !== null && bestDiff <= 8) {
-                currentStarSensorId = bestSensorId;
-            } else {
-                const pt = recorder.getPointAt(starProgress);
-                currentStarSensorId = this.getTouchSensorIdAtPoint(pt.x, pt.y, true);
-            }
-        }
-
-        const customHex = colorInfo ? colorInfo.hex : null;
-
-        let baseSingleImg = null;
-        let singleImg = null;
-        if (!typew) {
-            baseSingleImg = this.images[prefixOrKey];
-            singleImg = baseSingleImg;
-            if (!singleImg) return;
-        }
-
+    /** 目前這一幀的基礎變換（圓盤座標 → 裝置像素） */
+    getBaseTransform() {
         const ft = this._frameTransform;
-        let a, b, c, d, e, f;
-        if (ft && ft.active) {
-            a = ft.a; b = ft.b; c = ft.c; d = ft.d; e = ft.e; f = ft.f;
-        } else {
-            const m = this.ctx.getTransform();
-            a = m.a; b = m.b; c = m.c; d = m.d; e = m.e; f = m.f;
+        return (ft && ft.active) ? ft : this.ctx.getTransform();
+    }
+
+    getSlideArrowSpacing() {
+        return 0.3963 * (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize);
+    }
+
+    getSlideArrowScale() {
+        return 0.0909 * (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize);
+    }
+
+    /** 暫時把繪圖目標換成另一個 context 執行 draw，期間不建立單軌烘焙快取 */
+    drawTracksTo(ctx, draw) {
+        const prevCtx = this.ctx;
+        this.ctx = ctx;
+        this._skipPerTrackBake = true;
+        try {
+            draw();
+        } finally {
+            this.ctx = prevCtx;
+            this._skipPerTrackBake = false;
         }
+    }
 
-        const ctx = this.ctx;
-        const lighterOp = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
+    getSlideArrows(path, isWiFi) {
+        return this.ensureArrowCache(path, isWiFi, this.getSlideArrowSpacing());
+    }
 
-        // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍與 <COLOR> 軌道）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
-        const canBakeStatic = !this._skipPerTrackBake && starProgress <= 0 && !this._isRenderingVideo
-            && arrows.length >= 4 && this.canCreateOffscreenCanvas();
-        if (canBakeStatic) {
-            const bakeP = this._p > 0 ? this._p : Math.hypot(a, b);
-            if (bakeP > 0 && Number.isFinite(bakeP)) {
-                const geomId = getPathGeomKey(recorder) || (recorder._trackCacheId || (recorder._trackCacheId = _nextTrackCacheId++));
-                if (!this._slideTrackCache) this._slideTrackCache = new Map();
-                const bakeKey = `${geomId}|${prefixOrKey}|${typew ? 1 : 0}|${customHex || ''}|${Math.round(size * 100)}|${Math.round(spacing * 100)}|${Math.round(bakeP * 10)}`;
-                let baked = this._slideTrackCache.get(bakeKey);
-                if (baked) {
-                    this._slideTrackCache.delete(bakeKey);
-                    this._slideTrackCache.set(bakeKey, baked);
-                    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                    if (br > 0) {
-                        ctx.save();
-                        ctx.globalCompositeOperation = lighterOp;
-                        ctx.globalAlpha *= Math.min(1, br);
-                        ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                        ctx.restore();
-                    }
-                    return;
-                }
+    /** Break 閃爍亮度以 0.1 為單位量化，與加亮貼圖快取的粒度一致 */
+    quantizeSlideBrightness(br) {
+        return br > 0 ? Math.round((1 + br) * 10) / 10 : 1;
+    }
 
-                // 每幀限制新烘焙軌道數量，避免大量漸顯 Slide 同時進場時單幀配置過多離屏畫布造成卡頓
-                if (this._frameSlideTrackBakes < 16) {
-                    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-                    for (let i = 0; i < arrows.length; i++) {
-                        const arr = arrows[i];
-                        const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
-                        if (arr.x - r < minX) minX = arr.x - r;
-                        if (arr.x + r > maxX) maxX = arr.x + r;
-                        if (arr.y - r < minY) minY = arr.y - r;
-                        if (arr.y + r > maxY) maxY = arr.y + r;
-                    }
-                    const pxW = Math.ceil((maxX - minX) * bakeP);
-                    const pxH = Math.ceil((maxY - minY) * bakeP);
-                    const pxArea = pxW * pxH;
-                    if (pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048) {
-                        const allImgsReady = typew
-                            ? arrows.every(arr => {
-                                const raw = this.images[prefixOrKey + arr.imgIndex];
-                                return raw && typeof raw !== 'string' && raw.complete !== false && raw.naturalWidth !== 0;
-                            })
-                            : (baseSingleImg && typeof baseSingleImg !== 'string' && baseSingleImg.complete !== false && baseSingleImg.naturalWidth !== 0);
-
-                        if (allImgsReady) {
-                            const bakeCanvas = this.createOffscreenCanvas(pxW, pxH);
-                            const bctx = bakeCanvas ? bakeCanvas.getContext('2d') : null;
-                            if (bctx) {
-                                this._frameSlideTrackBakes++;
-                                bctx.imageSmoothingEnabled = true;
-                                bctx.imageSmoothingQuality = this.getSmoothingQuality();
-                                let cachedSingle = !typew ? getFastSprite(baseSingleImg, this._createCanvas) : null;
-                                if (cachedSingle && customHex) {
-                                    cachedSingle = getColoredImage(cachedSingle, colorInfo, this._createCanvas) || cachedSingle;
-                                }
-                                for (let i = 0; i < arrows.length; i++) {
-                                    const arr = arrows[i];
-                                    let img;
-                                    if (typew) {
-                                        const raw = this.images[prefixOrKey + arr.imgIndex];
-                                        img = getFastSprite(raw, this._createCanvas);
-                                        if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
-                                    } else {
-                                        img = cachedSingle;
-                                    }
-                                    if (!img || typeof img === 'string') continue;
-                                    const cos = arr.cos;
-                                    const sin = arr.sin;
-                                    const dw = arr.dw * size;
-                                    const dh = arr.dh * size;
-                                    bctx.setTransform(
-                                        bakeP * cos,
-                                        bakeP * sin,
-                                        -bakeP * sin,
-                                        bakeP * cos,
-                                        (arr.x - minX) * bakeP,
-                                        (arr.y - minY) * bakeP
-                                    );
-                                    try {
-                                        bctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
-                                    } catch (_) { }
-                                }
-                                const MAX_TRACK_CACHE_ENTRIES = 320;
-                                const MAX_TRACK_CACHE_PIXELS = 64 * 1024 * 1024;
-                                while (
-                                    this._slideTrackCache.size >= MAX_TRACK_CACHE_ENTRIES ||
-                                    (this._slideTrackCache.size > 0 && this._slideTrackCachePixels + pxArea > MAX_TRACK_CACHE_PIXELS)
-                                ) {
-                                    const oldestKey = this._slideTrackCache.keys().next().value;
-                                    const oldestVal = this._slideTrackCache.get(oldestKey);
-                                    this._slideTrackCache.delete(oldestKey);
-                                    if (oldestVal && oldestVal.pxArea) {
-                                        this._slideTrackCachePixels = Math.max(0, this._slideTrackCachePixels - oldestVal.pxArea);
-                                    }
-                                }
-                                baked = { canvas: bakeCanvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP, pxArea };
-                                this._slideTrackCache.set(bakeKey, baked);
-                                this._slideTrackCachePixels += pxArea;
-                                ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                                if (br > 0) {
-                                    ctx.save();
-                                    ctx.globalCompositeOperation = lighterOp;
-                                    ctx.globalAlpha *= Math.min(1, br);
-                                    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-                                    ctx.restore();
-                                }
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        const quantBri = br > 0 ? Math.round((1 + br) * 10) / 10 : 1;
-        if (!typew && singleImg) {
-            singleImg = getFastSprite(singleImg, this._createCanvas);
-            if (customHex) {
-                singleImg = getColoredImage(singleImg, colorInfo, this._createCanvas) || singleImg;
-            }
-            if (br > 0) {
-                singleImg = getBrightenedImage(singleImg, quantBri, this._createCanvas);
-            }
-        }
-
-        let drewAny = false;
+    /** 星頭目前所在的感應區；同一感應區內、星頭前方不遠的箭頭會提早消失。未滑動或停用此效果時回傳 null */
+    getSlideStarSensorId(recorder, arrows, starProgress) {
+        if (starProgress <= 0 || !this.shouldHideSlideArrowsBySensor()) return null;
+        const starDist = starProgress * recorder.totalLength;
+        let bestDiff = Infinity;
+        let bestSensorId = null;
         for (let i = 0; i < arrows.length; i++) {
             const arr = arrows[i];
+            const d = Math.abs(arr.dist - starDist);
+            if (d > 8 || d >= bestDiff) continue;
+            const sensorId = this._getSlideArrowSensorId(arr);
+            if (sensorId == null) continue;
+            bestDiff = d;
+            bestSensorId = sensorId;
+        }
+        if (bestSensorId !== null) return bestSensorId;
+        const pt = recorder.getPointAt(starProgress);
+        return this.getTouchSensorIdAtPoint(pt.x, pt.y, true);
+    }
 
-            if (starProgress > 0) {
-                if (arr.dist <= starDist) {
-                    // 非 WiFi 箭頭採嚴格距離降序排列，遇到已越過起點即可提前結束
-                    if (!typew) break;
-                    continue;
-                }
-                if (currentStarSensorId && (arr.dist - starDist <= 35)) {
-                    if (arr.sensorId === undefined) {
-                        arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
-                    }
-                    if (arr.sensorId && arr.sensorId === currentStarSensorId) {
-                        continue;
-                    }
-                }
-            }
+    _getSlideArrowSensorId(arr) {
+        if (arr.sensorId === undefined) {
+            arr.sensorId = this.getTouchSensorIdAtPoint(arr.x, arr.y, true);
+        }
+        return arr.sensorId;
+    }
 
-            let img;
-            if (typew) {
-                const imgKey = prefixOrKey + arr.imgIndex;
-                img = getFastSprite(this.images[imgKey], this._createCanvas);
-                if (img && customHex) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
-                if (br > 0) img = getBrightenedImage(img, quantBri, this._createCanvas);
-            } else {
-                img = singleImg;
-            }
+    isSlideArrowVisible(arr, starDist, starSensorId) {
+        if (arr.dist <= starDist) return false;
+        return !(starSensorId && arr.dist - starDist <= 35 && this._getSlideArrowSensorId(arr) === starSensorId);
+    }
 
+    /**
+     * 以指定的基礎變換畫出軌道箭頭；結束後 ctx 的變換由呼叫端還原。
+     * @param {CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D} ctx
+     * @param {Array<Object>} arrows
+     * @param {Uint8Array|null} flags 只畫值不為 0 的箭頭；null 表示全部
+     */
+    paintSlideArrows(ctx, arrows, flags, prefixOrKey, typew, brightness, colorInfo, a, b, c, d, e, f) {
+        const size = this.getSlideArrowScale();
+        const resolveSprite = (key) => {
+            let img = getFastSprite(this.images[key], this._createCanvas);
+            if (img && colorInfo) img = getColoredImage(img, colorInfo, this._createCanvas) || img;
+            if (img && brightness !== 1) img = getBrightenedImage(img, brightness, this._createCanvas);
+            return img;
+        };
+        const singleImg = typew ? null : resolveSprite(prefixOrKey);
+
+        for (let i = 0; i < arrows.length; i++) {
+            if (flags && !flags[i]) continue;
+            const arr = arrows[i];
+            const img = typew ? resolveSprite(prefixOrKey + arr.imgIndex) : singleImg;
             if (!img || typeof img === 'string') continue;
 
-            const cos = arr.cos;
-            const sin = arr.sin;
+            const { cos, sin } = arr;
             const dw = arr.dw * size;
             const dh = arr.dh * size;
             ctx.setTransform(
@@ -6355,11 +6006,110 @@ export class SimaiRenderer {
             try {
                 ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
             } catch (_) { }
-            drewAny = true;
         }
-        if (drewAny) {
-            ctx.setTransform(a, b, c, d, e, f);
+    }
+
+    /**
+     * 取得靜態完整軌道的烘焙貼圖；尚未烘焙且這一幀額度已滿、或素材未就緒時回傳 null
+     */
+    _getBakedSlideTrack(recorder, arrows, prefixOrKey, typew, colorInfo, bakeP) {
+        const size = this.getSlideArrowScale();
+        const geomId = getPathGeomKey(recorder) || (recorder._trackCacheId || (recorder._trackCacheId = _nextTrackCacheId++));
+        const bakeKey = `${geomId}|${prefixOrKey}|${typew ? 1 : 0}|${colorInfo ? colorInfo.hex : ''}|${Math.round(size * 100)}|${Math.round(this.getSlideArrowSpacing() * 100)}|${Math.round(bakeP * 10)}`;
+        const cached = this._slideTrackCache.get(bakeKey);
+        if (cached) {
+            this._slideTrackCache.delete(bakeKey);
+            this._slideTrackCache.set(bakeKey, cached);
+            return cached;
         }
+
+        // 每幀限制新烘焙軌道數量，避免大量漸顯 Slide 同時進場時單幀配置過多離屏畫布造成卡頓
+        if (this._frameSlideTrackBakes >= 16 || !this.isSlideSpriteReady(prefixOrKey, typew)) return null;
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < arrows.length; i++) {
+            const arr = arrows[i];
+            const r = Math.hypot(arr.dw * size, arr.dh * size) * 0.5 + 1;
+            if (arr.x - r < minX) minX = arr.x - r;
+            if (arr.x + r > maxX) maxX = arr.x + r;
+            if (arr.y - r < minY) minY = arr.y - r;
+            if (arr.y + r > maxY) maxY = arr.y + r;
+        }
+        const pxW = Math.ceil((maxX - minX) * bakeP);
+        const pxH = Math.ceil((maxY - minY) * bakeP);
+        if (!(pxW > 0 && pxH > 0 && pxW <= 2048 && pxH <= 2048)) return null;
+
+        const canvas = this.createOffscreenCanvas(pxW, pxH);
+        const bctx = canvas ? canvas.getContext('2d') : null;
+        if (!bctx) return null;
+        this._frameSlideTrackBakes++;
+        bctx.imageSmoothingEnabled = true;
+        bctx.imageSmoothingQuality = this.getSmoothingQuality();
+        this.paintSlideArrows(bctx, arrows, null, prefixOrKey, typew, 1, colorInfo, bakeP, 0, 0, bakeP, -minX * bakeP, -minY * bakeP);
+
+        const MAX_TRACK_CACHE_ENTRIES = 320;
+        const MAX_TRACK_CACHE_PIXELS = 64 * 1024 * 1024;
+        const pxArea = pxW * pxH;
+        while (
+            this._slideTrackCache.size >= MAX_TRACK_CACHE_ENTRIES ||
+            (this._slideTrackCache.size > 0 && this._slideTrackCachePixels + pxArea > MAX_TRACK_CACHE_PIXELS)
+        ) {
+            const oldestKey = this._slideTrackCache.keys().next().value;
+            const oldestVal = this._slideTrackCache.get(oldestKey);
+            this._slideTrackCache.delete(oldestKey);
+            if (oldestVal && oldestVal.pxArea) {
+                this._slideTrackCachePixels = Math.max(0, this._slideTrackCachePixels - oldestVal.pxArea);
+            }
+        }
+        const baked = { canvas, minX, minY, w: pxW / bakeP, h: pxH / bakeP, pxArea };
+        this._slideTrackCache.set(bakeKey, baked);
+        this._slideTrackCachePixels += pxArea;
+        return baked;
+    }
+
+    drawPathWithArrows(recorder, starProgress, prefixOrKey, typew, br, spacing = 4.36, colorInfo = null) {
+        if (starProgress >= 1) return;
+
+        const arrows = this.ensureArrowCache(recorder, typew, spacing);
+        if (!arrows || arrows.length === 0) return;
+        if (!typew && !this.images[prefixOrKey]) return;
+
+        const { ctx } = this;
+        const { a, b, c, d, e, f } = this.getBaseTransform();
+
+        // 靜態完整軌道快取（starProgress <= 0，含 Break 閃爍與 <COLOR> 軌道）：先繪製基礎烘焙軌道，再以 lighter 疊加亮度
+        const canBakeStatic = !this._skipPerTrackBake && starProgress <= 0 && !this._isRenderingVideo
+            && arrows.length >= 4 && this.canCreateOffscreenCanvas();
+        if (canBakeStatic) {
+            const bakeP = this._p > 0 ? this._p : Math.hypot(a, b);
+            const baked = (bakeP > 0 && Number.isFinite(bakeP))
+                ? this._getBakedSlideTrack(recorder, arrows, prefixOrKey, typew, colorInfo, bakeP)
+                : null;
+            if (baked) {
+                ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                if (br > 0) {
+                    ctx.save();
+                    ctx.globalCompositeOperation = IS_IOS_OR_SAFARI ? 'source-over' : 'lighter';
+                    ctx.globalAlpha *= Math.min(1, br);
+                    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+                    ctx.restore();
+                }
+                return;
+            }
+        }
+
+        let flags = null;
+        if (starProgress > 0) {
+            if (this._slideArrowFlags.length < arrows.length) this._slideArrowFlags = new Uint8Array(arrows.length * 2);
+            flags = this._slideArrowFlags;
+            const starDist = starProgress * recorder.totalLength;
+            const starSensorId = this.getSlideStarSensorId(recorder, arrows, starProgress);
+            for (let i = 0; i < arrows.length; i++) {
+                flags[i] = this.isSlideArrowVisible(arrows[i], starDist, starSensorId) ? 1 : 0;
+            }
+        }
+        this.paintSlideArrows(ctx, arrows, flags, prefixOrKey, typew, this.quantizeSlideBrightness(br), colorInfo, a, b, c, d, e, f);
+        ctx.setTransform(a, b, c, d, e, f);
     }
 
     drawHanabiEffects() {

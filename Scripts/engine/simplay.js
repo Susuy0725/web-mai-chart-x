@@ -194,6 +194,7 @@ export class SimulatedPlayController {
         virtualFingerRadius = 3.6,
         unlockHoldLock = false,
         assist = true, // 示範用輔助：擊打誤差歸零、Slide 逾時自動補完；無理檢測須關閉以取得真實判定
+        slideGroups = null, // 相同的 Slide 共用一根手指，見 slideGroups.js
     }) {
         const hitDiffOverride = (lateSec) => (assist ? (forcePerfect ? 0 : lateSec + randomOffset) : null);
         this.activeSensors.clear();
@@ -234,7 +235,7 @@ export class SimulatedPlayController {
             return defaultUseButton;
         };
 
-        const processNote = (note) => {
+        const simulateNote = (note) => {
             const noteT = note.time - globalTime;
             const noteType = note.type;
             const isHoldNote = (note.isHold || noteType === 'hold' || (note.holdDuration !== undefined && note.holdDuration > 0));
@@ -594,6 +595,17 @@ export class SimulatedPlayController {
             }
         };
 
+        /** 同組 Slide 的手指完全重疊，每一步只移動一次；同一個感應區一步內最多打中一個音符，重複觸碰沒有作用 */
+        const processNote = (note) => {
+            const group = (slideGroups && note.type === 'slide') ? note._slideGroup : null;
+            if (!group) {
+                simulateNote(note);
+            } else if (group.fingerPass !== slideGroups.pass) {
+                group.fingerPass = slideGroups.pass;
+                simulateNote(group.rep);
+            }
+        };
+
         // 先處理已移出掃描游標的長 Hold（持續產生感應器輸入並彙整長按遮罩，避免中途放開）
         for (let hIdx = this._activeHolds.length - 1; hIdx >= 0; hIdx--) {
             const h = this._activeHolds[hIdx];
@@ -609,7 +621,8 @@ export class SimulatedPlayController {
         // 先處理已移出掃描游標的長 Slide（避免長 Slide 阻塞 _scanCursor 造成 O(N) 重複掃描）
         for (let sIdx = this._activeSlides.length - 1; sIdx >= 0; sIdx--) {
             const sn = this._activeSlides[sIdx];
-            const sOff = !forcePerfect ? Math.max(0, this._slideOffsetMap.get(sn.chainLeader || sn) || 0) : 0;
+            const paced = (slideGroups && sn._slideGroup) ? sn._slideGroup.rep : sn;
+            const sOff = !forcePerfect ? Math.max(0, this._slideOffsetMap.get(paced.chainLeader || paced) || 0) : 0;
             const sEnd = sn.time + (sn.slideDelay ?? 0) + (sn.slideDuration ?? 0) + ((sn.lastSlide || !sn.nextSlide) ? 0.08 : 0.02) + sOff + (assist ? 0.1 : 0.7); // 無輔助時保留到判定窗結束，讓晚到的手指滑完
             if (sn.slideFinish || sn.isMine || globalTime > sEnd) {
                 this._activeSlideSet.delete(sn);

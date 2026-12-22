@@ -51,7 +51,8 @@ export const defaultSettings = {
     effectDecayTime: 0.4,
     hanabiEffectDecayTime: 1.1,
     noteBaseSize: 11,
-    maxSlideCount: 500, // on screen,
+    limitSlideCount: false, // 限制畫面上同時顯示的滑星數量
+    maxSlideCount: 500, // 開啟限制時最多顯示幾條
     inputDebounceTime: 800, // ms
     showSensorTextWhenPaused: true,
     showBackgroundWhenPaused: true,
@@ -838,11 +839,17 @@ export const settingsConfig = [
                 def: defaultSettings.lowRes || false,
             },
             {
+                id: 'limitSlideCount',
+                type: 'checkbox',
+                label: 'settings.items.limitSlideCount',
+                def: defaultSettings.limitSlideCount
+            },
+            {
                 id: 'maxSlideCount',
                 type: 'number',
                 label: 'settings.items.maxSlideCount',
-                tooltip: 'settings.itemTooltips.maxSlideCount',
-                min: 0,
+                visibleWhen: (s) => Boolean(s.limitSlideCount),
+                min: 1,
                 max: 100000,
                 step: 1,
                 def: defaultSettings.maxSlideCount
@@ -854,7 +861,7 @@ export const settingsConfig = [
                 id: 'resetPanelRatio',
                 type: 'button',
                 label: 'settings.items.resetPanelRatio',
-                btnText: 'popup.reset',
+                btnText: 'settings.items.resetPanelRatioBtn',
                 onClick: () => {
                     eventBus.emit(EVENTS.LAYOUT_RESET);
                 }
@@ -1105,6 +1112,11 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
                 delete merged[oldPosKey];
                 hasNewKeys = true;
             }
+        }
+
+        // 滑星數量上限原本一直生效，改過數值的人維持開啟
+        if (!('limitSlideCount' in parsedSettings) && parsedSettings.maxSlideCount > 0) {
+            merged.limitSlideCount = parsedSettings.maxSlideCount !== base.maxSlideCount;
         }
 
         for (const [oldKey, newKey] of LEGACY_INVERTED_SETTINGS_MAP) {

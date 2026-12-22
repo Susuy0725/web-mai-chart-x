@@ -464,6 +464,7 @@
       "showNoteArc": "노트 가이드 호 표시",
       "showCoverWhenPaused": "일시정지 시 커버 이미지 표시",
       "resetPanelRatio": "패널 비율 초기화",
+      "resetPanelRatioBtn": "초기화",
       "globalVolume": "전체 볼륨",
       "musicVolume": "음악 볼륨",
       "SfxVolume": "효과음 볼륨",
@@ -476,6 +477,7 @@
       "editorAutocomplete": "편집기 구문 자동 완성 메뉴",
       "enableSyntaxCheck": "구문 검사 활성화",
       "enableImpossibleCheck": "무리 배치 감지 켜기",
+      "limitSlideCount": "화면에 표시할 슬라이드 별 개수 제한",
       "maxSlideCount": "화면에 표시할 최대 슬라이드 별 개수",
       "inputDebounceTime": "편집기 새로고침 시간 (ms)",
       "showUI": "FPS UI 표시",
@@ -557,8 +559,7 @@
     "itemTooltips": {
       "judgePolicy": "관대함: Critical Perfect 판정 범위를 넓혀 낮은 FPS나 시뮬레이션 프레임 오차를 보정합니다.\n엄격함: 아케이드 1프레임 기준 판정을 사용합니다.",
       "simplayUnlockHoldLock": "U•TA•GE 난이도에서는 홀드 중 같은 버튼 잠금이 기본 해제됩니다(예: 1h[1:1],1).\n활성화하면 플레이 시뮬레이션에서 다른 난이도도 함께 해제됩니다.",
-      "visualTrackMaxScale": "비주얼 에디터 트랙의 최대 표시 배율을 제한하여 상한에 도달하면 더 이상 확대되지 않도록 합니다.\n0으로 설정하면 제한이 해제됩니다.",
-      "maxSlideCount": "동시에 표시할 슬라이드 경로 수를 제한합니다. 완전히 겹친 슬라이드는 하나로 계산하며, 영상 녹화 시에는 제한되지 않습니다.\n0으로 설정하면 제한이 해제됩니다."
+      "visualTrackMaxScale": "비주얼 에디터 트랙의 최대 표시 배율을 제한하여 상한에 도달하면 더 이상 확대되지 않도록 합니다.\n0으로 설정하면 제한이 해제됩니다."
     },
     "previewAudioVisualOpts": {
       "waveform": "파형 그래프",

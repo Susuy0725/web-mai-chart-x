@@ -464,6 +464,7 @@
       "showNoteArc": "顯示音符引導線",
       "showCoverWhenPaused": "暫停時顯示封面圖",
       "resetPanelRatio": "還原面板比例",
+      "resetPanelRatioBtn": "重置",
       "globalVolume": "全局音量",
       "musicVolume": "音樂音量",
       "SfxVolume": "音效音量",
@@ -476,6 +477,7 @@
       "editorAutocomplete": "編輯器語法自動補全選單",
       "enableSyntaxCheck": "啟用語法檢查",
       "enableImpossibleCheck": "開啟無理檢測",
+      "limitSlideCount": "限制滑星顯示數量",
       "maxSlideCount": "螢幕上最大滑星顯示數量",
       "inputDebounceTime": "編輯器刷新時間 (ms)",
       "showUI": "顯示FPS介面",
@@ -557,8 +559,7 @@
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
       "simplayUnlockHoldLock": "U•TA•GE 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。",
-      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。",
-      "maxSlideCount": "限制同時顯示的滑星軌道數量，完全重疊的只算一條，錄製影片時不受限制。\n設為 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",

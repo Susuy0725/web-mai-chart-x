@@ -243,11 +243,11 @@ export class SlideStackPainter {
         }
     }
 
-    /** 同時顯示的軌道筆數上限；設定為 0 或匯出影片時不限制 */
+    /** 同時顯示的軌道筆數上限；沒有開啟限制或匯出影片時不限制 */
     _getOpLimit() {
-        const r = this.renderer;
-        const limit = Math.floor(r.settings.maxSlideCount ?? DEFAULT_RENDER_SETTINGS.maxSlideCount);
-        return (r.isVideoMode || !(limit > 0)) ? Infinity : limit;
+        const { isVideoMode, settings } = this.renderer;
+        if (isVideoMode || !settings.limitSlideCount) return Infinity;
+        return Math.max(1, Math.floor(settings.maxSlideCount ?? DEFAULT_RENDER_SETTINGS.maxSlideCount));
     }
 
     /** 由上往下整理成繪製清單，回傳筆數；清單索引 0 為最上層 */

@@ -20,6 +20,7 @@ export const DEFAULT_RENDER_SETTINGS = Object.freeze({
     effectDecayTime: 0.4,
     hanabiEffectDecayTime: 0.8,
     noteBaseSize: 11,
+    limitSlideCount: false,
     maxSlideCount: 500,
     renderSurroundingAuxiliaryText: true,
     slideArrowHideBySensor: true,

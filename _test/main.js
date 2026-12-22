@@ -399,7 +399,7 @@ function renderNow() {
         slide: logicResult.buckets.slide.length,
         touch: logicResult.buckets.touch.length,
         judgeFx: r.judgeEffects?.length || 0,
-        hitFx: r.hitEffects?.length || 0,
+        hitFx: r._hitEffectCount || 0,
         hanabiFx: r.hanabiEffect ? r.hanabiEffect.filter(h => !h.cleared).length : 0,
     };
 
@@ -868,7 +868,7 @@ function createDebugPanel() {
             const pinEl = secJudge.querySelector('#dbgPinJudge');
             if (pinEl) pinEl.checked = false;
             activeRenderer?.clearJudgeEffects?.();
-            if (activeRenderer?.hitEffects) activeRenderer.hitEffects.length = 0;
+            activeRenderer?.clearHitEffects?.();
             renderNow();
             refreshDiagnostics();
         });

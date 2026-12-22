@@ -85,13 +85,11 @@ export async function openRecordVideoModal({
     const previewSimRenderer = new PlaySimaiRenderer(previewCanvas, settings, {
         useEditorAuxiliaryHud: true,
         overlayRegistry: renderOverlayRegistry,
-        outlineElementId: 'canvasOutline',
     });
     for (const r of [previewRenderer, previewSimRenderer]) {
-        r._isRenderingVideo = true;
+        r.setVideoMode(true);
         if (mainRenderer) {
             if (mainRenderer.images) r.setImages(mainRenderer.images);
-            if (mainRenderer._tintCache) r._tintCache = mainRenderer._tintCache;
             if (mainRenderer.scale) r.scale = mainRenderer.scale;
         }
     }

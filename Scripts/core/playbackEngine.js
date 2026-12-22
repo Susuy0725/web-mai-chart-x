@@ -792,12 +792,7 @@ export class PlaybackEngine {
         if (isPlaying || this.keepRenderingWhilePause) {
             let shouldDraw = isPlaying || this._dirty;
             if (!shouldDraw && this.keepRenderingWhilePause) {
-                const renderer = this.opts.getRenderer?.();
-                if (renderer) {
-                    shouldDraw = (renderer.judgeEffects && renderer.judgeEffects.length > 0) ||
-                                 (renderer.hitEffects && renderer.hitEffects.length > 0) ||
-                                 (renderer.hanabiEffects && renderer.hanabiEffects.length > 0);
-                }
+                shouldDraw = Boolean(this.opts.getRenderer?.()?.hasActiveEffects?.());
             }
             if (shouldDraw) {
                 this._dirty = false;

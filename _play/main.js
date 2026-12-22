@@ -332,10 +332,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px title'),
         document.fonts.load('10px ending'),
     ]).then(() => {
-        if (renderer) {
-            renderer._sensorCacheParams = { w: 0, h: 0, scale: 0 };
-            renderer._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
-        }
+        renderer?.onFontsLoaded();
         if (typeof draw === 'function') {
             draw();
         }

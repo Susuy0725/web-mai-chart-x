@@ -37,6 +37,11 @@ export const DEFAULT_RENDER_SETTINGS = Object.freeze({
     richHitEffect: 'standard',
     drawHanabiEffect: true,
     richHanabi: true,
+    drawHitEffect: true,
+    showEachLine: true,
+    showOffsetHeatmap: true,
+    simplayVirtualFinger: true,
+    simplayShowVirtualFinger: true,
 });
 
 /**

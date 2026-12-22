@@ -3,40 +3,14 @@
  * 支援左右 (horizontal) 與預留上下 (vertical) 分割模式及前後對調計算
  */
 
+import { CANVAS_ASPECT_RATIOS, parseCanvasAspectRatio } from './aspectRatio.js';
+
+export { CANVAS_ASPECT_RATIOS, parseCanvasAspectRatio };
+
 export const LAYOUT_DIRECTIONS = {
     HORIZONTAL: 'horizontal',
     VERTICAL: 'vertical',
 };
-
-export const CANVAS_ASPECT_RATIOS = Object.freeze({
-    auto: null,
-    '16:9': 16 / 9,
-    '4:3': 4 / 3,
-    '1:1': 1,
-    '3:4': 3 / 4,
-    '9:16': 9 / 16,
-});
-
-/**
- * 解析畫面比例設定值為數值長寬比 (w / h)；回傳 null 表示不限制比例（自動填滿）。
- * @param {string} aspectRatio
- * @returns {number|null}
- */
-export function parseCanvasAspectRatio(aspectRatio) {
-    if (!aspectRatio || aspectRatio === 'auto') return null;
-    if (Object.prototype.hasOwnProperty.call(CANVAS_ASPECT_RATIOS, aspectRatio)) {
-        return CANVAS_ASPECT_RATIOS[aspectRatio];
-    }
-    if (typeof aspectRatio === 'string') {
-        const match = aspectRatio.trim().match(/^(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)$/);
-        if (match) {
-            const w = Number(match[1]);
-            const h = Number(match[2]);
-            if (w > 0 && h > 0) return w / h;
-        }
-    }
-    return null;
-}
 
 /**
  * 在保留目標長寬比的前提下，以 contain 模式置中縮放進指定可用區域。

@@ -205,10 +205,7 @@ if (typeof document !== 'undefined' && document.fonts) {
         document.fonts.load('10px ending'),
     ]).then(() => {
         simPlayCheckController.invalidateCaches();
-        if (renderer) {
-            renderer._sensorCacheParams = { w: 0, h: 0, scale: 0 };
-            renderer._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
-        }
+        renderer?.onFontsLoaded();
         if (typeof draw === 'function') {
             draw();
         }
@@ -5905,7 +5902,7 @@ function resize(force = false) {
             }
         }
     } else if (canvasContainer && renderer) {
-        if (!renderer._isRenderingVideo && renderer.canvas === canvas) {
+        if (!renderer.isVideoMode && renderer.canvas === canvas) {
             renderer.resize(canvasContainer.clientWidth, canvasContainer.clientHeight, dpr, force);
         } else if (canvas) {
             const w = Math.round(canvasContainer.clientWidth * dpr);
@@ -6251,7 +6248,7 @@ function draw(dt = 0) {
         drawMainCanvasOpenedInExternalWindow();
     } else if (!noRender) {
         // 正常狀態：主視窗繪製遊戲圓盤 (若正在匯出影片則跳過對錄製畫布的干擾)
-        if (!renderer._isRenderingVideo) {
+        if (!renderer.isVideoMode) {
             renderer.drawFrame({
                 globalTime,
                 buckets,

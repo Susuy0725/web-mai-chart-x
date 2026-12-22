@@ -56,13 +56,7 @@ export class SimPlayCheckController {
 
     invalidateCaches() {
         for (const r of [this.baseRenderer, this.playRenderer]) {
-            if (!r) continue;
-            if (typeof r.invalidateCaches === 'function') {
-                r.invalidateCaches();
-            } else {
-                r._sensorCacheParams = { w: 0, h: 0, scale: 0 };
-                r._middleDisplayCacheParams = { w: 0, h: 0, scale: 0 };
-            }
+            r?.invalidateCaches();
         }
     }
 
@@ -149,7 +143,6 @@ export class SimPlayCheckController {
                 this.playRenderer = new PlaySimaiRenderer(canvas, settings, {
                     useEditorAuxiliaryHud: true,
                     overlayRegistry: renderOverlayRegistry,
-                    outlineElementId: 'canvasOutline',
                 });
             }
             if (this.playRenderer && images) {

@@ -27,13 +27,12 @@ import {
 export { isFlippedSlideJustKey };
 
 /**
- * 主編輯器相容圓盤渲染器：繼承獨立核心 CoreSimaiRenderer，預設注入編輯器外掛疊層與 DOM outline。
+ * 主編輯器相容圓盤渲染器：繼承獨立核心 CoreSimaiRenderer，預設注入編輯器外掛疊層。
  */
 export class SimaiRenderer extends CoreSimaiRenderer {
     constructor(canvas, settings, options = {}) {
         super(canvas, settings, {
             overlayRegistry: renderOverlayRegistry,
-            outlineElementId: 'canvasOutline',
             ...options,
         });
     }

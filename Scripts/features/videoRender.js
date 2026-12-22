@@ -244,7 +244,7 @@ export async function videoRender(audioManager, canvas, renderer, {
         if (popup.isClosed) return;
 
         if (renderer) {
-            renderer._isRenderingVideo = true;
+            renderer.setVideoMode(true);
         }
 
         // 強制確保寬高為偶數 (AVC/H.264 編碼器嚴格要求，避免奇數尺寸拋錯)
@@ -292,15 +292,13 @@ export async function videoRender(audioManager, canvas, renderer, {
                 exportRenderer = new PlaySimaiRenderer(off, settings, {
                     useEditorAuxiliaryHud: true,
                     overlayRegistry: renderOverlayRegistry,
-                    outlineElementId: 'canvasOutline',
                 });
                 exportRenderer.isPlaying = false;
             } else {
                 exportRenderer = new SimaiRenderer(off, settings);
             }
-            exportRenderer._isRenderingVideo = true;
+            exportRenderer.setVideoMode(true);
             if (renderer?.images) exportRenderer.setImages(renderer.images);
-            if (renderer?._tintCache) exportRenderer._tintCache = renderer._tintCache;
             if (renderer?.scale) exportRenderer.scale = renderer.scale;
             isUsingCustomRenderer = true;
         } catch (e) {
@@ -309,7 +307,7 @@ export async function videoRender(audioManager, canvas, renderer, {
 
         if (!isUsingCustomRenderer) {
             exportRenderer = renderer;
-            renderer._isRenderingVideo = true;
+            renderer.setVideoMode(true);
             renderer.setContext(offCtx);
         }
         exportRenderer.resize(targetW, targetH, 1, true);
@@ -883,7 +881,7 @@ export async function videoRender(audioManager, canvas, renderer, {
             if (popup.isClosed) {
                 console.log('逐幀渲染已取消');
                 if (!isUsingCustomRenderer) {
-                    try { renderer._isRenderingVideo = false; renderer.setContext(currentContext); } catch (e) { }
+                    try { renderer.setVideoMode(false); renderer.setContext(currentContext); } catch (e) { }
                 }
                 return;
             }
@@ -1219,7 +1217,7 @@ export async function videoRender(audioManager, canvas, renderer, {
             }
         }
         if (renderer) {
-            renderer._isRenderingVideo = false;
+            renderer.setVideoMode(false);
             try { renderer.setContext(currentContext); } catch (e) { }
             if (currentContext && currentContext.canvas) {
                 try { renderer.resize(currentContext.canvas.width, currentContext.canvas.height, 1, true); } catch (e) { }

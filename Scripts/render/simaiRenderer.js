@@ -6,7 +6,7 @@ import {
 } from '../core/chartGeometry.js';
 import { calcPiecewiseSpeed, timeFunction } from '../core/noteMotion.js';
 import { getSensorAtPoint, getSensorsInRadius } from '../core/sensorGeometry.js';
-import { parseCanvasAspectRatio } from '../core/panelLayout.js';
+import { parseCanvasAspectRatio } from '../core/aspectRatio.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
     imgNotExists,
@@ -770,6 +770,10 @@ function outlineText(ctx, text, x, y, fontSize, outlinePx = 2, {
     ctx.restore();
 }
 
+/** 路徑箭頭幾何快取：以路徑物件為鍵，不在解析引擎的資料上附加欄位 */
+const standardArrowCache = new WeakMap();
+const wifiArrowCache = new WeakMap();
+
 export class SimaiRenderer {
     constructor(canvas, settings = {}, options = {}) {
         this.canvas = canvas;
@@ -778,14 +782,13 @@ export class SimaiRenderer {
         this.settings = (settings && typeof settings === 'object') ? settings : { ...DEFAULT_RENDER_SETTINGS };
         this._overlayRegistry = options?.overlayRegistry || null;
         this._createCanvas = typeof options?.createCanvas === 'function' ? options.createCanvas : null;
-        this._outlineElementId = options?.outlineElementId ?? null;
+        this._isRenderingVideo = false;
         if (this.ctx) {
             this.ctx.imageSmoothingEnabled = true;
             this.ctx.imageSmoothingQuality = this.getSmoothingQuality();
         }
         this.images = null;
         this.globalTime = 0;
-        this._outlineImage = null;
 
         this.scale = 0.98;
 
@@ -811,15 +814,6 @@ export class SimaiRenderer {
         // 靜態背景與中間顯示快取
         this._staticBackgroundCache = null;
         this._staticBackgroundCacheParams = { w: 0, h: 0, scale: this.scale };
-        this._middleDisplayCacheParams = {
-            w: 0,
-            h: 0,
-            scale: this.scale,
-            middleDisplay: null,
-            play_combo: null,
-            play_score: null,
-            backgroundDarkness: null,
-        };
 
         // 優化垃圾回收 (GC) 的重用物件與快取
         this._zoneCounts = new Int32Array(33);
@@ -1304,7 +1298,6 @@ export class SimaiRenderer {
         this._sensorCacheParams = null;
         this._middleDisplayCanvas = null;
         this._middleDisplayCtx = null;
-        this._middleDisplayCacheParams = null;
         this._auxPanelCanvas = null;
         this._auxPanelStripA = null;
         this._auxPanelStripACtx = null;
@@ -1327,7 +1320,35 @@ export class SimaiRenderer {
         this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
         this._canvasWH = null;
-        this._cachedDomOutline = null;
+    }
+
+    /**
+     * 切換影片匯出模式：停用為即時播放設計的降質與快取取捨，一律以最高品質繪製。
+     * @param {boolean} enabled
+     */
+    setVideoMode(enabled) {
+        this._isRenderingVideo = Boolean(enabled);
+    }
+
+    get isVideoMode() {
+        return this._isRenderingVideo;
+    }
+
+    /**
+     * 字型載入完成後呼叫，捨棄以備用字型繪製的文字快取；下一次 drawFrame 會重新繪製。
+     */
+    onFontsLoaded() {
+        this.invalidateCaches();
+    }
+
+    /**
+     * 是否仍有播放中的特效（判定文字、打擊特效、煙火）
+     * @returns {boolean}
+     */
+    hasActiveEffects() {
+        return this.judgeEffects.length > 0
+            || this._hitEffectCount > 0
+            || this.hanabiEffect.some((effect) => !effect.cleared);
     }
 
     /**
@@ -4340,19 +4361,6 @@ export class SimaiRenderer {
         if (this.images?.outline && !imgNotExists(this.images.outline)) {
             return this.images.outline;
         }
-        if (this._outlineImage && !imgNotExists(this._outlineImage)) {
-            return this._outlineImage;
-        }
-        if (this._cachedDomOutline && this._cachedDomOutline.complete && this._cachedDomOutline.naturalWidth > 0) {
-            return this._cachedDomOutline;
-        }
-        if (this._outlineElementId && typeof document !== 'undefined') {
-            const domOutline = document.getElementById(this._outlineElementId);
-            if (domOutline && domOutline.complete && domOutline.naturalWidth > 0) {
-                this._cachedDomOutline = domOutline;
-                return domOutline;
-            }
-        }
         return null;
     }
 
@@ -5923,10 +5931,6 @@ export class SimaiRenderer {
                 ? (s.slideDuration > 0 ? (-noteT - s.slideDelay) / s.slideDuration : Infinity)
                 : 0;
             if (displaySlideProgress >= 1 || s.slideFinish) {
-                const p = s.path || generatePath(s.pos, s.slideEnd);
-                if (s.endTangent === undefined && p) {
-                    s.endTangent = typeof p.endTangent === 'function' ? p.endTangent() : p.endTangent;
-                }
                 if (s.lastSlide) this.queueJudgeEffect(s, null, s.time + s.slideDelay + s.slideDuration);
             }
         }
@@ -6059,21 +6063,15 @@ export class SimaiRenderer {
     }
 
     ensureArrowCache(recorder, typew, spacing = 4.36) {
-        const key = typew ? '_wArrowCache' : '_stdArrowCache';
-        const spacingKey = key + '_spacing';
-        if (
-            recorder[key] &&
-            Math.abs((recorder[spacingKey] ?? -1) - spacing) < 1e-5
-        ) {
-            return recorder[key];
-        }
+        const arrowCache = typew ? wifiArrowCache : standardArrowCache;
+        const cached = arrowCache.get(recorder);
+        if (cached && Math.abs(cached.spacing - spacing) < 1e-5) return cached.arrows;
 
         const geomKey = getPathGeomKey(recorder);
         const sharedKey = geomKey ? `${typew ? 1 : 0}|${Math.round(spacing * 100)}|${geomKey}` : null;
         if (sharedKey && this._sharedArrowGeomCache && this._sharedArrowGeomCache.has(sharedKey)) {
             const shared = this._sharedArrowGeomCache.get(sharedKey);
-            recorder[key] = shared;
-            recorder[spacingKey] = spacing;
+            arrowCache.set(recorder, { spacing, arrows: shared });
             return shared;
         }
 
@@ -6116,8 +6114,7 @@ export class SimaiRenderer {
             });
         }
 
-        recorder[key] = arrows;
-        recorder[spacingKey] = spacing;
+        arrowCache.set(recorder, { spacing, arrows });
         if (sharedKey && this._sharedArrowGeomCache) {
             if (this._sharedArrowGeomCache.size >= 2048) {
                 const oldest = this._sharedArrowGeomCache.keys().next().value;

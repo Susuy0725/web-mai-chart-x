@@ -75,6 +75,7 @@ const ASSETS = [
     './Scripts/services/driveSync.js',
     './Scripts/services/transferProgress.js',
     './Scripts/core/appContext.js',
+    './Scripts/core/aspectRatio.js',
     './Scripts/core/audioSpectrogram.js',
     './Scripts/core/bootCache.js',
     './Scripts/core/bpmDetector.js',

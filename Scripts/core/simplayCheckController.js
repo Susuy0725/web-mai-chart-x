@@ -54,6 +54,17 @@ export class SimPlayCheckController {
         }
     }
 
+    /**
+     * 將設定變更同步至目前未使用的渲染器，避免切換模式後沿用過期的尺寸與快取
+     * @param {Object} patch
+     */
+    syncInactiveRendererSettings(patch) {
+        const active = this.getActiveRenderer();
+        for (const r of [this.baseRenderer, this.playRenderer]) {
+            if (r && r !== active) r.updateSettings(patch);
+        }
+    }
+
     invalidateCaches() {
         for (const r of [this.baseRenderer, this.playRenderer]) {
             r?.invalidateCaches();

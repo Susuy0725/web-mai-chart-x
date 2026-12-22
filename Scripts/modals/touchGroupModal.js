@@ -164,7 +164,7 @@ export function openTouchGroupModal({
         };
         const effectiveImages = renderer?.images || images;
 
-        previewRenderer = new SimaiRenderer(previewCanvas, effectiveSettings);
+        previewRenderer = new SimaiRenderer(previewCanvas, effectiveSettings, { overlayRegistry: null });
         if (effectiveImages) {
             previewRenderer.setImages(effectiveImages);
         }

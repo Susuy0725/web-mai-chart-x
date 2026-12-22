@@ -47,6 +47,19 @@ export const EXTENSION_PERMISSIONS = Object.freeze({
 
 const ALLOWED_PERMISSION_SET = new Set(Object.values(EXTENSION_PERMISSIONS));
 
+/**
+ * 深層複製並凍結，供擴充讀取而無法改動原物件
+ */
+function cloneReadonly(val) {
+    if (val === null || typeof val !== 'object') return val;
+    if (Array.isArray(val)) return Object.freeze(val.map(cloneReadonly));
+    const out = {};
+    for (const k of Object.keys(val)) {
+        out[k] = cloneReadonly(val[k]);
+    }
+    return Object.freeze(out);
+}
+
 const SUBSCRIBABLE_EVENTS = new Set([
     EVENTS.APP_READY,
     EVENTS.PROJECT_LOADED,
@@ -286,7 +299,11 @@ class ExtensionManager {
                         console.warn(`[ExtensionManager] 擴充 "${extId}" 嘗試訂閱未開放事件 "${eventName}"`);
                         return () => {};
                     }
-                    const unsubscribe = eventBus.on(eventName, callback);
+                    // 設定物件為全站共用，交給擴充前先轉為唯讀副本，避免繞過 settings.override 直接改寫
+                    const handler = (eventName === EVENTS.SETTINGS_CHANGED && typeof callback === 'function')
+                        ? (payload) => callback(cloneReadonly(payload))
+                        : callback;
+                    const unsubscribe = eventBus.on(eventName, handler);
                     disposables.push(unsubscribe);
                     return unsubscribe;
                 }
@@ -395,15 +412,6 @@ class ExtensionManager {
         const hasSettingsRead = permSet.has(EXTENSION_PERMISSIONS.SETTINGS_READ);
         const hasSettingsOverride = permSet.has(EXTENSION_PERMISSIONS.SETTINGS_OVERRIDE);
         if (hasSettingsRead || hasSettingsOverride) {
-            const cloneReadonly = (val) => {
-                if (val === null || typeof val !== 'object') return val;
-                if (Array.isArray(val)) return Object.freeze(val.map(cloneReadonly));
-                const out = {};
-                for (const k of Object.keys(val)) {
-                    out[k] = cloneReadonly(val[k]);
-                }
-                return Object.freeze(out);
-            };
             const settingsApi = {
                 get: (key, defaultValue = undefined) => {
                     if (typeof key !== 'string' || !key) return defaultValue;

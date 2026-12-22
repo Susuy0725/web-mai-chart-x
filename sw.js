@@ -118,6 +118,7 @@ const ASSETS = [
     './Scripts/render/defaultRenderSettings.js',
     './Scripts/render/judgeEffectSink.js',
     './Scripts/render/skinLoader.js',
+    './Scripts/render/overlayRegistry.js',
     './Scripts/render/simaiRenderer.js',
     './Scripts/render/chartPlayer.js',
     './Scripts/render/index.js',

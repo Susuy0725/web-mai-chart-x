@@ -6931,6 +6931,7 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (!renderEffect && renderer && renderer.settings) {
         renderer.settings[key] = value;
     }
+    simPlayCheckController.syncInactiveRendererSettings({ [key]: value });
     if (visualEditorRenderer && visualEditorRenderer.settings) {
         visualEditorRenderer.settings[key] = value;
     }

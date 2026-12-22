@@ -612,7 +612,7 @@ ctx.render.registerOverlay({
 | `playback:state-changed` | 播放引擎切換播放或暫停狀態 | `{ isPlaying: boolean }` |
 | `playback:seek` | 使用者或程式主動調整時間軸進度 | `{ time: number }`，為目標秒數 |
 | `canvas:redraw` | 畫布完成一次重繪週期 | 無傳入參數 |
-| `settings:changed` | 應用程式原生設定變更，或由擴充程式套用或解除設定覆寫時觸發 | `{ key: string, value: any, oldVal: any, allSettings: Object, isExtensionOverride?: boolean }`，包含異動的最上層設定鍵名、新值、舊值、最新完整設定快照，以及是否由擴充覆寫所引發之布林旗標 |
+| `settings:changed` | 應用程式原生設定變更，或由擴充程式套用或解除設定覆寫時觸發 | `{ key: string, value: any, oldVal: any, allSettings: Object, isExtensionOverride?: boolean }`，包含異動的最上層設定鍵名、新值、舊值、最新完整設定的唯讀副本（直接修改無效，請改用 `ctx.settings.override`），以及是否由擴充覆寫所引發之布林旗標 |
 
 使用範例：
 

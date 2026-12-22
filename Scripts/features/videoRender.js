@@ -923,7 +923,6 @@ export async function videoRender(audioManager, canvas, renderer, {
                 virtualFingersLocal = simFrame.virtualFingers;
             } else {
                 const logicRes = simaiLogicControler.get({
-                    renderer: exportRenderer,
                     globalTime: globalT,
                     realTime: t,
                     musicDelay,

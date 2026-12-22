@@ -132,7 +132,6 @@ export async function createChartPlayer({
         const clockBpm = state.datas?.bpm || 120;
 
         const logicResult = logicController.get({
-            renderer,
             globalTime,
             realTime: currentTimeSec,
             musicDelay: state.musicDelay || 0,

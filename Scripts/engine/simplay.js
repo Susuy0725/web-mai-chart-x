@@ -1,13 +1,14 @@
 import { noteRefPos, touchRefPos } from '../core/chartGeometry.js';
+import { getSensorsInRadius } from '../core/sensorGeometry.js';
 import { getSlideJudgeQueue, getSlideStepState, getSlideStepThresholds, getSlideBranchPath } from './slidetables.js';
 
 /**
  * 確保 note 的判定隊列 (judgeQueues) 已正確建立
  * 與 main.js 統一結構，作為 Autoplay 與判定狀態機共通的單一資料來源
  */
-function ensureSlideJudgeQueues(note, renderer) {
+function ensureSlideJudgeQueues(note) {
     if (!note.judgeQueue && !note.judgeQueues) {
-        const baseQueue = getSlideJudgeQueue(note, renderer);
+        const baseQueue = getSlideJudgeQueue(note);
         note.tableConst = baseQueue.tableConst ?? (note.tableConst || 0.18);
         note._debugMeta = baseQueue._debugMeta || note._debugMeta;
         if (baseQueue.isWifi && baseQueue.branches) {
@@ -97,25 +98,12 @@ export class SimulatedPlayController {
         return outerPt ? { x: outerPt.x * 1.15, y: outerPt.y * 1.15 } : { x: 0, y: 0 };
     }
 
-    _collectTouchSensorsAt(x, y, radius, renderer) {
-        if (!renderer) return null;
-        if (radius > 0 && typeof renderer.getTouchSensorsAtPointWithRadius === 'function') {
-            return renderer.getTouchSensorsAtPointWithRadius(x, y, radius, false);
-        }
-        if (typeof renderer.getTouchSensorIdAtPoint === 'function') {
-            const sid = renderer.getTouchSensorIdAtPoint(x, y, false);
-            if (!sid) return null;
-            return new Set([sid]);
-        }
-        return null;
-    }
-
     /**
      * 計算虛擬手指圓形擴張接觸最後一個感應區的路徑進度門檻 [pPreTail, pTailEnter]：
      * 從終點 p=1.0 往回掃描，找出展開半徑 radius 連續觸及最後一區感應器的起始位置 pTailEnter，
      * 並在其前方保留 pPreTail 作為「抵達前不提前觸發終點」的安全移動上限。
      */
-    _getSlideTailProgressCutoffs(bPath, radius, fullQ, renderer) {
+    _getSlideTailProgressCutoffs(bPath, radius, fullQ) {
         const lastArea = (Array.isArray(fullQ) && fullQ.length > 0) ? fullQ[fullQ.length - 1] : null;
         const endAreas = (lastArea && Array.isArray(lastArea.areas)) ? lastArea.areas : null;
         if (!bPath || !endAreas || endAreas.length === 0 || !(bPath.totalLength > 0)) {
@@ -133,7 +121,7 @@ export class SimulatedPlayController {
         let foundAtEnd = false;
         for (let k = samples; k >= 0; k--) {
             const pt = bPath.getPointAt(k / samples);
-            const covered = this._collectTouchSensorsAt(pt.x, pt.y, radius, renderer);
+            const covered = getSensorsInRadius(pt.x, pt.y, radius);
             let hitsEnd = false;
             if (covered) {
                 for (let j = 0; j < endAreas.length; j++) {
@@ -196,7 +184,6 @@ export class SimulatedPlayController {
     update({
         globalTime,
         notes = [],
-        renderer,
         playing,
         timeControlSliding,
         onHit = null,
@@ -276,7 +263,7 @@ export class SimulatedPlayController {
                             isButton: isBtnFinger,
                         });
                         if (!isBtnFinger && vfRadius > 0) {
-                            const covered = this._collectTouchSensorsAt(pos.x, pos.y, vfRadius, renderer);
+                            const covered = getSensorsInRadius(pos.x, pos.y, vfRadius);
                             if (covered) {
                                 for (const s of covered) this.activeSensors.add(s);
                             }
@@ -321,7 +308,7 @@ export class SimulatedPlayController {
                             isButton: isBtnFinger,
                         });
                         if (!isBtnFinger && vfRadius > 0) {
-                            const covered = this._collectTouchSensorsAt(pos.x, pos.y, vfRadius, renderer);
+                            const covered = getSensorsInRadius(pos.x, pos.y, vfRadius);
                             if (covered) {
                                 for (const s of covered) this.activeSensors.add(s);
                             }
@@ -363,7 +350,7 @@ export class SimulatedPlayController {
                             isButton: Boolean(useButton),
                         });
                         if (!useButton && vfRadius > 0) {
-                            const covered = this._collectTouchSensorsAt(headPos.x, headPos.y, vfRadius, renderer);
+                            const covered = getSensorsInRadius(headPos.x, headPos.y, vfRadius);
                             if (covered) {
                                 for (const s of covered) this.activeSensors.add(s);
                             }
@@ -398,7 +385,7 @@ export class SimulatedPlayController {
                         }
                     }
 
-                    const queues = ensureSlideJudgeQueues(note, renderer);
+                    const queues = ensureSlideJudgeQueues(note);
                     const isGroupPartEnd = note.lastSlide || !note.nextSlide;
                     const tableConst = note.tableConst ?? 0.18;
                     const arriveEndTime = Math.max(0.001, isGroupPartEnd ? (slideDuration * (1 - tableConst)) : slideDuration);
@@ -418,7 +405,7 @@ export class SimulatedPlayController {
                         const branchCount = queues.length;
 
                         let handledByVirtualFinger = false;
-                        if (vfEnabled && renderer && typeof renderer.getTouchSensorsAtPointWithRadius === 'function') {
+                        if (vfEnabled) {
                             const sampledSensors = new Set();
                             let hasPath = false;
 
@@ -432,7 +419,7 @@ export class SimulatedPlayController {
                                 const fullQ = (note._fullJudgeQueues && note._fullJudgeQueues[b])
                                     ? note._fullJudgeQueues[b]
                                     : (note._fullJudgeQueue || queues[b]);
-                                const { pPreTail, pTailEnter } = this._getSlideTailProgressCutoffs(bPath, branchRadius, fullQ, renderer);
+                                const { pPreTail, pTailEnter } = this._getSlideTailProgressCutoffs(bPath, branchRadius, fullQ);
                                 const fingerProgress = (effectiveSlideT < arriveEndTime)
                                     ? (progress * pPreTail)
                                     : (pTailEnter + (1 - pTailEnter) * holdFrac);
@@ -445,7 +432,7 @@ export class SimulatedPlayController {
                                     kind: note.isWifi ? 'wifi' : 'slide',
                                     isButton: false,
                                 });
-                                const covered = this._collectTouchSensorsAt(pt.x, pt.y, branchRadius, renderer);
+                                const covered = getSensorsInRadius(pt.x, pt.y, branchRadius);
                                 if (covered) {
                                     for (const s of covered) sampledSensors.add(s);
                                 }

@@ -1,5 +1,8 @@
 import { getNoteBaseScores, resolvePlayScoreTotals, calcAchievement } from './noteScore.js';
 import { buildBpmTimeline, beatWindowToTimeRange } from './chartGeometry.js';
+import { calcPiecewiseSpeed, timeFunction } from './noteMotion.js';
+
+export { calcPiecewiseSpeed };
 
 function binarySearchLowerBound(arr, val) {
     let low = 0, high = arr.length;
@@ -137,12 +140,6 @@ function pushNoteToBucket(buckets, note, noteType) {
     else if (noteType === 'touch') buckets.touch.push(note);
 }
 
-export function calcPiecewiseSpeed(x) {
-    if (x >= 1) return x * 0.8833 + 0.8167;
-    if (x <= -1) return x * 0.8833 - 0.8167;
-    return x * 1.7;
-}
-
 function calcNoteMaxVisT(noteType, speedCoeff, touchSpeedCoeff) {
     const effCoeff = noteType === 'touch' ? Math.abs(touchSpeedCoeff) : Math.abs(speedCoeff);
     return effCoeff > 1e-4 ? (TIME_FUNC_VIS_X_LIMIT / effCoeff + 0.2) : Infinity;
@@ -191,7 +188,6 @@ export class SimaiLogicControler {
         this._noteSkipT = new Float32Array(0);
         this._noteRenderSkipT = new Float32Array(0);
         this._winCtx = {
-            renderer: null,
             globalTime: 0,
             playing: false,
             timeControlSliding: false,
@@ -553,7 +549,6 @@ export class SimaiLogicControler {
 
     getOptimized(params) {
         const {
-            renderer,
             globalTime,
             realTime,
             musicDelay,
@@ -652,7 +647,6 @@ export class SimaiLogicControler {
         const hi = binarySearchUpperBound(this._noteTimes, searchHi);
 
         const wctx = this._winCtx;
-        wctx.renderer = renderer;
         wctx.globalTime = globalTime;
         wctx.playing = playing;
         wctx.timeControlSliding = timeControlSliding;
@@ -844,7 +838,6 @@ export class SimaiLogicControler {
     _processWindowNote(note, noteIdx) {
         const wctx = this._winCtx;
         const {
-            renderer,
             globalTime,
             playing,
             timeControlSliding,
@@ -887,10 +880,10 @@ export class SimaiLogicControler {
         let isVisible = false;
         if (-noteT <= renderSkipT + decay && noteT < maxVisNoteT) {
             if (noteType === 'touch') {
-                const touchT = 1 - renderer.timeFunction(noteT * Math.abs(touchSpeedCoeff));
+                const touchT = 1 - timeFunction(noteT * Math.abs(touchSpeedCoeff));
                 isVisible = touchT >= -1;
             } else {
-                const t = 1 - renderer.timeFunction(noteT * Math.abs(speedCoeff));
+                const t = 1 - timeFunction(noteT * Math.abs(speedCoeff));
                 isVisible = (noteType === 'slide') ? (t >= middleDistance) : (t >= -1);
             }
         }
@@ -902,7 +895,6 @@ export class SimaiLogicControler {
     }
 
     getLegacy({
-        renderer,
         globalTime,
         realTime,
         musicDelay,
@@ -1014,8 +1006,8 @@ export class SimaiLogicControler {
 
             let isVisible = false;
             if (-noteT <= renderSkipT + decay && noteT < maxVisNoteT) {
-                const t = 1 - renderer.timeFunction(noteT * Math.abs(speedCoeff));
-                const touchT = 1 - renderer.timeFunction(noteT * Math.abs(touchSpeedCoeff));
+                const t = 1 - timeFunction(noteT * Math.abs(speedCoeff));
+                const touchT = 1 - timeFunction(noteT * Math.abs(touchSpeedCoeff));
 
                 isVisible =
                     (noteType === "slide" ? t >= middleDistance :

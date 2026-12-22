@@ -1,6 +1,6 @@
-import { cullSlideBucket, calcPiecewiseSpeed } from '../core/simaiLogicControler.js';
+import { cullSlideBucket } from '../core/simaiLogicControler.js';
+import { calcPiecewiseSpeed, timeFunction } from '../core/noteMotion.js';
 import { getNoteBaseScores, getNoteJudgeScore, calcAchievement, calcAchievementMinus } from '../core/noteScore.js';
-import { touchRefPos } from '../core/chartGeometry.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import { getSlideJudgeQueue, getSlideStepState, getSlideBranchPath } from './slidetables.js';
 
@@ -463,10 +463,14 @@ export function makeMineMissResult(note, { isTooFast = true, diffMSec = 0 } = {}
     };
 }
 
-function defaultSpawnJudgeEffect(renderer, note, judgeResult, time) {
-    if (!renderer) return;
-    renderer.spawnJudgeEffect(note, judgeResult, time);
-}
+/**
+ * 判定事件接收端：判定引擎只回報「發生了什麼」，由宿主決定如何呈現（繪製、統計、網路同步等）。
+ * 所有方法皆可省略；完全不傳 effects 即為純判定。
+ * @typedef {Object} JudgeEffects
+ * @property {(note: Object, judgeResult: Object, time: number) => void} [judge] 音符結算，time 為顯示用譜面時間（秒）
+ * @property {(note: Object, judgeResult: Object) => void} [hit] Touch 群組連帶觸發的音符需立即顯示打擊特效
+ * @property {(options: { hitOnly: boolean }) => void} [clear] 倒帶或重演後須清除既有特效；hitOnly 為真時保留判定文字
+ */
 
 /**
  * Touch-Group (同花色/相連區域群組) 容錯傳導判定
@@ -474,9 +478,8 @@ function defaultSpawnJudgeEffect(renderer, note, judgeResult, time) {
 export function resolveTouchGroup(group, lastResult, triggerSourceNote = null, {
     globalTime = 0,
     audioNow = globalTime,
-    renderer = null,
+    effects = null,
     audioManager = null,
-    spawnJudgeEffect = null,
 } = {}) {
     if (!group || group.size < 3 || group.isResolved || !lastResult || lastResult.grade === 'MISS') return;
     group.lastJudgeResult = lastResult;
@@ -486,7 +489,7 @@ export function resolveTouchGroup(group, lastResult, triggerSourceNote = null, {
     if (judgedCount > group.size * 0.5) {
         group.isResolved = true;
         const resultTemplate = { ...group.lastJudgeResult };
-        const emitJudgeFx = spawnJudgeEffect || ((n, res) => defaultSpawnJudgeEffect(renderer, n, res, globalTime));
+        const emitJudgeFx = (n, res) => effects?.judge?.(n, res, globalTime);
 
         for (let i = 0; i < group.notes.length; i++) {
             const remainNote = group.notes[i];
@@ -498,15 +501,8 @@ export function resolveTouchGroup(group, lastResult, triggerSourceNote = null, {
                 audioManager?.queueHitSound?.(remainNote, audioNow, remainNote.judgeResult.grade);
                 remainNote._startEffectPlayed = true;
 
-                if (renderer && remainNote.judgeResult.grade !== 'MISS') {
-                    const posInfo = touchRefPos[remainNote.touchPos]
-                        ? touchRefPos[remainNote.touchPos][remainNote.touchPos === "C" ? 0 : remainNote.pos - 1]
-                        : { x: 0, y: 0 };
-                    if (remainNote.holdDuration > 0 || remainNote.isHold) {
-                        renderer.queueHitEffect?.(null, 0, remainNote.judgeResult, posInfo.x, posInfo.y);
-                    } else {
-                        renderer.queueTouchEffect?.(0, remainNote.judgeResult, posInfo.x, posInfo.y);
-                    }
+                if (remainNote.judgeResult.grade !== 'MISS') {
+                    effects?.hit?.(remainNote, remainNote.judgeResult);
                 }
 
                 if (remainNote.isHanabi && remainNote.judgeResult.grade !== 'MISS') {
@@ -1146,9 +1142,8 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
     audioNow = globalTime,
     playing = false,
     usedSensorsThisFrame,
-    renderer = null,
+    effects = null,
     audioManager = null,
-    spawnJudgeEffect = null,
     judgePolicy = 'permissive',
     unlockHoldLock = false,
 } = {}) {
@@ -1326,7 +1321,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
         const targetTime = bestNote.time;
         _triggerUsedBatchLanes.clear();
         _triggerUsedBatchSlots.clear();
-        const emitJudgeFx = spawnJudgeEffect || ((n, res) => defaultSpawnJudgeEffect(renderer, n, res, globalTime));
+        const emitJudgeFx = (n, res) => effects?.judge?.(n, res, globalTime);
 
         for (let c = 0; c < _candNotes.length; c++) {
             const hn = _candNotes[c];
@@ -1385,9 +1380,8 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
                 resolveTouchGroup(hn.touchGroup, evalRes, hn, {
                     globalTime,
                     audioNow,
-                    renderer,
+                    effects,
                     audioManager,
-                    spawnJudgeEffect: emitJudgeFx,
                 });
             }
 
@@ -1488,9 +1482,9 @@ export function isNoteFinishedForPlayState(note, globalTime) {
     return !!note.triggered && globalTime > note.time + Math.max(0.1, lateWin) + 0.05;
 }
 
-export function ensureNoteSlideQueues(note, renderer, includeFull = false) {
+export function ensureNoteSlideQueues(note, includeFull = false) {
     if (note.judgeQueues || note.judgeQueue) return;
-    const baseQueue = getSlideJudgeQueue(note, renderer);
+    const baseQueue = getSlideJudgeQueue(note);
     note.tableConst = baseQueue.tableConst ?? (note.tableConst || 0.18);
     if (baseQueue._debugMeta) {
         note._debugMeta = baseQueue._debugMeta;
@@ -1571,7 +1565,7 @@ export function updateManualPlayState({
     audioTime = globalTime,
     datas = null,
     notes,
-    renderer,
+    effects,
     playing,
     timeControlSliding,
     dt = 0.016,
@@ -1580,7 +1574,6 @@ export function updateManualPlayState({
     settings = {},
     isAuto = false,
     simplayPerfect = true,
-    spawnJudgeEffect = null,
 }) {
     if (!playing || timeControlSliding || !notes) return;
 
@@ -1590,7 +1583,7 @@ export function updateManualPlayState({
     _finishedSlidesThisFrame.clear();
 
     const audioNow = audioTime;
-    const emitJudgeFx = spawnJudgeEffect || ((n, res) => defaultSpawnJudgeEffect(renderer, n, res, visualGlobalTime));
+    const emitJudgeFx = (n, res) => effects?.judge?.(n, res, visualGlobalTime);
     const rt = datas?._playRuntime;
     if (rt && globalTime < rt.lastStateTime - 0.05) {
         rt.stateCursor = 0;
@@ -1778,7 +1771,7 @@ export function updateManualPlayState({
             const startTiming = note.time + slideDelay;
             const endTiming = startTiming + slideDuration;
 
-            ensureNoteSlideQueues(note, renderer, false);
+            ensureNoteSlideQueues(note, false);
 
             const tableConst = note.tableConst ?? 0.18;
             const lastWaitTimeSec = slideDuration * tableConst;
@@ -2094,13 +2087,12 @@ export function evaluatePlayFrameScoreAndBuckets({
     getAudioGlobalTime = (t) => t,
     playing = false,
     timeControlSliding = false,
-    renderer,
+    effects,
     audioManager = null,
     settings = {},
     playScoreRes,
     buckets,
     maxSlideCount = 500,
-    spawnJudgeEffect = null,
     skipAnswerAudio = false,
 }) {
     const notes = datas?.notes || [];
@@ -2108,7 +2100,7 @@ export function evaluatePlayFrameScoreAndBuckets({
     const effectDecayTime = settings.effectDecayTime ?? 0.2;
     const hanabiEffectDecayTime = settings.hanabiEffectDecayTime ?? 0.3;
     const middleDistance = settings.middleDistance ?? 0.25;
-    const emitJudgeFx = spawnJudgeEffect || ((n, res) => defaultSpawnJudgeEffect(renderer, n, res, globalTime));
+    const emitJudgeFx = (n, res) => effects?.judge?.(n, res, globalTime);
 
     buckets.slide.length = 0;
     buckets.tapnhold.length = 0;
@@ -2544,8 +2536,8 @@ export function evaluatePlayFrameScoreAndBuckets({
             }
         }
 
-        const t = 1 - renderer.timeFunction(noteT * Math.abs(speedCoeff));
-        const touchT = 1 - renderer.timeFunction(noteT * Math.abs(touchSpeedCoeff));
+        const t = 1 - timeFunction(noteT * Math.abs(speedCoeff));
+        const touchT = 1 - timeFunction(noteT * Math.abs(touchSpeedCoeff));
 
         const isVisible =
             (noteType === "slide" ? t >= middleDistance :
@@ -2606,7 +2598,6 @@ export function evaluatePlayFrameScoreAndBuckets({
     };
 }
 
-const NOOP_SPAWN_FX = () => { };
 const _liveCombinedSensors = new Set();
 
 export function createSimplayScrubState() {
@@ -2716,7 +2707,7 @@ function runFixedSimplayTick({
     datas,
     notes,
     simplayController,
-    renderer,
+    effects,
     settings,
     audioManager,
     usedSensorsThisFrame,
@@ -2727,7 +2718,6 @@ function runFixedSimplayTick({
     virtualFinger,
     virtualFingerRadius,
     judgePolicy,
-    spawnFx,
     extraSensors = null,
 }) {
     const simT = tickIdx * safeStep;
@@ -2740,7 +2730,6 @@ function runFixedSimplayTick({
     simplayController.update({
         globalTime: simT,
         notes,
-        renderer,
         playing: true,
         timeControlSliding: false,
         onHit: (sensor, forceDiffSec = null) => {
@@ -2751,9 +2740,8 @@ function runFixedSimplayTick({
                 audioNow: audioT,
                 playing: true,
                 usedSensorsThisFrame,
-                renderer,
+                effects,
                 audioManager,
-                spawnJudgeEffect: spawnFx,
                 judgePolicy,
                 unlockHoldLock,
             });
@@ -2780,7 +2768,7 @@ function runFixedSimplayTick({
         audioTime: audioT,
         datas,
         notes,
-        renderer,
+        effects,
         playing: true,
         timeControlSliding: false,
         dt: safeStep,
@@ -2790,7 +2778,6 @@ function runFixedSimplayTick({
         isAuto: true,
         // 保持 Slide 以真實完成時機判定，確保可真實偵測撞尾與提前觸發無理
         simplayPerfect: false,
-        spawnJudgeEffect: spawnFx,
     });
 
     usedSensorsThisFrame?.clear?.();
@@ -2810,7 +2797,7 @@ export function syncSimplayScrubState({
     scrubState,
     targetJudgeTime,
     targetVisualTime = targetJudgeTime,
-    renderer = null,
+    effects = null,
     settings = {},
     usedSensorsThisFrame,
     unlockHoldLock = false,
@@ -2830,10 +2817,6 @@ export function syncSimplayScrubState({
     const sameSettings = (scrubState.lastSettingsSig === settingsSig);
     const safeStep = Math.max(0.004, Number(stepSec) || SIMPLAY_TICK_SEC);
     const targetTick = Math.floor((targetJudgeTime + 1e-9) / safeStep);
-
-    if (renderer) {
-        renderer.preserveJudgeEffectsWhenPaused = true;
-    }
 
     if (!forceRewind && scrubState.hasSimulated && sameNotes && sameSettings && scrubState.lastSimTick === targetTick) {
         return { mode: 'hold', steps: 0, simTime: scrubState.lastSimTime };
@@ -2875,8 +2858,7 @@ export function syncSimplayScrubState({
             simplayController,
             forceResetPast: !sameSettings || forceRewind,
         });
-        renderer?.clearJudgeEffects?.();
-        renderer?.clearHitEffects?.();
+        effects?.clear?.({ hitOnly: false });
     }
 
     let steps = 0;
@@ -2887,10 +2869,8 @@ export function syncSimplayScrubState({
             : (startTick + 1);
         for (let k = firstRunTick; k <= targetTick; k++) {
             const visualT = k * safeStep - judgeOffset;
-            const allowSpawnFx = (targetVisualTime - visualT) <= 0.35;
-            const spawnFx = (allowSpawnFx && renderer)
-                ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT))
-                : NOOP_SPAWN_FX;
+            // 僅回報仍在顯示期限內的判定，避免長距離重演時逐一觸發早已消失的特效
+            const isRecent = (targetVisualTime - visualT) <= 0.35;
             runFixedSimplayTick({
                 tickIdx: k,
                 safeStep,
@@ -2899,7 +2879,7 @@ export function syncSimplayScrubState({
                 datas,
                 notes,
                 simplayController,
-                renderer,
+                effects: isRecent ? effects : null,
                 settings,
                 audioManager: null,
                 usedSensorsThisFrame,
@@ -2910,15 +2890,10 @@ export function syncSimplayScrubState({
                 virtualFinger,
                 virtualFingerRadius,
                 judgePolicy,
-                spawnFx,
             });
             steps++;
         }
     } else {
-        const visualT = targetTick * safeStep - judgeOffset;
-        const spawnFx = renderer
-            ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT))
-            : NOOP_SPAWN_FX;
         runFixedSimplayTick({
             tickIdx: targetTick,
             safeStep,
@@ -2927,7 +2902,7 @@ export function syncSimplayScrubState({
             datas,
             notes,
             simplayController,
-            renderer,
+            effects,
             settings,
             audioManager: null,
             usedSensorsThisFrame,
@@ -2938,13 +2913,12 @@ export function syncSimplayScrubState({
             virtualFinger,
             virtualFingerRadius,
             judgePolicy,
-            spawnFx,
         });
         steps = 1;
     }
 
     // 清除步進過程中由 TouchGroup 等即時排入的暫時打擊特效，最終幀由 drawFrame 依音符 triggeredTime 精準繪製
-    renderer?.clearHitEffects?.();
+    effects?.clear?.({ hitOnly: true });
 
     const finalSimTime = targetTick * safeStep;
     scrubState.lastSimTick = targetTick;
@@ -2969,12 +2943,11 @@ export function stepSimplayLiveGrid({
     targetJudgeTime,
     targetVisualTime = targetJudgeTime,
     targetAudioTime = targetVisualTime,
-    renderer = null,
+    effects = null,
     settings = {},
     audioManager = null,
     usedSensorsThisFrame,
     unlockHoldLock = false,
-    spawnJudgeEffect = null,
     extraSensors = null,
     stepSec = SIMPLAY_TICK_SEC,
 }) {
@@ -3001,7 +2974,7 @@ export function stepSimplayLiveGrid({
             scrubState,
             targetJudgeTime,
             targetVisualTime,
-            renderer,
+            effects,
             settings,
             usedSensorsThisFrame,
             unlockHoldLock,
@@ -3026,10 +2999,6 @@ export function stepSimplayLiveGrid({
 
     let steps = 0;
     for (let k = scrubState.lastSimTick + 1; k <= targetTick; k++) {
-        const visualT = k * safeStep - judgeOffset;
-        const spawnFx = spawnJudgeEffect
-            ? ((note, res) => spawnJudgeEffect(note, res, visualT))
-            : (renderer ? ((note, res) => renderer.spawnJudgeEffect(note, res, visualT)) : NOOP_SPAWN_FX);
         runFixedSimplayTick({
             tickIdx: k,
             safeStep,
@@ -3038,7 +3007,7 @@ export function stepSimplayLiveGrid({
             datas,
             notes,
             simplayController,
-            renderer,
+            effects,
             settings,
             audioManager,
             usedSensorsThisFrame,
@@ -3049,7 +3018,6 @@ export function stepSimplayLiveGrid({
             virtualFinger,
             virtualFingerRadius,
             judgePolicy,
-            spawnFx,
             extraSensors,
         });
         steps++;
@@ -3076,12 +3044,11 @@ export function updateComputerPlayState({
     audioTime = null,
     datas,
     notes,
-    renderer,
+    effects = null,
     playing,
     timeControlSliding,
-    audioManager,
+    audioManager = null,
     settings = {},
-    spawnJudgeEffect,
 }) {
     const compSensors = new Set();
     if (!playing || timeControlSliding || !notes) return compSensors;
@@ -3112,9 +3079,9 @@ export function updateComputerPlayState({
                     note.triggered = true;
                     note.triggeredTime = note.isMine ? (note.time + JUDGE_WINDOWS.TAP.PERFECT_3RD) : note.time;
                     note.judgeResult = makeCriticalPerfectResult(note);
-                    spawnJudgeEffect(note, note.judgeResult);
+                    effects?.judge?.(note, note.judgeResult, globalTime);
                     if (!note.isMine) {
-                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                        audioManager?.queueHitSound?.(note, audioNow, 'CRITICAL_PERFECT');
                     }
                     note._startEffectPlayed = true;
                 }
@@ -3131,16 +3098,15 @@ export function updateComputerPlayState({
                     note.triggered = true;
                     note.triggeredTime = note.time;
                     note.judgeResult = makeCriticalPerfectResult(note);
-                    spawnJudgeEffect(note, note.judgeResult);
+                    effects?.judge?.(note, note.judgeResult, globalTime);
                     if (!note.isMine) {
-                        audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                        audioManager?.queueHitSound?.(note, audioNow, 'CRITICAL_PERFECT');
                     }
                     note._startEffectPlayed = true;
 
                     if (note.isHanabi && !note._hanabiSoundPlayed) {
                         note._hanabiSoundPlayed = true;
-                        audioManager.queueSoundSingle('hanabi', audioNow);
-                        //renderer.triggerHanabiEffect(note, globalTime);
+                        audioManager?.queueSoundSingle?.('hanabi', audioNow);
                     }
                 }
                 if (!note.isMine && -noteT <= 0.06) {
@@ -3170,11 +3136,11 @@ export function updateComputerPlayState({
                     note.isHolding = false;
                     note.holdFinish = true;
                     note.judgeResult = makeCriticalPerfectResult(note);
-                    spawnJudgeEffect(note, note.judgeResult);
+                    effects?.judge?.(note, note.judgeResult, globalTime);
                     note._startEffectPlayed = true;
                     if (note.isHanabi && !note._hanabiSoundPlayed) {
                         note._hanabiSoundPlayed = true;
-                        audioManager.queueSoundSingle('hanabi', audioNow);
+                        audioManager?.queueSoundSingle?.('hanabi', audioNow);
                     }
                 }
             } else if (noteT <= 0) {
@@ -3185,7 +3151,7 @@ export function updateComputerPlayState({
                     note.isHolding = true;
                     note._holdPressed = true;
                     note._headJudge = makeCriticalPerfectResult(note);
-                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    audioManager?.queueHitSound?.(note, audioNow, 'CRITICAL_PERFECT');
                     note._startEffectPlayed = true;
                 }
 
@@ -3199,12 +3165,11 @@ export function updateComputerPlayState({
                     if (!note.holdFinish) {
                         note.holdFinish = true;
                         note.judgeResult = makeCriticalPerfectResult(note);
-                        spawnJudgeEffect(note, note.judgeResult);
+                        effects?.judge?.(note, note.judgeResult, globalTime);
 
                         if (note.isHanabi && !note._hanabiSoundPlayed) {
                             note._hanabiSoundPlayed = true;
-                            audioManager.queueSoundSingle('hanabi', audioNow);
-                            //renderer.triggerHanabiEffect(note, globalTime);
+                            audioManager?.queueSoundSingle?.('hanabi', audioNow);
                         }
                     }
                     if (-noteT - holdDuration <= 0.04) {
@@ -3223,7 +3188,7 @@ export function updateComputerPlayState({
                     note.headTriggered = true;
                     note.triggeredTime = note.time;
                     note._startEffectPlayed = true;
-                    audioManager.queueHitSound(note, audioNow, 'CRITICAL_PERFECT');
+                    audioManager?.queueHitSound?.(note, audioNow, 'CRITICAL_PERFECT');
                 }
                 if (-noteT <= 0.06) {
                     compSensors.add(note._aSensor || (note._aSensor = 'A' + note.pos));
@@ -3236,7 +3201,7 @@ export function updateComputerPlayState({
 
             if (note.isMine) {
                 const isGroupPartEnd = note.lastSlide || !note.nextSlide;
-                ensureNoteSlideQueues(note, renderer, false);
+                ensureNoteSlideQueues(note, false);
                 const tableConst = note.tableConst ?? 0.18;
                 const judgeTiming = startTiming + slideDuration * (1 - tableConst);
 
@@ -3266,7 +3231,7 @@ export function updateComputerPlayState({
                             }
                             if (!note._judgeEffectSpawned) {
                                 note._judgeEffectSpawned = true;
-                                spawnJudgeEffect(note, note.judgeResult);
+                                effects?.judge?.(note, note.judgeResult, globalTime);
                             }
                         }
                     } else {
@@ -3293,7 +3258,7 @@ export function updateComputerPlayState({
                 const firstStepRatio = 1 / Math.max(2, (note._totalAreasCount || 4));
                 if (!leader._slideStartPlayed && !leader.isMine && (p >= firstStepRatio || slideDuration === 0)) {
                     leader._slideStartPlayed = true;
-                    audioManager.queueSound(leader, audioNow, { includeAnswer: false });
+                    audioManager?.queueSound?.(leader, audioNow, { includeAnswer: false });
                     const chainList = leader.chainList || [leader];
                     for (let k = 0; k < chainList.length; k++) {
                         chainList[k]._slideStartPlayed = true;
@@ -3304,7 +3269,7 @@ export function updateComputerPlayState({
                 // 滑動過程中的感應區反饋：僅在劃軌期間以及到達終點後的短暫停留窗口內高亮，逾期徹底放手不殘留
                 const touchHoldEnd = (note.lastSlide || !note.nextSlide) ? 0.08 : 0.02;
                 if (globalTime <= endTiming + touchHoldEnd) {
-                    ensureNoteSlideQueues(note, renderer, true);
+                    ensureNoteSlideQueues(note, true);
                     const fullQueues = note._fullJudgeQueues && note._fullJudgeQueues.length > 0
                         ? note._fullJudgeQueues
                         : (note._fullJudgeQueue ? [note._fullJudgeQueue] : []);
@@ -3338,10 +3303,10 @@ export function updateComputerPlayState({
                         note.judgeResult = makeCriticalPerfectResult(note);
                         const isGroupPartEnd = note.lastSlide || !note.nextSlide;
                         if (isGroupPartEnd) {
-                            spawnJudgeEffect(note, note.judgeResult);
+                            effects?.judge?.(note, note.judgeResult, globalTime);
                             if (note.isBreak && !note._endEffectPlayed) {
                                 note._startEffectPlayed = true;
-                                audioManager.queueSound(note, audioNow, { includeAnswer: false, grade: 'CRITICAL_PERFECT' });
+                                audioManager?.queueSound?.(note, audioNow, { includeAnswer: false, grade: 'CRITICAL_PERFECT' });
                                 note._endEffectPlayed = true;
                             }
                         }

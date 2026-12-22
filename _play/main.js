@@ -10,6 +10,7 @@ import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_A
 import { syncBootPrefsFromSettings } from '../Scripts/core/bootCache.js';
 import { openProjectManager } from '../Scripts/modals/projectManager.js';
 import { SimaiRenderer } from '../Scripts/render/playRenderer.js';
+import { createJudgeEffectSink } from '../Scripts/render/judgeEffectSink.js';
 import { clearGlobalSpriteCaches } from '../Scripts/render/simaiRenderer.js';
 import { simaiDecode } from '../Scripts/decode.js';
 import { buildPlayScoreRes } from '../Scripts/core/noteScore.js';
@@ -91,6 +92,7 @@ let settings = {};
 
 let images;
 let renderer;
+const judgeEffects = createJudgeEffectSink(() => renderer);
 
 function syncPlayRenderedSfx({ startAtCtxTime = null } = {}) {
     if (!audioManager) return false;
@@ -552,11 +554,6 @@ window.addEventListener('keyup', (e) => {
     }
 });
 
-function spawnJudgeEffect(note, judgeResult, time = globalTime) {
-    if (!renderer) return;
-    renderer.spawnJudgeEffect(note, judgeResult, time);
-}
-
 function resetNotesForSeek(targetGlobalTime, opts = {}) {
     resetSimplayScrubState(simplayScrubState);
     engineResetNotesForSeek(datas, targetGlobalTime, {
@@ -580,9 +577,8 @@ function triggerManualHit(sensorInput, forceDiffSec = null) {
         audioNow: getAudioGlobalTime(globalTime),
         playing,
         usedSensorsThisFrame,
-        renderer,
+        effects: judgeEffects,
         audioManager,
-        spawnJudgeEffect,
         judgePolicy: settings.judgePolicy ?? 'permissive',
         unlockHoldLock: isHoldLockUnlocked(),
     });
@@ -1598,14 +1594,14 @@ function update() {
 
 // Slide 佇列共用 helper 已抽出至 Scripts/engine/judgeEngine.js
 
-function updateManualPlayState({ globalTime: judgeTime, notes, renderer, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
+function updateManualPlayState({ globalTime: judgeTime, notes, playing, timeControlSliding, dt = 0.016, sensors = null, audioTime = null }) {
     engineUpdateManualPlayState({
         globalTime: judgeTime,
         visualGlobalTime: globalTime,
         audioTime: (audioTime !== null && audioTime !== undefined) ? audioTime : getAudioGlobalTime(globalTime),
         datas,
         notes,
-        renderer,
+        effects: judgeEffects,
         playing,
         timeControlSliding,
         dt,
@@ -1615,7 +1611,6 @@ function updateManualPlayState({ globalTime: judgeTime, notes, renderer, playing
         isAuto: getAutoPlayMode() !== 'off',
         // 保持 Slide 以真實完成時機判定，避免撞尾提前觸發仍被強制洗為 CRITICAL_PERFECT，與拖動模擬及主編輯器一致
         simplayPerfect: false,
-        spawnJudgeEffect,
     });
 }
 
@@ -1646,12 +1641,11 @@ function draw() {
             audioTime: getAudioGlobalTime(globalTime),
             datas,
             notes,
-            renderer,
+            effects: judgeEffects,
             playing,
             timeControlSliding,
             audioManager,
             settings,
-            spawnJudgeEffect,
         });
         activeSensors = new Set(compSensors);
         for (const s of manualInputSensors) {
@@ -1669,12 +1663,11 @@ function draw() {
                 targetJudgeTime: judgeNow,
                 targetVisualTime: globalTime,
                 targetAudioTime: audioNow,
-                renderer,
+                effects: judgeEffects,
                 settings,
                 audioManager,
                 usedSensorsThisFrame,
                 unlockHoldLock,
-                spawnJudgeEffect,
                 extraSensors: manualInputSensors,
             });
         } else {
@@ -1684,7 +1677,7 @@ function draw() {
                 scrubState: simplayScrubState,
                 targetJudgeTime: judgeNow,
                 targetVisualTime: globalTime,
-                renderer,
+                effects: judgeEffects,
                 settings,
                 usedSensorsThisFrame,
                 unlockHoldLock,
@@ -1699,7 +1692,7 @@ function draw() {
         // 手動模式：使用玩家鍵盤/觸控實時按壓 Sensor
         resetPlaySimulationState();
         activeSensors = manualInputSensors;
-        updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, renderer, playing, timeControlSliding, dt, sensors: activeSensors });
+        updateManualPlayState({ globalTime: judgeNow, audioTime: audioNow, notes, playing, timeControlSliding, dt, sensors: activeSensors });
     }
 
     // 初始化 nowIndex (使用預編譯 _nonSlideTimes 進行 O(log N) 二分搜尋)
@@ -1723,13 +1716,12 @@ function draw() {
         getAudioGlobalTime,
         playing: isLivePlayback,
         timeControlSliding: !isLivePlayback,
-        renderer,
+        effects: judgeEffects,
         audioManager: isLivePlayback ? audioManager : null,
         settings,
         playScoreRes,
         buckets,
         maxSlideCount,
-        spawnJudgeEffect,
         skipAnswerAudio,
     });
     playCombo = frameStats.playCombo;
@@ -1761,13 +1753,11 @@ function draw() {
         renderSlideDebugOverlay(ctx, {
             globalTime,
             notes,
-            renderer,
             activeSensors
         });
         updateSlideDebugPanel({
             globalTime,
             notes,
-            renderer,
             activeSensors,
             playing
         });

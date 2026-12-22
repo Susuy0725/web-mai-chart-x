@@ -1,8 +1,8 @@
 import {
-    innerCirleBase,
     PathRecorder,
     noteRefPos,
 } from '../core/chartGeometry.js';
+import { SENSOR_POLYGONS } from '../core/sensorGeometry.js';
 
 /**
  * 建立離屏工作畫布：優先使用外部注入之 createCanvas，其次 OffscreenCanvas，最後 DOM canvas。
@@ -132,13 +132,6 @@ export const wSlideRatio = [
     653, 313, -3.9, -0.003,
 ];
 
-const touchPathConfigs = {
-    A: { points: [[0.31, 1.0], [0.31, 0.65], [0.15, 0.6]] },
-    B: { points: [[0.22, 0.53], [0.46, 0.415], [0.45, 0.35], [0, 0.275]] },
-    D: { points: [[0.167, 1], [0.155, 0.66], [0, 0.732]] },
-    E: { points: [[0, 0.7], [0.29, 0.585], [0, 0.437]] }
-};
-
 let _touchPathsCache = new WeakMap();
 
 /**
@@ -154,58 +147,12 @@ export function getTouchPaths(Path2DCtor = null) {
     const cached = _touchPathsCache.get(Ctor);
     if (cached) return cached;
 
-    const paths = [];
-    for (let i = 1; i <= 8; i++) {
-        // 根據圖片，A/B 的 base 與 D/E 的 base 角度有位移
-        // 這裡我們把 A/B 設在中心，D/E 設在間隔處
-        const baseAngles = { A: i - 2.5, B: i - 2.5, D: i - 3, E: i - 3 };
-
-        ['B', 'E', 'A', 'D'].forEach(type => {
-            const path = new Ctor();
-            const config = touchPathConfigs[type];
-            const len = config.points.length;
-            const base = baseAngles[type];
-
-            for (let j = 0; j < len * 2; j++) {
-                let [angleOffset, radiusMult] = (j < len)
-                    ? config.points[j]
-                    : config.points[len - 1 - (j - len)];
-
-                if (j >= len) angleOffset = -angleOffset;
-
-                const angle = (base - angleOffset) * (Math.PI / 4);
-                const radius = innerCirleBase * radiusMult * 1.135;
-                const x = Math.cos(angle) * radius;
-                const y = Math.sin(angle) * radius;
-
-                if (j === 0) path.moveTo(x, y);
-                else path.lineTo(x, y);
-            }
-            path.closePath();
-
-            paths.push({ id: `${type}${i}`, type, path });
-        });
-    }
-
-    const c1 = new Ctor();
-    c1.moveTo(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135 - 3, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-    c1.lineTo(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135);
-    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135);
-    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-    c1.lineTo(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135 - 3, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-    c1.closePath();
-    paths.push({ id: `C1`, type: 'C1', path: c1 });
-
-    const c2 = new Ctor();
-    c2.moveTo(-(Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135 - 3), Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-    c2.lineTo(-Math.cos(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * -0.375) * innerCirleBase * 0.205 * 1.135);
-    c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.25)) * innerCirleBase * 0.205 * 1.135);
-    c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.5)) * innerCirleBase * 0.205 * 1.135);
-    c2.lineTo(-Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135, Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-    c2.lineTo(-(Math.cos(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135 - 3), Math.sin(Math.PI * (-0.375 + 0.75)) * innerCirleBase * 0.205 * 1.135);
-    c2.closePath();
-    paths.push({ id: `C2`, type: 'C2', path: c2 });
+    const paths = SENSOR_POLYGONS.map(({ id, type, points }) => {
+        const path = new Ctor();
+        points.forEach(([x, y], i) => (i === 0 ? path.moveTo(x, y) : path.lineTo(x, y)));
+        path.closePath();
+        return { id, type, path };
+    });
 
     _touchPathsCache.set(Ctor, paths);
     return paths;

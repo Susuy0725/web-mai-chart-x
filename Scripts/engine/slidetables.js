@@ -4,6 +4,7 @@
  */
 
 import { touchRefPos, noteRefPos } from '../core/chartGeometry.js';
+import { getPathSensorSamples } from '../core/sensorGeometry.js';
 
 export class SlideArea {
     constructor(areas, isLast = false, isSkippable = true) {
@@ -444,10 +445,9 @@ export const PREDEFINED_SLIDE_CONSTANTS = {
 /**
  * 依據 simai slide 參數與幾何路徑，建構對應的 SlideArea 判定隊列
  * @param {Object} note Slide 音符物件 (包含 pos, slideEnd, slideType, slideMid, path)
- * @param {Object} renderer 繪製器 (供幾何採樣 fallback)
  * @returns {Array<SlideArea>} 判定感應區隊列
  */
-export function getSlideJudgeQueue(note, renderer = null) {
+export function getSlideJudgeQueue(note) {
     const head = note.pos;
     const end = note.slideEnd;
     const type = note.slideType || '-';
@@ -603,7 +603,7 @@ export function getSlideJudgeQueue(note, renderer = null) {
     }
 
     // 2. Fallback: 對於自訂形狀或未收錄複合路徑，採用幾何路徑感應器採樣
-    const fQueue = fallbackGeometricQueue(note, renderer);
+    const fQueue = fallbackGeometricQueue(note);
     const tableConst = 0.18;
     fQueue.tableConst = tableConst;
     const meta = { baseKey: null, relEnd, diff, needMirror, type, head, end, isPredefined: false, isFallback: true, tableConst };
@@ -612,23 +612,8 @@ export function getSlideJudgeQueue(note, renderer = null) {
     return fQueue;
 }
 
-function normalizeSlideSensorId(sensorId) {
-    if (!sensorId) return null;
-    return sensorId.startsWith('K') ? ('A' + sensorId.slice(1)) : sensorId;
-}
-
-function fallbackGeometricQueue(note, renderer) {
+function fallbackGeometricQueue(note) {
     const isChainChild = note && (note.firstSlide === false || !!note.prevSlide);
-    const hasTouchSensorLookup = renderer && (
-        typeof renderer.getTouchSensorIdAtPoint === 'function' ||
-        typeof renderer.getSensorIdAtPoint === 'function'
-    );
-    if (!hasTouchSensorLookup) {
-        return [
-            new SlideArea(`A${note.pos}`, false, false),
-            new SlideArea(`A${note.slideEnd}`, true, true)
-        ];
-    }
 
     const path = note.path;
     if (!path || path.totalLength < 1e-4) {
@@ -638,34 +623,12 @@ function fallbackGeometricQueue(note, renderer) {
         ];
     }
 
-    const samples = typeof renderer.ensurePathSensorMap === 'function'
-        ? renderer.ensurePathSensorMap(path)
-        : null;
-
     const sensorList = [];
     let lastSensor = null;
-
-    if (samples && samples.length > 0) {
-        for (let i = 0; i < samples.length; i++) {
-            const s = samples[i];
-            const sid = normalizeSlideSensorId(s && s.sensorId);
-            if (sid && sid !== lastSensor) {
-                sensorList.push(sid);
-                lastSensor = sid;
-            }
-        }
-    } else {
-        const numSamples = Math.max(8, Math.min(24, Math.ceil(path.totalLength * 0.4)));
-        const getTouchSensor = typeof renderer.getTouchSensorIdAtPoint === 'function'
-            ? (x, y) => renderer.getTouchSensorIdAtPoint(x, y, true)
-            : (x, y) => normalizeSlideSensorId(renderer.getSensorIdAtPoint(x, y, true));
-        for (let i = 0; i <= numSamples; i++) {
-            const pt = path.getPointAt(i / numSamples);
-            const sid = getTouchSensor(pt.x, pt.y);
-            if (sid && sid !== lastSensor) {
-                sensorList.push(sid);
-                lastSensor = sid;
-            }
+    for (const { sensorId } of getPathSensorSamples(path)) {
+        if (sensorId && sensorId !== lastSensor) {
+            sensorList.push(sensorId);
+            lastSensor = sensorId;
         }
     }
 

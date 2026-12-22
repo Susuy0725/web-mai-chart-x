@@ -1,4 +1,5 @@
 import { SimaiRenderer as PlaySimaiRenderer } from '../render/playRenderer.js';
+import { createJudgeEffectSink } from '../render/judgeEffectSink.js';
 import { SimulatedPlayController } from '../engine/simplay.js';
 import { renderOverlayRegistry } from './renderOverlayRegistry.js';
 import { t } from '../i18n.js';
@@ -231,9 +232,7 @@ export class SimPlayCheckController {
             activeRenderer.isPlaying = Boolean(playing);
             activeRenderer.preserveJudgeEffectsWhenPaused = true;
         }
-        const spawnJudgeEffect = (note, res, t = globalTime) => {
-            activeRenderer?.spawnJudgeEffect(note, res, t);
-        };
+        const effects = createJudgeEffectSink(activeRenderer);
 
         const unlockHoldLock = (Number(difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
         const isLivePlayback = Boolean(playing && !timeControlSliding);
@@ -246,12 +245,11 @@ export class SimPlayCheckController {
                 targetJudgeTime: globalTime,
                 targetVisualTime: globalTime,
                 targetAudioTime: globalTime,
-                renderer: activeRenderer,
+                effects,
                 settings,
                 audioManager,
                 usedSensorsThisFrame: this.usedSensorsThisFrame,
                 unlockHoldLock,
-                spawnJudgeEffect,
             });
         } else {
             // 拖動進度條、滾輪定位或暫停定格：使用與即時播放同相位的絕對 60Hz 格線模擬還原當下判定與無理狀態
@@ -261,7 +259,7 @@ export class SimPlayCheckController {
                 scrubState: this.scrubState,
                 targetJudgeTime: globalTime,
                 targetVisualTime: globalTime,
-                renderer: activeRenderer,
+                effects,
                 settings,
                 usedSensorsThisFrame: this.usedSensorsThisFrame,
                 unlockHoldLock,
@@ -278,13 +276,12 @@ export class SimPlayCheckController {
             audioNow: globalTime,
             playing: isLivePlayback,
             timeControlSliding: !isLivePlayback,
-            renderer: activeRenderer,
+            effects,
             audioManager: isLivePlayback ? audioManager : null,
             settings,
             playScoreRes,
             buckets: this.buckets,
             maxSlideCount: settings.maxSlideCount,
-            spawnJudgeEffect,
             skipAnswerAudio,
         });
 

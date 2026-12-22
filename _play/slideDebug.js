@@ -84,7 +84,7 @@ export function findActiveSlides(notes, globalTime) {
 /**
  * 取得或建構 Slide 的判定隊列狀態資訊
  */
-export function getSlideQueueInfo(note, renderer) {
+export function getSlideQueueInfo(note) {
     if (!note) return null;
     let fullQueue = note._fullJudgeQueue;
     let meta = note._debugMeta;
@@ -92,7 +92,7 @@ export function getSlideQueueInfo(note, renderer) {
 
     // 若尚未在 play 迴圈中初始化，即時透過 getSlideJudgeQueue 生成預覽隊列
     if (!fullQueue) {
-        const baseQueue = getSlideJudgeQueue(note, renderer);
+        const baseQueue = getSlideJudgeQueue(note);
         if (baseQueue.isWifi && baseQueue.branches) {
             fullQueue = baseQueue.branches.center.map(a => a.clone());
         } else {
@@ -303,7 +303,7 @@ export function setSlideDebugToggleCallback(cb) {
 /**
  * 在 Canvas 畫面上繪製目前 Slide 判定隊列的空間路徑與感應器標記
  */
-export function renderSlideDebugOverlay(ctx, { globalTime, notes, renderer, activeSensors }) {
+export function renderSlideDebugOverlay(ctx, { globalTime, notes, activeSensors }) {
     if (!isEnabled || !notes || notes.length === 0) return;
 
     const activeSlides = findActiveSlides(notes, globalTime);
@@ -320,7 +320,7 @@ export function renderSlideDebugOverlay(ctx, { globalTime, notes, renderer, acti
 
     if (!currentSlide) return;
 
-    const queueInfo = getSlideQueueInfo(currentSlide, renderer);
+    const queueInfo = getSlideQueueInfo(currentSlide);
     if (!queueInfo || !queueInfo.fullQueue || queueInfo.fullQueue.length === 0) return;
 
     const { fullQueue, finishedCount, currentActiveIndex } = queueInfo;
@@ -486,13 +486,13 @@ let lastPanelUpdateParams = null;
 let lastActiveSlides = [];
 let cachedActiveSlides = [];
 
-export function updateSlideDebugPanel({ globalTime, notes, renderer, activeSensors, playing, force = false }) {
+export function updateSlideDebugPanel({ globalTime, notes, activeSensors, playing, force = false }) {
     if (!isEnabled) return;
     ensurePanelDOM();
     if (!panelEl || panelEl.style.display === 'none') return;
     if (isMinimized) return;
 
-    lastPanelUpdateParams = { globalTime, notes, renderer, activeSensors, playing };
+    lastPanelUpdateParams = { globalTime, notes, activeSensors, playing };
 
     const now = performance.now();
     if (!force && (now - lastPanelUpdateTime < PANEL_UPDATE_INTERVAL_MS)) {
@@ -557,7 +557,7 @@ export function updateSlideDebugPanel({ globalTime, notes, renderer, activeSenso
     }
 
     // B. 取得隊列詳細資訊
-    const info = getSlideQueueInfo(selectedNote, renderer);
+    const info = getSlideQueueInfo(selectedNote);
     if (!info) return;
 
     const { note, meta, fullQueue, finishedCount, currentActiveIndex, isFinished } = info;

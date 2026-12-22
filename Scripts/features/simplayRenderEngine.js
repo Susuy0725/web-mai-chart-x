@@ -1,4 +1,5 @@
 import { SimulatedPlayController } from '../engine/simplay.js';
+import { createJudgeEffectSink } from '../render/judgeEffectSink.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import {
     SIMPLAY_TICK_SEC,
@@ -174,8 +175,7 @@ export class SimplayVideoSession {
             simplayController: this.simplay,
         });
         this.lastGlobalTime = targetGlobalTime;
-        activeRenderer?.clearJudgeEffects?.();
-        activeRenderer?.clearHitEffects?.();
+        createJudgeEffectSink(activeRenderer).clear();
     }
 
     step(globalTime, dt = SIMPLAY_TICK_SEC, {
@@ -190,11 +190,10 @@ export class SimplayVideoSession {
 
         if (activeRenderer) {
             activeRenderer.isPlaying = Boolean(playing);
+            if (playing) activeRenderer.preserveJudgeEffectsWhenPaused = true;
         }
 
-        const spawnJudgeEffect = spawnEffects
-            ? ((note, res, t = globalTime) => activeRenderer?.spawnJudgeEffect?.(note, res, t))
-            : (() => {});
+        const effects = spawnEffects ? createJudgeEffectSink(activeRenderer) : null;
         const unlockHoldLock = (Number(this.difficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
 
         if (playing) {
@@ -205,12 +204,11 @@ export class SimplayVideoSession {
                 targetJudgeTime: globalTime,
                 targetVisualTime: globalTime,
                 targetAudioTime: globalTime,
-                renderer: activeRenderer,
+                effects,
                 settings,
                 audioManager,
                 usedSensorsThisFrame: this.usedSensorsThisFrame,
                 unlockHoldLock,
-                spawnJudgeEffect,
             });
         } else {
             this.simplay.activeSensors.clear();
@@ -225,13 +223,12 @@ export class SimplayVideoSession {
             audioNow: globalTime,
             playing: Boolean(playing),
             timeControlSliding: false,
-            renderer: activeRenderer,
+            effects,
             audioManager,
             settings,
             playScoreRes: this.playScoreRes,
             buckets: this.buckets,
             maxSlideCount: settings.maxSlideCount ?? 500,
-            spawnJudgeEffect,
         });
 
         this.usedSensorsThisFrame.clear();
@@ -268,7 +265,9 @@ export class SimplayVideoSession {
 
         if (activeRenderer) {
             activeRenderer.isPlaying = true;
+            activeRenderer.preserveJudgeEffectsWhenPaused = true;
         }
+        const effects = createJudgeEffectSink(activeRenderer);
 
         syncSimplayScrubState({
             datas: this.datas,
@@ -276,7 +275,7 @@ export class SimplayVideoSession {
             scrubState: this.scrubState,
             targetJudgeTime: globalTime,
             targetVisualTime: globalTime,
-            renderer: activeRenderer,
+            effects,
             settings,
             usedSensorsThisFrame: this.usedSensorsThisFrame,
             unlockHoldLock,
@@ -290,13 +289,12 @@ export class SimplayVideoSession {
             audioNow: globalTime,
             playing: false,
             timeControlSliding: true,
-            renderer: activeRenderer,
+            effects,
             audioManager: null,
             settings,
             playScoreRes: this.playScoreRes,
             buckets: this.buckets,
             maxSlideCount: settings.maxSlideCount ?? 500,
-            spawnJudgeEffect: (note, res, t = globalTime) => activeRenderer?.spawnJudgeEffect?.(note, res, t),
         });
 
         this.usedSensorsThisFrame.clear();

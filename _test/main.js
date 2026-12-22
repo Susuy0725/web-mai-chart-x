@@ -360,7 +360,6 @@ function renderNow() {
 
     const effectivePlaying = debugState.playing || debugState.forceIsPlaying;
     const logicResult = logicController.get({
-        renderer: r,
         globalTime: debugState.globalTime,
         realTime: debugState.globalTime,
         musicDelay: 0,

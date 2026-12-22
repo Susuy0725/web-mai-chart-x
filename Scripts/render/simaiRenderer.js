@@ -4,6 +4,8 @@ import {
     noteRefPos,
     touchRefPos,
 } from '../core/chartGeometry.js';
+import { calcPiecewiseSpeed, timeFunction } from '../core/noteMotion.js';
+import { getSensorAtPoint, getSensorsInRadius } from '../core/sensorGeometry.js';
 import { parseCanvasAspectRatio } from '../core/panelLayout.js';
 import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
 import {
@@ -681,12 +683,6 @@ function hexToRgb(hex) {
     };
 }
 
-const calcPiecewiseSpeed = (x) => {
-    if (x >= 1) return x * 0.8833 + 0.8167;
-    if (x <= -1) return x * 0.8833 - 0.8167;
-    return x * 1.7;
-};
-
 function resolveJudgeColorHex(judge, defaultHex = JUDGE_COLORS.PERFECT) {
     let colorHex = defaultHex;
     if (judge) {
@@ -979,7 +975,6 @@ export class SimaiRenderer {
         this._hanabiSparkleCache?.clear();
         this._hanabiDotLayer = null;
         this._hanabiDotLayerCtx = null;
-        this._sensorPointCache?.clear();
         if (this._introBlobImgCache?._url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
             try { URL.revokeObjectURL(this._introBlobImgCache._url); } catch (_) { }
         }
@@ -993,7 +988,6 @@ export class SimaiRenderer {
         this._staticSlideLayerKeys = null;
         this._staticSlideBatchScratch.length = 0;
         this._sharedArrowGeomCache?.clear();
-        this._dummyCtx = null;
         if (this.judgeEffects) this.judgeEffects.length = 0;
         if (this._judgeEffectPool) this._judgeEffectPool.length = 0;
         if (this._hitEffectQueue) this._hitEffectQueue.length = 0;
@@ -1332,7 +1326,6 @@ export class SimaiRenderer {
         this._staticSlideLayerMeta = null;
         this._staticSlideLayerKeys = null;
         this._middleGlyphCache?.clear();
-        this._dummyCtx = null;
         this._canvasWH = null;
         this._cachedDomOutline = null;
     }
@@ -1429,10 +1422,6 @@ export class SimaiRenderer {
             ? (getColoredImage(mipBase, colorInfo, this._createCanvas) || mipBase)
             : mipBase;
         drawImgAtcenter(this.ctx, finalImg, size, offsetX, offsetY);
-    }
-
-    timeFunction(x) {
-        return 0.02160482279616 * x * x * x - 0.07553691072 * x * x + 0.43509924 * x + 0.000250029;
     }
 
     touchTimeFunction(x) {
@@ -2958,7 +2947,7 @@ export class SimaiRenderer {
         const md = this.settings.middleDistance ?? DEFAULT_RENDER_SETTINGS.middleDistance;
         const speed = (speedMult === 1) ? this._speedFactor : calcPiecewiseSpeed(baseSpeed * speedMult);
         const progress = noteT * speed;
-        const t = 1 - this.timeFunction(progress);
+        const t = 1 - timeFunction(progress);
         const displayT = Math.max(md, t);
         const currentScale = t < md
             ? Math.max(0, (t + 0.9) / (0.9 + md))
@@ -4880,9 +4869,9 @@ export class SimaiRenderer {
 
                 const hs = s.hispeed ?? 1;
                 const speed = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
-                const t = 1 - this.timeFunction(noteT * speed);
+                const t = 1 - timeFunction(noteT * speed);
 
-                const t1 = 1 - this.timeFunction((noteT + s.holdDuration) * speed);
+                const t1 = 1 - timeFunction((noteT + s.holdDuration) * speed);
                 const displayT = Math.min(1, Math.max(md, t));
                 const currentScale = t < md ? Math.max(0, (t + 0.9) / (0.9 + md)) : 1;
                 const size = baseSize * currentScale;
@@ -5490,7 +5479,7 @@ export class SimaiRenderer {
         const noteT = (noteTime - this.globalTime);
         const hs = hispeed ?? 1;
         const touchSpeed = (hs === 1) ? this._touchSpeedFactor : calcPiecewiseSpeed((this.settings.touchSpeed ?? DEFAULT_RENDER_SETTINGS.touchSpeed) * hs);
-        const t = 1 - this.timeFunction(noteT * touchSpeed);
+        const t = 1 - timeFunction(noteT * touchSpeed);
         const posInfo = touchRefPos[touchPos][touchPos === "C" ? 0 : pos - 1];
 
         const { borderImg, borderImg3, touchPoint, touchImg } = this.getTouchBorderImages(isMine, isDouble, isBreak);
@@ -5723,7 +5712,7 @@ export class SimaiRenderer {
             if (!isTaped) {
                 const hs = s.hispeed ?? 1;
                 const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
-                const t = 1 - this.timeFunction(noteT * speedMult);
+                const t = 1 - timeFunction(noteT * speedMult);
                 baseAlpha = 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
             }
             const finalAlpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
@@ -5888,7 +5877,7 @@ export class SimaiRenderer {
 
         const hs = hispeed ?? 1;
         const speedMult = (hs === 1) ? this._speedFactor : calcPiecewiseSpeed((this.settings.speed ?? DEFAULT_RENDER_SETTINGS.speed) * hs);
-        const t = 1 - this.timeFunction(noteT * speedMult);
+        const t = 1 - timeFunction(noteT * speedMult);
         const p = path || generatePath(pos, slideEnd);
         if (p.totalLength < 1e-4) return;
 
@@ -6045,188 +6034,28 @@ export class SimaiRenderer {
         return this.settings.slideArrowHideBySensor !== false;
     }
 
-    _resolveSensorIdAtPoint(x, y, ignoreD = false, outerPrefix = 'A') {
-        const ix = Math.round(x * 2);
-        const iy = Math.round(y * 2);
-        const isK = outerPrefix === 'K';
-        const cacheKey = ((ix + 4096) * 32768) + ((iy + 4096) * 4) + (ignoreD ? 2 : 0) + (isK ? 1 : 0);
-        if (!this._sensorPointCache) this._sensorPointCache = new Map();
-        if (this._sensorPointCache.has(cacheKey)) {
-            return this._sensorPointCache.get(cacheKey);
-        }
-
-        const r = Math.hypot(x, y);
-
-        // 1. A 區外延伸（外鍵 1~8 區域）：
-        // 當半徑超出主圓盤外邊界時，依據極座標角度判定為 1~8 號外鍵
-        if (r >= innerCirleBase * 1.05 && r <= innerCirleBase * 2.8) {
-            let normAngle = Math.atan2(y, x) + Math.PI / 2;
-            if (normAngle < 0) normAngle += Math.PI * 2;
-            const keyNum = Math.floor(normAngle / (Math.PI / 4)) + 1;
-            if (keyNum >= 1 && keyNum <= 8) {
-                const outerKeyId = outerPrefix + keyNum;
-                if (this._sensorPointCache.size > 4096) this._sensorPointCache.clear();
-                this._sensorPointCache.set(cacheKey, outerKeyId);
-                return outerKeyId;
-            }
-        }
-
-        if (!this._dummyCtx) {
-            const c = this.createOffscreenCanvas(1, 1);
-            this._dummyCtx = c ? c.getContext('2d') : null;
-        }
-        if (!this._dummyCtx || typeof this._dummyCtx.isPointInPath !== 'function') return null;
-        this._dummyCtx.setTransform(1, 0, 0, 1, 0, 0);
-
-        const paths = getTouchPaths();
-        let insideId = null;
-        let strokeId = null;
-
-        // Pass 1: 優先檢查 isPointInPath，命中即跳出，徹底略過昂貴的 isPointInStroke
-        for (let j = 0; j < paths.length; j++) {
-            const shape = paths[j];
-            if (ignoreD && shape.id.startsWith('D')) continue;
-            if (this._dummyCtx.isPointInPath(shape.path, x, y)) {
-                insideId = (shape.id === 'C1' || shape.id === 'C2') ? 'C' : shape.id;
-                break;
-            }
-        }
-
-        // Pass 2: 僅在所有內部皆未命中時，才檢查邊線命中
-        if (!insideId) {
-            for (let j = 0; j < paths.length; j++) {
-                const shape = paths[j];
-                if (ignoreD && shape.id.startsWith('D')) continue;
-                const isA = shape.id.startsWith('A');
-                this._dummyCtx.lineWidth = isA ? 15 : 3;
-                if (this._dummyCtx.isPointInStroke(shape.path, x, y)) {
-                    strokeId = (shape.id === 'C1' || shape.id === 'C2') ? 'C' : shape.id;
-                    break;
-                }
-            }
-        }
-
-        let resultId = insideId || strokeId;
-
-        // 2. 若未落在內圈多邊形內，但半徑已靠近外圈（r >= innerCirleBase * 0.95），回退判定為外圈感應區
-        if (!resultId && r >= innerCirleBase * 0.95 && r <= innerCirleBase * 2.8) {
-            let normAngle = Math.atan2(y, x) + Math.PI / 2;
-            if (normAngle < 0) normAngle += Math.PI * 2;
-            const keyNum = Math.floor(normAngle / (Math.PI / 4)) + 1;
-            if (keyNum >= 1 && keyNum <= 8) {
-                resultId = (r >= innerCirleBase * 1.05) ? (outerPrefix + keyNum) : ('A' + keyNum);
-            }
-        }
-
-        if (this._sensorPointCache.size > 4096) {
-            this._sensorPointCache.clear();
-        }
-        this._sensorPointCache.set(cacheKey, resultId);
-        return resultId;
-    }
+    // --- 感應區查詢：轉接 core/sensorGeometry.js，僅決定外側按鍵的代號前綴 ---
 
     getSensorIdAtPoint(x, y, ignoreD = false) {
-        return this._resolveSensorIdAtPoint(x, y, ignoreD, this.getOuterSensorPrefix());
+        return getSensorAtPoint(x, y, ignoreD, this.getOuterSensorPrefix());
     }
 
     /**
-     * 取得觸控螢幕感應區代號（一律將外圈回傳為 A1~A8，供 Slide 路徑與箭頭蒐集使用）
+     * 取得觸控螢幕感應區代號（一律將外圈回傳為 A1~A8）
      */
     getTouchSensorIdAtPoint(x, y, ignoreD = true) {
-        return this._resolveSensorIdAtPoint(x, y, ignoreD, 'A');
+        return getSensorAtPoint(x, y, ignoreD);
     }
 
-    _collectSensorsAtPointWithRadius(x, y, radiusOrZoneMap, ignoreD, lookupFn) {
-        const sensors = new Set();
-        const centerId = lookupFn(x, y, ignoreD);
-        if (centerId) sensors.add(centerId);
-
-        const angles8 = [0, 0.785398, 1.570796, 2.356194, 3.141593, 3.926991, 4.712389, 5.497787];
-        const angles4 = [0.392699, 1.963495, 3.534292, 5.105088];
-
-        const sampleRing = (dist, angles, acceptFn = null) => {
-            if (!(dist > 0)) return;
-            for (let i = 0; i < angles.length; i++) {
-                const a = angles[i];
-                const sid = lookupFn(x + Math.cos(a) * dist, y + Math.sin(a) * dist, ignoreD);
-                if (sid && (!acceptFn || acceptFn(sid, dist))) {
-                    sensors.add(sid);
-                }
-            }
-        };
-
-        if (radiusOrZoneMap && typeof radiusOrZoneMap === 'object') {
-            const zoneCaps = {
-                A: Math.max(0, Number(radiusOrZoneMap.A) || 0),
-                B: Math.max(0, Number(radiusOrZoneMap.B) || 0),
-                C: Math.max(0, Number(radiusOrZoneMap.C) || 0),
-                D: Math.max(0, Number(radiusOrZoneMap.D) || 0),
-                E: Math.max(0, Number(radiusOrZoneMap.E) || 0),
-            };
-            const uniqueRadii = Array.from(new Set(Object.values(zoneCaps).filter(v => v > 0))).sort((a, b) => a - b);
-            if (uniqueRadii.length === 0) return sensors;
-
-            const acceptByZone = (sid, dist) => {
-                const zoneKey = sid[0] === 'K' ? 'A' : sid[0];
-                const limit = zoneCaps[zoneKey] ?? 0;
-                return dist <= limit + 1e-6;
-            };
-
-            const sampledDist = new Set();
-            for (const r of uniqueRadii) {
-                const keyOuter = Math.round(r * 1000);
-                if (!sampledDist.has(keyOuter)) {
-                    sampledDist.add(keyOuter);
-                    sampleRing(r, angles8, acceptByZone);
-                }
-                const midR = r * 0.55;
-                const keyMid = Math.round(midR * 1000);
-                if (!sampledDist.has(keyMid)) {
-                    sampledDist.add(keyMid);
-                    sampleRing(midR, angles4, acceptByZone);
-                }
-            }
-            return sensors;
-        }
-
-        const radius = Number(radiusOrZoneMap) || 0;
-        if (!(radius > 0)) return sensors;
-        sampleRing(radius, angles8);
-        sampleRing(radius * 0.55, angles4);
-        return sensors;
-    }
-
-    /**
-     * 肥手指 / 虛擬手指區域擴張採樣（包含外鍵前綴）：
-     * 以 (x, y) 為中心在半徑 radius 範圍內進行多點圓形取樣
-     */
     getSensorsAtPointWithRadius(x, y, radius = 4.2, ignoreD = false) {
-        return this._collectSensorsAtPointWithRadius(x, y, radius, ignoreD, (px, py, igD) => this.getSensorIdAtPoint(px, py, igD));
+        return getSensorsInRadius(x, y, radius, ignoreD, this.getOuterSensorPrefix());
     }
 
     /**
-     * 觸控螢幕區域擴張採樣（外圈一律返回 A1~A8，供 Slide 與內框模擬判定使用）
+     * 觸控螢幕區域擴張採樣（外圈一律返回 A1~A8）
      */
     getTouchSensorsAtPointWithRadius(x, y, radius = 3.6, ignoreD = false) {
-        return this._collectSensorsAtPointWithRadius(x, y, radius, ignoreD, (px, py, igD) => this.getTouchSensorIdAtPoint(px, py, igD));
-    }
-
-    ensurePathSensorMap(recorder) {
-        if (recorder._sensorMap) return recorder._sensorMap;
-
-        const totalLen = recorder.totalLength;
-        const numSamples = Math.max(20, Math.ceil(totalLen * 0.5));
-        const samples = new Array(numSamples + 1);
-
-        for (let i = 0; i <= numSamples; i++) {
-            const ratio = i / numSamples;
-            const pt = recorder.getPointAt(ratio);
-            const dist = ratio * totalLen;
-            const sensorId = this.getTouchSensorIdAtPoint(pt.x, pt.y, true);
-            samples[i] = { dist, sensorId };
-        }
-        recorder._sensorMap = samples;
-        return samples;
+        return getSensorsInRadius(x, y, radius, ignoreD);
     }
 
     ensureArrowCache(recorder, typew, spacing = 4.36) {

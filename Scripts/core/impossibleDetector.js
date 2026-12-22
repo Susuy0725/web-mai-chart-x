@@ -22,7 +22,6 @@ import {
 } from '../engine/judgeEngine.js';
 import { isSimplayVirtualFingerEnabled } from './settingNormalizers.js';
 
-const NOOP_SPAWN_FX = () => { };
 const MAX_IMPOSSIBLE_ITEMS = 500;
 const SAME_LANE_OVERLAP_EPS = 0.017; // 約 1 幀 (16.67ms)
 
@@ -321,7 +320,6 @@ function buildImpossibleReport(simNotes, staticRes) {
  * 準備無頭模擬執行環境（供同步與非同步時間分片共用）。
  */
 function createImpossibleSimContext(notes, {
-    renderer = null,
     settings = {},
     unlockHoldLock = false,
 } = {}) {
@@ -380,7 +378,6 @@ function createImpossibleSimContext(notes, {
         simplay.update({
             globalTime: simT,
             notes: simNotes,
-            renderer,
             playing: true,
             timeControlSliding: false,
             onHit: (sensor, forceDiffSec = null) => {
@@ -391,9 +388,7 @@ function createImpossibleSimContext(notes, {
                     audioNow: simT,
                     playing: true,
                     usedSensorsThisFrame,
-                    renderer,
                     audioManager: null,
-                    spawnJudgeEffect: NOOP_SPAWN_FX,
                     judgePolicy,
                     unlockHoldLock,
                 });
@@ -413,7 +408,6 @@ function createImpossibleSimContext(notes, {
             audioTime: simT,
             datas: simDatas,
             notes: simNotes,
-            renderer,
             playing: true,
             timeControlSliding: false,
             dt: safeStep,
@@ -422,7 +416,6 @@ function createImpossibleSimContext(notes, {
             settings: simSettings,
             isAuto: true,
             simplayPerfect: false,
-            spawnJudgeEffect: NOOP_SPAWN_FX,
         });
 
         usedSensorsThisFrame.clear();

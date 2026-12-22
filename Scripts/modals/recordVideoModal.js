@@ -787,7 +787,6 @@ export async function openRecordVideoModal({
             virtualFingers = simRes.virtualFingers;
         } else {
             const logicRes = previewLogicControler.get({
-                renderer: previewRenderer,
                 globalTime: globalT,
                 realTime: gameTime,
                 musicDelay,

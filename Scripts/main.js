@@ -2478,12 +2478,10 @@ function runImpossibleCheckIfEnabled(targetNotes = notes, options = {}) {
         clearImpossibleDiagnostics({ redraw: true });
         return;
     }
-    const activeRenderer = renderer || simPlayCheckController.getActiveRenderer();
     const unlockHoldLock = (Number(nowDifficulty) === 7) || Boolean(settings.simplayUnlockHoldLock);
     impossibleCheckController.schedule(
         targetNotes,
         {
-            renderer: activeRenderer,
             settings,
             unlockHoldLock,
             delayMs: options.immediate ? 0 : 120,
@@ -6179,7 +6177,6 @@ function draw(dt = 0) {
     const isSimplayCheck = simPlayCheckController.enabled;
     const useRenderedSfx = !isSimplayCheck && Boolean(audioManager?.useRenderedSfx && audioManager.isRenderedSfxReady?.('full'));
     const logicResult = simaiLogicControler.get({
-        renderer,
         globalTime,
         realTime,
         musicDelay,

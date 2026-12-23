@@ -111,6 +111,7 @@ example-extension.zip
 | `editor:read` | `EXTENSION_PERMISSIONS.EDITOR_READ` | 讀取編輯器譜面全文與選取區資訊 |
 | `editor:write` | `EXTENSION_PERMISSIONS.EDITOR_WRITE` | 置換編輯器選取區或指定範圍文字 |
 | `chart:read` | `EXTENSION_PERMISSIONS.CHART_READ` | 讀取目前譜面解析結果的唯讀快照 |
+| `project:read` | `EXTENSION_PERMISSIONS.PROJECT_READ` | 讀取目前專案與譜面統一快照及按需取得媒體原始檔 |
 | `view:read` | `EXTENSION_PERMISSIONS.VIEW_READ` | 讀取目前編輯器檢視模式快照 |
 | `playback:read` | `EXTENSION_PERMISSIONS.PLAYBACK_READ` | 讀取播放狀態快照與時間軸總長度 |
 | `playback:seek` | `EXTENSION_PERMISSIONS.PLAYBACK_SEEK` | 跳轉至指定秒數或相對微調播放進度 |
@@ -180,8 +181,9 @@ ctx.hasPermission(permissionString);
 #### `ctx.playback.getState()`
 - 權限需求：`playback:read`
 - 參數：無
-- 回傳：物件 `{ isPlaying: boolean, realTime: number, globalTime: number }`。
+- 回傳：物件 `{ isPlaying: boolean, isPending: boolean, realTime: number, globalTime: number }`。
   - `isPlaying`：布林值，表示當前是否處於播放狀態。
+  - `isPending`：布林值，表示當前是否處於等待起播條件完成之狀態。
   - `realTime`：數值，目前播放時間秒數。
   - `globalTime`：數值，全域時間秒數。
 
@@ -223,6 +225,31 @@ ctx.hasPermission(permissionString);
 - 權限需求：`chart:read`
 - 參數：無
 - 回傳：字串或 `null`。唯讀取得目前專案封面圖片網址，無封面圖時回傳 `null`。
+
+### 3.5.1 專案讀取介面：`ctx.project`
+
+宣告 `project:read` 權限時注入此介面。未宣告此權限時，`ctx.project` 為 `undefined`。
+
+#### `ctx.project.getSnapshot()`
+- 權限需求：`project:read`
+- 參數：無
+- 回傳：經 `Object.freeze` 凍結的物件，代表目前專案與譜面的統一唯讀快照，包含以下欄位：
+  - `projectId`：字串或 `null`，目前專案識別碼。
+  - `title`：字串，曲名。
+  - `artist`：字串，曲師名稱。
+  - `musicDelay`：數值，音訊延遲秒數。
+  - `selectedDifficulty`：數值，目前選取的難度編號。
+  - `fumen`：字串，當前難度譜面文字。
+  - `fullMaidata`：字串，序列化後的完整 maidata 內容。
+  - `hasAudio`：布林值，專案是否包含背景音樂檔。
+  - `hasImage`：布林值，專案是否包含封面圖片。
+  - `hasVideo`：布林值，專案是否包含背景影片。
+
+#### `ctx.project.getAsset(type)`
+- 權限需求：`project:read`
+- 參數：
+  - `type`：字串，接受 `'audio'`、`'image'` 或 `'video'`；傳入其他值時回傳 `null`。
+- 回傳：`Blob`、`File`、字串或 `null`。按需取得目前專案對應類型的媒體原始檔，避免未用到時預載大量資料。
 
 ### 3.6 檢視模式介面：`ctx.view`
 

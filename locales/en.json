@@ -121,7 +121,8 @@
     "manageExtensions": "Manage Extensions",
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit Fullscreen",
-    "toolsFlagDemo": "Test feature"
+    "toolsFlagDemo": "Test feature",
+    "toolsSyncPlay": "Sync to Play"
   },
   "extensions": {
     "title": "Extension Manager",
@@ -239,6 +240,10 @@
       "assets_override": {
         "title": "Temporarily override textures and sound assets",
         "desc": "Temporarily replace note textures, effects, and hit sounds while active; automatically restored on deactivation."
+      },
+      "project_read": {
+        "title": "Read current project data",
+        "desc": "Access a read-only snapshot, serialized maidata, and audio, image, or video assets of the currently open project."
       }
     },
     "betaNotice": "The extension system is currently in Beta. Extensions run freely in your browser without full isolation. Only install packages from fully trusted sources and back up your chart projects regularly.",
@@ -321,6 +326,7 @@
     "projectReloadFailed": "Failed to reload project",
     "playDefaultsRestored": "Play settings restored to their defaults.",
     "loadingAssetsWait": "Loading assets, please wait...",
+    "playbackStartFailed": "Couldn't start playback. Please try again.",
     "needBgm": "Please load music first",
     "cropSuccess": "Audio cropped from playhead",
     "padSuccess": "Padded silence at the beginning of audio",
@@ -434,9 +440,10 @@
       "timelineAndPanel": "Timeline & Panel",
       "wheelControl": "Mouse Wheel",
       "performanceAndUi": "Performance & UI",
-      "externalConnection": "External Connection",
       "editorDisplay": "Editor Display",
-      "visualEditor": "Visual Editor"
+      "visualEditor": "Visual Editor",
+      "pairSync": "Sync & Pairing",
+      "majdataView": "MajdataView Connection"
     },
     "items": {
       "skin": "note skin",
@@ -508,7 +515,7 @@
       "langAuto": "Follow system",
       "richHitEffect": "Hit Effect Display",
       "drawHanabiEffect": "Render Hanabi Effects",
-      "lowRes": "Low Resolution Mode",
+      "renderResolution": "Display Resolution",
       "majdataWsUrl": "MajdataView WebSocket URL",
       "autoConnectMajdataView": "Auto-connect to MajdataView",
       "manageResources": "Resource Manager",
@@ -555,12 +562,14 @@
       "previewBpmLineOpacity": "BPM Line Opacity",
       "previewMergeChainSlides": "Merge Chain Slides as Single Stroke",
       "timeDisplayCapsuleHoverOpacity": "Floating Time Capsule Hover Opacity",
-      "miniPreviewZoomPosition": "Preview Track Zoom Button Position"
+      "miniPreviewZoomPosition": "Preview Track Zoom Button Position",
+      "pairServerUrl": "Pairing Server URL"
     },
     "itemTooltips": {
       "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
       "simplayUnlockHoldLock": "U•TA•GE charts unlock same-button hold locks by default (e.g., 1h[1:1],1).\nEnabling this also unlocks it for other difficulties during Play Simulation.",
-      "visualTrackMaxScale": "Limits the maximum display scale of the Visual Editor track so it stops growing once the cap is reached.\nSet to 0 for no limit."
+      "visualTrackMaxScale": "Limits the maximum display scale of the Visual Editor track so it stops growing once the cap is reached.\nSet to 0 for no limit.",
+      "renderResolution": "Adjusts chart visual sharpness.\nAuto matches your screen. Raise it if the display looks blurry, or lower it for smoother performance and battery life."
     },
     "previewAudioVisualOpts": {
       "waveform": "Waveform",
@@ -691,8 +700,65 @@
       "flagDemo": {
         "name": "Test feature",
         "desc": "Shows a test button in the Tools menu"
+      },
+      "pairSync": {
+        "name": "Sync & Pairing",
+        "desc": "Shows sync pairing buttons and pair server settings in the editor and Play page"
       }
-    }
+    },
+    "renderResolutionOpts": {
+      "auto": "Auto",
+      "r1": "Low (1x)",
+      "r1_5": "Medium (1.5x)",
+      "r2": "High (2x)",
+      "r3": "Ultra (3x)"
+    },
+    "connection": {
+      "audioSyncing": "Syncing audio",
+      "btnManualPush": "Sync Data",
+      "clientP2P": "wmcx ↔ wmcxp (WebRTC P2P Direct)",
+      "roomOccupancy": "{occupied}/4 people · {connected} connected",
+      "closeRoom": "Close room",
+      "leaveRoom": "Leave room",
+      "finishPairing": "Finish pairing",
+      "cancelPairing": "Cancel pairing",
+      "pairCodeCopied": "Room code copied",
+      "allMembersLeft": "All members left. Room closed.",
+      "hostLeft": "Host closed the room",
+      "roomFull": "Room is full",
+      "joinClosed": "Joining has closed",
+      "roomUnavailable": "Invalid room code or room closed",
+      "pairExpired": "Pairing timed out",
+      "rateLimited": "Too many pairing attempts. Try again shortly.",
+      "invalidSignal": "Invalid pairing signal",
+      "pairServerUnconfigured": "Pairing server URL is not configured. Please set it in Settings first.",
+      "countdownExpired": "Room code expired",
+      "countdownRemaining": "{time} remaining",
+      "createBtn": "Start Pairing",
+      "creating": "Generating...",
+      "genCodeFailed": "Failed to generate room code: {error}",
+      "joinBtn": "Join Room",
+      "joining": "Joining...",
+      "manualPushed": "Project sent to mobile",
+      "modalDesc": "Enter the room code below on another device to connect.",
+      "pairCode": "Room Code",
+      "pairCodePlaceholder": "Enter 6-digit room code",
+      "promptGenCode": "Click the button below to start pairing",
+      "roleReceiver": "Receiver",
+      "roleSender": "Sender",
+      "statusConnected": "Connected",
+      "statusConnecting": "Status: Connecting...",
+      "syncRole": "Sync Role",
+      "syncView": "Sync View Settings",
+      "toastConnected": "P2P direct connection established!",
+      "toastPairCodeReady": "Room code {code} is ready, enter on the other device",
+      "transferAudio": "Syncing audio...",
+      "transferComplete": "Sync Completed",
+      "webrtcDisconnectedToast": "WebRTC disconnected",
+      "incompleteAudioChunks": "Incomplete audio transfer, please sync again",
+      "transferFailed": "Data transfer failed, please sync again"
+    },
+    "gridDivisionCustom": "Customize"
   },
   "popup": {
     "restorePlayDefaults": "Restore defaults",
@@ -703,7 +769,7 @@
     "cancel": "Cancel",
     "close": "Close",
     "reset": "Reset all settings",
-    "resetPanelRatio": "Restore Panel Ratio",
+    "resetPanelRatio": "Restore Default Ratio",
     "ok": "OK",
     "start": "Start",
     "init": {

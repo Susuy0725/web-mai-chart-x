@@ -571,7 +571,12 @@ export function openSettingsModal(options = {}) {
             else if (item.type === 'dropdown') {
                 el = createDropdown(currentVal, item.options);
                 el.addEventListener('change', async (e) => {
-                    const newValue = isNaN(e.target.value) ? e.target.value : parseFloat(e.target.value);
+                    const matchedOption = Array.isArray(item.options)
+                        ? item.options.find((opt) => String(opt.value) === e.target.value)
+                        : null;
+                    const newValue = matchedOption !== undefined && matchedOption !== null
+                        ? matchedOption.value
+                        : (isNaN(e.target.value) ? e.target.value : parseFloat(e.target.value));
                     if (item.id === 'lang') {
                         el.disabled = true;
                         const success = await setLang(newValue);
@@ -630,6 +635,7 @@ export function openSettingsModal(options = {}) {
                 el.addEventListener('change', (e) => {
                     try {
                         commitSetting(targetRef, targetKey, e.target.value, item);
+                        el.value = targetRef[targetKey] ?? '';
                     } catch (err) { }
                 });
             }

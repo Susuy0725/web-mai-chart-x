@@ -121,7 +121,8 @@
     "manageExtensions": "확장 프로그램 관리",
     "fullscreen": "전체 화면",
     "exitFullscreen": "전체 화면 종료",
-    "toolsFlagDemo": "테스트 기능"
+    "toolsFlagDemo": "테스트 기능",
+    "toolsSyncPlay": "모바일 플레이어와 동기화"
   },
   "extensions": {
     "title": "확장 프로그램 관리",
@@ -239,6 +240,10 @@
       "assets_override": {
         "title": "텍스처 및 효과음 임시 재정의",
         "desc": "확장 프로그램이 활성화된 동안 노트 텍스처, 이펙트 이미지 및 효과음을 임시로 교체하며 비활성화 시 자동 복원됩니다."
+      },
+      "project_read": {
+        "title": "현재 프로젝트 데이터 읽기",
+        "desc": "현재 열려 있는 프로젝트의 읽기 전용 스냅샷, 전체 채보 텍스트 및 오디오, 이미지, 동영상 리소스를 가져옵니다."
       }
     },
     "betaNotice": "확장 프로그램 시스템은 현재 Beta 버전입니다. 확장 프로그램은 브라우저에서 완전히 격리되지 않은 상태로 자유롭게 실행되므로, 전적으로 신뢰할 수 있는 출처의 파일만 설치하고 채보 프로젝트를 정기적으로 백업하세요.",
@@ -321,6 +326,7 @@
     "projectReloadFailed": "프로젝트를 다시 불러오지 못했습니다",
     "playDefaultsRestored": "플레이 설정을 기본값으로 복원했습니다.",
     "loadingAssetsWait": "소재 로딩 중, 잠시만 기다려주세요...",
+    "playbackStartFailed": "재생을 시작할 수 없습니다. 다시 시도해 주세요.",
     "needBgm": "먼저 음악을 가져와 주세요",
     "cropSuccess": "재생 위치 이전의 오디오를 잘랐습니다",
     "padSuccess": "오디오 시작 부분에 무음을 추가했습니다",
@@ -434,9 +440,10 @@
       "timelineAndPanel": "타임라인 및 패널",
       "wheelControl": "마우스 휠",
       "performanceAndUi": "성능 및 UI",
-      "externalConnection": "외부 연결",
       "editorDisplay": "에디터 표시",
-      "visualEditor": "비주얼 에디터"
+      "visualEditor": "비주얼 에디터",
+      "pairSync": "동기화 및 페어링",
+      "majdataView": "MajdataView 연결"
     },
     "items": {
       "skin": "노트 스킨",
@@ -508,7 +515,7 @@
       "langAuto": "시스템 설정 따르기",
       "richHitEffect": "이펙트 표시",
       "drawHanabiEffect": "불꽃 효과 렌더링",
-      "lowRes": "저해상도 모드",
+      "renderResolution": "화면 해상도",
       "majdataWsUrl": "MajdataView WebSocket 주소",
       "autoConnectMajdataView": "MajdataView 자동 연결",
       "manageResources": "리소스 관리",
@@ -555,12 +562,14 @@
       "previewBpmLineOpacity": "BPM 선 투명도",
       "previewMergeChainSlides": "체인 Slide를 단일 선으로 표시",
       "timeDisplayCapsuleHoverOpacity": "플로팅 시간 캡슐 호버 투명도",
-      "miniPreviewZoomPosition": "미리보기 트랙 확대/축소 버튼 위치"
+      "miniPreviewZoomPosition": "미리보기 트랙 확대/축소 버튼 위치",
+      "pairServerUrl": "페어링 서버 주소"
     },
     "itemTooltips": {
       "judgePolicy": "관대함: Critical Perfect 판정 범위를 넓혀 낮은 FPS나 시뮬레이션 프레임 오차를 보정합니다.\n엄격함: 아케이드 1프레임 기준 판정을 사용합니다.",
       "simplayUnlockHoldLock": "U•TA•GE 난이도에서는 홀드 중 같은 버튼 잠금이 기본 해제됩니다(예: 1h[1:1],1).\n활성화하면 플레이 시뮬레이션에서 다른 난이도도 함께 해제됩니다.",
-      "visualTrackMaxScale": "비주얼 에디터 트랙의 최대 표시 배율을 제한하여 상한에 도달하면 더 이상 확대되지 않도록 합니다.\n0으로 설정하면 제한이 해제됩니다."
+      "visualTrackMaxScale": "비주얼 에디터 트랙의 최대 표시 배율을 제한하여 상한에 도달하면 더 이상 확대되지 않도록 합니다.\n0으로 설정하면 제한이 해제됩니다.",
+      "renderResolution": "채보 화면의 선명도를 조절합니다.\n자동은 화면에 맞춰 조절됩니다. 흐려 보이면 높이고, 끊기거나 배터리를 아끼려면 낮추세요."
     },
     "previewAudioVisualOpts": {
       "waveform": "파형 그래프",
@@ -691,8 +700,65 @@
       "flagDemo": {
         "name": "테스트 기능",
         "desc": "도구 메뉴에 테스트 버튼을 표시합니다"
+      },
+      "pairSync": {
+        "name": "동기화 및 페어링",
+        "desc": "편집기와 Play 페이지에 동기화 페어링 버튼 및 페어링 서버 설정을 표시합니다"
       }
-    }
+    },
+    "renderResolutionOpts": {
+      "auto": "자동",
+      "r1": "낮음 (1x)",
+      "r1_5": "보통 (1.5x)",
+      "r2": "높음 (2x)",
+      "r3": "매우 높음 (3x)"
+    },
+    "connection": {
+      "audioSyncing": "오디오 불러오는 중…",
+      "btnManualPush": "데이터 동기화",
+      "clientP2P": "WebRTC P2P 연결",
+      "roomOccupancy": "{occupied}/4명 · {connected}명 연결됨",
+      "closeRoom": "방 닫기",
+      "leaveRoom": "방 나가기",
+      "finishPairing": "페어링 완료",
+      "cancelPairing": "페어링 취소",
+      "pairCodeCopied": "방 번호가 복사되었습니다",
+      "allMembersLeft": "모든 멤버가 나가 방이 닫혔습니다",
+      "hostLeft": "호스트가 방을 닫았습니다",
+      "roomFull": "방이 가득 찼습니다",
+      "joinClosed": "참가 시간이 종료되었습니다",
+      "roomUnavailable": "방 번호가 잘못되었거나 방이 닫혔습니다",
+      "pairExpired": "페어링 시간이 초과되었습니다",
+      "rateLimited": "페어링 요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+      "invalidSignal": "페어링 신호가 유효하지 않습니다",
+      "pairServerUnconfigured": "페어링 서버 주소가 설정되지 않았습니다. 먼저 설정에서 입력해 주세요",
+      "countdownExpired": "방 번호가 만료되었습니다",
+      "countdownRemaining": "남은 시간 {time}",
+      "createBtn": "페어링 시작",
+      "creating": "생성 중…",
+      "genCodeFailed": "방 번호 생성 실패: {error}",
+      "joinBtn": "연결 참여",
+      "joining": "참여 중…",
+      "manualPushed": "프로젝트를 전송했습니다",
+      "modalDesc": "다른 기기의 플레이어에 아래 방 번호를 입력하세요.",
+      "pairCode": "방 번호",
+      "pairCodePlaceholder": "6자리 방 번호를 입력하세요",
+      "promptGenCode": "아래 버튼을 눌러 페어링을 시작하세요",
+      "roleReceiver": "수신 기기",
+      "roleSender": "송신 기기",
+      "statusConnected": "연결됨",
+      "statusConnecting": "상태: 연결 중…",
+      "syncRole": "동기화 역할",
+      "syncView": "기기 동기화",
+      "toastConnected": "P2P 연결을 설정했습니다",
+      "toastPairCodeReady": "다른 기기에 방 번호 {code}을(를) 입력하세요",
+      "transferAudio": "오디오 동기화 중",
+      "transferComplete": "동기화 완료",
+      "webrtcDisconnectedToast": "WebRTC 연결이 끊어졌습니다",
+      "incompleteAudioChunks": "오디오 전송이 완료되지 않았습니다. 다시 동기화해 주세요",
+      "transferFailed": "데이터 전송에 실패했습니다. 다시 동기화해 주세요"
+    },
+    "gridDivisionCustom": "사용자 정의"
   },
   "popup": {
     "restorePlayDefaults": "기본값 복원",
@@ -703,7 +769,7 @@
     "cancel": "취소",
     "close": "닫기",
     "reset": "모든 설정 재설정",
-    "resetPanelRatio": "패널 비율 초기화",
+    "resetPanelRatio": "기본 비율로 복원",
     "ok": "확인",
     "start": "시작",
     "init": {

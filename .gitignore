@@ -1,13 +1,39 @@
-.vite
-.vite/deps
-.vite/deps/_metadata.json
-.vite/deps/package.json
-dist/*
-dist/
+# Dependencies
 node_modules/
-.env
+
+# Build and Dev Server outputs
+dist/
+.vite/
 vite.config.js
+
+# Scratch & Temporary test scripts
 scratch/
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+
+# Editor directories
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 examples/
 package-lock.json
 package.json
@@ -16,12 +42,8 @@ package.json
 [Aa][Gg][Ee][Nn][Tt].[Mm][Dd]
 [Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
 [Gg][Ee][Mm][Ii][Nn][Ii].[Mm][Dd]
-
-
-memo.md
+[Mm][Ee][Mm][Oo].[Mm][Dd]
 HANDOFF.md
-
-signaling/
 CLAUDE.md
 docs/ENGINE_SPEC.md
 web-mai-chart-beta.code-workspace

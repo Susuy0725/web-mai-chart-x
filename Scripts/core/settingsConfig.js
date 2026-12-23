@@ -4,9 +4,23 @@ import { openExportSelectionModal, openImportSelectionModal } from '../modals/ma
 import { openResourceManager } from '../modals/resourceManagerModal.js';
 import { defaultSyntaxColors, applySyntaxColors } from '../helper.js';
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './themeManager.js';
-import { normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from './settingNormalizers.js';
+import { DEFAULT_PAIR_SERVER_URL, normalizePairServerUrl } from '../sync/roomSync.js';
+import { isFeatureEnabled } from './featureFlags.js';
+import {
+    normalizeTimeDisplayCapsuleMode,
+    isSimplayVirtualFingerEnabled,
+    normalizeRenderResolution,
+    resolveRenderDPR,
+    isLowResolutionMode,
+} from './settingNormalizers.js';
 
-export { normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled };
+export {
+    normalizeTimeDisplayCapsuleMode,
+    isSimplayVirtualFingerEnabled,
+    normalizeRenderResolution,
+    resolveRenderDPR,
+    isLowResolutionMode,
+};
 
 export const defaultSettings = {
     // Game
@@ -82,9 +96,11 @@ export const defaultSettings = {
     showSlideTrack: true, // 顯示 Slide 軌道
     showNoteArc: true, // 顯示音符引導線 (Arc)
     showCoverWhenPaused: false, // 暫停時顯示封面圖
-    lowRes: false, // 低解析度模式
+    renderResolution: 'auto', // 畫面解析度: 'auto' | '1' | '1.5' | '2' | '3'
+    lowRes: false, // 低解析度模式（向下相容）
     majdataWsUrl: 'ws://127.0.0.1:8083/majdata',
     autoConnectMajdataView: false,
+    pairServerUrl: DEFAULT_PAIR_SERVER_URL,
     showUI: false,
     showUIPosition: 'top-left',
     enableQuickPanel: true,
@@ -841,10 +857,18 @@ export const settingsConfig = [
         items: [
             { type: 'header', label: 'settings.sections.performanceAndUi' },
             {
-                id: 'lowRes',
-                type: 'checkbox',
-                label: 'settings.items.lowRes',
-                def: defaultSettings.lowRes || false,
+                id: 'renderResolution',
+                type: 'dropdown',
+                label: 'settings.items.renderResolution',
+                tooltip: 'settings.itemTooltips.renderResolution',
+                options: [
+                    { value: 'auto', label: 'settings.renderResolutionOpts.auto' },
+                    { value: '1', label: 'settings.renderResolutionOpts.r1' },
+                    { value: '1.5', label: 'settings.renderResolutionOpts.r1_5' },
+                    { value: '2', label: 'settings.renderResolutionOpts.r2' },
+                    { value: '3', label: 'settings.renderResolutionOpts.r3' },
+                ],
+                def: defaultSettings.renderResolution || 'auto',
             },
             {
                 id: 'limitSlideCount',
@@ -874,7 +898,16 @@ export const settingsConfig = [
                     eventBus.emit(EVENTS.LAYOUT_RESET);
                 }
             },
-            { type: 'header', label: 'settings.sections.externalConnection' },
+            ...(isFeatureEnabled('pairSync') ? [
+                { type: 'header', label: 'settings.sections.pairSync' },
+                {
+                    id: 'pairServerUrl',
+                    type: 'text',
+                    label: 'settings.items.pairServerUrl',
+                    def: defaultSettings.pairServerUrl
+                },
+            ] : []),
+            { type: 'header', label: 'settings.sections.majdataView' },
             {
                 id: 'majdataWsUrl',
                 type: 'text',
@@ -1127,6 +1160,11 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
             merged.limitSlideCount = parsedSettings.maxSlideCount !== base.maxSlideCount;
         }
 
+        if (!('renderResolution' in parsedSettings) && parsedSettings.lowRes === true) {
+            merged.renderResolution = '1';
+            hasNewKeys = true;
+        }
+
         for (const [oldKey, newKey] of LEGACY_INVERTED_SETTINGS_MAP) {
             if (oldKey in parsedSettings) {
                 if (!(newKey in parsedSettings)) {
@@ -1138,11 +1176,24 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
         }
     }
 
+    const normalizedRes = normalizeRenderResolution(merged.renderResolution, merged.lowRes);
+    if (merged.renderResolution !== normalizedRes) {
+        merged.renderResolution = normalizedRes;
+        hasNewKeys = true;
+    }
+    merged.lowRes = normalizedRes === '1';
+
     for (const key in base) {
         if (!parsedSettings || !(key in parsedSettings)) {
             hasNewKeys = true;
             break;
         }
+    }
+
+    const normalizedPairServerUrl = normalizePairServerUrl(merged.pairServerUrl);
+    if (merged.pairServerUrl !== normalizedPairServerUrl) {
+        merged.pairServerUrl = normalizedPairServerUrl;
+        hasNewKeys = true;
     }
 
     return { settings: merged, hasNewKeys };

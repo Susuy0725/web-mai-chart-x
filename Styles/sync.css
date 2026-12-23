@@ -1,0 +1,195 @@
+.wmcx-sync-transfer-card {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: var(--z-tooltip, 3100);
+    background: var(--popup-background, #1a1a1a);
+    color: var(--popup-text-main, #d0d0d0);
+    padding: 12px 16px;
+    border-radius: var(--popup-radius-lg, 10px);
+    box-shadow: var(--ui-shadow-floating, 0 4px 24px rgba(0, 0, 0, 0.65));
+    border: 1px solid var(--popup-border-light, rgba(255, 255, 255, 0.15));
+    min-width: 280px;
+    max-width: min(380px, calc(100vw - 32px));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: inherit;
+    pointer-events: auto;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.wmcx-sync-transfer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wmcx-sync-transfer-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--popup-title-color, #f0f0f0);
+}
+
+.wmcx-sync-transfer-icon {
+    font-size: 20px;
+    color: var(--popup-accent, #4499ee);
+}
+
+.wmcx-sync-transfer-card.is-complete .wmcx-sync-transfer-icon {
+    color: var(--popup-success, #10b981);
+}
+
+.wmcx-sync-transfer-pct {
+    font-size: 11px;
+    color: var(--popup-text-muted, #888888);
+}
+
+.wmcx-sync-transfer-text {
+    font-size: 12px;
+    color: var(--popup-text-sub, #bbbbbb);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wmcx-sync-transfer-track {
+    width: 100%;
+    height: 6px;
+    background: var(--popup-border-light, rgba(255, 255, 255, 0.15));
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.wmcx-sync-transfer-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--popup-accent, #4499ee);
+    transition: width 0.25s ease;
+}
+
+.wmcx-sync-transfer-card.is-complete .wmcx-sync-transfer-bar {
+    background: var(--popup-success, #10b981);
+}
+
+.wmcx-sync-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.wmcx-sync-desc {
+    color: var(--popup-text-sub, #bbbbbb);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.wmcx-sync-role-select {
+    padding: 6px 10px;
+    border-radius: var(--popup-radius-sm, 4px);
+}
+
+.wmcx-sync-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wmcx-sync-code-input {
+    letter-spacing: 6px;
+    font-weight: bold;
+    text-align: center;
+    font-size: 18px;
+    width: 140px;
+}
+
+.wmcx-sync-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--popup-surface, #111111);
+    border: 1px solid var(--popup-border, rgba(255, 255, 255, 0.08));
+    border-radius: var(--popup-radius-lg, 10px);
+    padding: 16px 12px;
+    gap: 8px;
+}
+
+.wmcx-sync-card-title {
+    font-size: 12px;
+    color: var(--popup-text-muted, #888888);
+    letter-spacing: 1px;
+}
+
+.wmcx-sync-code {
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: 6px;
+    color: var(--popup-accent, #4499ee);
+    font-family: monospace;
+    user-select: all;
+    cursor: default;
+    border-radius: var(--popup-radius-sm, 4px);
+    padding: 2px 6px;
+}
+
+.wmcx-sync-code.is-copyable {
+    cursor: pointer;
+}
+
+.wmcx-sync-code:focus-visible {
+    outline: 2px solid var(--popup-accent, #4499ee);
+    outline-offset: 2px;
+}
+
+.wmcx-sync-countdown {
+    font-size: 11px;
+    color: var(--popup-text-sub, #bbbbbb);
+    font-family: monospace;
+    margin-top: 2px;
+}
+
+.wmcx-sync-countdown.is-expired {
+    color: var(--popup-danger, #ef4444);
+}
+
+.wmcx-sync-status {
+    font-size: 12px;
+    color: var(--popup-text-muted, #888888);
+    margin-top: 4px;
+}
+
+.wmcx-sync-status.is-connecting {
+    color: var(--toast-warning, #ffcc00);
+}
+
+.wmcx-sync-status.is-connected {
+    color: var(--popup-success, #10b981);
+}
+
+.wmcx-sync-btn-full {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.wmcx-sync-trigger.is-connected {
+    color: var(--popup-success, #10b981);
+}
+
+.wmcx-sync-trigger.is-connecting {
+    color: var(--toast-warning, #ffcc00);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wmcx-sync-transfer-card,
+    .wmcx-sync-transfer-bar {
+        transition: none;
+    }
+}

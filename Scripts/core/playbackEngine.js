@@ -36,8 +36,6 @@ export class PlaybackEngine {
      * @param {Function} options.draw
      * @param {Function} options.updateSlider
      * @param {Function} [options.projSet]
-     * @param {Function} [options.t]
-     * @param {Function} [options.simpleToast]
      */
     constructor(options) {
         this.opts = options;
@@ -289,17 +287,9 @@ export class PlaybackEngine {
         this.syncPlayTimer();
     }
 
+    /** 立即開始播放。起播條件由編輯器層的 PlaybackController 處理 */
     play() {
         if (this._isPlaying) return;
-
-        const isImagesLoaded = this.opts.getIsImagesLoaded?.() ?? this.appContext?.isImagesLoaded ?? true;
-        if (!isImagesLoaded) {
-            this.opts.simpleToast?.({
-                content: this.opts.t?.('toast.loadingAssetsWait') || '素材載入中，請稍候...',
-                type: 'info'
-            });
-            return;
-        }
 
         this.bgmUpdateTimer = null;
         this.lastStartTime = this.realTime;

@@ -3,6 +3,7 @@ import { SimaiLogicControler } from '../core/simaiLogicControler.js';
 import { buildPlayScoreRes } from '../core/noteScore.js';
 import { parseMaidata } from './renderPrimitives.js';
 import { normalizeRenderSettings } from './defaultRenderSettings.js';
+import { resolveRenderDPR } from '../core/settingNormalizers.js';
 import { loadSkinImages, DEFAULT_SKIN_BASE_URL } from './skinLoader.js';
 import { SimaiRenderer } from './simaiRenderer.js';
 import { SimaiRenderer as PlaySimaiRenderer } from './playRenderer.js';
@@ -118,8 +119,7 @@ export async function createChartPlayer({
         const cw = canvas.clientWidth;
         const ch = canvas.clientHeight;
         if (cw <= 0 || ch <= 0) return false;
-        const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
-        const dpr = activeSettings.lowRes ? 1 : Math.min(rawDpr, 2);
+        const dpr = resolveRenderDPR(activeSettings, typeof window !== 'undefined' ? window : globalThis);
         return renderer.resize(cw, ch, dpr, false);
     };
 

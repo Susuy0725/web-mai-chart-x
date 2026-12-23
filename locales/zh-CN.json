@@ -121,7 +121,8 @@
     "manageExtensions": "管理插件",
     "fullscreen": "全屏",
     "exitFullscreen": "退出全屏",
-    "toolsFlagDemo": "测试功能"
+    "toolsFlagDemo": "测试功能",
+    "toolsSyncPlay": "同步至手机播放器"
   },
   "extensions": {
     "title": "扩展程序管理",
@@ -239,6 +240,10 @@
       "assets_override": {
         "title": "暂时覆写贴图与音效素材",
         "desc": "在扩展程序启用期间暂时替换音符贴图、特效图片与打击音效，停用或移除时自动还原。"
+      },
+      "project_read": {
+        "title": "读取当前项目数据",
+        "desc": "获取当前打开项目的只读快照、完整谱面文本以及音频、图片与视频资源。"
       }
     },
     "betaNotice": "扩展程序系统目前为 Beta 版。扩展程序可在浏览器中自由运行且未受完全隔离，请仅安装完全信任来源的文件，并定期备份谱面项目。",
@@ -321,6 +326,7 @@
     "projectReloadFailed": "重新加载项目失败",
     "playDefaultsRestored": "游玩设置已恢复为默认值。",
     "loadingAssetsWait": "素材加载中，请稍候...",
+    "playbackStartFailed": "无法开始播放，请再试一次",
     "needBgm": "请先导入音乐",
     "cropSuccess": "音频已自播放头裁剪",
     "padSuccess": "已在音频开头补白",
@@ -434,9 +440,10 @@
       "timelineAndPanel": "时间轴与面板",
       "wheelControl": "滚轮控制",
       "performanceAndUi": "性能与界面",
-      "externalConnection": "外部连接",
       "editorDisplay": "编辑器显示",
-      "visualEditor": "可视化编辑器"
+      "visualEditor": "可视化编辑器",
+      "pairSync": "同步与配对",
+      "majdataView": "MajdataView 连接"
     },
     "items": {
       "skin": "音符外观",
@@ -508,7 +515,7 @@
       "langAuto": "跟随系统",
       "richHitEffect": "效果显示",
       "drawHanabiEffect": "渲染烟火特效",
-      "lowRes": "低分辨率模式",
+      "renderResolution": "画面分辨率",
       "majdataWsUrl": "MajdataView WebSocket 地址",
       "autoConnectMajdataView": "自动连接 MajdataView",
       "manageResources": "资源管理",
@@ -555,12 +562,14 @@
       "previewBpmLineOpacity": "BPM 线透明度",
       "previewMergeChainSlides": "合并连锁 Slide 为单一线段",
       "timeDisplayCapsuleHoverOpacity": "悬浮时间胶囊悬停透明度",
-      "miniPreviewZoomPosition": "预览轨道缩放按钮位置"
+      "miniPreviewZoomPosition": "预览轨道缩放按钮位置",
+      "pairServerUrl": "配对服务器地址"
     },
     "itemTooltips": {
       "judgePolicy": "宽松：放宽大 P (Critical Perfect) 判定窗口，补偿低帧率或模拟采样误差。\n严格：采用街机 1 帧基准判定。",
       "simplayUnlockHoldLock": "U•TA•GE 难度游玩时会默认解除 Hold 长按的同键锁定（如 1h[1:1],1）。\n开启此选项后，在游玩模拟中测试其他难度时也会一并解除。",
-      "visualTrackMaxScale": "限制视觉编辑器轨道的最大显示倍率，达到上限时不再继续放大。\n设为 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制视觉编辑器轨道的最大显示倍率，达到上限时不再继续放大。\n设为 0 表示不限制上限。",
+      "renderResolution": "调整谱面画面的清晰度。\n自动会配合屏幕自动调整；觉得模糊可以调高，卡顿或想省电可以调低。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形图",
@@ -691,8 +700,65 @@
       "flagDemo": {
         "name": "测试功能",
         "desc": "在工具菜单显示一个测试按钮"
+      },
+      "pairSync": {
+        "name": "同步与配对",
+        "desc": "显示编辑器与 Play 页面的同步配对按钮与配对服务器设置"
       }
-    }
+    },
+    "renderResolutionOpts": {
+      "auto": "自动",
+      "r1": "低（1x）",
+      "r1_5": "中（1.5x）",
+      "r2": "高（2x）",
+      "r3": "极高（3x）"
+    },
+    "connection": {
+      "audioSyncing": "正在载入音频…",
+      "btnManualPush": "同步资料",
+      "clientP2P": "WebRTC 点对点连接",
+      "roomOccupancy": "{occupied}/4 人 · {connected} 人已连接",
+      "closeRoom": "关闭房间",
+      "leaveRoom": "离开房间",
+      "finishPairing": "完成配对",
+      "cancelPairing": "取消配对",
+      "pairCodeCopied": "已复制房间号",
+      "allMembersLeft": "所有成员已离开，房间已关闭",
+      "hostLeft": "房主已关闭房间",
+      "roomFull": "房间已满",
+      "joinClosed": "已截止加入",
+      "roomUnavailable": "房间号无效或房间已关闭",
+      "pairExpired": "配对已超时",
+      "rateLimited": "配对请求过于频繁，请稍后再试",
+      "invalidSignal": "配对信号格式无效",
+      "pairServerUnconfigured": "尚未设置配对服务器地址，请先在设置中填写",
+      "countdownExpired": "房间号已过期",
+      "countdownRemaining": "剩余 {time}",
+      "createBtn": "开始配对",
+      "creating": "正在生成…",
+      "genCodeFailed": "生成房间号失败：{error}",
+      "joinBtn": "加入连接",
+      "joining": "正在加入…",
+      "manualPushed": "项目已发送",
+      "modalDesc": "请在另一台设备的播放器中输入下方的房间号。",
+      "pairCode": "房间号",
+      "pairCodePlaceholder": "请输入 6 位数房间号",
+      "promptGenCode": "点击下方按钮开始配对",
+      "roleReceiver": "接收端",
+      "roleSender": "发送端",
+      "statusConnected": "已连接",
+      "statusConnecting": "状态：正在连接…",
+      "syncRole": "同步角色",
+      "syncView": "设备同步",
+      "toastConnected": "已建立点对点连接",
+      "toastPairCodeReady": "房间号 {code} 已就绪，请在另一台设备上输入",
+      "transferAudio": "正在同步音频",
+      "transferComplete": "同步完成",
+      "webrtcDisconnectedToast": "WebRTC 连接已断开",
+      "incompleteAudioChunks": "音频传输不完整，请重新同步",
+      "transferFailed": "数据传输失败，请重新同步"
+    },
+    "gridDivisionCustom": "自订"
   },
   "popup": {
     "restorePlayDefaults": "恢复默认值",
@@ -703,7 +769,7 @@
     "cancel": "取消",
     "close": "关闭",
     "reset": "重置所有设定",
-    "resetPanelRatio": "还原面板比例",
+    "resetPanelRatio": "恢复默认比例",
     "ok": "确定",
     "start": "开始",
     "init": {

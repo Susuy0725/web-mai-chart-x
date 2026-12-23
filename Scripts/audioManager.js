@@ -413,7 +413,7 @@ class AudioManager {
     /**
      * 設定並載入背景音樂 (支援 URL 或 Blob/File)
      */
-    async setBackgroundMusic(source, originalFile = null) {
+    async setBackgroundMusic(source, originalFile = null, { throwOnError = false } = {}) {
         this.ensureContextSync();
         const currentLoadId = ++this._bgmLoadId;
         this.bgmFile = originalFile || source;
@@ -444,12 +444,20 @@ class AudioManager {
                 console.log(`[Audio] BGM 載入完成，長度: ${this.bgmBuffer.duration.toFixed(2)}s`);
             } catch (e) {
                 if (this._bgmLoadId === currentLoadId) {
+                    this.bgmBuffer = null;
                     console.error(`[Audio] BGM 載入失敗`, e);
+                    if (throwOnError) {
+                        throw e;
+                    }
                 }
             }
         })();
 
-        this.bgmReady = loadPromise;
+        this.bgmReady = loadPromise.catch((err) => {
+            if (!throwOnError) {
+                console.warn('[Audio] BGM ready promise rejected', err);
+            }
+        });
         return loadPromise;
     }
 
@@ -463,6 +471,16 @@ class AudioManager {
 
     haveBGM() {
         return !!this.bgmBuffer;
+    }
+
+    getBGMFile() {
+        if (this.bgmFile instanceof Blob) {
+            return this.bgmFile;
+        }
+        if (typeof this.bgmFile === 'string') {
+            return this.bgmFile;
+        }
+        return null;
     }
 
     /**

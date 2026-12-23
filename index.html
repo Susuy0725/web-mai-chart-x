@@ -218,6 +218,7 @@
     <link rel="stylesheet" href="Styles/chartInfo.css">
     <link rel="stylesheet" href="Styles/drive.css">
     <link rel="stylesheet" href="Styles/welcome.css">
+    <link rel="stylesheet" href="Styles/sync.css">
 </head>
 
 <body>
@@ -383,6 +384,7 @@
             </div>
         </div>
         <div id="editorContainer">
+
             <canvas id="editor-highlight-canvas" aria-hidden="true"
                 style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;"></canvas>
             <div id="highlight-layer" class="editor-layer" inert aria-disabled="true" aria-hidden="true"
@@ -796,6 +798,9 @@
                                         data-i18n="menu.toolsConnectMajdataView"
                                         data-i18n-aria-label="menu.toolsConnectMajdataView" role="button" tabindex="0"
                                         aria-label="連接 MajdataView">連接 MajdataView</div>
+                                    <div class="utilityButton" data-buttonAction="syncPlay" data-feature="pairSync" hidden
+                                        role="button" tabindex="0" data-i18n="menu.toolsSyncPlay"
+                                        data-i18n-aria-label="menu.toolsSyncPlay" aria-label="同步至Play">同步至Play</div>
                                     <div class="utilityButton" data-buttonAction="flagDemo" data-feature="flagDemo" hidden
                                         data-i18n="menu.toolsFlagDemo" data-i18n-aria-label="menu.toolsFlagDemo"
                                         role="button" tabindex="0" aria-label="測試功能">測試功能</div>

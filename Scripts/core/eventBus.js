@@ -116,6 +116,7 @@ export const EVENTS = {
 
     // 播放狀態相關
     PLAYBACK_STATE_CHANGED: 'playback:state-changed', // { isPlaying: boolean }
+    PLAYBACK_PENDING_CHANGED: 'playback:pending-changed', // { isPending: boolean }（內部事件，未開放擴充訂閱）
     PLAYBACK_SEEK: 'playback:seek',                   // { time: number }
 
     // 應用程式與擴充系統生命週期

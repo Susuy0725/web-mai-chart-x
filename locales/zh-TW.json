@@ -121,7 +121,8 @@
     "manageExtensions": "管理擴充程式",
     "fullscreen": "全螢幕",
     "exitFullscreen": "退出全螢幕",
-    "toolsFlagDemo": "測試功能"
+    "toolsFlagDemo": "測試功能",
+    "toolsSyncPlay": "同步至Play"
   },
   "extensions": {
     "title": "擴充程式管理",
@@ -239,6 +240,10 @@
       "assets_override": {
         "title": "暫時覆寫貼圖與音效素材",
         "desc": "於擴充程式啟用期間暫時替換音符貼圖、特效圖片與打擊音效，停用或移除時自動還原。"
+      },
+      "project_read": {
+        "title": "讀取目前專案資料",
+        "desc": "取得目前開啟專案的唯讀快照、完整譜面文字以及音訊、圖片與影片資源。"
       }
     },
     "betaNotice": "擴充程式系統目前為 Beta 版。擴充程式可在瀏覽器中自由運作且未受完全隔離，請僅安裝完全信任來源的檔案，並定期備份譜面專案。",
@@ -321,6 +326,7 @@
     "projectReloadFailed": "重新載入專案失敗",
     "playDefaultsRestored": "遊玩設定已還原為預設值。",
     "loadingAssetsWait": "素材載入中，請稍候...",
+    "playbackStartFailed": "無法開始播放，請再試一次",
     "needBgm": "請先匯入音樂",
     "cropSuccess": "音訊已自播放頭裁剪",
     "padSuccess": "已在音訊開頭補白",
@@ -434,9 +440,10 @@
       "timelineAndPanel": "時間軸與面板",
       "wheelControl": "滾輪控制",
       "performanceAndUi": "效能與介面",
-      "externalConnection": "外部連線",
       "editorDisplay": "編輯器顯示",
-      "visualEditor": "視覺化編輯器"
+      "visualEditor": "視覺化編輯器",
+      "pairSync": "同步與配對",
+      "majdataView": "MajdataView 連線"
     },
     "items": {
       "skin": "音符外觀",
@@ -508,7 +515,7 @@
       "langAuto": "跟隨系統",
       "richHitEffect": "效果顯示",
       "drawHanabiEffect": "渲染煙火特效",
-      "lowRes": "低解析度模式",
+      "renderResolution": "畫面解析度",
       "majdataWsUrl": "MajdataView WebSocket 位址",
       "autoConnectMajdataView": "自動連接 MajdataView",
       "manageResources": "資源管理",
@@ -555,12 +562,14 @@
       "previewBpmLineOpacity": "BPM 線透明度",
       "previewMergeChainSlides": "合併連鎖 Slide 為單一線段",
       "timeDisplayCapsuleHoverOpacity": "懸浮時間膠囊懸停透明度",
-      "miniPreviewZoomPosition": "預覽軌道縮放按鈕位置"
+      "miniPreviewZoomPosition": "預覽軌道縮放按鈕位置",
+      "pairServerUrl": "配對伺服器位址"
     },
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
       "simplayUnlockHoldLock": "U•TA•GE 難度遊玩時會預設解除 Hold 長按的同鍵鎖定（如 1h[1:1],1）。\n開啟此選項後，在遊玩模擬中測試其他難度時也會一併解除。",
-      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。"
+      "visualTrackMaxScale": "限制視覺編輯器軌道的最大顯示倍率，達到上限時不再繼續放大。\n設為 0 表示不限制上限。",
+      "renderResolution": "調整譜面畫面的清晰度。\n自動會配合螢幕自動調整；覺得模糊可以調高，會卡頓或想省電可以調低。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形圖",
@@ -691,8 +700,65 @@
       "flagDemo": {
         "name": "測試功能",
         "desc": "在工具選單顯示一顆測試按鈕"
+      },
+      "pairSync": {
+        "name": "同步與配對",
+        "desc": "顯示編輯器與 Play 頁面的同步配對按鈕與配對伺服器設定"
       }
-    }
+    },
+    "renderResolutionOpts": {
+      "auto": "自動",
+      "r1": "低（1x）",
+      "r1_5": "中（1.5x）",
+      "r2": "高（2x）",
+      "r3": "極高（3x）"
+    },
+    "connection": {
+      "audioSyncing": "正在同步音訊",
+      "btnManualPush": "同步資料",
+      "clientP2P": "wmcx ↔ wmcxp (WebRTC P2P 直連)",
+      "roomOccupancy": "{occupied}/4 人 · {connected} 人已連線",
+      "closeRoom": "關閉房間",
+      "leaveRoom": "離開房間",
+      "finishPairing": "完成配對",
+      "cancelPairing": "取消配對",
+      "pairCodeCopied": "已複製房間號碼",
+      "allMembersLeft": "所有成員已離開，房間已關閉",
+      "hostLeft": "房主已關閉房間",
+      "roomFull": "房間已滿",
+      "joinClosed": "已截止加入",
+      "roomUnavailable": "房號無效或房間已關閉",
+      "pairExpired": "配對已逾時",
+      "rateLimited": "配對請求太頻繁，請稍後再試",
+      "invalidSignal": "配對訊號格式無效",
+      "pairServerUnconfigured": "尚未設定配對伺服器位址，請先於設定中填寫",
+      "countdownExpired": "房間號碼已逾期",
+      "countdownRemaining": "{time} 剩餘",
+      "createBtn": "開始配對",
+      "creating": "產生中...",
+      "genCodeFailed": "產生房間號碼失敗: {error}",
+      "joinBtn": "手動加入連線",
+      "joining": "加入中...",
+      "manualPushed": "已發送專案至手機",
+      "modalDesc": "請在另一台裝置輸入以下房間號碼以建立同步連線",
+      "pairCode": "房間號碼",
+      "pairCodePlaceholder": "請輸入 6 位數房間號碼",
+      "promptGenCode": "點擊下方按鈕開始配對",
+      "roleReceiver": "接收端",
+      "roleSender": "發起端",
+      "statusConnected": "已連線",
+      "statusConnecting": "狀態：正在連線...",
+      "syncRole": "同步角色",
+      "syncView": "設定同步檢視",
+      "toastConnected": "已成功建立 P2P 直連！",
+      "toastPairCodeReady": "房間號碼 {code} 已就緒，請在另一端輸入",
+      "transferAudio": "正在同步音源...",
+      "transferComplete": "同步完成",
+      "webrtcDisconnectedToast": "已中斷 WebRTC 連線",
+      "incompleteAudioChunks": "音訊傳輸不完整，請重新同步",
+      "transferFailed": "資料傳輸失敗，請重新同步"
+    },
+    "gridDivisionCustom": "自訂"
   },
   "popup": {
     "restorePlayDefaults": "還原預設值",
@@ -703,7 +769,7 @@
     "cancel": "取消",
     "close": "關閉",
     "reset": "重置所有設定",
-    "resetPanelRatio": "還原面板比例",
+    "resetPanelRatio": "恢復預設比例",
     "ok": "確定",
     "start": "開始",
     "init": {

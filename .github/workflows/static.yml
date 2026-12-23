@@ -38,6 +38,9 @@ jobs:
       - name: Run Headless Engine Check
         run: node .github/scripts/check-engine.mjs
 
+      - name: Run Unit Tests
+        run: node --test tests/*.test.mjs
+
       - name: Update Service Worker Cache Name
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
@@ -67,7 +70,7 @@ jobs:
         run: node .github/scripts/inject-sw-hashes.mjs
 
       - name: Remove Dev Scripts Before Upload
-        run: rm -rf dev-scripts
+        run: rm -rf dev-scripts signaling tests
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

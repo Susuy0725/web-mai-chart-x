@@ -6,7 +6,12 @@ import { openNoteDurationModal } from './modals/noteDurationModal.js';
 import { openSlideEditorModal } from './modals/slideEditorModal.js';
 import { openTouchGroupModal } from './modals/touchGroupModal.js';
 import { VisualSubMenu } from './features/visualSubMenu.js';
-import { settingsConfig, defaultSettings, normalizeTimeDisplayCapsuleMode } from './core/settingsConfig.js';
+import {
+    defaultSettings,
+    normalizeTimeDisplayCapsuleMode,
+    normalizeRenderResolution,
+    resolveRenderDPR,
+} from './core/settingsConfig.js';
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
 import { readBootPrefs, writeBootPrefs, syncBootPrefsFromSettings } from './core/bootCache.js';
@@ -32,10 +37,13 @@ import { extensionOverrideRegistry } from './core/extensionOverrideRegistry.js';
 import { loadStoredExtensions } from './core/extensionLoader.js';
 import { initExtensionMenu } from './features/extensionMenu.js';
 import { PlaybackEngine } from './core/playbackEngine.js';
-import { applyFeatureVisibility } from './core/featureFlags.js';
+import { serializeMaidata } from './core/wmcxExtract.js';
+import { SyncManager } from './sync/syncManager.js';
+import { applyFeatureVisibility, isFeatureEnabled } from './core/featureFlags.js';
 import { initServiceWorker } from './core/swManager.js';
 import { runInitModal } from './core/init.js';
 import { SecondaryWindowManager } from './features/secondaryWindow.js';
+import { PlaybackController } from './features/playbackController.js';
 import { frameProfiler } from './core/frameProfiler.js';
 import { initFileHandlers, saveProjectFilesToIDB } from './features/fileHandler.js';
 import { initQuickPanel } from './features/quickPanel.js';
@@ -3039,12 +3047,7 @@ function animateEditorContainer(visible) {
 
 
 function getDPR(win = window) {
-    if (settings?.lowRes) return 1;
-    const raw = win.devicePixelRatio || 1;
-    const isCoarseMobile = typeof win.matchMedia === 'function'
-        && win.matchMedia('(pointer: coarse)').matches
-        && Math.min(win.innerWidth || 0, win.innerHeight || 0) <= 900;
-    return Math.min(raw, isCoarseMobile ? 1.5 : 2);
+    return resolveRenderDPR(settings, win);
 }
 
 function ensureVisualEditorContext() {
@@ -3074,6 +3077,7 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
     const playing = playButton.dataset.playing === 'true';
 
     settings.playbackSpeed = speed;
+    editorSync?.sendSpeed(speed);
     if (speedPopoverInput && document.activeElement !== speedPopoverInput) {
         speedPopoverInput.value = `${speed.toFixed(2)}x`;
     }
@@ -4066,7 +4070,18 @@ initFileHandlers({
     getSettings: () => settings,
     applyMovieBrightness,
     projSet,
-    openTapBpm: openTapBpmModal
+    openTapBpm: openTapBpmModal,
+    onAudioChanged: () => {
+        if (!editorSync?.isConnected()) return;
+        lastSyncedChartSignature = null;
+        editorSync.pushProject()
+            .then(() => {
+                if (editorSync?.isConnected()) {
+                    lastSyncedChartSignature = getChartSyncSignature();
+                }
+            })
+            .catch(error => console.warn('[Sync] Project transfer failed', error));
+    }
 });
 
 hideEditorButton.addEventListener('click', () => {
@@ -4142,6 +4157,7 @@ changeDifficulty.addEventListener('change', (e) => {
     inputDebounce();
     difficultyInputDebounce();
     updateDifficultyIndicators();
+    syncChartIfChanged();
 });
 
 
@@ -4957,7 +4973,6 @@ const { visualScroller, startMomentum, stopSmoothWheel, bindScrollerEvents, canc
     getSettings: () => settings,
     saveSettingsDebounce: (...args) => saveSettingsDebounce(...args),
     draw,
-    getPlayButton: () => playButton,
     getPlaybackEngine: () => playbackEngine
 });
 
@@ -5371,9 +5386,6 @@ const playbackEngine = new PlaybackEngine({
     draw: (dt) => draw(dt),
     updateSlider: (time, force = false) => updateSlider(time, force),
     projSet,
-    t,
-    simpleToast,
-    getIsImagesLoaded: () => isImagesLoaded,
     stopSmoothWheel: () => stopSmoothWheel(),
     onTimeUpdate: (rt, gt, lst) => {
         realTime = rt;
@@ -5386,14 +5398,171 @@ const playbackEngine = new PlaybackEngine({
 });
 
 appContext.register('playbackEngine', playbackEngine);
+
+const playbackController = new PlaybackController({
+    engine: playbackEngine,
+    onWaitStart: () => audioManager?.ensureContextSync(),
+    onStartFailed: () => simpleToast({ content: t('toast.playbackStartFailed'), type: 'error' }),
+});
+playbackController.addStartCondition('assets', () => {
+    if (isImagesLoaded) return true;
+    simpleToast({ content: t('toast.loadingAssetsWait'), type: 'info' });
+    return false;
+});
+appContext.register('playbackController', playbackController);
+const syncButton = getButton('syncPlay', 'utility');
+let lastSyncedChartSignature = null;
+let resolveSyncPlayWait = null;
+const cancelSyncPlayWait = () => {
+    const settle = resolveSyncPlayWait;
+    resolveSyncPlayWait = null;
+    settle?.(false);
+};
+const getChartSyncSignature = () => {
+    const snapshot = appContext.getProjectSnapshot();
+    return JSON.stringify([
+        snapshot.projectId,
+        snapshot.selectedDifficulty,
+        snapshot.fumen,
+        snapshot.title,
+        snapshot.artist,
+        snapshot.musicDelay
+    ]);
+};
+const editorSync = isFeatureEnabled('pairSync') ? new SyncManager({
+    lockRole: 'host',
+    pairServerUrl: settings?.pairServerUrl,
+    getPlaybackState: () => ({
+        playing: playbackEngine.isPlaying,
+        time: playbackEngine.realTime,
+        speed: settings.playbackSpeed || 1
+    }),
+    waitForAudio: async () => {
+        await audioManager.bgmReady;
+        if (!audioManager?.useRenderedSfx) return;
+        const isSimplayCheck = Boolean(simPlayCheckController?.enabled);
+        if (audioManager.isPlayMode && !isSimplayCheck) return;
+        audioManager.ensureRenderedSfx?.({
+            notes: notes || [],
+            settings: settings || {},
+            clockBpm: clockBpm || 60,
+            answerOnly: isSimplayCheck,
+        });
+    },
+    onStatusChange: () => {
+        editorSync?.updateButtonUI(syncButton);
+        if (!editorSync?.isConnected()) {
+            lastSyncedChartSignature = null;
+            cancelSyncPlayWait();
+        }
+    },
+    onStartCancelled: () => cancelSyncPlayWait(),
+    getProjectData: () => {
+        const snapshot = appContext.getProjectSnapshot();
+        return {
+            chart: {
+                projectKey: snapshot.projectId,
+                fumen: snapshot.fumen,
+                fullMaidata: snapshot.fullMaidata,
+                title: snapshot.title,
+                artist: snapshot.artist,
+                musicDelay: snapshot.musicDelay,
+                selectedDifficulty: snapshot.selectedDifficulty
+            },
+            audio: appContext.getProjectAsset('audio')
+        };
+    },
+    onPlay: (time, speed) => {
+        if (!isImagesLoaded) return;
+        if (speed !== settings.playbackSpeed) setPlaybackSpeed(speed);
+        playbackEngine.seekToRealTime(time);
+        if (!playbackEngine.isPlaying) playbackEngine.play();
+    },
+    onPause: () => {
+        cancelSyncPlayWait();
+        if (playbackEngine.isPlaying) playbackEngine.pause();
+    },
+    onRestart: () => playbackEngine.reset(),
+    onSeek: time => playbackEngine.seekToRealTime(time),
+    onSpeed: setPlaybackSpeed
+}) : null;
+const syncChartIfChanged = () => {
+    if (!editorSync?.isConnected()) return;
+    const signature = getChartSyncSignature();
+    if (signature === lastSyncedChartSignature) return;
+    editorSync.pushChart()
+        .then(() => {
+            lastSyncedChartSignature = signature;
+        })
+        .catch(error => console.warn('[Sync] Chart transfer failed', error));
+};
+if (editorSync) {
+    if (syncButton) {
+        syncButton.addEventListener('click', () => {
+            editorSync.openSyncModal({ titleKey: 'menu.toolsSyncPlay' });
+        });
+    }
+    playbackController.addStartCondition('pairSync', ({ realTime, signal }) => {
+        if (!editorSync.isConnected()) return true;
+        const waiting = editorSync.requestPlay(realTime, settings.playbackSpeed || 1);
+        if (!waiting) return true;
+        return new Promise((resolve) => {
+            const settle = (value) => {
+                if (resolveSyncPlayWait === settle) resolveSyncPlayWait = null;
+                resolve(value);
+            };
+            resolveSyncPlayWait = settle;
+            if (signal.aborted) {
+                editorSync.sendPause();
+                settle(false);
+                return;
+            }
+            signal.addEventListener('abort', () => {
+                // 遠端起播前跳轉觸發 abort 時 _isRemoteTriggered 為 true，sendPause 會自動忽略
+                editorSync.sendPause();
+                settle(false);
+            }, { once: true });
+        });
+    });
+    eventBus.on(EVENTS.MAIDATA_CHANGED, syncChartIfChanged);
+    eventBus.on(EVENTS.PLAYBACK_SEEK, ({ realTime }) => editorSync.sendSeek(realTime));
+    eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
+        if (isPlaying) {
+            editorSync.sendPlay(realTime, settings.playbackSpeed || 1);
+        } else {
+            editorSync.sendPause();
+            editorSync.sendSeek(realTime);
+        }
+    });
+    eventBus.on(EVENTS.PROJECT_LOADED, () => {
+        lastSyncedChartSignature = null;
+        editorSync.pushProject()
+            .then(() => {
+                if (editorSync.isConnected()) {
+                    lastSyncedChartSignature = getChartSyncSignature();
+                }
+            })
+            .catch(error => console.warn('[Sync] Project transfer failed', error));
+    });
+}
 appContext.register('getIsImagesLoaded', () => isImagesLoaded);
 appContext.register('getIsInitComplete', () => isInitComplete);
+
+function updatePlayButton() {
+    const { isPlaying } = playbackEngine;
+    const { isPending } = playbackController;
+    playButton.dataset.playing = String(isPlaying);
+    playButton.dataset.pending = String(isPending);
+    playButton.setAttribute('aria-busy', String(isPending));
+    playButton.children[0].innerText = isPlaying ? 'pause' : (isPending ? 'sync' : 'play_arrow');
+}
+
+eventBus.on(EVENTS.PLAYBACK_PENDING_CHANGED, updatePlayButton);
 
 // 監聽播放狀態變更，自動同步按鈕 UI
 eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
     hideFloatingMenu();
-    playButton.dataset.playing = isPlaying ? 'true' : 'false';
-    playButton.children[0].innerText = isPlaying ? 'pause' : 'play_arrow';
+    updatePlayButton();
     updateSlider(realTime ?? playbackEngine.realTime, true);
     if (isPlaying) {
         updateCurrentNoteHighlight(true);
@@ -5403,13 +5572,7 @@ eventBus.on(EVENTS.PLAYBACK_STATE_CHANGED, ({ isPlaying, realTime }) => {
 });
 
 // UI 控制按鈕綁定
-playButton.addEventListener('click', () => {
-    if (!isImagesLoaded) {
-        simpleToast({ content: t('toast.loadingAssetsWait') || '素材載入中，請稍候...', type: 'info' });
-        return;
-    }
-    playbackEngine.toggle();
-});
+playButton.addEventListener('click', () => playbackController.toggle());
 resetButton.addEventListener('click', () => playbackEngine.reset());
 stopButton.addEventListener('click', () => playbackEngine.stop());
 
@@ -5927,6 +6090,7 @@ popup.addEventListener('click', () => {
         editorBackgroundImage,
         editorBackgroundVideo,
         playButton,
+        togglePlayback: () => playbackController.toggle(),
         getSettings: () => settings,
         getRealTime: () => realTime,
         getDPR,
@@ -5955,7 +6119,7 @@ recordVideoButton.addEventListener('click', () => {
         audioManager,
         canvas,
         getRenderer: () => renderer,
-        playButton,
+        pausePlayback: () => playbackController.pause(),
         getEndTime: () => endTime,
         getMusicDelay: () => musicDelay,
         editorBackgroundImage,
@@ -5972,7 +6136,7 @@ recordVideoButton.addEventListener('click', () => {
 window.addEventListener('resize', resize);
 
 const KEYBINDING_HANDLERS = {
-    'playback.toggle': () => playButton?.click(),
+    'playback.toggle': () => playbackController.toggle(),
     'playback.reset': () => resetButton?.click(),
     'playback.stop': () => stopButton?.click(),
     'playback.speedUp': () => {
@@ -6609,6 +6773,9 @@ async function _init() {
             }
             syncVisualSubMenus();
             simPlayCheckController.syncButtonUI(simplayCheckBtn, val?.simplayCheckMode);
+            if (val && editorSync) {
+                editorSync.setPairServerUrl(val.pairServerUrl);
+            }
         },
         syncVisualSubMenus,
         applyAudioSettings,
@@ -6891,6 +7058,27 @@ appContext.register('getChartSnapshot', () => {
     });
     return cachedChartSnapshot;
 });
+appContext.register('getProjectSnapshot', () => {
+    const fumen = editorInput ? editorInput.value : '';
+    return {
+        projectId: currentProjectId ?? null,
+        title: maidata?.title || '',
+        artist: maidata?.artist || '',
+        musicDelay: musicDelay || 0,
+        selectedDifficulty: Number(nowDifficulty),
+        fumen,
+        fullMaidata: serializeMaidata({ ...maidata, ['inote_' + nowDifficulty]: fumen }),
+        hasAudio: Boolean(audioManager.getBGMFile()),
+        hasImage: Boolean(backgroundImage),
+        hasVideo: Boolean(backgroundVideo)
+    };
+});
+appContext.register('getProjectAsset', (type) => {
+    if (type === 'audio') return audioManager.getBGMFile() || null;
+    if (type === 'image') return backgroundImage || null;
+    if (type === 'video') return backgroundVideo || null;
+    return null;
+});
 appContext.register('getEditorText', () => (editorInput ? editorInput.value : ''));
 appContext.register('getEditorSelection', () => {
     if (!editorInput) return { start: 0, end: 0, text: '' };
@@ -6967,19 +7155,34 @@ eventBus.on(EVENTS.CANVAS_RESIZE, ({ force } = {}) => {
 });
 
 eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
+    // 0. 畫面解析度與低解析度相容鍵先行配對正規化，確保各渲染器收到一致狀態
+    const rendererPatch = { [key]: value };
+    if (key === 'renderResolution') {
+        const normalizedRes = normalizeRenderResolution(value, settings.lowRes);
+        settings.renderResolution = normalizedRes;
+        settings.lowRes = normalizedRes === '1';
+        rendererPatch.renderResolution = normalizedRes;
+        rendererPatch.lowRes = settings.lowRes;
+    } else if (key === 'lowRes') {
+        const nextRes = value ? '1' : (settings.renderResolution === '1' ? 'auto' : normalizeRenderResolution(settings.renderResolution, false));
+        settings.renderResolution = nextRes;
+        rendererPatch.renderResolution = nextRes;
+        rendererPatch.lowRes = Boolean(value);
+    }
+
     // 1. 同步到 Renderers
     const renderEffect = (renderer && typeof renderer.updateSettings === 'function')
-        ? renderer.updateSettings({ [key]: value })
+        ? renderer.updateSettings(rendererPatch)
         : null;
     if (!renderEffect && renderer && renderer.settings) {
-        renderer.settings[key] = value;
+        Object.assign(renderer.settings, rendererPatch);
     }
-    simPlayCheckController.syncInactiveRendererSettings({ [key]: value });
+    simPlayCheckController.syncInactiveRendererSettings(rendererPatch);
     if (visualEditorRenderer && visualEditorRenderer.settings) {
-        visualEditorRenderer.settings[key] = value;
+        Object.assign(visualEditorRenderer.settings, rendererPatch);
     }
     if (previewRender && previewRender.settings) {
-        previewRender.settings[key] = value;
+        Object.assign(previewRender.settings, rendererPatch);
     }
 
     // 2. 音效設定即時生效
@@ -7024,6 +7227,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     if (key === 'accentColor') {
         applyThemeSettings({ themeMode: settings?.themeMode, accentColor: value });
     }
+    if (key === 'pairServerUrl' && editorSync) {
+        settings.pairServerUrl = editorSync.setPairServerUrl(value);
+    }
     if (key === 'popupBackdropBlur') {
         applyPopupBackdropBlur(value);
     }
@@ -7046,9 +7252,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
         if (canvasOutline) canvasOutline.style.display = value ? '' : 'none';
     }
 
-    // 5. 低解析度模式與畫面比例
+    // 5. 畫面解析度、低解析度相容模式與畫面比例
     let didResize = false;
-    if (renderEffect?.needsResize || key === 'lowRes' || key === 'canvasAspectRatio') {
+    if (renderEffect?.needsResize || key === 'renderResolution' || key === 'lowRes' || key === 'canvasAspectRatio') {
         resize(true);
         didResize = true;
     }

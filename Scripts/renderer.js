@@ -5,6 +5,7 @@ import {
     timeToBeatPos,
     beatPosToTime,
 } from './core/chartGeometry.js';
+import { resolveRenderDPR } from './core/settingNormalizers.js';
 import { renderOverlayRegistry } from './core/renderOverlayRegistry.js';
 import { getSpectrogramChunkTiles } from './core/audioSpectrogram.js';
 import {
@@ -1604,7 +1605,7 @@ export class SimaiVisualEditor {
     _getRectScale(rect) {
         const w = this.canvas.width;
         const h = this.canvas.height;
-        const fallback = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
+        const fallback = this.dpr || resolveRenderDPR(this.settings, globalThis);
         return {
             w,
             h,
@@ -1636,7 +1637,7 @@ export class SimaiVisualEditor {
 
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
-        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
+        const dpr = this.dpr || resolveRenderDPR(this.settings, globalThis);
         const p = this._getCanvasScale(w, h, dpr) || 1;
 
         const physicalX = noteX * p + w / 2;
@@ -2165,7 +2166,7 @@ export class SimaiVisualEditor {
         this._lastPointerClientPos = { clientX: e.clientX, clientY: e.clientY };
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
-        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
+        const dpr = this.dpr || resolveRenderDPR(this.settings, globalThis);
 
         // 1. 取得相對於畫布左上角的「物理像素」座標
         const physicalX = (e.clientX - rect.left) * scaleX;
@@ -2303,7 +2304,7 @@ export class SimaiVisualEditor {
     _logicalRectToScreenRect({ minX, maxX, minY, maxY }) {
         const rect = this.canvas.getBoundingClientRect();
         const { w, h, scaleX, scaleY } = this._getRectScale(rect);
-        const dpr = this.dpr || (this.settings?.lowRes ? 1 : (globalThis.devicePixelRatio || 1));
+        const dpr = this.dpr || resolveRenderDPR(this.settings, globalThis);
         const p = this._getCanvasScale(w, h, dpr) || 1;
 
         const originY = h * this._getPlayheadYRatio();

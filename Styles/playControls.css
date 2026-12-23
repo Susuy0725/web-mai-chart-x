@@ -213,10 +213,10 @@
 }
 
 #playCapsulesContainer .time-display-capsule {
-    width: 158px;
+    min-width: 158px;
     height: 26px;
     box-sizing: border-box;
-    contain: strict;
+    contain: layout style paint;
 }
 
 #playCapsulesContainer .speed-display-capsule {
@@ -344,6 +344,16 @@
     justify-content: center;
     overflow: hidden;
     box-sizing: border-box;
+}
+
+.controlsContainer .controlButton[data-pending="true"] .material-symbols-outlined {
+    animation: popup-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .controlsContainer .controlButton[data-pending="true"] .material-symbols-outlined {
+        animation: none;
+    }
 }
 
 .controlsContainer .controlButton:focus-visible {

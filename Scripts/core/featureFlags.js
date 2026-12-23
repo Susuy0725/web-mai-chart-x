@@ -32,6 +32,12 @@ export const FEATURE_FLAGS = Object.freeze([
         descKey: 'settings.featureFlags.flagDemo.desc',
         expires: '2027-01-31',
     },
+    {
+        id: 'pairSync',
+        nameKey: 'settings.featureFlags.pairSync.name',
+        descKey: 'settings.featureFlags.pairSync.desc',
+        expires: '2027-03-31',
+    },
 ]);
 
 const isRegistered = (id) => FEATURE_FLAGS.some((flag) => flag.id === id);

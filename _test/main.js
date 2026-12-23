@@ -2,7 +2,7 @@ import { SimaiRenderer } from '../Scripts/renderer.js';
 import { SimaiRenderer as PlaySimaiRenderer } from '../Scripts/render/playRenderer.js';
 import { simaiDecode, getSlidePath } from '../Scripts/decode.js';
 import { SimaiLogicControler } from '../Scripts/core/simaiLogicControler.js';
-import { defaultSettings } from '../Scripts/core/settingsConfig.js';
+import { defaultSettings, resolveRenderDPR } from '../Scripts/core/settingsConfig.js';
 import { buildPlayScoreRes } from '../Scripts/core/noteScore.js';
 import { parseCanvasAspectRatio, fitRectToAspectRatio } from '../Scripts/core/panelLayout.js';
 import { scaleBase, innerCirleBase, noteRefPos, touchRefPos } from '../Scripts/core/chartGeometry.js';
@@ -175,7 +175,7 @@ function resizeCanvas() {
         canvasContainer.style.height = `${availH}px`;
     }
 
-    const dpr = settings.lowRes ? 1 : getEffectiveDpr();
+    const dpr = resolveRenderDPR(settings, window);
     const w = Math.max(1, Math.round(canvasContainer.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvasContainer.clientHeight * dpr));
     const r = activeRenderer || editorRenderer;
@@ -1047,7 +1047,7 @@ function createDebugPanel() {
     canvas.addEventListener('pointerdown', (e) => {
         if (!activeRenderer) return;
         const rect = canvas.getBoundingClientRect();
-        const dpr = settings.lowRes ? 1 : getEffectiveDpr();
+        const dpr = resolveRenderDPR(settings, window);
         const p = Math.min(canvas.width, canvas.height) / scaleBase * (activeRenderer.scale || 0.98);
         const rx = ((e.clientX - rect.left) * dpr - canvas.width * 0.5) / p;
         const ry = ((e.clientY - rect.top) * dpr - canvas.height * 0.5) / p;

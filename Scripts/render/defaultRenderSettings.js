@@ -1,3 +1,5 @@
+import { normalizeRenderResolution } from '../core/settingNormalizers.js';
+
 /**
  * 獨立圓盤渲染器之預設設定值與正規化工具（零 DOM / App 狀態依賴）。
  */
@@ -34,6 +36,7 @@ export const DEFAULT_RENDER_SETTINGS = Object.freeze({
     showUI: false,
     showUIPosition: 'top-left',
     canvasAspectRatio: 'auto',
+    renderResolution: 'auto',
     lowRes: false,
     richHitEffect: 'standard',
     drawHanabiEffect: true,
@@ -52,6 +55,7 @@ export const RENDER_SETTING_EFFECTS = Object.freeze({
     speed: Object.freeze({ metrics: true }),
     touchSpeed: Object.freeze({ metrics: true }),
     noteBaseSize: Object.freeze({ invalidateCaches: true }),
+    renderResolution: Object.freeze({ resize: true, invalidateCaches: true, smoothingQuality: true }),
     lowRes: Object.freeze({ resize: true, invalidateCaches: true, smoothingQuality: true }),
     canvasAspectRatio: Object.freeze({ resize: true, invalidateCaches: true }),
     skin: Object.freeze({ skin: true, redraw: false }),
@@ -122,8 +126,19 @@ export function classifyRenderSettingsPatch(patch = {}) {
  * @returns {Object}
  */
 export function normalizeRenderSettings(partial = {}) {
-    return {
+    const source = (partial && typeof partial === 'object') ? partial : {};
+    const merged = {
         ...DEFAULT_RENDER_SETTINGS,
-        ...(partial && typeof partial === 'object' ? partial : {}),
+        ...source,
     };
+    const hasRenderRes = Object.prototype.hasOwnProperty.call(source, 'renderResolution') && source.renderResolution !== undefined;
+    const hasLowRes = Object.prototype.hasOwnProperty.call(source, 'lowRes') && source.lowRes !== undefined;
+    if (hasRenderRes) {
+        merged.renderResolution = normalizeRenderResolution(source.renderResolution, merged.lowRes);
+        merged.lowRes = merged.renderResolution === '1';
+    } else if (hasLowRes) {
+        merged.lowRes = Boolean(source.lowRes);
+        merged.renderResolution = merged.lowRes ? '1' : 'auto';
+    }
+    return merged;
 }

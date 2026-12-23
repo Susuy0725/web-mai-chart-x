@@ -1,5 +1,6 @@
-import { defaultSettings, PLAY_DEFAULT_OVERRIDES, getSettingsItemById } from '../Scripts/core/settingsConfig.js';
+import { defaultSettings, PLAY_DEFAULT_OVERRIDES, getSettingsItemById, normalizeRenderResolution } from '../Scripts/core/settingsConfig.js';
 import { DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
+import { isFeatureEnabled } from '../Scripts/core/featureFlags.js';
 
 export const PLAY_SETTING_KEYS = [
     'skin',
@@ -31,6 +32,8 @@ export const PLAY_SETTING_KEYS = [
     'showSlideTrack',
     'showNoteArc',
     'canvasAspectRatio',
+    'renderResolution',
+    'lowRes',
     'richHitEffect',
     'drawHanabiEffect',
     'richHanabi',
@@ -59,6 +62,7 @@ export const PLAY_SETTING_KEYS = [
     'minePlayAnswer',
     'useRenderedSfx',
     'hanabiEffectDecayTime',
+    'pairServerUrl',
 ];
 
 /**
@@ -102,6 +106,7 @@ export function createPlaySettingsConfig({
     updatePlayCapsules,
     updateTimeControlUI,
     toggleSlideDebug,
+    syncManager,
 } = {}) {
     const playDefaults = getPlayDefaultSettings();
     const shared = (id, overrides = {}) => getSettingsItemById(id, overrides);
@@ -276,6 +281,26 @@ export function createPlaySettingsConfig({
                 shared('canvasAspectRatio', {
                     apply: (val) => {
                         if (settings) settings.canvasAspectRatio = val;
+                        resize?.();
+                    },
+                }),
+                shared('renderResolution', {
+                    apply: (val) => {
+                        const normalized = normalizeRenderResolution(val, settings?.lowRes);
+                        if (settings) {
+                            settings.renderResolution = normalized;
+                            settings.lowRes = normalized === '1';
+                        }
+                        const r = getRenderer?.();
+                        if (r) {
+                            if (typeof r.updateSettings === 'function') {
+                                r.updateSettings({ renderResolution: normalized, lowRes: normalized === '1' });
+                            } else if (r.settings) {
+                                r.settings.renderResolution = normalized;
+                                r.settings.lowRes = normalized === '1';
+                                r.invalidateCaches?.();
+                            }
+                        }
                         resize?.();
                     },
                 }),
@@ -467,5 +492,25 @@ export function createPlaySettingsConfig({
                 }),
             ],
         },
+        ...(isFeatureEnabled('pairSync') ? [
+            {
+                id: 'other',
+                label: 'settings.tabs.other',
+                items: [
+                    { type: 'header', label: 'settings.sections.pairSync' },
+                    {
+                        id: 'pairServerUrl',
+                        type: 'text',
+                        label: 'settings.items.pairServerUrl',
+                        def: playDefaults.pairServerUrl,
+                        get: () => syncManager?.getPairServerUrl?.() ?? settings?.pairServerUrl ?? playDefaults.pairServerUrl,
+                        apply: (val) => {
+                            const nextUrl = syncManager ? syncManager.setPairServerUrl(val) : val;
+                            if (settings) settings.pairServerUrl = nextUrl;
+                        },
+                    },
+                ],
+            },
+        ] : []),
     ];
 }

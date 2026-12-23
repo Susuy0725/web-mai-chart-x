@@ -2411,7 +2411,6 @@ export function initVisualScroller(ctx) {
         getSettings,
         saveSettingsDebounce,
         draw,
-        getPlayButton,
         getPlaybackEngine
     } = ctx;
 
@@ -2562,10 +2561,10 @@ export function initVisualScroller(ctx) {
         element.style.cursor = 'grab';
 
         element.addEventListener('pointerdown', (e) => {
-            const playButton = getPlayButton();
             const settings = getSettings();
-            if (playButton && playButton.dataset.playing === 'true' && settings.autoPauseOnScroll) {
-                playButton.click();
+            const playback = getPlaybackEngine();
+            if (playback?.isPlaying && settings.autoPauseOnScroll) {
+                playback.pause();
             }
             if (e.button !== 0) return;
             cancelAnimationFrame(visualScroller.momentumFrame);
@@ -2648,9 +2647,9 @@ export function initVisualScroller(ctx) {
             if (!renderer) return;
 
             const settings = getSettings();
-            const playButton = getPlayButton();
-            if (playButton && playButton.dataset.playing === 'true' && settings.autoPauseOnScroll) {
-                playButton.click();
+            const playback = getPlaybackEngine();
+            if (playback?.isPlaying && settings.autoPauseOnScroll) {
+                playback.pause();
             }
 
             if (e.ctrlKey) {

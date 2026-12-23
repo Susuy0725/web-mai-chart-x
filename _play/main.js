@@ -1,9 +1,17 @@
 import { idbGet, idbSet, idbGetProject, idbSetProject, projectList, migrateFromLegacy } from '../Scripts/indexDB.js';
 import { saveProjectFilesToIDB } from '../Scripts/features/fileHandler.js';
-import { normalizeAndMigrateSettings, normalizeTimeDisplayCapsuleMode, isSimplayVirtualFingerEnabled } from '../Scripts/core/settingsConfig.js';
+import { serializeMaidata } from '../Scripts/core/wmcxExtract.js';
+import { SyncManager } from '../Scripts/sync/syncManager.js';
+import {
+    normalizeAndMigrateSettings,
+    normalizeTimeDisplayCapsuleMode,
+    isSimplayVirtualFingerEnabled,
+    normalizeRenderResolution,
+    resolveRenderDPR,
+} from '../Scripts/core/settingsConfig.js';
 import { applySyncedSettingsPatch, createSettingsSync } from '../Scripts/core/settingsSync.js';
 import { appContext } from '../Scripts/core/appContext.js';
-import { applyFeatureVisibility } from '../Scripts/core/featureFlags.js';
+import { applyFeatureVisibility, isFeatureEnabled } from '../Scripts/core/featureFlags.js';
 import { openSettingsModal } from '../Scripts/modals/settingsModal.js';
 import { getPlayDefaultSettings, createPlaySettingsConfig, PLAY_SETTING_KEYS } from './settingsConfig.js';
 import { applyThemeSettings, applyThemeFromBackup, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from '../Scripts/core/themeManager.js';
@@ -301,26 +309,25 @@ function applyPlayCanvasAspectRatio() {
 }
 
 function getPlayDPR(win = window) {
-    if (settings?.lowRes) return 1;
-    const raw = win.devicePixelRatio || 1;
-    const isCoarseMobile = typeof win.matchMedia === 'function'
-        && win.matchMedia('(pointer: coarse)').matches
-        && Math.min(win.innerWidth || 0, win.innerHeight || 0) <= 900;
-    return Math.min(raw, isCoarseMobile ? 1.5 : 2);
+    return resolveRenderDPR(settings, win);
 }
 
 function resize() {
     applyPlayCanvasAspectRatio();
     const dpr = getPlayDPR();
-    const w = (canvasContainer ? canvasContainer.clientWidth : window.innerWidth) * dpr;
-    const h = (canvasContainer ? canvasContainer.clientHeight : window.innerHeight) * dpr;
+    const logicalW = canvasContainer ? canvasContainer.clientWidth : window.innerWidth;
+    const logicalH = canvasContainer ? canvasContainer.clientHeight : window.innerHeight;
 
-    const scaleValue = renderer?.scale ?? 0.98;
-    const p = Math.min(w, h) / scaleBase * scaleValue;
-
-    canvas.width = w;
-    canvas.height = h;
-    ctx.setTransform(p, 0, 0, p, w / 2, h / 2);
+    if (renderer) {
+        renderer.resize(logicalW, logicalH, dpr, true);
+    } else {
+        const w = Math.round(logicalW * dpr);
+        const h = Math.round(logicalH * dpr);
+        const p = Math.min(w, h) / scaleBase * 0.98;
+        canvas.width = w;
+        canvas.height = h;
+        ctx.setTransform(p, 0, 0, p, w / 2, h / 2);
+    }
     draw();
 }
 
@@ -363,6 +370,66 @@ const reloadProjectBtn = getControlButton("reloadProject");
 const difficultySelect = document.getElementById("playDifficulty");
 const settingsBtn = getControlButton("settings");
 const fullscreenBtn = getControlButton("fullscreen");
+const connectionBtn = getControlButton("connection");
+const syncManager = isFeatureEnabled('pairSync') ? new SyncManager({
+    pairServerUrl: settings.pairServerUrl,
+    getPlaybackState: () => ({ playing, time: realTime, speed: settings.playbackSpeed || 1 }),
+    waitForAudio: async () => {
+        await audioManager.bgmReady;
+        const isSimMode = typeof getAutoPlayMode === 'function' && getAutoPlayMode() === 'simulate';
+        if (!isSimMode || !audioManager?.useRenderedSfx) return;
+        audioManager.ensureRenderedSfx?.({
+            notes: datas?.notes || [],
+            settings,
+            clockBpm: 60,
+            answerOnly: true,
+        });
+    },
+    onStatusChange: () => syncManager?.updateButtonUI(connectionBtn),
+    onPlay: (time, speed) => {
+        if (speed !== settings.playbackSpeed) setPlaybackSpeed(speed);
+        seekPlayback(time);
+        play();
+    },
+    onPause: pause,
+    onRestart: restart,
+    onSeek: seekPlayback,
+    onSpeed: setPlaybackSpeed,
+    onChart: data => {
+        const position = data.preservePlayback ? realTime : 0;
+        const resume = data.preservePlayback && playing;
+        restart();
+        if (!data.preservePlayback || currentProjectId !== null) clearBackgroundMedia();
+        currentProjectId = null;
+        selectedDifficulty = Number(data.selectedDifficulty) || 3;
+        maidataProcess(data.fullMaidata || {
+            title: data.title,
+            artist: data.artist,
+            first: data.musicDelay,
+            ['inote_' + selectedDifficulty]: data.fumen
+        });
+        seekPlayback(position);
+        if (resume) play();
+    },
+    onAudio: blob => audioManager.setBackgroundMusic(blob, null, { throwOnError: true }),
+    onAudioClear: () => audioManager.removeBackgroundMusic(),
+    getProjectData: () => ({
+        chart: {
+            fumen: rawdata?.['inote_' + selectedDifficulty] || '',
+            fullMaidata: serializeMaidata(rawdata),
+            title: rawdata?.title || '',
+            artist: rawdata?.artist || '',
+            musicDelay,
+            selectedDifficulty: String(selectedDifficulty)
+        },
+        audio: audioManager.getBGMFile()
+    })
+}) : null;
+if (connectionBtn && syncManager) {
+    connectionBtn.addEventListener('click', () => syncManager.openSyncModal({
+        onBeforeConnect: () => audioManager.ensureContextSync()
+    }));
+}
 
 const speedControlButton = getControlButton("speed");
 const speedPopover = document.getElementById("speedPopover");
@@ -899,6 +966,9 @@ difficultySelect.addEventListener('change', () => {
     updateTimeControlUI(true);
     draw();
     if (currentProjectId) idbSetProject(currentProjectId, 'now_difficulty', selectedDifficulty);
+    if (syncManager?.isConnected() && syncManager.sync.role === 'host') {
+        syncManager.pushChart().catch(error => console.warn('[Sync] Chart transfer failed', error));
+    }
 });
 
 update();
@@ -920,6 +990,27 @@ function maidataProcess(e) {
     getResult();
 }
 
+function clearBackgroundMedia() {
+    backgroundImage = null;
+    if (gameBackgroundImage) {
+        if (gameBackgroundImage.src?.startsWith('blob:')) {
+            URL.revokeObjectURL(gameBackgroundImage.src);
+        }
+        gameBackgroundImage.src = '';
+        gameBackgroundImage.style.display = 'none';
+    }
+
+    backgroundVideo = null;
+    if (gameBackgroundVideo) {
+        gameBackgroundVideo.pause?.();
+        if (gameBackgroundVideo.src?.startsWith('blob:')) {
+            URL.revokeObjectURL(gameBackgroundVideo.src);
+        }
+        gameBackgroundVideo.src = '';
+        gameBackgroundVideo.style.display = 'none';
+    }
+}
+
 function setDataEmpty() {
     pause();
     restart();
@@ -939,17 +1030,7 @@ function setDataEmpty() {
         audioManager.removeBackgroundMusic().catch(() => { });
     }
 
-    backgroundImage = null;
-    if (gameBackgroundImage) {
-        gameBackgroundImage.src = '';
-        gameBackgroundImage.style.display = 'none';
-    }
-
-    backgroundVideo = null;
-    if (gameBackgroundVideo) {
-        gameBackgroundVideo.src = '';
-        gameBackgroundVideo.style.display = 'none';
-    }
+    clearBackgroundMedia();
 
     updateTimeControlUI(true);
 }
@@ -1038,50 +1119,55 @@ const videoSeekDebounce = debounce((time) => {
     }
 }, 50);
 
-if (timeControl) {
-    let bgmPausedByScrub = false;
+let bgmPausedByScrub = false;
 
-    const handleSeek = () => {
-        const newTime = parseFloat(timeControl.value);
-        pausedTime = newTime;
-        realTime = newTime;
-        globalTime = realTime - musicDelay - getAdjustOffsetSec();
-        playStartTimestamp = null;
+function seekPlayback(newTime, { scrub = false } = {}) {
+    pausedTime = newTime;
+    realTime = newTime;
+    globalTime = realTime - musicDelay - getAdjustOffsetSec();
+    playStartTimestamp = null;
 
-        const isSimMode = getAutoPlayMode() === 'simulate';
-        if (!isSimMode) {
-            // 非模擬模式：拖拽/跳轉時直接重置 Note 音效播放、劃軌進度與遊玩 Hit/判定狀態記錄
-            resetNotesForSeek(globalTime);
-            if (renderer) {
-                renderer.clearJudgeEffects();
-                renderer.clearHitEffects();
-            }
+    const isSimMode = getAutoPlayMode() === 'simulate';
+    if (!isSimMode) {
+        // 非模擬模式：拖拽/跳轉時直接重置 Note 音效播放、劃軌進度與遊玩 Hit/判定狀態記錄
+        resetNotesForSeek(globalTime);
+        if (renderer) {
+            renderer.clearJudgeEffects();
+            renderer.clearHitEffects();
         }
+    }
 
-        videoSeekDebounce(realTime);
+    videoSeekDebounce(realTime);
 
-        if (playing) {
-            const speed = settings.playbackSpeed || 1;
-            startTime = performance.now() - (pausedTime * 1000 / speed);
-            audioManager.stopAllLongSounds();
-            audioManager.clearSoundQueue();
-            if (timeControlSliding) {
-                audioManager.stopBGM();
-                bgmPausedByScrub = true;
-            } else {
-                bgmPausedByScrub = false;
-                audioManager.setPlaybackRate(speed);
-                audioManager.playBGM(realTime);
-                syncPlayRenderedSfx({ startAtCtxTime: audioManager.bgmStartTime ?? null });
-            }
+    if (playing) {
+        const speed = settings.playbackSpeed || 1;
+        startTime = performance.now() - (pausedTime * 1000 / speed);
+        audioManager.stopAllLongSounds();
+        audioManager.clearSoundQueue();
+        if (scrub) {
+            audioManager.stopBGM();
+            bgmPausedByScrub = true;
         } else {
             bgmPausedByScrub = false;
-            audioManager.stopAllLongSounds();
-            audioManager.clearSoundQueue();
-            audioManager.stopBGM();
+            audioManager.setPlaybackRate(speed);
+            audioManager.playBGM(realTime);
+            syncPlayRenderedSfx({ startAtCtxTime: audioManager.bgmStartTime ?? null });
         }
-        updateTimeControlUI(true);
-        draw();
+    } else {
+        bgmPausedByScrub = false;
+        audioManager.stopAllLongSounds();
+        audioManager.clearSoundQueue();
+        audioManager.stopBGM();
+    }
+    updateTimeControlUI(true);
+    draw();
+}
+
+if (timeControl) {
+    const handleSeek = () => {
+        const time = parseFloat(timeControl.value);
+        seekPlayback(time, { scrub: timeControlSliding });
+        syncManager?.sendSeek(time);
     };
 
     const finishPointerScrub = () => {
@@ -1122,10 +1208,11 @@ if (timeControl) {
 
 function play() {
     if (playing) return;
+    const speed = settings.playbackSpeed || 1;
+    if (syncManager?.requestPlay(realTime, speed)) return;
     playing = true;
     playStartTimestamp = null;
 
-    const speed = settings.playbackSpeed || 1;
     startTime = performance.now() - (pausedTime * 1000 / speed);
 
     if (playPauseBtn) {
@@ -1165,11 +1252,13 @@ function play() {
 
     audioManager.setPlaybackRate(speed);
     audioManager.playBGM(realTime);
+    syncManager?.sendPlay(realTime, speed);
     syncPlayRenderedSfx({ startAtCtxTime: audioManager.haveBGM() ? (audioManager.bgmStartTime ?? null) : null });
 }
 
 function restart() {
     pause();
+    syncManager?.sendRestart();
     if (renderer) {
         renderer.clearJudgeEffects();
         renderer.clearHitEffects();
@@ -1259,6 +1348,7 @@ function updatePauseBackgroundDisplay() {
 
 function pause() {
     if (!playing) return;
+    syncManager?.sendPause();
     playing = false;
     playStartTimestamp = null;
 
@@ -1341,6 +1431,20 @@ const settingsSync = createSettingsSync({
                 resetNotesForSeek(globalTime);
                 syncPlayRenderedSfx();
             }
+            if (key === 'renderResolution') {
+                const normalizedRes = normalizeRenderResolution(val, settings.lowRes);
+                settings.renderResolution = normalizedRes;
+                settings.lowRes = normalizedRes === '1';
+                rendererPatch.renderResolution = normalizedRes;
+                rendererPatch.lowRes = settings.lowRes;
+            } else if (key === 'lowRes') {
+                const nextRes = val ? '1' : (settings.renderResolution === '1' ? 'auto' : normalizeRenderResolution(settings.renderResolution, false));
+                settings.renderResolution = nextRes;
+                rendererPatch.renderResolution = nextRes;
+            }
+            if (key === 'pairServerUrl' && syncManager) {
+                settings.pairServerUrl = syncManager.setPairServerUrl(val);
+            }
             if (key === 'lang' && val !== getLangSetting()) setLang(val);
         }
 
@@ -1350,7 +1454,12 @@ const settingsSync = createSettingsSync({
         if (!renderEffect && renderer?.settings) {
             Object.assign(renderer.settings, rendererPatch);
         }
-        if (renderEffect?.needsResize || Object.prototype.hasOwnProperty.call(rendererPatch, 'canvasAspectRatio')) {
+        if (
+            renderEffect?.needsResize
+            || Object.prototype.hasOwnProperty.call(rendererPatch, 'canvasAspectRatio')
+            || Object.prototype.hasOwnProperty.call(rendererPatch, 'renderResolution')
+            || Object.prototype.hasOwnProperty.call(rendererPatch, 'lowRes')
+        ) {
             needsResize = true;
         }
         if (renderEffect?.needsSkinReload || changedKeys.includes('skin')) {
@@ -1468,6 +1577,7 @@ function setPlaybackSpeed(speed, { skipSave = false } = {}) {
     speed = clamp(speed, 0.01, 4); // 限制速度在 0.01x 到 4x 之間
 
     settings.playbackSpeed = speed;
+    syncManager?.sendSpeed(speed);
     const label = `${speed.toFixed(2)}x`;
     playbackSpeedInput.value = label;
     speedDisplayCapsule.textContent = label;
@@ -1840,6 +1950,13 @@ async function loadProject(projectId) {
 
         const list = await projectList();
         const proj = list.find(p => p.id === projectId);
+        if (syncManager?.sync.role === 'host' && currentProjectId === projectId) {
+            try {
+                await syncManager.pushProject();
+            } catch (syncErr) {
+                syncManager.sync.onError(syncErr);
+            }
+        }
         return proj;
     } catch (err) {
         console.error('載入專案失敗:', err);
@@ -1898,6 +2015,7 @@ function openSettings(initialTab = 0) {
         updatePlayCapsules,
         updateTimeControlUI,
         toggleSlideDebug,
+        syncManager,
     });
 
     openSettingsModal({
@@ -1924,6 +2042,9 @@ function openSettings(initialTab = 0) {
                 accentColor: settings.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
             applyAudioSettings(settings);
+            if (syncManager) {
+                syncManager.setPairServerUrl(playDefaults.pairServerUrl);
+            }
             syncPlayRenderedSfx();
             setPlaybackSpeed(settings.playbackSpeed || 1, { skipSave: true });
             toggleSlideDebug(false);

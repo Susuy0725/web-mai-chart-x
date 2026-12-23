@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="../Styles/popup.css">
     <link rel="stylesheet" href="../Styles/modals.css">
     <link rel="stylesheet" href="../Styles/drive.css">
+    <link rel="stylesheet" href="../Styles/sync.css">
 </head>
 
 <body>
@@ -66,6 +67,11 @@
                 <select id="playDifficulty" data-i18n-aria-label="menu.changeDifficulty" aria-label="難度"
                     disabled></select>
             </label>
+            <button type="button" class="splitter-toolbar-btn" data-buttonAction="connection" data-feature="pairSync"
+                hidden data-i18n-title="settings.connection.syncView" data-i18n-aria-label="settings.connection.syncView"
+                title="設定同步檢視" aria-label="設定同步檢視">
+                <span class="material-symbols-outlined" translate="no">devices</span>
+            </button>
             <button type="button" class="splitter-toolbar-btn" data-buttonAction="settings"
                 data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="設定" aria-label="設定">
                 <span class="material-symbols-outlined" translate="no">settings</span>

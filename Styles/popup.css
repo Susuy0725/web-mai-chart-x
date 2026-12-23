@@ -718,6 +718,11 @@
         letter-spacing: 0.2px;
     }
 
+    .popup-page .popup-title:only-child {
+        padding-left: 10px;
+    }
+
+    /* 進度條貼合在 AppBar 下方 */
     .popup-page .popup-progress-container {
         margin-bottom: 10px;
         height: 4px;

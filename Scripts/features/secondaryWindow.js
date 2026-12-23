@@ -113,6 +113,7 @@ export class SecondaryWindowManager {
             editorBackgroundImage,
             editorBackgroundVideo,
             playButton,
+            togglePlayback,
             getSettings,
             getRealTime,
             getDPR,
@@ -232,6 +233,18 @@ export class SecondaryWindowManager {
             #secPlayBtn:active {
                 transform: scale(0.95);
             }
+            @keyframes sec-spin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+            .sec-spin {
+                animation: sec-spin 1s linear infinite;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .sec-spin {
+                    animation: none;
+                }
+            }
         `;
         this.externalWindow.document.head.appendChild(style);
         this.externalWindow.document.body.innerHTML = `
@@ -257,24 +270,35 @@ export class SecondaryWindowManager {
 
         const PLAY_SVG_HTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" style="display:block;margin-left:2px;"><path d="M8 5v14l11-7z"/></svg>`;
         const PAUSE_SVG_HTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" style="display:block;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
+        const PENDING_SVG_HTML = `<svg class="sec-spin" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" style="display:block;"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`;
 
-        let lastIsPlaying = null;
+        let lastBtnState = null;
         const updatePlayBtnState = (force = false) => {
             if (!secPlayBtn) return;
             const isPlaying = playButton && playButton.dataset.playing === 'true';
-            if (!force && lastIsPlaying === isPlaying) return;
-            lastIsPlaying = isPlaying;
-            secPlayBtn.innerHTML = isPlaying ? PAUSE_SVG_HTML : PLAY_SVG_HTML;
-            secPlayBtn.title = isPlaying ? t('a11y.pauseSpace') : t('a11y.playSpace');
+            const isPending = !isPlaying && playButton && playButton.dataset.pending === 'true';
+            const state = isPlaying ? 'playing' : (isPending ? 'pending' : 'paused');
+            if (!force && lastBtnState === state) return;
+            lastBtnState = state;
+            secPlayBtn.dataset.pending = String(isPending);
+            secPlayBtn.setAttribute('aria-busy', String(isPending));
+            if (isPlaying) {
+                secPlayBtn.innerHTML = PAUSE_SVG_HTML;
+                secPlayBtn.title = t('a11y.pauseSpace');
+            } else if (isPending) {
+                secPlayBtn.innerHTML = PENDING_SVG_HTML;
+                secPlayBtn.title = t('a11y.pauseSpace');
+            } else {
+                secPlayBtn.innerHTML = PLAY_SVG_HTML;
+                secPlayBtn.title = t('a11y.playSpace');
+            }
         };
 
         if (secPlayBtn) {
             secPlayBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (playButton) {
-                    playButton.click();
-                    updatePlayBtnState(true);
-                }
+                togglePlayback?.();
+                updatePlayBtnState(true);
             });
         }
 
@@ -284,10 +308,8 @@ export class SecondaryWindowManager {
                 const targetTag = e.target?.tagName?.toLowerCase();
                 if (targetTag !== 'input' && targetTag !== 'textarea') {
                     e.preventDefault();
-                    if (playButton) {
-                        playButton.click();
-                        updatePlayBtnState(true);
-                    }
+                    togglePlayback?.();
+                    updatePlayBtnState(true);
                 }
             }
         });

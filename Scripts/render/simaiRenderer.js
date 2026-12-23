@@ -7,7 +7,7 @@ import {
 import { calcPiecewiseSpeed, timeFunction } from '../core/noteMotion.js';
 import { getSensorAtPoint, getSensorsInRadius } from '../core/sensorGeometry.js';
 import { parseCanvasAspectRatio } from '../core/aspectRatio.js';
-import { isSimplayVirtualFingerEnabled } from '../core/settingNormalizers.js';
+import { isSimplayVirtualFingerEnabled, isLowResolutionMode, normalizeRenderResolution } from '../core/settingNormalizers.js';
 import {
     imgNotExists,
     parseNoteColor,
@@ -886,7 +886,7 @@ export class SimaiRenderer {
 
     getSmoothingQuality() {
         if (this._isRenderingVideo) return 'high';
-        return this.settings?.lowRes ? 'low' : 'medium';
+        return isLowResolutionMode(this.settings) ? 'low' : 'medium';
     }
 
     getCanvasWH() {
@@ -1372,6 +1372,20 @@ export class SimaiRenderer {
         for (const [key, value] of Object.entries(patch)) {
             if (value === undefined) continue;
             this.settings[key] = value;
+        }
+
+        const hasRenderRes = Object.prototype.hasOwnProperty.call(patch, 'renderResolution') && patch.renderResolution !== undefined;
+        const hasLowRes = Object.prototype.hasOwnProperty.call(patch, 'lowRes') && patch.lowRes !== undefined;
+        if (hasRenderRes) {
+            const normalizedRes = normalizeRenderResolution(patch.renderResolution, this.settings.lowRes);
+            this.settings.renderResolution = normalizedRes;
+            this.settings.lowRes = normalizedRes === '1';
+        } else if (hasLowRes) {
+            const lowRes = Boolean(patch.lowRes);
+            this.settings.lowRes = lowRes;
+            this.settings.renderResolution = lowRes
+                ? '1'
+                : (this.settings.renderResolution === '1' ? 'auto' : normalizeRenderResolution(this.settings.renderResolution, false));
         }
 
         const effects = classifyRenderSettingsPatch(patch);

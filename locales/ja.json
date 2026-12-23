@@ -121,7 +121,8 @@
     "manageExtensions": "拡張機能を管理",
     "fullscreen": "全画面表示",
     "exitFullscreen": "全画面表示を終了",
-    "toolsFlagDemo": "テスト機能"
+    "toolsFlagDemo": "テスト機能",
+    "toolsSyncPlay": "Playへ同期"
   },
   "extensions": {
     "title": "拡張機能管理",
@@ -239,6 +240,10 @@
       "assets_override": {
         "title": "テクスチャ・効果音素材の一時的な上書き",
         "desc": "有効化中にノーツ画像や効果音を一時的に差し替え、無効化または削除時に自動復元します。"
+      },
+      "project_read": {
+        "title": "現在のプロジェクトデータの読み取り",
+        "desc": "現在開いているプロジェクトの読み取り専用スナップショット、完全な譜面テキスト、音声・画像・動画ファイルを取得します。"
       }
     },
     "betaNotice": "拡張機能システムは現在 Beta 版です。拡張機能はブラウザ内で完全に隔離されず自由に動作するため、完全に信頼できる提供元のファイルのみをインストールし、譜面プロジェクトを定期的にバックアップしてください。",
@@ -321,6 +326,7 @@
     "projectReloadFailed": "プロジェクトの再読み込みに失敗しました",
     "playDefaultsRestored": "プレイ設定を初期値に戻しました。",
     "loadingAssetsWait": "素材を読み込み中、しばらくお待ちください...",
+    "playbackStartFailed": "再生を開始できませんでした。もう一度お試しください。",
     "needBgm": "先に楽曲を読み込んでください",
     "cropSuccess": "再生ヘッドより前の音声を切り取りました",
     "padSuccess": "音声の先頭に無音を追加しました",
@@ -434,9 +440,10 @@
       "timelineAndPanel": "タイムライン・パネル",
       "wheelControl": "ホイール操作",
       "performanceAndUi": "パフォーマンス・UI",
-      "externalConnection": "外部接続",
       "editorDisplay": "エディター表示",
-      "visualEditor": "ビジュアルエディター"
+      "visualEditor": "ビジュアルエディター",
+      "pairSync": "同期とペアリング",
+      "majdataView": "MajdataView 接続"
     },
     "items": {
       "skin": "ノーツの外観",
@@ -506,7 +513,7 @@
       "slideDebug": "スライド判定のデバッグパネルを表示する（Ctrl+D）",
       "lang": "言語",
       "langAuto": "システム設定",
-      "lowRes": "低解像度モード",
+      "renderResolution": "画面解像度",
       "majdataWsUrl": "MajdataView WebSocket URL",
       "autoConnectMajdataView": "起動時に MajdataView に自動接続",
       "drawHanabiEffect": "花火のエフェクトのレンダリング",
@@ -555,12 +562,14 @@
       "previewBpmLineOpacity": "BPM ライン不透明度",
       "previewMergeChainSlides": "チェーン Slide を 1 本の線で表示",
       "timeDisplayCapsuleHoverOpacity": "フローティング時間カプセルのホバー不透明度",
-      "miniPreviewZoomPosition": "プレビュー軌道のズームボタン位置"
+      "miniPreviewZoomPosition": "プレビュー軌道のズームボタン位置",
+      "pairServerUrl": "ペアリングサーバーURL"
     },
     "itemTooltips": {
       "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
       "simplayUnlockHoldLock": "U•TA•GE 難易度ではホールド中の同ボタンロックが標準で解除されます（例：1h[1:1],1）。\n有効にすると、プレイシミュレーションでは他の難易度でも解除されます。",
-      "visualTrackMaxScale": "ビジュアルエディタのレーン最大表示倍率を制限し、上限に達したらそれ以上拡大しないようにします。\n0 にすると上限なしになります。"
+      "visualTrackMaxScale": "ビジュアルエディタのレーン最大表示倍率を制限し、上限に達したらそれ以上拡大しないようにします。\n0 にすると上限なしになります。",
+      "renderResolution": "譜面画面の鮮明さを調整します。\n自動は画面に合わせて調整します。ぼやける場合は上げ、動作が重いときや電池を節約したいときは下げてください。"
     },
     "previewAudioVisualOpts": {
       "waveform": "波形グラフ",
@@ -691,8 +700,65 @@
       "flagDemo": {
         "name": "テスト機能",
         "desc": "ツールメニューにテストボタンを表示します"
+      },
+      "pairSync": {
+        "name": "同期とペアリング",
+        "desc": "エディターと Play ページに同期ペアリングボタンとペアリングサーバー設定を表示します"
       }
-    }
+    },
+    "renderResolutionOpts": {
+      "auto": "自動",
+      "r1": "低（1x）",
+      "r1_5": "中（1.5x）",
+      "r2": "高（2x）",
+      "r3": "最高（3x）"
+    },
+    "connection": {
+      "audioSyncing": "音声を同期中",
+      "btnManualPush": "データ同期",
+      "clientP2P": "wmcx ↔ wmcxp (WebRTC P2P 直接接続)",
+      "roomOccupancy": "{occupied}/4 人 · {connected} 人が接続済み",
+      "closeRoom": "ルームを閉じる",
+      "leaveRoom": "退出する",
+      "finishPairing": "ペアリング完了",
+      "cancelPairing": "ペアリングをキャンセル",
+      "pairCodeCopied": "ルーム番号をコピーしました",
+      "allMembersLeft": "すべてのメンバーが退出したため、ルームを閉じました",
+      "hostLeft": "ホストがルームを閉じました",
+      "roomFull": "ルームが満員です",
+      "joinClosed": "参加受付を終了しました",
+      "roomUnavailable": "ルーム番号が無効か、ルームが閉じられました",
+      "pairExpired": "ペアリングがタイムアウトしました",
+      "rateLimited": "ペアリングの試行回数が上限に達しました。しばらくしてからお試しください。",
+      "invalidSignal": "ペアリング信号が無効です",
+      "pairServerUnconfigured": "ペアリングサーバーURLが設定されていません。先に設定画面で入力してください",
+      "countdownExpired": "ルーム番号の有効期限が切れました",
+      "countdownRemaining": "残り {time}",
+      "createBtn": "ペアリング開始",
+      "creating": "生成中...",
+      "genCodeFailed": "ルーム番号の生成に失敗しました: {error}",
+      "joinBtn": "ルームに参加",
+      "joining": "参加中...",
+      "manualPushed": "プロジェクトをスマホに送信しました",
+      "modalDesc": "別の端末で以下のルーム番号を入力して接続してください。",
+      "pairCode": "ルーム番号",
+      "pairCodePlaceholder": "6桁のルーム番号を入力",
+      "promptGenCode": "下のボタンをクリックしてペアリングを開始",
+      "roleReceiver": "受信側",
+      "roleSender": "送信側",
+      "statusConnected": "接続済み",
+      "statusConnecting": "状態：接続中...",
+      "syncRole": "同期ロール",
+      "syncView": "同期ビュー設定",
+      "toastConnected": "P2P直接接続が確立されました！",
+      "toastPairCodeReady": "ルーム番号 {code} を準備しました。相手側で入力してください",
+      "transferAudio": "音源を同期中...",
+      "transferComplete": "同期完了",
+      "webrtcDisconnectedToast": "WebRTC接続を切断しました",
+      "incompleteAudioChunks": "音声データの転送が不完全です。再度同期してください",
+      "transferFailed": "データ転送に失敗しました。もう一度同期してください"
+    },
+    "gridDivisionCustom": "カスタマイズ"
   },
   "popup": {
     "restorePlayDefaults": "初期値に戻す",
@@ -703,7 +769,7 @@
     "cancel": "キャンセル",
     "close": "閉じる",
     "reset": "すべての設定をリセットする",
-    "resetPanelRatio": "パネル割合を復元",
+    "resetPanelRatio": "デフォルト比率に戻す",
     "ok": "OK",
     "start": "スタート",
     "init": {

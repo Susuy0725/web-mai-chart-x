@@ -25,7 +25,7 @@ export async function openRecordVideoModal({
     audioManager,
     canvas,
     getRenderer,
-    playButton,
+    pausePlayback,
     getEndTime,
     getMusicDelay,
     editorBackgroundImage,
@@ -50,9 +50,7 @@ export async function openRecordVideoModal({
     }
 
     // 若主畫面正在播放，先暫停避免干擾
-    if (playButton && playButton.dataset.playing === 'true') {
-        playButton.click();
-    }
+    pausePlayback?.();
 
     const container = buildEl('div', { className: 'popup-form-container record-video-modal' });
 

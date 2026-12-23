@@ -245,15 +245,17 @@ class AppContext {
 
     /**
      * 取得目前播放狀態唯讀快照
-     * @returns {{ isPlaying: boolean, realTime: number, globalTime: number }}
+     * @returns {{ isPlaying: boolean, isPending: boolean, realTime: number, globalTime: number }}
      */
     getPlaybackState() {
         const engine = this.playbackEngine;
+        const isPending = Boolean(this.get('playbackController')?.isPending);
         if (!engine) {
-            return { isPlaying: false, realTime: 0, globalTime: 0 };
+            return { isPlaying: false, isPending, realTime: 0, globalTime: 0 };
         }
         return {
             isPlaying: !!engine.isPlaying,
+            isPending,
             realTime: Number(engine.realTime) || 0,
             globalTime: Number(engine.globalTime) || 0
         };
@@ -340,6 +342,42 @@ class AppContext {
             isVerticalMode: false,
             showAuxiliaryText: Boolean(this.settings?.renderSurroundingAuxiliaryText)
         };
+    }
+
+    /**
+     * 取得目前專案與譜面的統一唯讀快照（供同步與擴充門面使用）
+     * @returns {{ projectId: string|null, title: string, artist: string, musicDelay: number, selectedDifficulty: number, fumen: string, fullMaidata: string, hasAudio: boolean, hasImage: boolean, hasVideo: boolean }}
+     */
+    getProjectSnapshot() {
+        const fn = this.services.get('getProjectSnapshot');
+        if (typeof fn === 'function') {
+            return fn();
+        }
+        return {
+            projectId: null,
+            title: '',
+            artist: '',
+            musicDelay: 0,
+            selectedDifficulty: 3,
+            fumen: '',
+            fullMaidata: '',
+            hasAudio: false,
+            hasImage: false,
+            hasVideo: false
+        };
+    }
+
+    /**
+     * 按需取得目前專案的媒體原始檔（避免未用到影片時預載大量資料）
+     * @param {'audio'|'image'|'video'} type
+     * @returns {Blob|File|string|null}
+     */
+    getProjectAsset(type) {
+        if (!['audio', 'image', 'video'].includes(type)) {
+            return null;
+        }
+        const fn = this.services.get('getProjectAsset');
+        return typeof fn === 'function' ? (fn(type) ?? null) : null;
     }
 }
 

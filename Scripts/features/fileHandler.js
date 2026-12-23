@@ -143,7 +143,8 @@ export function initFileHandlers(ctx) {
         editorBackgroundVideo,
         getSettings,
         applyMovieBrightness,
-        openTapBpm
+        openTapBpm,
+        onAudioChanged
     } = ctx;
     const projSet = typeof ctx.projSet === 'function' ? ctx.projSet : () => Promise.resolve();
 
@@ -168,6 +169,9 @@ export function initFileHandlers(ctx) {
                 setEndtime(getEndTime());
                 projSet('resource_bgm', file);
                 const hasAudioBuffer = !audioManager || !('bgmBuffer' in audioManager) || Boolean(audioManager.bgmBuffer);
+                if (hasAudioBuffer) {
+                    onAudioChanged?.();
+                }
                 if (hasAudioBuffer && typeof openTapBpm === 'function') {
                     popupWindow({
                         title: t('popup.addMusicBpmPrompt.title'),
@@ -224,14 +228,18 @@ export function initFileHandlers(ctx) {
                     const url = URL.createObjectURL(file);
                     const previousBgm = audioManager.bgmBuffer;
                     const previousBgmFile = audioManager.bgmFile;
-                    await audioManager.setBackgroundMusic(url, file);
-                    // setBackgroundMusic 內部會吞掉解碼錯誤，以緩衝區是否更換判斷成敗
-                    if (audioManager.bgmBuffer === previousBgm) {
-                        audioManager.bgmFile = previousBgmFile;
-                        throw new Error('無法從影片解碼音訊');
+                    try {
+                        await audioManager.setBackgroundMusic(url, file, { throwOnError: true });
+                    } catch (decodeError) {
+                        if (audioManager.bgmBuffer === null && previousBgm) {
+                            audioManager.bgmBuffer = previousBgm;
+                            audioManager.bgmFile = previousBgmFile;
+                        }
+                        throw decodeError;
                     }
                     setEndtime(getEndTime());
                     await projSet('resource_bgm', file);
+                    onAudioChanged?.();
                     applyMovieBrightness(getSettings().moviebrightness);
 
                     simpleToast({ content: t('toast.videoImportSuccess'), type: 'success' });

@@ -1656,12 +1656,12 @@ if (visualCopyBtn) {
 }
 if (visualPasteBtn) {
     visualPasteBtn.addEventListener('click', () => {
-        visualPasteClipboard(realTime);
+        visualPasteClipboard(globalTime);
     });
     visualPasteBtn.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            visualPasteClipboard(realTime);
+            visualPasteClipboard(globalTime);
         }
     });
 }
@@ -3592,7 +3592,7 @@ function visualCopySelection(notesToCopy = visualEditorRenderer?.selectedNotes) 
     return true;
 }
 
-function visualPasteClipboard(anchorTime = realTime) {
+function visualPasteClipboard(anchorTime = globalTime) {
     if (settings.visualLayerMode === 'bpm') {
         simpleToast({ content: t('visualEditor.pasteDisabledInBpmLayer') || 'BPM 與時值圖層無法貼上音符', type: 'warning', timeout: 1400 });
         return false;
@@ -6044,7 +6044,7 @@ const KEYBINDING_HANDLERS = {
         return true;
     },
     'visual.pasteNotes': () => {
-        visualPasteClipboard(realTime);
+        visualPasteClipboard(globalTime);
     },
     'visual.clearSelection': () => {
         if (visualEditorRenderer && typeof visualEditorRenderer.clearSelection === 'function') {

@@ -29,7 +29,7 @@ function setup(t) {
     };
     t.after(() => { delete globalThis.WebSocketPair; });
     const OriginalResponse = globalThis.Response;
-    t.mock.property(globalThis, 'Response', class extends OriginalResponse {
+    globalThis.Response = class extends OriginalResponse {
         constructor(body, options) {
             super(body, options?.status === 101 ? {} : options);
             if (options?.status === 101) {
@@ -37,7 +37,8 @@ function setup(t) {
                 this.webSocket = options.webSocket;
             }
         }
-    });
+    };
+    t.after(() => { globalThis.Response = OriginalResponse; });
 
     const objects = new Map();
     let calls = 0;

@@ -44,12 +44,12 @@ test('全房等候音源，再依各成員的延遲同步起播，並能取消�
         }
     }
     for (const leader of [host, players[0]]) {
-        const decoding = Promise.withResolvers();
-        audioReady = decoding.promise;
+        let resolveDecoding;
+        audioReady = new Promise(resolve => { resolveDecoding = resolve; });
         assert.equal(leader.sync.requestPlay(12, 1.5), true);
         await advance(1200);
         assert.ok(participants.every(({ starts }) => starts.length === 0));
-        decoding.resolve();
+        resolveDecoding();
         await advance(1000);
         assert.ok(participants.every(({ starts }) => starts.length === 1));
         assert.equal(new Set(participants.map(({ starts }) => starts[0].time)).size, 1);

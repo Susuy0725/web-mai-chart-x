@@ -443,10 +443,13 @@ export function formatSimai(text, options = {}) {
     if (tokens.length === 0) return text;
 
     let result = '';
-    let activeDiv = options.activeDivision || 4;
-    let hasDeclaredDiv = (typeof options.activeDivision === 'number');
-    let sectionEntryDiv = activeDiv;
-    let sectionEntryHadDeclaredDiv = hasDeclaredDiv;
+    // 分離「輸入端分拍 origDiv」與「輸出端分拍 outDiv」，避免上一區段最佳化切換分拍後污染下一區段的原始時值解讀
+    let origDiv = options.activeDivision || 4;
+    let outDiv = origDiv;
+    let outHasDeclaredDiv = (typeof options.activeDivision === 'number');
+    let sectionEntryOrigDiv = origDiv;
+    let sectionEntryOutDiv = outDiv;
+    let sectionEntryOutHadDeclaredDiv = outHasDeclaredDiv;
     let sectionEvents = [];
     let sectionRawTokens = [];
     let trailingRawTokens = [];
@@ -456,8 +459,9 @@ export function formatSimai(text, options = {}) {
     let sectionDivisions = new Set();
 
     function resetSectionState() {
-        sectionEntryDiv = activeDiv;
-        sectionEntryHadDeclaredDiv = hasDeclaredDiv;
+        sectionEntryOrigDiv = origDiv;
+        sectionEntryOutDiv = outDiv;
+        sectionEntryOutHadDeclaredDiv = outHasDeclaredDiv;
         sectionEvents = [];
         sectionRawTokens = [];
         trailingRawTokens = [];
@@ -467,6 +471,34 @@ export function formatSimai(text, options = {}) {
         sectionDivisions.clear();
     }
 
+    function emitRawFallback() {
+        // 若此區段在出現任何 {div} 前就含有逗號，且輸出端目前分拍與輸入端不一致，需補上原始分拍標籤以保住逗號時值
+        let firstTimingTokenType = null;
+        let lastRawDiv = null;
+        let hasRawDiv = false;
+        for (const t of sectionRawTokens) {
+            if (firstTimingTokenType === null && (t.type === 'comma' || t.type === 'div')) {
+                firstTimingTokenType = t.type;
+            }
+            if (t.type === 'div') {
+                hasRawDiv = true;
+                lastRawDiv = t.num;
+            }
+        }
+        if (firstTimingTokenType === 'comma' && outDiv !== sectionEntryOrigDiv && isExactDivision(sectionEntryOrigDiv)) {
+            result += `{${sectionEntryOrigDiv}}`;
+            outDiv = sectionEntryOrigDiv;
+            outHasDeclaredDiv = true;
+        }
+        for (const t of sectionRawTokens) {
+            result += t.value;
+        }
+        if (hasRawDiv) {
+            outDiv = lastRawDiv;
+            outHasDeclaredDiv = true;
+        }
+    }
+
     function flushCurrentSection() {
         if (sectionRawTokens.length === 0) {
             resetSectionState();
@@ -474,23 +506,24 @@ export function formatSimai(text, options = {}) {
         }
 
         // 無逗號區段或含非精準分拍（如 {#0.25}、{13}）直接完整還原原始 Token，絕不遺失任何音符或分拍標籤
-        if (sectionCurrentTick === 0 || sectionHasNonExactDiv || !isExactDivision(sectionEntryDiv)) {
-            for (const t of sectionRawTokens) {
-                result += t.value;
-            }
+        if (sectionCurrentTick === 0 || sectionHasNonExactDiv || !isExactDivision(sectionEntryOrigDiv) || !isExactDivision(sectionEntryOutDiv)) {
+            emitRawFallback();
             resetSectionState();
             return;
         }
 
         const customDivs = Array.from(sectionDivisions);
-        if (isExactDivision(sectionEntryDiv) && !customDivs.includes(sectionEntryDiv)) {
-            customDivs.push(sectionEntryDiv);
+        if (isExactDivision(sectionEntryOrigDiv) && !customDivs.includes(sectionEntryOrigDiv)) {
+            customDivs.push(sectionEntryOrigDiv);
+        }
+        if (isExactDivision(sectionEntryOutDiv) && !customDivs.includes(sectionEntryOutDiv)) {
+            customDivs.push(sectionEntryOutDiv);
         }
 
         // 僅對逗號之前的拍點進行 DP 最佳分拍，最後一個逗號之後的尾端音符與分拍標籤 (trailingRawTokens) 原樣銜接
         const timedEvents = sectionEvents.filter(e => e.tick < sectionCurrentTick);
-        const forceHeader = !sectionEntryHadDeclaredDiv && sectionSawExplicitDiv;
-        const opt = optimizeTimedSection(timedEvents, sectionCurrentTick, sectionEntryDiv, forceHeader, customDivs);
+        const forceHeader = !sectionEntryOutHadDeclaredDiv && sectionSawExplicitDiv;
+        const opt = optimizeTimedSection(timedEvents, sectionCurrentTick, sectionEntryOutDiv, forceHeader, customDivs);
 
         let accepted = null;
         if (opt) {
@@ -506,7 +539,7 @@ export function formatSimai(text, options = {}) {
                 }
             }
             const candidateText = opt.text + suffix;
-            const verified = verifyFormattedSection(candidateText, sectionEntryDiv, sectionEvents, sectionCurrentTick);
+            const verified = verifyFormattedSection(candidateText, sectionEntryOutDiv, sectionEvents, sectionCurrentTick);
             if (verified) {
                 accepted = { text: candidateText, finalDiv: verified.finalDiv };
             }
@@ -514,15 +547,13 @@ export function formatSimai(text, options = {}) {
 
         if (accepted) {
             result += accepted.text;
-            activeDiv = accepted.finalDiv;
-            if (sectionSawExplicitDiv || accepted.finalDiv !== sectionEntryDiv) {
-                hasDeclaredDiv = true;
+            outDiv = accepted.finalDiv;
+            if (sectionSawExplicitDiv || accepted.finalDiv !== sectionEntryOutDiv) {
+                outHasDeclaredDiv = true;
             }
         } else {
             // 安全回退：如果無法優化或等價驗證未通過，100% 完整還原原始 Token，絕不遺失音符、分拍或逗號
-            for (const t of sectionRawTokens) {
-                result += t.value;
-            }
+            emitRawFallback();
         }
         resetSectionState();
     }
@@ -555,8 +586,7 @@ export function formatSimai(text, options = {}) {
 
         if (tok.type === 'div') {
             sectionSawExplicitDiv = true;
-            hasDeclaredDiv = true;
-            activeDiv = tok.num;
+            origDiv = tok.num;
             if (isExactDivision(tok.num)) {
                 sectionDivisions.add(tok.num);
             } else {
@@ -584,8 +614,8 @@ export function formatSimai(text, options = {}) {
         }
 
         if (tok.type === 'comma') {
-            if (isExactDivision(activeDiv)) {
-                sectionCurrentTick += TICKS / activeDiv;
+            if (isExactDivision(origDiv)) {
+                sectionCurrentTick += TICKS / origDiv;
             } else {
                 sectionHasNonExactDiv = true;
             }

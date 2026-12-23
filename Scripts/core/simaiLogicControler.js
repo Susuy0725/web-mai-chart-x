@@ -224,12 +224,15 @@ export class SimaiLogicControler {
                     seenAtTime.clear();
                     for (let i = groupStart; i < groupEnd; i++) {
                         const n = notes[i];
-                        // 半透明 <COLOR*RRGGBBAA> 音符疊加會影響透明度，不合併
+                        // 半透明 <COLOR*RRGGBBAA> 或 <ALPHA*<1> 音符疊加會影響透明度，不合併
                         const color = n.color || '';
-                        const isTranslucent = color.length === 9 && color.slice(7).toLowerCase() !== 'ff';
+                        const hasColorAlpha = color.length === 9 && color.slice(7).toLowerCase() !== 'ff';
+                        const hasPropAlpha = n.alpha !== undefined && n.alpha !== null && n.alpha < 1;
+                        const isTranslucent = hasColorAlpha || hasPropAlpha;
                         if (!isTranslucent) {
                             const maxStack = MAX_DUPLICATE_LAYERS[n.type] ?? 1;
                             const sizeKey = Array.isArray(n.size) ? `${n.size[0]},${n.size[1]}` : (n.size ?? '');
+                            const angleKey = n.angle ?? 0;
                             const flags =
                                 (n.isStar ? 1 : 0) |
                                 (n.isMultiple ? 2 : 0) |
@@ -242,10 +245,11 @@ export class SimaiLogicControler {
                                 (n.hideHead ? 256 : 0) |
                                 (n.firstSlide ? 512 : 0) |
                                 (n.lastSlide ? 1024 : 0) |
-                                (n.isIllegal ? 2048 : 0);
+                                (n.isIllegal ? 2048 : 0) |
+                                (n.isFake ? 4096 : 0);
                             const dedupKey = n.type === 'slide'
-                                ? `s|${n.pos}|${n.slideType || ''}|${n.slideMid ?? ''}|${n.slideEnd ?? ''}|${n.slideDelay ?? ''}|${n.slideDuration ?? ''}|${n.hispeed ?? 1}|${sizeKey}|${color}|${flags}`
-                                : `${n.type}|${n.pos}|${n.touchPos || ''}|${n.holdDuration ?? ''}|${n.slideDuration ?? ''}|${n.hispeed ?? 1}|${sizeKey}|${color}|${flags}`;
+                                ? `s|${n.pos}|${n.slideType || ''}|${n.slideMid ?? ''}|${n.slideEnd ?? ''}|${n.slideDelay ?? ''}|${n.slideDuration ?? ''}|${n.hispeed ?? 1}|${sizeKey}|${angleKey}|${color}|${flags}`
+                                : `${n.type}|${n.pos}|${n.touchPos || ''}|${n.holdDuration ?? ''}|${n.slideDuration ?? ''}|${n.hispeed ?? 1}|${sizeKey}|${angleKey}|${color}|${flags}`;
                             let entry = seenAtTime.get(dedupKey);
                             if (entry) {
                                 entry.count++;
@@ -320,6 +324,7 @@ export class SimaiLogicControler {
 
         for (let i = 0; i < len; i++) {
             const n = notes[i];
+            if (n.isFake) continue;
             const noteType = n.type;
             const skipT = (n.holdDuration ?? 0) + (n.slideDuration ?? 0) + (n.slideDelay ?? 0) + (n.isMine ? (n.cullSkipExtend ?? 0) : 0);
 
@@ -666,6 +671,7 @@ export class SimaiLogicControler {
      * 使用位置參數，避免逐音符逐幀配置物件。
      */
     _updateNoteAudio(note, noteT, skipT, globalTime, playing, timeControlSliding, settings, audioManager) {
+        if (note.isFake) return;
         const noteType = note.type;
         const lookAhead = 0.1; // 100ms 前瞻
         const startTargetT = note.time + (note.slideDelay ?? 0);
@@ -863,7 +869,7 @@ export class SimaiLogicControler {
             }
 
             // Combo 計算：提前計算避免重複條件檢查
-            if (noteT < 0) {
+            if (noteT < 0 && !note.isFake) {
                 const shouldCountCombo =
                     (noteType === "slide" ? (note.lastSlide && skipT + noteT < 0) :
                         noteType === "hold" ? (skipT + noteT < 0) :

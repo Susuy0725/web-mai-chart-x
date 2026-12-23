@@ -4341,6 +4341,7 @@ export class SimaiPreviewRenderer {
         this._coloredStars = [];
         this._coloredHolds = [];
         this._previewDedupSet = new Set();
+        this._chainDedupSet = new Set();
         this._hanabiPreviewCanvas = null;
         this._noteTiles = new Map();
         this._noteTileParams = null;
@@ -4414,6 +4415,7 @@ export class SimaiPreviewRenderer {
         const isLightTheme = this._isLightTheme();
         const splitOpacity = clamp(this.settings?.previewTagOpacity ?? 1, 0, 1);
         const bpmOpacity = clamp(this.settings?.previewBpmLineOpacity ?? 1, 0, 1);
+        const mergeChainSlides = this.settings?.previewMergeChainSlides !== false;
         const settingsNoteSize = this.settings?.noteBaseSize ?? 11;
         const tp = this._noteTileParams;
         const cacheInvalid = !tp ||
@@ -4430,6 +4432,7 @@ export class SimaiPreviewRenderer {
             tp.settingsNoteSize !== settingsNoteSize ||
             tp.splitOpacity !== splitOpacity ||
             tp.bpmOpacity !== bpmOpacity ||
+            tp.mergeChainSlides !== mergeChainSlides ||
             tp.isLightTheme !== isLightTheme;
 
         if (cacheInvalid) {
@@ -4448,6 +4451,7 @@ export class SimaiPreviewRenderer {
                 settingsNoteSize,
                 splitOpacity,
                 bpmOpacity,
+                mergeChainSlides,
                 isLightTheme,
             };
         }
@@ -4912,9 +4916,18 @@ export class SimaiPreviewRenderer {
     }
 
     drawSlide(s) {
-        const { time: noteTime, pos, isBreak, isDouble, isMine, slideDelay, slideDuration } = s;
-        if (slideDuration * this.zoom < 1e-4) return;
-        const t = (noteTime + slideDelay - this.globalTime);
+        const mergeChainSlides = this.settings?.previewMergeChainSlides !== false;
+        const chain = mergeChainSlides && Array.isArray(s.chainGroup) && s.chainGroup.length > 1
+            ? s.chainGroup
+            : null;
+        if (chain && s !== chain[0]) return;
+        const first = chain ? chain[0] : s;
+        const last = chain ? chain[chain.length - 1] : s;
+        const startTime = first.time + first.slideDelay;
+        const totalDuration = (last.time + last.slideDelay + last.slideDuration) - startTime;
+        if (totalDuration * this.zoom < 1e-4) return;
+        const { pos, isBreak, isDouble, isMine } = first;
+        const t = startTime - this.globalTime;
         const ctx = this.ctx;
 
         const size = this.noteBaseSize * this.h;
@@ -4927,7 +4940,7 @@ export class SimaiPreviewRenderer {
         ctx.translate(this.hw + t * this.zoom, y);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(slideDuration * this.zoom, 0);
+        ctx.lineTo(totalDuration * this.zoom, 0);
         ctx.stroke();
         ctx.restore();
     }
@@ -5307,18 +5320,31 @@ export class SimaiPreviewRenderer {
         const hw = this.hw;
         const h = this.h;
         const gt = this.globalTime;
+        const mergeChainSlides = this.settings?.previewMergeChainSlides !== false;
 
         const batches = this._slideBatch;
         const coloredSlides = this._coloredSlides;
+        const chainDedup = mergeChainSlides ? (this._chainDedupSet || (this._chainDedupSet = new Set())) : null;
+        if (chainDedup) chainDedup.clear();
         for (let b = 0; b < 4; b++) batches[b].length = 0;
         coloredSlides.length = 0;
         const w = this.w;
 
         for (let i = 0; i < slides.length; i++) {
-            const s = slides[i];
-            const durW = s.slideDuration * zoom;
+            let s = slides[i];
+            let last = s;
+            if (mergeChainSlides && Array.isArray(s.chainGroup) && s.chainGroup.length > 1) {
+                const chain = s.chainGroup;
+                if (chainDedup.has(chain)) continue;
+                chainDedup.add(chain);
+                s = chain[0];
+                last = chain[chain.length - 1];
+            }
+            const startTime = s.time + s.slideDelay;
+            const endTime = last.time + last.slideDelay + last.slideDuration;
+            const durW = (endTime - startTime) * zoom;
             if (durW < 1e-4) continue;
-            const x1 = hw + (s.time + s.slideDelay - gt) * zoom;
+            const x1 = hw + (startTime - gt) * zoom;
             if (x1 > w + size || (x1 + durW) < -size) continue;
             if (s.color) {
                 const c = parseNoteColor(s.color);
@@ -5353,8 +5379,13 @@ export class SimaiPreviewRenderer {
             if (dedup) dedup.clear();
             for (let i = 0; i < list.length; i++) {
                 const s = list[i];
-                const x1 = hw + (s.time + s.slideDelay - gt) * zoom;
-                const durW = s.slideDuration * zoom;
+                const last = (mergeChainSlides && Array.isArray(s.chainGroup) && s.chainGroup.length > 1)
+                    ? s.chainGroup[s.chainGroup.length - 1]
+                    : s;
+                const startTime = s.time + s.slideDelay;
+                const endTime = last.time + last.slideDelay + last.slideDuration;
+                const x1 = hw + (startTime - gt) * zoom;
+                const durW = (endTime - startTime) * zoom;
                 if (dedup) {
                     const key = `${s.pos}|${Math.round(x1)}|${Math.round(durW)}`;
                     if (dedup.has(key)) continue;
@@ -5375,11 +5406,16 @@ export class SimaiPreviewRenderer {
                 if (!c || c.alpha <= 0) continue;
                 ctx.globalAlpha = c.alpha;
                 ctx.strokeStyle = c.hex;
-                const x1 = hw + (s.time + s.slideDelay - gt) * zoom;
+                const last = (mergeChainSlides && Array.isArray(s.chainGroup) && s.chainGroup.length > 1)
+                    ? s.chainGroup[s.chainGroup.length - 1]
+                    : s;
+                const startTime = s.time + s.slideDelay;
+                const endTime = last.time + last.slideDelay + last.slideDuration;
+                const x1 = hw + (startTime - gt) * zoom;
                 const y = (s.pos - 0.5) / 8 * h;
                 ctx.beginPath();
                 ctx.moveTo(x1, y);
-                ctx.lineTo(x1 + s.slideDuration * zoom, y);
+                ctx.lineTo(x1 + (endTime - startTime) * zoom, y);
                 ctx.stroke();
             }
             coloredSlides.length = 0;

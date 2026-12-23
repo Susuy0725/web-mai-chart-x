@@ -132,7 +132,7 @@ export function createFreshScoreState() {
 
 function recordJudgeOffsetSample(scoreState, note, sampleTime) {
     const stats = scoreState?.offsetStats;
-    if (!stats || !note || note.isMine || note._seekAutoCompleted) return;
+    if (!stats || !note || note.isMine || note.isFake || note._seekAutoCompleted) return;
     const diffMSec = note.judgeResult?.diffMSec;
     if (!Number.isFinite(diffMSec)) return;
 
@@ -153,7 +153,7 @@ function recordJudgeOffsetSample(scoreState, note, sampleTime) {
 
 function recordJudgeMiss(scoreState, note) {
     const stats = scoreState?.offsetStats;
-    if (!stats || !note || note.isMine || note._seekAutoCompleted) return;
+    if (!stats || !note || note.isMine || note.isFake || note._seekAutoCompleted) return;
     stats.missCount++;
     stats.revision++;
 }
@@ -275,7 +275,7 @@ export function linkTouchGroups(notes) {
         const n = notes[i];
         if (n.type !== 'touch') continue;
         n.touchGroup = null;
-        if (n.isMine || n.isHold || (n.holdDuration && n.holdDuration > 0)) continue;
+        if (n.isMine || n.isFake || n.isHold || (n.holdDuration && n.holdDuration > 0)) continue;
         const timeKey = Math.round(n.time * 1000);
         if (!timeBuckets.has(timeKey)) {
             timeBuckets.set(timeKey, []);
@@ -1220,7 +1220,7 @@ export function triggerManualHit(sensorInput, forceDiffSec = null, {
 
     for (let i = startIdx; i < notes.length; i++) {
         const note = notes[i];
-        if (note.type === 'slide') {
+        if (note.type === 'slide' || note.isFake) {
             if (canAdvanceCursor) rt.judgeCursor = i + 1;
             continue;
         }
@@ -1460,6 +1460,7 @@ export function finishSlideNote(note) {
 }
 
 export function isNoteFinishedForPlayState(note, globalTime) {
+    if (note.isFake) return true;
     const noteType = note.type;
     const isHold = (note.holdDuration > 0 || note.isHold || noteType === 'hold');
     if (noteType === 'slide') {
@@ -1599,7 +1600,7 @@ export function updateManualPlayState({
     }
 
     const handleNote = (note) => {
-        if (isNoteFinishedForPlayState(note, globalTime)) return;
+        if (note.isFake || isNoteFinishedForPlayState(note, globalTime)) return;
 
         const noteT = note.time - globalTime;
         const noteType = note.type;
@@ -2151,7 +2152,7 @@ export function evaluatePlayFrameScoreAndBuckets({
     let firstFutureIdx = notesLength;
 
     const evaluateScoreNote = (note, commitAllowed) => {
-        if (note._settledCommitted) return false;
+        if (note.isFake || note._settledCommitted) return false;
         const noteT = note.time - scoreNow;
         const noteType = note.type;
         const isHold = (noteType === 'hold' || note.isHold || (noteType === 'touch' && ((note.holdDuration ?? 0) > 0 || note.isHold)));
@@ -2490,7 +2491,7 @@ export function evaluatePlayFrameScoreAndBuckets({
         const speedCoeff = noteHispeed === 1 ? baseSpeedCoeff : calcPiecewiseSpeed(settings.speed * noteHispeed);
         const touchSpeedCoeff = noteHispeed === 1 ? baseTouchSpeedCoeff : calcPiecewiseSpeed(settings.touchSpeed * noteHispeed);
 
-        if (playing && !timeControlSliding && audioManager) {
+        if (!note.isFake && playing && !timeControlSliding && audioManager) {
             if (noteType === "touch" && note.holdDuration > 0) {
                 const isInsideHold = noteT <= 0 && -noteT < note.holdDuration;
                 const noteId = note._riserId || (note._riserId = 'riser_' + note.pos + '_' + note.time);
@@ -3096,7 +3097,7 @@ export function updateComputerPlayState({
     }
 
     const handleNote = (note) => {
-        if (isNoteFinishedForPlayState(note, globalTime)) return;
+        if (note.isFake || isNoteFinishedForPlayState(note, globalTime)) return;
 
         const noteT = note.time - globalTime;
         const noteType = note.type;

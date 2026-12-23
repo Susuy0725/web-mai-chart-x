@@ -96,6 +96,7 @@ export const defaultSettings = {
     previewSpectrogramBrightness: 0.5,
     previewTagOpacity: 1,
     previewBpmLineOpacity: 1,
+    previewMergeChainSlides: true,
     // Sound & Playback
     useRenderedSfx: false, // 播放時改用預渲染音效（模擬模式下僅渲染 answer 音效）
     playHoldEnd: true,
@@ -615,6 +616,13 @@ export const settingsConfig = [
                 max: 1,
                 step: 0.05,
                 def: defaultSettings.previewBpmLineOpacity ?? 1
+            },
+            {
+                id: 'previewMergeChainSlides',
+                type: 'checkbox',
+                label: 'settings.items.previewMergeChainSlides',
+                visibleWhen: (s) => s.showMiniPreview !== false,
+                def: defaultSettings.previewMergeChainSlides ?? true
             },
         ]
     },

@@ -553,6 +553,7 @@
       "previewSpectrogramBrightness": "Spectrogram Brightness",
       "previewTagOpacity": "Tag Line Opacity",
       "previewBpmLineOpacity": "BPM Line Opacity",
+      "previewMergeChainSlides": "Merge Chain Slides as Single Stroke",
       "timeDisplayCapsuleHoverOpacity": "Floating Time Capsule Hover Opacity",
       "miniPreviewZoomPosition": "Preview Track Zoom Button Position"
     },
@@ -1676,6 +1677,9 @@
       "invalidSizeTuple": "Invalid SIZE tuple values \"{value}\"",
       "invalidSizeFormat": "Invalid SIZE format \"{value}\"",
       "invalidColorFormat": "COLOR needs 6 or 8 hex digits: \"{value}\"",
+      "invalidAlpha": "Invalid ALPHA value: \"{value}\"",
+      "invalidAngle": "Invalid ANGLE value: \"{value}\"",
+      "invalidFake": "FAKE accepts True, False, 1, 0, or NULL: \"{value}\"",
       "unknown": "Unknown property tag \"{tag}\""
     },
     "warning": {

@@ -923,7 +923,7 @@ class AudioManager {
                 );
                 events.push({ key, time: targetTime, isMono, volume: vol });
             }
-            console.log(events);
+            //console.log(events);
             return events;
         }
 

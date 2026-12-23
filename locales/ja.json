@@ -553,6 +553,7 @@
       "previewSpectrogramBrightness": "スペクトログラム輝度",
       "previewTagOpacity": "Tag ライン不透明度",
       "previewBpmLineOpacity": "BPM ライン不透明度",
+      "previewMergeChainSlides": "チェーン Slide を 1 本の線で表示",
       "timeDisplayCapsuleHoverOpacity": "フローティング時間カプセルのホバー不透明度",
       "miniPreviewZoomPosition": "プレビュー軌道のズームボタン位置"
     },
@@ -1676,6 +1677,9 @@
       "invalidSizeTuple": "無効な SIZE タプル値 \"{value}\"",
       "invalidSizeFormat": "無効な SIZE 形式 \"{value}\"",
       "invalidColorFormat": "COLORは6桁か8桁の16進数が必要：\"{value}\"",
+      "invalidAlpha": "ALPHAの値が無効：\"{value}\"",
+      "invalidAngle": "ANGLEの角度が無効：\"{value}\"",
+      "invalidFake": "FAKEはTrue・False・1・0・NULLのみ有効：\"{value}\"",
       "unknown": "不明なプロパティタグ \"{tag}\""
     },
     "warning": {

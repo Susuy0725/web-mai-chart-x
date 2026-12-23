@@ -553,6 +553,7 @@
       "previewSpectrogramBrightness": "스펙트로그램 밝기",
       "previewTagOpacity": "Tag 선 투명도",
       "previewBpmLineOpacity": "BPM 선 투명도",
+      "previewMergeChainSlides": "체인 Slide를 단일 선으로 표시",
       "timeDisplayCapsuleHoverOpacity": "플로팅 시간 캡슐 호버 투명도",
       "miniPreviewZoomPosition": "미리보기 트랙 확대/축소 버튼 위치"
     },
@@ -1676,6 +1677,9 @@
       "invalidSizeTuple": "유효하지 않은 SIZE 튜플 값 \"{value}\"",
       "invalidSizeFormat": "유효하지 않은 SIZE 형식 \"{value}\"",
       "invalidColorFormat": "COLOR는 6·8자리 16진수 필요: \"{value}\"",
+      "invalidAlpha": "유효하지 않은 ALPHA 값: \"{value}\"",
+      "invalidAngle": "유효하지 않은 ANGLE 각도: \"{value}\"",
+      "invalidFake": "FAKE는 True, False, 1, 0, NULL만 허용됩니다: \"{value}\"",
       "unknown": "알 수 없는 속성 태그 \"{tag}\""
     },
     "warning": {

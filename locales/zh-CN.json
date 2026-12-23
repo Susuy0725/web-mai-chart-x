@@ -553,6 +553,7 @@
       "previewSpectrogramBrightness": "频谱图亮度",
       "previewTagOpacity": "Tag 线透明度",
       "previewBpmLineOpacity": "BPM 线透明度",
+      "previewMergeChainSlides": "合并连锁 Slide 为单一线段",
       "timeDisplayCapsuleHoverOpacity": "悬浮时间胶囊悬停透明度",
       "miniPreviewZoomPosition": "预览轨道缩放按钮位置"
     },
@@ -1676,6 +1677,9 @@
       "invalidSizeTuple": "无效的 SIZE 元组数值 \"{value}\"",
       "invalidSizeFormat": "无效的 SIZE 格式 \"{value}\"",
       "invalidColorFormat": "COLOR 需为 6 或 8 位十六进制：\"{value}\"",
+      "invalidAlpha": "ALPHA 数值无效：\"{value}\"",
+      "invalidAngle": "ANGLE 角度无效：\"{value}\"",
+      "invalidFake": "FAKE 仅接受 True、False、1、0 或 NULL：\"{value}\"",
       "unknown": "未知的属性标签 \"{tag}\""
     },
     "warning": {

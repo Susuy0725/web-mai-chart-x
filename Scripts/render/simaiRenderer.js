@@ -58,6 +58,7 @@ const charWidthCache = {};
 const RICH_HANABI_COLOR_MAP = ['#0086d6', '#9cb800', '#eab900', '#e64b00', '#d81b78'];
 const TWO_PI = Math.PI * 2;
 const INV_TWO_PI = 1 / TWO_PI;
+const DEG_TO_RAD = Math.PI / 180;
 
 const _customImgIds = new WeakMap();
 let _nextCustomImgId = 1;
@@ -4691,11 +4692,13 @@ export class SimaiRenderer {
      */
     handleHoldCompletedOrTriggered(s, noteT, posInfo, drawHitEffect) {
         if (-noteT > s.holdDuration) {
-            if (drawHitEffect) {
-                this.queueHitEffect(s.pos, s.holdDuration + noteT, s);
-            }
-            if (this.settings.showJudge !== false) {
-                this.queueJudgeEffect(s, null, s.time + s.holdDuration);
+            if (!s.isFake) {
+                if (drawHitEffect) {
+                    this.queueHitEffect(s.pos, s.holdDuration + noteT, s);
+                }
+                if (this.settings.showJudge !== false) {
+                    this.queueJudgeEffect(s, null, s.time + s.holdDuration);
+                }
             }
             return true;
         }
@@ -4713,11 +4716,13 @@ export class SimaiRenderer {
 
     handleTapOrStarCompletedOrTriggered(s, noteT, posInfo, drawHitEffect) {
         if (noteT <= 0) {
-            if (drawHitEffect) {
-                this.queueHitEffect(s.pos, noteT, s, posInfo.x, posInfo.y);
-            }
-            if (this.settings.showJudge !== false) {
-                this.queueJudgeEffect(s, null, s.time);
+            if (!s.isFake) {
+                if (drawHitEffect) {
+                    this.queueHitEffect(s.pos, noteT, s, posInfo.x, posInfo.y);
+                }
+                if (this.settings.showJudge !== false) {
+                    this.queueJudgeEffect(s, null, s.time);
+                }
             }
             return true;
         }
@@ -4748,7 +4753,7 @@ export class SimaiRenderer {
             let poolUsed = 0;
             for (let i = 0; i < notes.length; i++) {
                 const n = notes[i];
-                if (n.isMine) continue;
+                if (n.isMine || n.isFake) continue;
                 const nt = n.time - globalTime;
                 if (this.isNoteHiddenForEachGuide(n, nt)) continue;
                 const p = n.pos | 0;
@@ -4789,7 +4794,7 @@ export class SimaiRenderer {
         }
 
         const pushEachLineForGroup = (s, displayT, currentScale) => {
-            if (!eachTimeGroups || s.isMine) return;
+            if (!eachTimeGroups || s.isMine || s.isFake) return;
             const timeKey = Math.round(s.time * 1000);
             const entry = eachTimeGroups.get(timeKey);
             if (!entry || entry.drawn || entry.rawCount < 2) return;
@@ -4861,9 +4866,15 @@ export class SimaiRenderer {
                 const holdState = this.resolveHoldVisualState(s, noteT);
                 if (!holdState.img) continue;
 
+                const sz = this.getNoteSizeScaled(s.size);
+                const scaleX = Math.abs(sz[0]);
+                const scaleY = Math.abs(sz[1]);
+                const angleRad = s.angle ? (s.angle * DEG_TO_RAD) : 0;
+                const propAlpha = (s.alpha !== undefined && s.alpha !== null) ? clamp(s.alpha, 0, 1) : 1;
                 const colorInfo = s.color ? parseNoteColor(s.color) : null;
-                if (colorInfo && colorInfo.alpha <= 0) {
-                    if (drawHitEffect && holdState.isOn) {
+                const noteAlpha = (colorInfo ? colorInfo.alpha : 1) * propAlpha;
+                if (noteAlpha <= 0) {
+                    if (!s.isFake && drawHitEffect && holdState.isOn) {
                         this.queueHoldEffect(s.pos, noteT, holdState.holdJudge, posInfo.x * displayT, posInfo.y * displayT);
                     }
                     continue;
@@ -4871,12 +4882,14 @@ export class SimaiRenderer {
 
                 // 高密度重疊去重：不透明且像素座標、縮放與外觀一致的 Hold 只保留最前層繪製
                 // 注意：t < md 區間 displayT 皆固定在 md，必須將 currentScale 納入 key，避免後方尚未長大的音符誤把前方正在放大出現的音符消去
-                if (tapVisSet && (!colorInfo || colorInfo.alpha >= 1)) {
+                if (tapVisSet && noteAlpha >= 1) {
                     const styleBits = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (s.isEx ? 8 : 0) | (holdState.isOn ? 16 : 0);
                     const scaleKey = currentScale < 1 ? Math.round(currentScale * 60) : 60;
-                    const dedupKey = `h|${s.pos}|${Math.round(displayT * tapQuant)}|${scaleKey}|${Math.round(t1 * tapQuant)}|${styleBits}|${colorInfo ? colorInfo.hex : ''}`;
+                    const szKey = (scaleX === 1 && scaleY === 1) ? '' : `${Math.round(scaleX * 100)}x${Math.round(scaleY * 100)}`;
+                    const angKey = angleRad === 0 ? 0 : Math.round(s.angle * 10);
+                    const dedupKey = `h|${s.pos}|${Math.round(displayT * tapQuant)}|${scaleKey}|${Math.round(t1 * tapQuant)}|${styleBits}|${szKey}|${angKey}|${colorInfo ? colorInfo.hex : ''}`;
                     if (tapVisSet.has(dedupKey)) {
-                        if (drawHitEffect && holdState.isOn) {
+                        if (!s.isFake && drawHitEffect && holdState.isOn) {
                             this.queueHoldEffect(s.pos, noteT, holdState.holdJudge, posInfo.x * displayT, posInfo.y * displayT);
                         }
                         pushEachLineForGroup(s, displayT, currentScale);
@@ -4901,6 +4914,10 @@ export class SimaiRenderer {
                 item.t1 = t1;
                 item.size = size;
                 item.sizeOffset = sizeOffset;
+                item.scaleX = scaleX;
+                item.scaleY = scaleY;
+                item.angleRad = angleRad;
+                item.noteAlpha = noteAlpha;
                 item.img = holdState.img;
                 item.isOn = holdState.isOn;
                 item.holdJudge = holdState.holdJudge;
@@ -4910,7 +4927,7 @@ export class SimaiRenderer {
                 pushEachLineForGroup(s, displayT, currentScale);
             } else {
                 // 非遊玩模式下，同軌道已處理過更新的已完成 Tap/Star 時，後續更舊的已完成項直接跳過，避免千次重複呼叫 queueHit/spawnJudge
-                if (isBaseTapHandler && noteT <= 0) {
+                if (isBaseTapHandler && noteT <= 0 && !s.isFake) {
                     const bit = 1 << posIdx;
                     if (completedTapMask & bit) {
                         continue;
@@ -4924,21 +4941,25 @@ export class SimaiRenderer {
                 }
 
                 const colorInfo = s.color ? parseNoteColor(s.color) : null;
-                if (colorInfo && colorInfo.alpha <= 0) {
+                const propAlpha = (s.alpha !== undefined && s.alpha !== null) ? clamp(s.alpha, 0, 1) : 1;
+                const noteAlpha = (colorInfo ? colorInfo.alpha : 1) * propAlpha;
+                if (noteAlpha <= 0) {
                     continue;
                 }
 
                 const tr = this.getNoteTransform(noteT, s.hispeed, s.size);
+                const angleRad = s.angle ? (s.angle * DEG_TO_RAD) : 0;
                 const isStar = !!s.isStar;
 
                 // 高密度重疊去重：不透明且次像素重合與縮放一致的 Tap / Star 跳過被完全遮蔽的重複繪製
                 // 注意：t < md 區間 displayT 皆固定在 md，必須將 currentScale 納入 key，避免後方極小音符誤把前方正在放大浮現的音符消去而造成「突然出現」
-                if (tapVisSet && (!colorInfo || colorInfo.alpha >= 1)) {
+                if (tapVisSet && noteAlpha >= 1) {
                     const styleBits = (isStar ? 1 : 0) | (s.isMultiple ? 2 : 0) | (s.isMine ? 4 : 0) | (s.isBreak ? 8 : 0) | (s.isDouble ? 16 : 0) | (s.isEx ? 32 : 0);
                     const starDurKey = (isStar && s.slideDuration > 0) ? Math.round(s.slideDuration * 100) : 0;
                     const szKey = (tr.scaleX === 1 && tr.scaleY === 1) ? '' : `${Math.round(tr.scaleX * 100)}x${Math.round(tr.scaleY * 100)}`;
+                    const angKey = angleRad === 0 ? 0 : Math.round(s.angle * 10);
                     const scaleKey = tr.currentScale < 1 ? Math.round(tr.currentScale * 60) : 60;
-                    const dedupKey = `t|${s.pos}|${Math.round(tr.displayT * tapQuant)}|${scaleKey}|${styleBits}|${starDurKey}|${szKey}|${colorInfo ? colorInfo.hex : ''}`;
+                    const dedupKey = `t|${s.pos}|${Math.round(tr.displayT * tapQuant)}|${scaleKey}|${styleBits}|${starDurKey}|${szKey}|${angKey}|${colorInfo ? colorInfo.hex : ''}`;
                     if (tapVisSet.has(dedupKey)) {
                         pushEachLineForGroup(s, tr.displayT, tr.currentScale);
                         continue;
@@ -4962,6 +4983,8 @@ export class SimaiRenderer {
                 item.size = baseSize * tr.currentScale;
                 item.scaleX = tr.scaleX;
                 item.scaleY = tr.scaleY;
+                item.angleRad = angleRad;
+                item.noteAlpha = noteAlpha;
                 item.isStar = isStar;
                 item.colorInfo = colorInfo;
                 item.arcimg = this.getArcImage(s.isMine, s.isBreak, s.isDouble, isStar);
@@ -5017,10 +5040,11 @@ export class SimaiRenderer {
                 if (!arcimg) continue;
 
                 const colorInfo = item.colorInfo;
-                const targetAlpha = colorInfo ? (item.currentScale * colorInfo.alpha) : item.currentScale;
+                const itemAlpha = item.noteAlpha !== undefined ? item.noteAlpha : (colorInfo ? colorInfo.alpha : 1);
+                const targetAlpha = item.currentScale * itemAlpha;
                 if (targetAlpha <= 0) continue;
 
-                if (arcVisSet && (!colorInfo || colorInfo.alpha >= 1)) {
+                if (arcVisSet && itemAlpha >= 1) {
                     const s = item.s;
                     const arcBits = (s.isMine ? 1 : 0) | (s.isBreak ? 2 : 0) | (s.isDouble ? 4 : 0) | (item.isStar ? 8 : 0);
                     const scaleKey = item.currentScale < 1 ? Math.round(item.currentScale * 40) : 40;
@@ -5242,7 +5266,7 @@ export class SimaiRenderer {
             const displayT = item.displayT;
             const size = item.size;
             const colorInfo = item.colorInfo;
-            const noteAlpha = colorInfo ? colorInfo.alpha : 1;
+            const noteAlpha = item.noteAlpha !== undefined ? item.noteAlpha : (colorInfo ? colorInfo.alpha : 1);
 
             if (noteAlpha !== lastAlpha) {
                 ctx.globalAlpha = noteAlpha;
@@ -5265,6 +5289,13 @@ export class SimaiRenderer {
                     colorInfo
                 );
 
+                const scaleX = item.scaleX ?? 1;
+                const scaleY = item.scaleY ?? 1;
+                const holdW = size * scaleX;
+                const holdHalfW = holdW * 0.5;
+                const holdCapH = size * 1.64 * 0.275 * scaleY;
+                const holdTopY = -size * 1.64 * 0.075 - holdCapH;
+
                 // Hold 尾端
                 if (t1 > md && endimg) {
                     const styledEnd = colorInfo
@@ -5273,35 +5304,42 @@ export class SimaiRenderer {
                     const ex = posInfo.x * t1;
                     const ey = posInfo.y * t1;
                     ctx.setTransform(a, b, c, d, a * ex + c * ey + e, b * ex + d * ey + f);
-                    drawImgAtcenter(ctx, styledEnd, size * 0.65);
+                    drawImgAtcenter(ctx, styledEnd, size * 0.65, 0, 0, scaleX, scaleY);
                 }
 
                 // Hold 本體（單次 setTransform，消除 translate + rotate + reset）
                 const hx = posInfo.x * displayT;
                 const hy = posInfo.y * displayT;
-                const hCos = NOTE_REF_COS[item.posIdx];
-                const hSin = NOTE_REF_SIN[item.posIdx];
+                let hCos, hSin;
+                if (item.angleRad) {
+                    const hRot = posInfo.rot + item.angleRad;
+                    hCos = Math.cos(hRot);
+                    hSin = Math.sin(hRot);
+                } else {
+                    hCos = NOTE_REF_COS[item.posIdx];
+                    hSin = NOTE_REF_SIN[item.posIdx];
+                }
                 ctx.setTransform(
                     a * hCos + c * hSin, b * hCos + d * hSin,
                     c * hCos - a * hSin, d * hCos - b * hSin,
                     a * hx + c * hy + e, b * hx + d * hy + f
                 );
 
-                ctx.drawImage(brImg, 0, 0, 122, 55, -size * 0.5, -size * 1.64 * 0.35, size, size * 1.64 * 0.275);
-                ctx.drawImage(brImg, 0, 55, 122, 90, -size * 0.5, -size * 1.64 * 0.0785, size, size * 1.64 * (0.18 + sizeOffset));
-                ctx.drawImage(brImg, 0, 145, 122, 55, -size * 0.5, size * 1.64 * (0.09 + sizeOffset), size, size * 1.64 * 0.275);
+                ctx.drawImage(brImg, 0, 0, 122, 55, -holdHalfW, holdTopY, holdW, holdCapH);
+                ctx.drawImage(brImg, 0, 55, 122, 90, -holdHalfW, -size * 1.64 * 0.0785, holdW, size * 1.64 * (0.18 + sizeOffset));
+                ctx.drawImage(brImg, 0, 145, 122, 55, -holdHalfW, size * 1.64 * (0.09 + sizeOffset), holdW, holdCapH);
 
                 if (s.isEx) {
                     this._tempColorConfig.colorCode = colorInfo ? colorInfo.hex : this.getEXColor(s.isBreak, s.isDouble, "tap");
                     const ex = getFastSprite(this.getMemoizedTintedImage("hold_ex", 0.6, this._tempColorConfig), createCanvas);
                     if (ex) {
-                        ctx.drawImage(ex, 0, 0, 122, 55, -size * 0.5, -size * 1.64 * 0.35, size, size * 1.64 * 0.275);
-                        ctx.drawImage(ex, 0, 55, 122, 90, -size * 0.5, -size * 1.64 * 0.0785, size, size * 1.64 * (0.17 + sizeOffset));
-                        ctx.drawImage(ex, 0, 145, 122, 55, -size * 0.5, size * 1.64 * (0.09 + sizeOffset), size, size * 1.64 * 0.275);
+                        ctx.drawImage(ex, 0, 0, 122, 55, -holdHalfW, holdTopY, holdW, holdCapH);
+                        ctx.drawImage(ex, 0, 55, 122, 90, -holdHalfW, -size * 1.64 * 0.0785, holdW, size * 1.64 * (0.17 + sizeOffset));
+                        ctx.drawImage(ex, 0, 145, 122, 55, -holdHalfW, size * 1.64 * (0.09 + sizeOffset), holdW, holdCapH);
                     }
                 }
 
-                if (drawHitEffect && isOn) {
+                if (!s.isFake && drawHitEffect && isOn) {
                     this.queueHoldEffect(s.pos, noteT, holdJudge, hx, hy);
                 }
             } else {
@@ -5336,7 +5374,11 @@ export class SimaiRenderer {
                 let cos, sin;
                 if (isStar && rotateStars && s.slideDuration && s.slideDuration > 0) {
                     const speed = clamp(1.5 / s.slideDuration, 0.5, 6);
-                    const rot = posInfo.rot + globalTime * TWO_PI * speed;
+                    const rot = posInfo.rot + globalTime * TWO_PI * speed + (item.angleRad || 0);
+                    cos = Math.cos(rot);
+                    sin = Math.sin(rot);
+                } else if (item.angleRad) {
+                    const rot = posInfo.rot + item.angleRad;
                     cos = Math.cos(rot);
                     sin = Math.sin(rot);
                 } else {
@@ -5382,6 +5424,7 @@ export class SimaiRenderer {
     }
 
     getTouchHanabi(s) {
+        if (s.isFake) return;
         const timing = this.getTouchHanabiTiming(s);
         if (!timing) return;
 
@@ -5409,11 +5452,13 @@ export class SimaiRenderer {
 
     handleTouchHoldCompletedOrTriggered(s, noteT, posInfo) {
         if (-noteT > s.holdDuration) {
-            if (this.shouldDrawHitEffects()) {
-                this.queueHitEffect(null, s.holdDuration + noteT, s, posInfo.x, posInfo.y);
-            }
-            if (this.settings.showJudge !== false) {
-                this.queueJudgeEffect(s, null, s.time + s.holdDuration);
+            if (!s.isFake) {
+                if (this.shouldDrawHitEffects()) {
+                    this.queueHitEffect(null, s.holdDuration + noteT, s, posInfo.x, posInfo.y);
+                }
+                if (this.settings.showJudge !== false) {
+                    this.queueJudgeEffect(s, null, s.time + s.holdDuration);
+                }
             }
             return true;
         }
@@ -5431,11 +5476,13 @@ export class SimaiRenderer {
 
     handleTouchTapCompletedOrTriggered(s, noteT, posInfo) {
         if (noteT <= 0) {
-            if (this.shouldDrawHitEffects()) {
-                this.queueTouchEffect(noteT, s, posInfo.x, posInfo.y, posInfo.rot);
-            }
-            if (this.settings.showJudge !== false) {
-                this.queueJudgeEffect(s, null, s.time);
+            if (!s.isFake) {
+                if (this.shouldDrawHitEffects()) {
+                    this.queueTouchEffect(noteT, s, posInfo.x, posInfo.y, posInfo.rot);
+                }
+                if (this.settings.showJudge !== false) {
+                    this.queueJudgeEffect(s, null, s.time);
+                }
             }
             return true;
         }
@@ -5465,8 +5512,13 @@ export class SimaiRenderer {
 
         const { borderImg, borderImg3, touchPoint, touchImg } = this.getTouchBorderImages(isMine, isDouble, isBreak);
         const baseSize = this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize;
+        const sz = this.getNoteSizeScaled(s.size);
+        const scaleX = Math.abs(sz[0]);
+        const scaleY = Math.abs(sz[1]);
+        const angleRad = s.angle ? (s.angle * DEG_TO_RAD) : 0;
         const colorInfo = s.color ? parseNoteColor(s.color) : null;
-        const colorAlpha = colorInfo ? colorInfo.alpha : 1;
+        const propAlpha = (s.alpha !== undefined && s.alpha !== null) ? clamp(s.alpha, 0, 1) : 1;
+        const noteAlpha = (colorInfo ? colorInfo.alpha : 1) * propAlpha;
         const touchVisSet = this._activeTouchVisSet;
 
         if (holdDuration) {
@@ -5475,18 +5527,20 @@ export class SimaiRenderer {
             }
 
             const { borderKey, isOn, holdJudge } = this.resolveTouchHoldVisualState(s, noteT);
-            if (colorAlpha <= 0) {
-                if (this.shouldDrawHitEffects() && isOn) {
+            if (noteAlpha <= 0) {
+                if (!s.isFake && this.shouldDrawHitEffects() && isOn) {
                     this.queueHoldEffect(null, noteT, holdJudge, posInfo.x, posInfo.y);
                 }
                 return;
             }
 
             const holdP = Math.max(0, Math.min(1, -noteT / holdDuration));
-            if (touchVisSet && colorAlpha >= 1) {
-                const thDedupKey = `th|${zoneKey}|${Math.round(t * 200)}|${Math.round(holdP * 200)}|${borderKey}|${isMine ? 1 : 0}|${isBreak ? 2 : 0}|${isDouble ? 4 : 0}|${colorInfo ? colorInfo.hex : ''}`;
+            if (touchVisSet && noteAlpha >= 1) {
+                const szKey = (scaleX === 1 && scaleY === 1) ? '' : `${Math.round(scaleX * 100)}x${Math.round(scaleY * 100)}`;
+                const angKey = angleRad === 0 ? 0 : Math.round(s.angle * 10);
+                const thDedupKey = `th|${zoneKey}|${Math.round(t * 200)}|${Math.round(holdP * 200)}|${borderKey}|${isMine ? 1 : 0}|${isBreak ? 2 : 0}|${isDouble ? 4 : 0}|${szKey}|${angKey}|${colorInfo ? colorInfo.hex : ''}`;
                 if (touchVisSet.has(thDedupKey)) {
-                    if (this.shouldDrawHitEffects() && isOn) {
+                    if (!s.isFake && this.shouldDrawHitEffects() && isOn) {
                         this.queueHoldEffect(null, noteT, holdJudge, posInfo.x, posInfo.y);
                     }
                     return;
@@ -5508,7 +5562,9 @@ export class SimaiRenderer {
             const ctx = this.ctx;
             ctx.save();
             ctx.translate(posInfo.x, posInfo.y);
-            if (colorAlpha !== 1) ctx.globalAlpha = colorAlpha;
+            if (angleRad !== 0) ctx.rotate(angleRad);
+            if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+            if (noteAlpha !== 1) ctx.globalAlpha = noteAlpha;
             if (holdP > 0) {
                 ctx.save();
                 ctx.beginPath();
@@ -5520,7 +5576,7 @@ export class SimaiRenderer {
                 ctx.restore();
             }
 
-            ctx.globalAlpha = Math.max(0, 1 - (1 - Math.min(1, t)) * 0.5) * colorAlpha;
+            ctx.globalAlpha = Math.max(0, 1 - (1 - Math.min(1, t)) * 0.5) * noteAlpha;
             ctx.rotate(Math.PI * -0.75);
             const petalW = size * 1.365;
             const petalX = -petalW * 0.5;
@@ -5538,11 +5594,11 @@ export class SimaiRenderer {
                 }
                 ctx.rotate(Math.PI * 0.5);
             }
-            ctx.globalAlpha = colorAlpha;
+            ctx.globalAlpha = noteAlpha;
             this.drawImgAtcenter(styledPoint, size * 0.4);
             ctx.restore();
 
-            if (this.shouldDrawHitEffects()) {
+            if (!s.isFake && this.shouldDrawHitEffects()) {
                 if (isOn) this.queueHoldEffect(null, noteT, holdJudge, posInfo.x, posInfo.y);
             }
             return;
@@ -5551,12 +5607,14 @@ export class SimaiRenderer {
         if (this.handleTouchTapCompletedOrTriggered(s, noteT, posInfo)) {
             return;
         }
-        if (colorAlpha <= 0) {
+        if (noteAlpha <= 0) {
             return;
         }
 
-        if (touchVisSet && colorAlpha >= 1) {
-            const tDedupKey = `t|${zoneKey}|${Math.round(t * 200)}|${isMine ? 1 : 0}|${isBreak ? 2 : 0}|${isDouble ? 4 : 0}|${colorInfo ? colorInfo.hex : ''}`;
+        if (touchVisSet && noteAlpha >= 1) {
+            const szKey = (scaleX === 1 && scaleY === 1) ? '' : `${Math.round(scaleX * 100)}x${Math.round(scaleY * 100)}`;
+            const angKey = angleRad === 0 ? 0 : Math.round(s.angle * 10);
+            const tDedupKey = `t|${zoneKey}|${Math.round(t * 200)}|${isMine ? 1 : 0}|${isBreak ? 2 : 0}|${isDouble ? 4 : 0}|${szKey}|${angKey}|${colorInfo ? colorInfo.hex : ''}`;
             if (touchVisSet.has(tDedupKey)) {
                 return;
             }
@@ -5579,7 +5637,9 @@ export class SimaiRenderer {
         const size = baseSize * 0.7;
         const a = this.touchTimeFunction(18 * Math.max(1 - t, 0) / 1.5) * 1.6;
         ctx.translate(posInfo.x, posInfo.y);
-        ctx.globalAlpha = colorAlpha;
+        if (angleRad !== 0) ctx.rotate(angleRad);
+        if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+        ctx.globalAlpha = noteAlpha;
 
         if (count >= 2 && this.drawnBorders[zoneKey] === 0) {
             this.drawnBorders[zoneKey] = 1;
@@ -5590,7 +5650,7 @@ export class SimaiRenderer {
                 this.drawImgAtcenter(styledBorder3, size * 2.65);
             }
         }
-        ctx.globalAlpha = Math.max(0, 1 - (1 - t) * 0.5) * colorAlpha;
+        ctx.globalAlpha = Math.max(0, 1 - (1 - t) * 0.5) * noteAlpha;
         const petalW = size * 1.365;
         const petalX = -petalW * 0.5;
         const petalY = size * 0.15 * (a - 1.5);
@@ -5598,7 +5658,7 @@ export class SimaiRenderer {
             ctx.drawImage(touchDrawImg, petalX, petalY, petalW, size);
             ctx.rotate(Math.PI * 0.5);
         }
-        ctx.globalAlpha = colorAlpha;
+        ctx.globalAlpha = noteAlpha;
         this.drawImgAtcenter(styledPoint, size * 0.4);
         this.drawTouchExtraOverlay(s, noteT, size);
         ctx.restore();
@@ -5662,6 +5722,7 @@ export class SimaiRenderer {
             alpha = 0.75 * clamp(((t - md) / (1 - md)) + slideSpeedOffset, 0, 1);
         }
         if (colorInfo) alpha *= colorInfo.alpha;
+        if (s.alpha !== undefined && s.alpha !== null) alpha *= clamp(s.alpha, 0, 1);
         if (!(alpha > 0)) return false;
 
         const p = path || generatePath(pos, slideEnd);
@@ -5702,7 +5763,7 @@ export class SimaiRenderer {
         if (!slideBucket || slideBucket.length === 0 || this.settings.showJudge === false) return;
         for (let i = 0; i < slideBucket.length; i++) {
             const s = slideBucket[i];
-            if (s._omitJudgeText || (!s.lastSlide && !s.slideFinish && s.nextSlide)) continue;
+            if (s.isFake || s._omitJudgeText || (!s.lastSlide && !s.slideFinish && s.nextSlide)) continue;
             const noteT = s.time - this.globalTime;
             const displaySlideProgress = (-noteT > s.slideDelay)
                 ? (s.slideDuration > 0 ? (-noteT - s.slideDelay) / s.slideDuration : Infinity)
@@ -5746,13 +5807,18 @@ export class SimaiRenderer {
 
         const colorInfo = s.color ? parseNoteColor(s.color) : null;
         const baseAlpha = slideDelay < 1e-4 ? 1 : sz;
-        const alpha = colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha;
+        const propAlpha = (s.alpha !== undefined && s.alpha !== null) ? clamp(s.alpha, 0, 1) : 1;
+        const alpha = (colorInfo ? (baseAlpha * colorInfo.alpha) : baseAlpha) * propAlpha;
         if (alpha <= 0) return false;
 
+        const szPair = this.getNoteSizeScaled(s.size);
         out.startTime = noteTime + slideDelay;
         out.duration = slideDuration;
         out.alpha = alpha;
         out.size = (this.settings.noteBaseSize ?? DEFAULT_RENDER_SETTINGS.noteBaseSize) * sz * 1.45;
+        out.scaleX = Math.abs(szPair[0]);
+        out.scaleY = Math.abs(szPair[1]);
+        out.angleRad = s.angle ? (s.angle * DEG_TO_RAD) : 0;
         out.image = this._resolveStyledSpriteFast(
             this.getStarImage(s.isMine, s.isBreak, s.isDouble, false, true),
             s.isBreak,
@@ -5777,12 +5843,13 @@ export class SimaiRenderer {
     /** 以指定的基礎變換畫出第 first 到 end - 1 顆星頭（WiFi 共三顆，其餘一顆） */
     paintSlideStar(ctx, st, first, end, a, b, c, d, e, f) {
         const img = getFastSprite(st.image, this._createCanvas);
+        const angleRad = st.angleRad || 0;
         for (let i = first; i < end; i++) {
             const pt = st.points[i];
             ctx.setTransform(a, b, c, d, e, f);
             ctx.translate(pt.x, pt.y);
-            ctx.rotate(pt.rot + Math.PI * 0.5);
-            drawImgAtcenter(ctx, img, st.size);
+            ctx.rotate(pt.rot + Math.PI * 0.5 + angleRad);
+            drawImgAtcenter(ctx, img, st.size, 0, 0);
         }
     }
 

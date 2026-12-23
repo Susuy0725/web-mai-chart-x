@@ -77,12 +77,15 @@ const REGEX_POS_TOUCH_PREFIX = /^([ABCDE]\d+|C|\d+)/;
 /**
  * Strict property tag parsing function.
  * Supported property tags:
- *  - <HS*number> (e.g. <HS*1.25>, <HS*1>, <HS*0.5>)
- *  - <SIZE*number> or <SIZE*(number,number)> (e.g. <SIZE*2>, <SIZE*(1.5,2)>)
- *  - <COLOR*RRGGBB> or <COLOR*RRGGBBAA> (e.g. <COLOR*FF0000>, <COLOR*00FF00AA>)
+ *  - <HS*number|NULL> (e.g. <HS*1.25>, <HS*1>, <HS*0.5>, <HS*NULL>)
+ *  - <SIZE*number|NULL> or <SIZE*(number,number)> (e.g. <SIZE*2>, <SIZE*(1.5,2)>, <SIZE*NULL>)
+ *  - <COLOR*RRGGBB|RRGGBBAA|NULL> (e.g. <COLOR*FF0000>, <COLOR*00FF00AA>, <COLOR*NULL>)
+ *  - <ALPHA*number|NULL> (e.g. <ALPHA*0.5>, <ALPHA*0>, <ALPHA*NULL>)
+ *  - <ANGLE*number|NULL> (e.g. <ANGLE*30>, <ANGLE*-45>, <ANGLE*NULL>)
+ *  - <FAKE*True|False|1|0|NULL> (e.g. <FAKE*True>, <FAKE*False>)
  *
  * @param {string} tagContent - The content inside <...> without angle brackets
- * @returns {{ valid: boolean, type?: 'HS'|'SIZE'|'COLOR', value?: any, raw: string, error?: string, errorCode?: string, errorParams?: Object }}
+ * @returns {{ valid: boolean, type?: 'HS'|'SIZE'|'COLOR'|'ALPHA'|'ANGLE'|'FAKE', value?: any, isReset?: boolean, raw: string, error?: string, errorCode?: string, errorParams?: Object }}
  */
 function parsePropertyTag(tagContent) {
     const trimmed = tagContent.trim();
@@ -90,9 +93,12 @@ function parsePropertyTag(tagContent) {
         return { valid: false, raw: trimmed, error: 'Empty property tag', errorCode: 'decode.propError.empty', errorParams: {} };
     }
 
-    // 1. HS Property: <HS*<number>>
+    // 1. HS Property: <HS*<number|NULL>>
     if (/^HS\*/i.test(trimmed)) {
         const valStr = trimmed.slice(3).trim();
+        if (/^NULL$/i.test(valStr)) {
+            return { valid: true, type: 'HS', value: 1, isReset: true, raw: trimmed };
+        }
         if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(valStr)) {
             return { valid: false, raw: trimmed, error: `Invalid HS value: "${valStr}"`, errorCode: 'decode.propError.invalidHs', errorParams: { value: valStr } };
         }
@@ -103,9 +109,12 @@ function parsePropertyTag(tagContent) {
         return { valid: true, type: 'HS', value: num, raw: trimmed };
     }
 
-    // 2. SIZE Property: <SIZE*<number>> or <SIZE*(<number>,<number>)>
+    // 2. SIZE Property: <SIZE*<number|NULL>> or <SIZE*(<number>,<number>)>
     if (/^SIZE\*/i.test(trimmed)) {
         const valStr = trimmed.slice(5).trim();
+        if (/^NULL$/i.test(valStr)) {
+            return { valid: true, type: 'SIZE', value: null, isReset: true, raw: trimmed };
+        }
         // Form A: Single scale number, e.g. SIZE*2, SIZE*1.5
         if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(valStr)) {
             const num = parseFloat(valStr);
@@ -128,13 +137,60 @@ function parsePropertyTag(tagContent) {
         return { valid: false, raw: trimmed, error: `Invalid SIZE format: "${valStr}"`, errorCode: 'decode.propError.invalidSizeFormat', errorParams: { value: valStr } };
     }
 
-    // 3. COLOR Property: <COLOR*RRGGBB> (6-digit hex) or <COLOR*RRGGBBAA> (8-digit hex)
+    // 3. COLOR Property: <COLOR*RRGGBB> (6-digit hex), <COLOR*RRGGBBAA> (8-digit hex), or <COLOR*NULL>
     if (/^COLOR\*/i.test(trimmed)) {
         const valStr = trimmed.slice(6).trim();
+        if (/^NULL$/i.test(valStr)) {
+            return { valid: true, type: 'COLOR', value: null, isReset: true, raw: trimmed };
+        }
         if (!/^(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/.test(valStr)) {
             return { valid: false, raw: trimmed, error: `Invalid COLOR format (must be 6 or 8 hex digits): "${valStr}"`, errorCode: 'decode.propError.invalidColorFormat', errorParams: { value: valStr } };
         }
         return { valid: true, type: 'COLOR', value: '#' + valStr, raw: trimmed };
+    }
+
+    // 4. ALPHA Property: <ALPHA*<number|NULL>>
+    if (/^ALPHA\*/i.test(trimmed)) {
+        const valStr = trimmed.slice(6).trim();
+        if (/^NULL$/i.test(valStr)) {
+            return { valid: true, type: 'ALPHA', value: null, isReset: true, raw: trimmed };
+        }
+        if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(valStr)) {
+            return { valid: false, raw: trimmed, error: `Invalid ALPHA value: "${valStr}"`, errorCode: 'decode.propError.invalidAlpha', errorParams: { value: valStr } };
+        }
+        const num = parseFloat(valStr);
+        if (isNaN(num) || !isFinite(num)) {
+            return { valid: false, raw: trimmed, error: `Invalid ALPHA value: "${valStr}"`, errorCode: 'decode.propError.invalidAlpha', errorParams: { value: valStr } };
+        }
+        return { valid: true, type: 'ALPHA', value: num, raw: trimmed };
+    }
+
+    // 5. ANGLE Property: <ANGLE*<number|NULL>>
+    if (/^ANGLE\*/i.test(trimmed)) {
+        const valStr = trimmed.slice(6).trim();
+        if (/^NULL$/i.test(valStr)) {
+            return { valid: true, type: 'ANGLE', value: null, isReset: true, raw: trimmed };
+        }
+        if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(valStr)) {
+            return { valid: false, raw: trimmed, error: `Invalid ANGLE value: "${valStr}"`, errorCode: 'decode.propError.invalidAngle', errorParams: { value: valStr } };
+        }
+        const num = parseFloat(valStr);
+        if (isNaN(num) || !isFinite(num)) {
+            return { valid: false, raw: trimmed, error: `Invalid ANGLE value: "${valStr}"`, errorCode: 'decode.propError.invalidAngle', errorParams: { value: valStr } };
+        }
+        return { valid: true, type: 'ANGLE', value: num, raw: trimmed };
+    }
+
+    // 6. FAKE Property: <FAKE*<True|False|1|0|NULL>>
+    if (/^FAKE\*/i.test(trimmed)) {
+        const valStr = trimmed.slice(5).trim();
+        if (/^(?:TRUE|1)$/i.test(valStr)) {
+            return { valid: true, type: 'FAKE', value: true, raw: trimmed };
+        }
+        if (/^(?:FALSE|0|NULL)$/i.test(valStr)) {
+            return { valid: true, type: 'FAKE', value: false, isReset: /^NULL$/i.test(valStr), raw: trimmed };
+        }
+        return { valid: false, raw: trimmed, error: `Invalid FAKE value: "${valStr}"`, errorCode: 'decode.propError.invalidFake', errorParams: { value: valStr } };
     }
 
     return { valid: false, raw: trimmed, error: `Unknown property tag: "${trimmed}"`, errorCode: 'decode.propError.unknown', errorParams: { tag: trimmed } };
@@ -642,6 +698,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
     let eventHispeed = null;
     let eventSize = null;
     let eventColor = null;
+    let eventAlpha = null;
+    let eventAngle = null;
+    let eventFake = false;
     let tapCounts = 0, holdCounts = 0, slideCounts = 0, touchCounts = 0, breakCounts = 0;
     let maxEndTime = nowTime;
     let hasTimingChange = false;
@@ -742,6 +801,12 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                     eventSize = parsed.value;
                 } else if (parsed.type === 'COLOR') {
                     eventColor = parsed.value;
+                } else if (parsed.type === 'ALPHA') {
+                    eventAlpha = parsed.value;
+                } else if (parsed.type === 'ANGLE') {
+                    eventAngle = parsed.value;
+                } else if (parsed.type === 'FAKE') {
+                    eventFake = parsed.value;
                 }
             }
             e = e.slice(match[0].length);
@@ -929,6 +994,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 hispeed: eventHispeed !== null ? eventHispeed : hispeed,
                 size: eventSize !== null ? eventSize : null,
                 color: eventColor !== null ? eventColor : null,
+                alpha: eventAlpha !== null ? eventAlpha : null,
+                angle: eventAngle !== null ? eventAngle : null,
+                isFake: eventFake === true,
                 isDouble: true, time, type: 'tap', index: noteCommaIndex,
                 isBreak: false, isHold: false, isMine: false, isEx: false
             }, {
@@ -937,6 +1005,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 hispeed: eventHispeed !== null ? eventHispeed : hispeed,
                 size: eventSize !== null ? eventSize : null,
                 color: eventColor !== null ? eventColor : null,
+                alpha: eventAlpha !== null ? eventAlpha : null,
+                angle: eventAngle !== null ? eventAngle : null,
+                isFake: eventFake === true,
                 isDouble: true, time, type: 'tap', index: noteCommaIndex,
                 isBreak: false, isHold: false, isMine: false, isEx: false
             });
@@ -1009,6 +1080,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                 hispeed: eventHispeed !== null ? eventHispeed : hispeed,
                 size: eventSize !== null ? eventSize : null,
                 color: eventColor !== null ? eventColor : null,
+                alpha: eventAlpha !== null ? eventAlpha : null,
+                angle: eventAngle !== null ? eventAngle : null,
+                isFake: eventFake === true,
                 touchPos,
                 isDouble: splitr.length > 1,
                 time,
@@ -1330,6 +1404,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
                             hispeed: noteObj.hispeed,
                             size: noteObj.size,
                             color: noteObj.color,
+                            alpha: noteObj.alpha,
+                            angle: noteObj.angle,
+                            isFake: noteObj.isFake,
                             pos: seg.head,
                             firstSlide: index === 0,
                             lastSlide: index === segments.length - 1,
@@ -1383,7 +1460,9 @@ function decodeCommaBlock(e, noteCommaIndex, state, context) {
         startTime: nowTime,
         duration: commaDuration,
         notes: commaNotes,
-        counts: { tap: tapCounts, hold: holdCounts, slide: slideCounts, touch: touchCounts, break: breakCounts },
+        counts: eventFake === true
+            ? { tap: 0, hold: 0, slide: 0, touch: 0, break: 0 }
+            : { tap: tapCounts, hold: holdCounts, slide: slideCounts, touch: touchCounts, break: breakCounts },
         maxEndTime,
         hasTimingChange,
         stateOut: {

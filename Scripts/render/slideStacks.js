@@ -139,6 +139,9 @@ class SlideTrack {
         this.frame = 0;
         /** 每個箭頭上方已經疊了幾層（以不透明度加權） */
         this.counts = new Float32Array(arrows.length);
+        /** 尚未出現逐箭頭遮罩時，整條軌道共用的累計層數，避免每筆都掃過所有箭頭 */
+        this.uniformCount = 0;
+        this.hasArrowMask = false;
         this.states = [];
         this.stateCount = 0;
         this.slots = 0;
@@ -151,7 +154,8 @@ class SlideTrack {
     beginFrame(frame) {
         if (this.frame === frame) return;
         this.frame = frame;
-        this.counts.fill(0);
+        this.uniformCount = 0;
+        this.hasArrowMask = false;
         this.stateCount = 0;
         this.slots = 0;
         this.isKept = false;
@@ -173,7 +177,9 @@ function hasOverlap(boxes, count) {
 
 function isSameStar(a, b) {
     if (a.startTime !== b.startTime || a.duration !== b.duration || a.image !== b.image
-        || a.size !== b.size || a.alpha !== b.alpha || a.pointCount !== b.pointCount) return false;
+        || a.size !== b.size || a.alpha !== b.alpha || a.pointCount !== b.pointCount
+        || (a.scaleX ?? 1) !== (b.scaleX ?? 1) || (a.scaleY ?? 1) !== (b.scaleY ?? 1)
+        || (a.angleRad || 0) !== (b.angleRad || 0)) return false;
     for (let i = 0; i < a.pointCount; i++) {
         const p = a.points[i];
         const q = b.points[i];
@@ -339,10 +345,19 @@ export class SlideStackPainter {
 
     _openOp(index, slide, st, track, signature, limitLayers) {
         const op = this._ops[index] || (this._ops[index] = { flags: new Uint8Array(64) });
-        Object.assign(op, st);
+        op.path = st.path;
+        op.typew = st.typew;
+        op.prefixOrKey = st.prefixOrKey;
+        op.colorInfo = st.colorInfo;
+        op.alpha = st.alpha;
+        op.progress = st.progress;
+        op.tapped = st.tapped;
+        op.brightness = st.brightness;
+        op.starSensorId = st.starSensorId;
         op.track = track;
         op.signature = signature;
         op.startTime = slide.time + (slide.slideDelay ?? 0);
+        op.isStaticTrack = Boolean(slide.isMine && !this.renderer.settings?.majdataMineSlide);
         op.layers = 0;
         /** 還能疊幾層才飽和 */
         op.room = Infinity;
@@ -351,9 +366,31 @@ export class SlideStackPainter {
 
         const { arrows, counts } = track;
         const n = arrows.length;
-        op.isAllVisible = signature === 0 && !limitLayers;
-        op.visibleCount = n;
-        if (op.isAllVisible) return op;
+        if (signature === 0) {
+            if (!limitLayers) {
+                op.isAllVisible = true;
+                op.visibleCount = n;
+                return op;
+            }
+            if (!track.hasArrowMask) {
+                const left = STACK_SATURATION - track.uniformCount;
+                if (left <= 0) {
+                    op.isAllVisible = false;
+                    op.visibleCount = 0;
+                    op.isFull = true;
+                    return op;
+                }
+                op.isAllVisible = true;
+                op.visibleCount = n;
+                op.room = left;
+                return op;
+            }
+        }
+
+        if (limitLayers && !track.hasArrowMask) {
+            counts.fill(track.uniformCount);
+            track.hasArrowMask = true;
+        }
 
         const r = this.renderer;
         if (op.flags.length < n) op.flags = new Uint8Array(n * 2);
@@ -382,8 +419,17 @@ export class SlideStackPainter {
     /** 把一筆的層數計入各箭頭上方的累計層數 */
     _addCoverage(op) {
         if (op.visibleCount === 0) return;
-        const { counts } = op.track;
+        const { track } = op;
         const weight = op.layers * op.alpha;
+        if (!track.hasArrowMask && op.isAllVisible) {
+            track.uniformCount += weight;
+            return;
+        }
+        const { counts } = track;
+        if (!track.hasArrowMask) {
+            counts.fill(track.uniformCount);
+            track.hasArrowMask = true;
+        }
         for (let i = 0; i < counts.length; i++) {
             if (op.isAllVisible || op.flags[i]) counts[i] += weight;
         }
@@ -392,19 +438,34 @@ export class SlideStackPainter {
     /**
      * 交錯排列的相同 Slide（A、B、A、B…）無法直接併成連續的一筆，筆數過多時改用近似：
      * 每種狀態最上面三筆保留原位，更深的併入同狀態最近的一筆。上方三層已決定實心部分的樣子，
-     * 更深處只影響陰影濃度。還沒滿三筆的狀態會擋住合併，不會被跨越。
+     * 更深處只影響陰影濃度。還沒滿三筆的狀態會擋住半透明／滑動中狀態的合併；
+     * 數量龐大時（>512 筆）尚未出發的軌道在滿層後可直接併回同狀態，超大規模（>2000 筆）且
+     * 不透明靜止軌道只保留 1 筆，避免大量交錯軌道分裂並重複繪製單層箭頭。
      */
     _compactOps(count) {
         const ops = this._ops;
+        const allowFadeCrossZone = count > 512;
+        const collapseOpaqueStatic = count > 2000;
         let write = 0;
         let zoneStart = 0;
         for (let k = 0; k < count; k++) {
             const op = ops[k];
             const state = this._getOpState(op);
             state.seen++;
-            if (state.seen <= EXACT_OPS_PER_STATE) {
+            const isOpaqueStatic = op.signature === 0 && op.alpha >= 0.999 && !op.isMasked;
+            const exactLimit = (collapseOpaqueStatic && isOpaqueStatic) ? 1 : EXACT_OPS_PER_STATE;
+            if (state.seen <= exactLimit) {
                 zoneStart = write;
-            } else if (state.target >= zoneStart) {
+            } else if (
+                state.target >= zoneStart
+                || (
+                    state.target >= 0
+                    && op.signature === 0
+                    && !op.isMasked
+                    && !ops[state.target].isMasked
+                    && (op.alpha >= 0.999 || allowFadeCrossZone)
+                )
+            ) {
                 ops[state.target].layers += op.layers;
                 continue;
             }
@@ -733,7 +794,7 @@ export class SlideStackPainter {
 
         if (r.isPlaying) {
             let next = first;
-            while (next <= last && this._ops[next].startTime - r.globalTime < STATIC_LAYER_LEAD_SEC) next++;
+            while (next <= last && !this._ops[next].isStaticTrack && this._ops[next].startTime - r.globalTime < STATIC_LAYER_LEAD_SEC) next++;
             if (last - next + 1 >= STATIC_LAYER_MIN_DRAWS) first = next;
         }
 
@@ -835,7 +896,7 @@ export class SlideStackPainter {
         }
 
         const t = this._transform;
-        const radius = star.size * Math.SQRT1_2;
+        const radius = star.size * Math.max(star.scaleX ?? 1, star.scaleY ?? 1) * Math.SQRT1_2;
         const hx = (Math.abs(t.a) + Math.abs(t.c)) * radius + 2;
         const hy = (Math.abs(t.b) + Math.abs(t.d)) * radius + 2;
         const boxes = this._starBoxes;

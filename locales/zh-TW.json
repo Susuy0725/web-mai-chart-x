@@ -553,6 +553,7 @@
       "previewSpectrogramBrightness": "頻譜圖亮度",
       "previewTagOpacity": "Tag 線透明度",
       "previewBpmLineOpacity": "BPM 線透明度",
+      "previewMergeChainSlides": "合併連鎖 Slide 為單一線段",
       "timeDisplayCapsuleHoverOpacity": "懸浮時間膠囊懸停透明度",
       "miniPreviewZoomPosition": "預覽軌道縮放按鈕位置"
     },
@@ -1676,6 +1677,9 @@
       "invalidSizeTuple": "無效的 SIZE 元組數值 \"{value}\"",
       "invalidSizeFormat": "無效的 SIZE 格式 \"{value}\"",
       "invalidColorFormat": "COLOR 需為 6 或 8 位十六進位：\"{value}\"",
+      "invalidAlpha": "ALPHA 數值無效：\"{value}\"",
+      "invalidAngle": "ANGLE 角度無效：\"{value}\"",
+      "invalidFake": "FAKE 僅接受 True、False、1、0 或 NULL：\"{value}\"",
       "unknown": "未知的屬性標籤 \"{tag}\""
     },
     "warning": {

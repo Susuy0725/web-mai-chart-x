@@ -7078,7 +7078,7 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
         'simplayPerfect', 'simplayTouchFirst', 'simplayVirtualFinger', 'simplayShowVirtualFinger', 'simplayVirtualFingerRadius', 'randomOffset',
         'previewAudioVisualMode', 'previewWaveformColor',
         'previewSpectrogramMinFreq', 'previewSpectrogramMaxFreq', 'previewSpectrogramBrightness',
-        'previewTagOpacity', 'previewBpmLineOpacity',
+        'previewTagOpacity', 'previewBpmLineOpacity', 'previewMergeChainSlides',
         'enablePreviewWaveform',
         'visualPlayheadPosition', 'visualLaneOrder'
     ];

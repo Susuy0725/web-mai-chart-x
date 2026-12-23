@@ -11,9 +11,18 @@ const DEFAULT_TIME_SEC_SUGGESTIONS = ['#0.5', '#1', '#0.25', '#0.75', '#1.5', '#
 const DEFAULT_SPLIT_SUGGESTIONS = ['4', '8', '12', '16', '24', '32', '48', '64', '1', '2', '3', '6'];
 const DEFAULT_TAG_TEMPLATES = [
     { value: 'HS*1', insertText: 'HS*', cursorBeforeClose: true },
+    { value: 'HS*NULL', insertText: 'HS*NULL', cursorBeforeClose: false },
     { value: 'SIZE*1', insertText: 'SIZE*', cursorBeforeClose: true },
     { value: 'SIZE*(1,1)', insertText: 'SIZE*(1,1)', cursorBeforeClose: false },
+    { value: 'SIZE*NULL', insertText: 'SIZE*NULL', cursorBeforeClose: false },
     { value: 'COLOR*FFFFFF', insertText: 'COLOR*', cursorBeforeClose: true },
+    { value: 'COLOR*NULL', insertText: 'COLOR*NULL', cursorBeforeClose: false },
+    { value: 'ALPHA*1', insertText: 'ALPHA*', cursorBeforeClose: true },
+    { value: 'ALPHA*NULL', insertText: 'ALPHA*NULL', cursorBeforeClose: false },
+    { value: 'ANGLE*0', insertText: 'ANGLE*', cursorBeforeClose: true },
+    { value: 'ANGLE*NULL', insertText: 'ANGLE*NULL', cursorBeforeClose: false },
+    { value: 'FAKE*True', insertText: 'FAKE*True', cursorBeforeClose: false },
+    { value: 'FAKE*False', insertText: 'FAKE*False', cursorBeforeClose: false },
 ];
 
 const CONTEXT_CONFIG = {

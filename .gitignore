@@ -46,4 +46,4 @@ package.json
 HANDOFF.md
 CLAUDE.md
 docs/ENGINE_SPEC.md
-web-mai-chart-beta.code-workspace
+*.code-workspace

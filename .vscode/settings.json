@@ -1,7 +1,4 @@
 {
-  "chat.tools.terminal.autoApprove": {
-    "type": true
-  },
   "i18n-ally.localesPaths": [
     "locales"
   ],

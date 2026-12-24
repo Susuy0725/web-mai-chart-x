@@ -1,2 +1,4 @@
 .wrangler/
 wrangler.production.jsonc
+.dev.vars
+.dev.vars.*

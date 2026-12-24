@@ -35,6 +35,7 @@
     "findCloseAria": "検索と置換を閉じる",
     "replaceInputAria": "置換後の文字列",
     "editorAria": "譜面データエディタ",
+    "editorFontSizeStatus": "エディターのフォントサイズを {size} px に変更しました",
     "collapseEditor": "エディタパネルを折りたたむ",
     "collapseEditorTitle": "エディタを折りたたむ",
     "mainMenu": "メインメニュー",
@@ -568,6 +569,7 @@
       "lockMiniPreviewHeight": "プレビュー軌道の高さをロック",
       "cursorFollow": "再生時にテキストカーソルを追従",
       "highlightCurrentNote": "進捗に合わせて現在のノーツを強調表示",
+      "editorFontSize": "エディターのフォントサイズ",
       "editorAutoScroll": "再生時にエディターを自動スクロール",
       "previewAudioVisualMode": "プレビュー音声表示モード",
       "previewWaveformColor": "波形カラー",
@@ -1746,7 +1748,10 @@
       "viewToggleMode": "テキスト / トラックモード切替",
       "viewTogglePlayControls": "再生コントロールバーを表示 / 非表示",
       "viewFullscreen": "全画面表示を切替",
-      "viewOpenSettings": "設定を開く"
+      "viewOpenSettings": "設定を開く",
+      "viewEditorZoomIn": "エディターの文字を拡大",
+      "viewEditorZoomOut": "エディターの文字を縮小",
+      "viewEditorZoomReset": "エディターの文字サイズをリセット"
     }
   },
   "decode": {

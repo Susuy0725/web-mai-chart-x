@@ -35,6 +35,7 @@
     "findCloseAria": "关闭查找与替换",
     "replaceInputAria": "替换为",
     "editorAria": "谱面数据编辑区",
+    "editorFontSizeStatus": "编辑器字体大小已调整为 {size} px",
     "collapseEditor": "收合编辑器面板",
     "collapseEditorTitle": "收合编辑器",
     "mainMenu": "主菜单",
@@ -568,6 +569,7 @@
       "lockMiniPreviewHeight": "锁定预览轨道高度",
       "cursorFollow": "播放时文字光标跟随进度",
       "highlightCurrentNote": "根据进度高亮当前音符",
+      "editorFontSize": "编辑器字体大小",
       "editorAutoScroll": "播放时编辑器自动滚动",
       "previewAudioVisualMode": "预览轨道音频显示模式",
       "previewWaveformColor": "波形图颜色",
@@ -1746,7 +1748,10 @@
       "viewToggleMode": "切换文本 / 轨道模式",
       "viewTogglePlayControls": "收合 / 展开播放控制栏",
       "viewFullscreen": "切换全屏",
-      "viewOpenSettings": "打开设置"
+      "viewOpenSettings": "打开设置",
+      "viewEditorZoomIn": "放大编辑器文字",
+      "viewEditorZoomOut": "缩小编辑器文字",
+      "viewEditorZoomReset": "重置编辑器文字大小"
     }
   },
   "decode": {

@@ -160,6 +160,12 @@ export class VirtualHighlightLayer {
      */
     invalidateMetrics() {
         this._cachedMetrics = null;
+        if (!Array.isArray(this.chunks)) return;
+        for (const chunk of this.chunks) {
+            if (chunk.mode === 'spacer' && !this.highlightedChunks.has(chunk)) {
+                this._renderChunkPlain(chunk);
+            }
+        }
     }
 
     /**

@@ -35,6 +35,7 @@
     "findCloseAria": "찾기 및 바꾸기 닫기",
     "replaceInputAria": "바꿀 내용",
     "editorAria": "채보 데이터 편집기",
+    "editorFontSizeStatus": "편집기 글꼴 크기를 {size} px로 변경했습니다",
     "collapseEditor": "편집기 패널 접기",
     "collapseEditorTitle": "편집기 접기",
     "mainMenu": "메인 메뉴",
@@ -568,6 +569,7 @@
       "lockMiniPreviewHeight": "미리보기 트랙 높이 잠금",
       "cursorFollow": "재생 시 텍스트 커서 위치 추적",
       "highlightCurrentNote": "진행 위치에 따라 현재 노트 강조",
+      "editorFontSize": "편집기 글꼴 크기",
       "editorAutoScroll": "재생 시 에디터 자동 스크롤",
       "previewAudioVisualMode": "미리보기 오디오 표시 모드",
       "previewWaveformColor": "파형 색상",
@@ -1746,7 +1748,10 @@
       "viewToggleMode": "텍스트 / 트랙 모드 전환",
       "viewTogglePlayControls": "재생 제어바 접기 / 펼치기",
       "viewFullscreen": "전체 화면 전환",
-      "viewOpenSettings": "설정 열기"
+      "viewOpenSettings": "설정 열기",
+      "viewEditorZoomIn": "편집기 텍스트 확대",
+      "viewEditorZoomOut": "편집기 텍스트 축소",
+      "viewEditorZoomReset": "편집기 텍스트 크기 재설정"
     }
   },
   "decode": {

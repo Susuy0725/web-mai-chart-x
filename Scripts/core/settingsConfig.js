@@ -149,6 +149,7 @@ export const defaultSettings = {
     enableImpossibleCheck: false, // 開啟無理檢測（譜面解析完成時自動檢測並標出可能無理的配置）
     cursorFollow: true, // 游標跟隨
     highlightCurrentNote: true, // 根據進度高亮目前音符
+    editorFontSize: 14, // 編輯器文字大小 (px)
     editorAutoScroll: true, // 播放時編輯器自動捲動
     globalTimeline: true, // 全局時間軸
     showMiniPreview: true, // 顯示預覽時間軸
@@ -452,6 +453,16 @@ export const settingsConfig = [
             { type: 'header', label: 'settings.sections.editorDisplay' },
             {
                 id: 'highlightCurrentNote', type: 'checkbox', label: 'settings.items.highlightCurrentNote', def: defaultSettings.highlightCurrentNote ?? true
+            },
+            {
+                id: 'editorFontSize',
+                type: 'range',
+                label: 'settings.items.editorFontSize',
+                min: 10,
+                max: 32,
+                step: 1,
+                rangeOptions: { suffix: ' px' },
+                def: defaultSettings.editorFontSize ?? 14
             },
             {
                 id: 'syntaxColors',

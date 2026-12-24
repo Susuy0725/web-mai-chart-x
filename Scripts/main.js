@@ -390,6 +390,7 @@ const splitterDragHandle = document.getElementById('splitterDragHandle');
 const splitterSwapBtn = document.getElementById('splitterSwapBtn');
 const splitterLockBtn = document.getElementById('splitterLockBtn');
 const editorInput = document.getElementById('editor-input');
+const editorZoomStatus = document.getElementById('editor-zoom-status');
 const highlightLayer = document.getElementById('highlight-layer');
 const virtualHighlightLayer = new VirtualHighlightLayer(highlightLayer, editorInput);
 const editorHighlightCanvas = document.getElementById('editor-highlight-canvas');
@@ -2056,6 +2057,74 @@ function applyPopupBackdropBlur(val = settings?.popupBackdropBlur) {
     const num = Number(val);
     const px = Number.isFinite(num) ? Math.round(clamp(num, 0, 24)) : 6;
     document.documentElement.style.setProperty('--popup-backdrop-blur', `${px}px`);
+}
+
+const EDITOR_FONT_SIZE_MIN = 10;
+const EDITOR_FONT_SIZE_MAX = 32;
+const EDITOR_FONT_SIZE_DEFAULT = 14;
+
+function isTextEditorVisible() {
+    return Boolean(
+        !isVisualMode() &&
+        editorContainer &&
+        editorContainer.style.display !== 'none' &&
+        editorContainer.dataset.hidden !== 'true'
+    );
+}
+
+function isTextEditorFocused() {
+    return isTextEditorVisible() && document.activeElement === editorInput;
+}
+
+let _editorZoomAnnounceRafId = null;
+
+function announceEditorFontSize(px) {
+    if (!editorZoomStatus) return;
+    if (_editorZoomAnnounceRafId !== null) {
+        cancelAnimationFrame(_editorZoomAnnounceRafId);
+        _editorZoomAnnounceRafId = null;
+    }
+    editorZoomStatus.textContent = '';
+    _editorZoomAnnounceRafId = requestAnimationFrame(() => {
+        _editorZoomAnnounceRafId = null;
+        editorZoomStatus.textContent = t('a11y.editorFontSizeStatus', { size: px });
+    });
+}
+
+function applyEditorFontSize(val = settings?.editorFontSize) {
+    const num = Number(val);
+    const px = Number.isFinite(num)
+        ? Math.round(clamp(num, EDITOR_FONT_SIZE_MIN, EDITOR_FONT_SIZE_MAX))
+        : EDITOR_FONT_SIZE_DEFAULT;
+    document.documentElement.style.setProperty('--editor-font-size', `${px / 16}rem`);
+    virtualHighlightLayer?.invalidateMetrics?.();
+    virtualHighlightLayer?.refreshViewport?.();
+    editorHighlightOverlay?.invalidateText?.({ clearRects: true });
+    if (editorInput && highlightLayer) {
+        syncHighlightLayerScroll();
+    }
+    if (typeof updateCurrentNoteHighlight === 'function') {
+        updateCurrentNoteHighlight(true);
+    }
+    if (typeof updateUnfocusedSelectionHighlight === 'function') {
+        updateUnfocusedSelectionHighlight(true);
+    }
+    editorAutocomplete?.refresh?.();
+    return px;
+}
+
+function adjustEditorFontSize(nextSize) {
+    const num = Number(nextSize);
+    const clamped = Number.isFinite(num)
+        ? Math.round(clamp(num, EDITOR_FONT_SIZE_MIN, EDITOR_FONT_SIZE_MAX))
+        : EDITOR_FONT_SIZE_DEFAULT;
+    settings.editorFontSize = clamped;
+    appContext.setSetting('editorFontSize', clamped, true);
+    applyEditorFontSize(clamped);
+    saveSettingsDebounce();
+    eventBus.emit(EVENTS.SETTINGS_CHANGED, { key: 'editorFontSize', value: clamped, source: 'editorZoom' });
+    announceEditorFontSize(clamped);
+    return clamped;
 }
 
 
@@ -5002,9 +5071,14 @@ document.addEventListener('click', () => {
 editorInput.addEventListener('scroll', () => {
     syncHighlightLayerScroll();
 });
-editorInput.addEventListener('wheel', () => {
+editorInput.addEventListener('wheel', (e) => {
     cancelEditorAutoScroll();
-}, { passive: true });
+    if (!(e.ctrlKey || e.metaKey) || !isTextEditorVisible()) return;
+    e.preventDefault();
+    if (e.deltaY === 0) return;
+    const delta = e.deltaY < 0 ? 1 : -1;
+    adjustEditorFontSize((Number(settings.editorFontSize) || EDITOR_FONT_SIZE_DEFAULT) + delta);
+}, { passive: false });
 editorInput.addEventListener('pointerdown', () => {
     cancelEditorAutoScroll();
 }, { passive: true });
@@ -6297,6 +6371,18 @@ const KEYBINDING_HANDLERS = {
     'view.togglePlayControls': () => hideButton?.click(),
     'view.fullscreen': () => fullscreenButton?.click(),
     'view.openSettings': () => openSettingsModal(),
+    'view.editorZoomIn': () => {
+        if (!isTextEditorFocused()) return false;
+        adjustEditorFontSize((Number(settings.editorFontSize) || EDITOR_FONT_SIZE_DEFAULT) + 1);
+    },
+    'view.editorZoomOut': () => {
+        if (!isTextEditorFocused()) return false;
+        adjustEditorFontSize((Number(settings.editorFontSize) || EDITOR_FONT_SIZE_DEFAULT) - 1);
+    },
+    'view.editorZoomReset': () => {
+        if (!isTextEditorFocused()) return false;
+        adjustEditorFontSize(defaultSettings.editorFontSize ?? EDITOR_FONT_SIZE_DEFAULT);
+    },
 };
 
 window.addEventListener('keydown', (e) => {
@@ -6850,6 +6936,7 @@ async function _init() {
                 accentColor: val?.accentColor ?? DEFAULT_ACCENT_COLOR,
             });
             applyPopupBackdropBlur(val?.popupBackdropBlur);
+            applyEditorFontSize(val?.editorFontSize);
             if (val && val.skin) currentSkin = val.skin;
             if (val && val.syntaxColors) applySyntaxColors(val.syntaxColors);
             syncBootPrefsFromSettings(val, { lang: val?.lang || getLangSetting() });
@@ -7317,6 +7404,9 @@ eventBus.on(EVENTS.SETTINGS_CHANGED, ({ key, value, source }) => {
     }
     if (key === 'popupBackdropBlur') {
         applyPopupBackdropBlur(value);
+    }
+    if (key === 'editorFontSize' && source !== 'editorZoom') {
+        applyEditorFontSize(value);
     }
     if (key === 'lang' || key === 'themeMode' || key === 'accentColor' || key === 'syntaxColors' || key === 'displayMode') {
         writeBootPrefs({ [key]: value });

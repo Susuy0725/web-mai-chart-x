@@ -1418,7 +1418,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     box-sizing: border-box;
     font-family: 'Consolas', monospace;
     /* 必須設置寬度 */
-    font-size: 14px;
+    font-size: var(--editor-font-size, 0.875rem);
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -3520,4 +3520,16 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
 .utilityDropdown-content .utilityButton.wmc-fnm-danger,
 .utilityDropdown-content .utilityButton.wmc-fnm-danger:hover {
     color: var(--popup-danger, #ef4444);
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }

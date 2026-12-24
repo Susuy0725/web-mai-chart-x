@@ -457,6 +457,29 @@ export const KEYBINDING_DEFINITIONS = [
         labelKey: 'keybindings.actions.viewOpenSettings',
         defaultShortcut: '',
     },
+    {
+        id: 'view.editorZoomIn',
+        category: 'view',
+        labelKey: 'keybindings.actions.viewEditorZoomIn',
+        defaultShortcut: 'Mod+=',
+        fallbackShortcuts: ['Mod+NumpadAdd', 'Mod+Shift+='],
+        allowRepeat: true,
+    },
+    {
+        id: 'view.editorZoomOut',
+        category: 'view',
+        labelKey: 'keybindings.actions.viewEditorZoomOut',
+        defaultShortcut: 'Mod+-',
+        fallbackShortcuts: ['Mod+NumpadSubtract'],
+        allowRepeat: true,
+    },
+    {
+        id: 'view.editorZoomReset',
+        category: 'view',
+        labelKey: 'keybindings.actions.viewEditorZoomReset',
+        defaultShortcut: 'Mod+0',
+        fallbackShortcuts: ['Mod+Numpad0'],
+    },
 ];
 
 export const KEYBINDING_DEF_MAP = new Map(

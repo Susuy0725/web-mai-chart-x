@@ -35,6 +35,7 @@
     "findCloseAria": "關閉尋找與取代",
     "replaceInputAria": "取代為",
     "editorAria": "譜面資料編輯區",
+    "editorFontSizeStatus": "編輯器字體大小已調整為 {size} px",
     "collapseEditor": "收合編輯器面板",
     "collapseEditorTitle": "收合編輯器",
     "mainMenu": "主選單",
@@ -568,6 +569,7 @@
       "lockMiniPreviewHeight": "鎖定預覽軌道高度",
       "cursorFollow": "播放時文字游標跟隨進度",
       "highlightCurrentNote": "根據進度高亮目前音符",
+      "editorFontSize": "編輯器字體大小",
       "editorAutoScroll": "播放時編輯器自動捲動",
       "previewAudioVisualMode": "預覽軌道音訊顯示模式",
       "previewWaveformColor": "波形圖顏色",
@@ -1746,7 +1748,10 @@
       "viewToggleMode": "切換文字 / 軌道模式",
       "viewTogglePlayControls": "收合 / 展開播放控制列",
       "viewFullscreen": "切換全螢幕",
-      "viewOpenSettings": "開啟設定"
+      "viewOpenSettings": "開啟設定",
+      "viewEditorZoomIn": "放大編輯器文字",
+      "viewEditorZoomOut": "縮小編輯器文字",
+      "viewEditorZoomReset": "重設編輯器文字大小"
     }
   },
   "decode": {

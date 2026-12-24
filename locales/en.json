@@ -35,6 +35,7 @@
     "findCloseAria": "Close Find & Replace",
     "replaceInputAria": "Replace with",
     "editorAria": "Chart Data Editor",
+    "editorFontSizeStatus": "Editor font size set to {size} px",
     "collapseEditor": "Collapse Editor Panel",
     "collapseEditorTitle": "Collapse Editor",
     "mainMenu": "Main Menu",
@@ -568,6 +569,7 @@
       "lockMiniPreviewHeight": "Lock Preview Track Height",
       "cursorFollow": "Follow Text Cursor During Playback",
       "highlightCurrentNote": "Highlight Current Note During Playback",
+      "editorFontSize": "Editor Font Size",
       "editorAutoScroll": "Auto-Scroll Editor During Playback",
       "previewAudioVisualMode": "Preview Audio Visualization",
       "previewWaveformColor": "Waveform Color",
@@ -1746,7 +1748,10 @@
       "viewToggleMode": "Switch Text / Visual Mode",
       "viewTogglePlayControls": "Toggle Playback Bar",
       "viewFullscreen": "Toggle Fullscreen",
-      "viewOpenSettings": "Open Settings"
+      "viewOpenSettings": "Open Settings",
+      "viewEditorZoomIn": "Zoom In Editor Text",
+      "viewEditorZoomOut": "Zoom Out Editor Text",
+      "viewEditorZoomReset": "Reset Editor Text Size"
     }
   },
   "decode": {

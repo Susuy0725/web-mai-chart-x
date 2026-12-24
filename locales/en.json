@@ -111,8 +111,10 @@
     "visualToolModeSelect": "Select ↖️",
     "help": "Help",
     "helpBasic": "Beginner's Guide",
+    "helpWiki": "Wiki",
     "changelog": "Changelog",
     "about": "About",
+    "checkUpdate": "Check for Updates",
     "gotoPlay": "Open Play",
     "simplayCheck": "Play Simulation",
     "simplayCheckDesc": "Toggle Play Simulation Mode to inspect slide tail collisions and awkward patterns with live sensor highlights",
@@ -394,11 +396,17 @@
     "swPreparing": "Preparing to download assets...",
     "swDownloading": "Downloading update",
     "swApplyUpdate": "Click to apply update",
+    "swCheckingUpdate": "Checking for updates...",
+    "swUpToDate": "Already up to date",
+    "swUpdateAvailable": "An update is ready. Click the update badge to reload.",
+    "swCheckUpdateFailed": "Failed to check for updates. Please check your connection and try again.",
+    "swCheckUpdateUnsupported": "Update checks are not supported in this environment",
     "storageQuotaExceeded": "Local storage quota exceeded. Some data could not be saved to IndexedDB. Please clear cache or remove unused projects.",
     "skinLoadFailed": "Failed to load skin: {error}",
     "projectLoadFailed": "Failed to load project: {error}",
     "easterEggUnlocked": "✨ Secret setting \"???\" unlocked!",
-    "flagDemo": "Feature flag is working"
+    "flagDemo": "Feature flag is working",
+    "settingKeyCopied": "Copied setting key: {key}"
   },
   "quickPanel": {
     "middle": "Cancel",
@@ -443,7 +451,8 @@
       "editorDisplay": "Editor Display",
       "visualEditor": "Visual Editor",
       "pairSync": "Sync & Pairing",
-      "majdataView": "MajdataView Connection"
+      "majdataView": "MajdataView Connection",
+      "devAssist": "Developer Assist"
     },
     "items": {
       "skin": "note skin",
@@ -462,8 +471,8 @@
       "showBackgroundWhenPaused": "Show BG when Paused",
       "enableVideo": "Enable Background Video",
       "rotateStars": "Rotating Stars",
-      "slideArrowHideBySensor": "Hide Slide Arrows by Sensor",
-      "majdataMineSlide": "Majdata Mine Slide Mode",
+      "slideArrowHideBySensor": "Slide Arrows Disappear by Sensor",
+      "majdataMineSlide": "Mine Slide Disappears with Star",
       "showOutline": "Show Judgment Line",
       "showTapHold": "Show Tap / Hold",
       "showTouch": "Show Touch",
@@ -477,7 +486,7 @@
       "SfxVolume": "SFX Volume",
       "sfxVolumes": "Individual SFX Volume",
       "playHoldEnd": "Play Hold end SFX",
-      "minePlayAnswer": "Play Answer SFX for Mine Notes",
+      "minePlayAnswer": "Play Answer Sound for Mine Notes",
       "readyBeat": "Play Prep Beats",
       "useRenderedSfx": "Pre-rendered Playback SFX",
       "autocomplete": "Editor Bracket Autocomplete",
@@ -563,7 +572,9 @@
       "previewMergeChainSlides": "Merge Chain Slides as Single Stroke",
       "timeDisplayCapsuleHoverOpacity": "Floating Time Capsule Hover Opacity",
       "miniPreviewZoomPosition": "Preview Track Zoom Button Position",
-      "pairServerUrl": "Pairing Server URL"
+      "pairServerUrl": "Pairing Server URL",
+      "showSettingKeys": "Show Setting Keys",
+      "showSettingKeysTooltip": "Display setting keys and dropdown values under each item to assist extension development. Click a key to copy it."
     },
     "itemTooltips": {
       "judgePolicy": "Permissive: Widens Critical Perfect timing to compensate for lower FPS or simulation frame sampling.\nStrict: Uses arcade 1-frame timing.",
@@ -758,7 +769,8 @@
       "incompleteAudioChunks": "Incomplete audio transfer, please sync again",
       "transferFailed": "Data transfer failed, please sync again"
     },
-    "gridDivisionCustom": "Customize"
+    "gridDivisionCustom": "Customize",
+    "copyKeyHint": "Click to copy setting key"
   },
   "popup": {
     "restorePlayDefaults": "Restore defaults",
@@ -1772,7 +1784,7 @@
       "atFlagConflict": "Star flag \"@\" cannot be combined with \"?\" or \"!\"",
       "contradictoryHeadFlags": "Using \"!\" and \"?\" at the same time is contradictory",
       "breakFlagPosition": "Better put break \"b\" at slide segment end",
-      "mineFlagPosition": "Better put mine \"m\" at slide segment end",
+      "mineFlagPosition": "Better put Mine \"m\" at slide segment end",
       "missingSlideTime": "Missing slide duration format [...]",
       "invalidSlideTimeBrackets": "Invalid or empty time brackets in slide note",
       "missingSlideType": "Missing slide type in slide note",

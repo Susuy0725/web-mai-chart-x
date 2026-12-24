@@ -111,8 +111,10 @@
     "visualToolModeSelect": "선택 ↖️",
     "help": "도움말",
     "helpBasic": "초보자 가이드",
+    "helpWiki": "Wiki",
     "changelog": "변경 내역",
     "about": "정보",
+    "checkUpdate": "업데이트 확인",
     "gotoPlay": "Play 열기",
     "simplayCheck": "플레이 시뮬레이션",
     "simplayCheckDesc": "플레이 시뮬레이션 모드 전환 (모의 입력과 센서 강조로 슬라이드 끝 충돌 및 배치 확인)",
@@ -394,11 +396,17 @@
     "swPreparing": "리소스 다운로드 준비 중...",
     "swDownloading": "업데이트 다운로드 중",
     "swApplyUpdate": "클릭하여 업데이트 적용",
+    "swCheckingUpdate": "업데이트 확인 중...",
+    "swUpToDate": "최신 버전입니다",
+    "swUpdateAvailable": "업데이트가 준비되었습니다. 오른쪽 위 업데이트 알림을 클릭해 새로고침하세요.",
+    "swCheckUpdateFailed": "업데이트 확인에 실패했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
+    "swCheckUpdateUnsupported": "현재 환경에서는 업데이트 확인을 지원하지 않습니다",
     "storageQuotaExceeded": "로컬 저장소 용량이 가득 차 일부 데이터를 IndexedDB에 저장할 수 없습니다. 캐시를 정리하거나 사용하지 않는 프로젝트를 삭제하세요.",
     "skinLoadFailed": "스킨을 불러오지 못했습니다: {error}",
     "projectLoadFailed": "프로젝트를 불러오지 못했습니다: {error}",
     "easterEggUnlocked": "✨ 비밀 설정 \"???\"이(가) 잠금 해제되었습니다!",
-    "flagDemo": "기능 플래그가 정상 작동합니다"
+    "flagDemo": "기능 플래그가 정상 작동합니다",
+    "settingKeyCopied": "설정 키 이름을 복사했습니다: {key}"
   },
   "quickPanel": {
     "middle": "취소",
@@ -443,7 +451,8 @@
       "editorDisplay": "에디터 표시",
       "visualEditor": "비주얼 에디터",
       "pairSync": "동기화 및 페어링",
-      "majdataView": "MajdataView 연결"
+      "majdataView": "MajdataView 연결",
+      "devAssist": "개발 보조"
     },
     "items": {
       "skin": "노트 스킨",
@@ -463,7 +472,7 @@
       "enableVideo": "배경 영상 활성화",
       "rotateStars": "별 회전",
       "slideArrowHideBySensor": "센서에 따라 슬라이드 별 숨기기",
-      "majdataMineSlide": "Majdata mine slide 모드",
+      "majdataMineSlide": "Mine Slide 별을 따라 사라짐",
       "showOutline": "판정선 표시",
       "showTapHold": "Tap / Hold 표시",
       "showTouch": "Touch 표시",
@@ -477,7 +486,7 @@
       "SfxVolume": "효과음 볼륨",
       "sfxVolumes": "개별 효과음 볼륨",
       "playHoldEnd": "Hold 종료 효과음 재생",
-      "minePlayAnswer": "Mine 노트에 Answer 효과음 재생",
+      "minePlayAnswer": "Mine 노트에 정답음 재생",
       "readyBeat": "준비 박자 재생",
       "useRenderedSfx": "사전 렌더링 효과음 사용",
       "autocomplete": "편집기 괄호 자동 완성",
@@ -563,7 +572,9 @@
       "previewMergeChainSlides": "체인 Slide를 단일 선으로 표시",
       "timeDisplayCapsuleHoverOpacity": "플로팅 시간 캡슐 호버 투명도",
       "miniPreviewZoomPosition": "미리보기 트랙 확대/축소 버튼 위치",
-      "pairServerUrl": "페어링 서버 주소"
+      "pairServerUrl": "페어링 서버 주소",
+      "showSettingKeys": "설정 키 이름 표시",
+      "showSettingKeysTooltip": "확장 프로그램 개발을 돕기 위해 각 설정 항목과 드롭다운 옵션 아래에 키 이름과 값을 표시합니다. 키 이름을 클릭하면 복사됩니다."
     },
     "itemTooltips": {
       "judgePolicy": "관대함: Critical Perfect 판정 범위를 넓혀 낮은 FPS나 시뮬레이션 프레임 오차를 보정합니다.\n엄격함: 아케이드 1프레임 기준 판정을 사용합니다.",
@@ -758,7 +769,8 @@
       "incompleteAudioChunks": "오디오 전송이 완료되지 않았습니다. 다시 동기화해 주세요",
       "transferFailed": "데이터 전송에 실패했습니다. 다시 동기화해 주세요"
     },
-    "gridDivisionCustom": "사용자 정의"
+    "gridDivisionCustom": "사용자 정의",
+    "copyKeyHint": "클릭하여 설정 키 이름 복사"
   },
   "popup": {
     "restorePlayDefaults": "기본값 복원",

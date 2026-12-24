@@ -111,8 +111,10 @@
     "visualToolModeSelect": "選擇 ↖️",
     "help": "說明",
     "helpBasic": "新手指南",
+    "helpWiki": "Wiki",
     "changelog": "變更日誌",
     "about": "關於",
+    "checkUpdate": "檢查更新",
     "gotoPlay": "開啟Play",
     "simplayCheck": "遊玩模擬",
     "simplayCheckDesc": "開啟遊玩模擬模式（透過模擬手勢與感應區高亮檢查 Slide 撞尾與配置）",
@@ -394,11 +396,17 @@
     "swPreparing": "準備下載新版本資源...",
     "swDownloading": "正在下載更新",
     "swApplyUpdate": "點擊以套用更新",
+    "swCheckingUpdate": "正在檢查更新...",
+    "swUpToDate": "目前已是最新版本",
+    "swUpdateAvailable": "已有可用更新，請點擊右上角更新提示重新整理",
+    "swCheckUpdateFailed": "檢查更新失敗，請確認網路連線後再試",
+    "swCheckUpdateUnsupported": "目前環境不支援檢查更新",
     "storageQuotaExceeded": "本機儲存空間已滿，部分資料無法寫入 IndexedDB。請清理快取或刪除不需要的專案。",
     "skinLoadFailed": "外觀載入失敗：{error}",
     "projectLoadFailed": "載入專案失敗：{error}",
     "easterEggUnlocked": "✨ 神秘設定「???」已解鎖！",
-    "flagDemo": "功能旗標運作正常"
+    "flagDemo": "功能旗標運作正常",
+    "settingKeyCopied": "已複製設定鍵名：{key}"
   },
   "quickPanel": {
     "middle": "取消",
@@ -443,7 +451,8 @@
       "editorDisplay": "編輯器顯示",
       "visualEditor": "視覺化編輯器",
       "pairSync": "同步與配對",
-      "majdataView": "MajdataView 連線"
+      "majdataView": "MajdataView 連線",
+      "devAssist": "開發輔助"
     },
     "items": {
       "skin": "音符外觀",
@@ -463,7 +472,7 @@
       "enableVideo": "啟用背景影片",
       "rotateStars": "星星旋轉",
       "slideArrowHideBySensor": "滑星依感應器消失",
-      "majdataMineSlide": "Majdata mine slide 模式",
+      "majdataMineSlide": "Mine Slide 隨星星消除",
       "showOutline": "顯示判定線",
       "showTapHold": "顯示 Tap / Hold",
       "showTouch": "顯示 Touch",
@@ -477,7 +486,7 @@
       "SfxVolume": "音效音量",
       "sfxVolumes": "個別音效音量",
       "playHoldEnd": "播放 Hold 結尾音效",
-      "minePlayAnswer": "mine 音符播放 answer 音效",
+      "minePlayAnswer": "Mine 音符播放正解音",
       "readyBeat": "播放預備拍",
       "useRenderedSfx": "使用預渲染音效",
       "autocomplete": "編輯器自動補齊括號",
@@ -563,7 +572,9 @@
       "previewMergeChainSlides": "合併連鎖 Slide 為單一線段",
       "timeDisplayCapsuleHoverOpacity": "懸浮時間膠囊懸停透明度",
       "miniPreviewZoomPosition": "預覽軌道縮放按鈕位置",
-      "pairServerUrl": "配對伺服器位址"
+      "pairServerUrl": "配對伺服器位址",
+      "showSettingKeys": "顯示設定鍵名",
+      "showSettingKeysTooltip": "於各設定項與下拉選項下方顯示對應設定鍵名與值，輔助擴充程式開發；點擊鍵名可複製。"
     },
     "itemTooltips": {
       "judgePolicy": "寬鬆：放寬大 P (Critical Perfect) 判定窗口，補償低幀率或模擬採樣誤差。\n嚴格：採用街機 1 幀基準判定。",
@@ -758,7 +769,8 @@
       "incompleteAudioChunks": "音訊傳輸不完整，請重新同步",
       "transferFailed": "資料傳輸失敗，請重新同步"
     },
-    "gridDivisionCustom": "自訂"
+    "gridDivisionCustom": "自訂",
+    "copyKeyHint": "點擊複製設定鍵名"
   },
   "popup": {
     "restorePlayDefaults": "還原預設值",

@@ -113,6 +113,7 @@ export const defaultSettings = {
     previewTagOpacity: 1,
     previewBpmLineOpacity: 1,
     previewMergeChainSlides: true,
+    showSettingKeys: false,
     // Sound & Playback
     useRenderedSfx: false, // 播放時改用預渲染音效（模擬模式下僅渲染 answer 音效）
     playHoldEnd: true,
@@ -992,6 +993,14 @@ export const settingsConfig = [
             { id: 'speed', type: 'number', label: 'settings.items.speed', step: 0.25, def: defaultSettings.speed },
             { id: 'slideSpeed', type: 'number', label: 'settings.items.slideSpeed', step: 0.1, def: defaultSettings.slideSpeed },
             { id: 'touchSpeed', type: 'number', label: 'settings.items.touchSpeed', step: 0.25, def: defaultSettings.touchSpeed },
+            { type: 'header', label: 'settings.sections.devAssist' },
+            {
+                id: 'showSettingKeys',
+                type: 'checkbox',
+                label: 'settings.items.showSettingKeys',
+                tooltip: 'settings.items.showSettingKeysTooltip',
+                def: defaultSettings.showSettingKeys,
+            },
         ]
     }
 ];

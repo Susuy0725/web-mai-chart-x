@@ -22,8 +22,16 @@ const floatingWidgets = new Map();
 
 let isInitialized = false;
 
-function resolveItemLabel(item) {
+function resolveItemLabel(item, extensionId = '') {
     if (item.labelKey) {
+        if (extensionId) {
+            const prefix = `ext.${extensionId}.`;
+            if (!item.labelKey.startsWith(prefix)) {
+                const scopedKey = `${prefix}${item.labelKey}`;
+                const scopedTranslated = t(scopedKey);
+                if (scopedTranslated && scopedTranslated !== scopedKey) return scopedTranslated;
+            }
+        }
         const translated = t(item.labelKey);
         if (translated !== item.labelKey) return translated;
     }
@@ -152,7 +160,7 @@ export function renderExtensionMenu() {
             for (const item of items) {
                 const itemBtn = buildEl('div', { className: 'utilityButton', 'role': 'button', 'tabindex': '0' });
 
-                const labelSpan = buildEl('span', { textContent: resolveItemLabel(item) });
+                const labelSpan = buildEl('span', { textContent: resolveItemLabel(item, extId) });
                 itemBtn.appendChild(labelSpan);
 
                 itemBtn.addEventListener('click', (event) => {

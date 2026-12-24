@@ -353,7 +353,16 @@ class ExtensionManager {
                     if (!isContextActive() || !this._uiBridge || typeof this._uiBridge.registerMenuItem !== 'function') {
                         return () => {};
                     }
-                    const dispose = this._uiBridge.registerMenuItem(extId, item);
+                    let normalizedItem = item;
+                    if (item && typeof item === 'object' && typeof item.commandId === 'string') {
+                        const rawCmd = item.commandId.trim();
+                        if (rawCmd) {
+                            const prefix = `ext.${extId}.`;
+                            const normalizedCommandId = rawCmd.startsWith(prefix) ? rawCmd : `${prefix}${rawCmd}`;
+                            normalizedItem = { ...item, commandId: normalizedCommandId };
+                        }
+                    }
+                    const dispose = this._uiBridge.registerMenuItem(extId, normalizedItem);
                     disposables.push(dispose);
                     return dispose;
                 };

@@ -40,7 +40,7 @@ import { PlaybackEngine } from './core/playbackEngine.js';
 import { serializeMaidata } from './core/wmcxExtract.js';
 import { SyncManager } from './sync/syncManager.js';
 import { applyFeatureVisibility, isFeatureEnabled } from './core/featureFlags.js';
-import { initServiceWorker } from './core/swManager.js';
+import { initServiceWorker, checkForAppUpdate } from './core/swManager.js';
 import { runInitModal } from './core/init.js';
 import { SecondaryWindowManager } from './features/secondaryWindow.js';
 import { PlaybackController } from './features/playbackController.js';
@@ -80,7 +80,7 @@ import { clearGlobalSpriteCaches } from './render/simaiRenderer.js';
 import { clearSpectrogramCanvasCache } from './core/audioSpectrogram.js';
 import './decode.js';
 import { decodeWorkerManager } from './core/decodeWorkerManager.js';
-import { t, setLang, getLangSetting, i18nReady, onLanguageChange } from './i18n.js';
+import { t, setLang, getCurrentLang, getLangSetting, i18nReady, onLanguageChange } from './i18n.js';
 import { audioManager } from './audioManager.js';
 import { majdataWs } from './majdataWs.js';
 import { openTapBpm } from './modals/bgmEditor.js';
@@ -358,8 +358,10 @@ const manageResourcesButton = getButton("manageResources", "utility");
 const undoButton = getButton("undo", "utility");
 const redoButton = getButton("redo", "utility");
 const helpBasicButton = getButton("helpBasic", "utility");
+const helpWikiButton = getButton("helpWiki", "utility");
 const changelogButton = getButton("changelog", "utility");
 const aboutButton = getButton("about", "utility");
+const checkUpdateButton = getButton("checkUpdate", "utility");
 const fullscreenButton = getButton("fullscreen", "utility");
 const findReplaceButton = getButton("findReplace", "utility");
 const toggleBkButton = getButton("toggleBk", "utility");
@@ -3498,6 +3500,17 @@ if (helpBasicButton) {
     });
 }
 
+const WIKI_BASE_URL = 'https://seanangle666.github.io/WMCX-Demo-Extensions/';
+const WIKI_SUBPATH_LANGS = new Set(['zh-CN', 'en', 'ja', 'ko']);
+
+if (helpWikiButton) {
+    helpWikiButton.addEventListener('click', () => {
+        const lang = getCurrentLang();
+        const url = WIKI_SUBPATH_LANGS.has(lang) ? `${WIKI_BASE_URL}${lang}/` : WIKI_BASE_URL;
+        window.open(url, '_blank', 'noopener,noreferrer');
+    });
+}
+
 if (changelogButton) {
     changelogButton.addEventListener('click', () => {
         openChangelogModal();
@@ -3507,6 +3520,51 @@ if (changelogButton) {
 if (aboutButton) {
     aboutButton.addEventListener('click', () => {
         openAboutModal();
+    });
+}
+
+if (checkUpdateButton) {
+    const handleCheckUpdate = async () => {
+        if (checkUpdateButton.getAttribute('aria-disabled') === 'true') {
+            simpleToast({ content: t('toast.swCheckingUpdate'), type: 'info', timeout: 1500 });
+            return;
+        }
+
+        checkUpdateButton.setAttribute('aria-disabled', 'true');
+        try {
+            const result = await checkForAppUpdate();
+            switch (result.status) {
+                case 'checking':
+                    simpleToast({ content: t('toast.swCheckingUpdate'), type: 'info', timeout: 1500 });
+                    break;
+                case 'downloading':
+                case 'update-found':
+                    simpleToast({ content: t('toast.swDownloading'), type: 'info', timeout: 2000 });
+                    break;
+                case 'ready':
+                    simpleToast({ content: t('toast.swUpdateAvailable'), type: 'info', timeout: 3000 });
+                    break;
+                case 'up-to-date':
+                    simpleToast({ content: t('toast.swUpToDate'), type: 'success', timeout: 2000 });
+                    break;
+                case 'unsupported':
+                    simpleToast({ content: t('toast.swCheckUpdateUnsupported'), type: 'info', timeout: 2000 });
+                    break;
+                default:
+                    simpleToast({ content: t('toast.swCheckUpdateFailed'), type: 'error', timeout: 3000 });
+                    break;
+            }
+        } finally {
+            checkUpdateButton.removeAttribute('aria-disabled');
+        }
+    };
+
+    checkUpdateButton.addEventListener('click', handleCheckUpdate);
+    checkUpdateButton.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            handleCheckUpdate();
+        }
     });
 }
 

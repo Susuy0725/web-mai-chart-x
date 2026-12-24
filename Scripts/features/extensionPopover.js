@@ -55,10 +55,26 @@ export function getExtensionSettings(extId, schema = []) {
     return result;
 }
 
-function resolveLabel(fallbackLabel, labelKey) {
-    if (labelKey) {
-        const translated = t(labelKey);
-        if (translated && translated !== labelKey) {
+function resolveI18nKey(extensionId, rawKey) {
+    if (!rawKey) return '';
+    if (extensionId) {
+        const prefix = `ext.${extensionId}.`;
+        if (!rawKey.startsWith(prefix)) {
+            const scopedKey = `${prefix}${rawKey}`;
+            const translated = t(scopedKey);
+            if (translated && translated !== scopedKey) {
+                return scopedKey;
+            }
+        }
+    }
+    return rawKey;
+}
+
+function resolveLabel(fallbackLabel, labelKey, extensionId = '') {
+    const resolvedKey = resolveI18nKey(extensionId, labelKey);
+    if (resolvedKey) {
+        const translated = t(resolvedKey);
+        if (translated && translated !== resolvedKey) {
             return translated;
         }
     }
@@ -101,7 +117,8 @@ export function openExtensionPopover(options) {
 
         const row = buildEl('div', { className: 'popup-setting-row' });
         const inputId = `ext-pop-${extensionId}-${field.key}`;
-        const labelText = resolveLabel(field.label || field.key, field.labelKey);
+        const resolvedLabelKey = resolveI18nKey(extensionId, field.labelKey);
+        const labelText = resolveLabel(field.label || field.key, resolvedLabelKey);
         const fieldType = field.type || 'string';
 
         let control;
@@ -110,7 +127,7 @@ export function openExtensionPopover(options) {
             const wrapper = buildEl('label', { className: 'popup-setting-wrapper', 'for': inputId });
 
             const textSpan = buildEl('span', { className: 'popup-setting-text' });
-            if (field.labelKey) textSpan.setAttribute('data-i18n', field.labelKey);
+            if (resolvedLabelKey) textSpan.setAttribute('data-i18n', resolvedLabelKey);
             textSpan.textContent = labelText;
 
             control = document.createElement('input');
@@ -128,7 +145,7 @@ export function openExtensionPopover(options) {
             row.appendChild(wrapper);
         } else {
             const labelEl = buildEl('label', { className: 'popup-setting-label', 'for': inputId });
-            if (field.labelKey) labelEl.setAttribute('data-i18n', field.labelKey);
+            if (resolvedLabelKey) labelEl.setAttribute('data-i18n', resolvedLabelKey);
             labelEl.textContent = labelText;
 
             if (fieldType === 'select' && Array.isArray(field.options)) {
@@ -136,9 +153,10 @@ export function openExtensionPopover(options) {
                 control.id = inputId;
                 control.className = 'popup-setting-dropdown';
                 for (const opt of field.options) {
+                    const resolvedOptLabelKey = resolveI18nKey(extensionId, opt.labelKey);
                     const optEl = buildEl('option', { value: String(opt.value) });
-                    if (opt.labelKey) optEl.setAttribute('data-i18n', opt.labelKey);
-                    optEl.textContent = resolveLabel(opt.label ?? opt.value, opt.labelKey);
+                    if (resolvedOptLabelKey) optEl.setAttribute('data-i18n', resolvedOptLabelKey);
+                    optEl.textContent = resolveLabel(opt.label ?? opt.value, resolvedOptLabelKey);
                     if (String(values[field.key]) === String(opt.value)) {
                         optEl.selected = true;
                     }
@@ -176,9 +194,10 @@ export function openExtensionPopover(options) {
                 control.id = inputId;
                 control.className = 'popup-setting-input popup-setting-input-text';
                 control.autocomplete = 'off';
-                if (field.placeholderKey) control.setAttribute('data-i18n-placeholder', field.placeholderKey);
-                if (field.placeholder || field.placeholderKey) {
-                    control.placeholder = resolveLabel(field.placeholder || '', field.placeholderKey);
+                const resolvedPlaceholderKey = resolveI18nKey(extensionId, field.placeholderKey);
+                if (resolvedPlaceholderKey) control.setAttribute('data-i18n-placeholder', resolvedPlaceholderKey);
+                if (field.placeholder || resolvedPlaceholderKey) {
+                    control.placeholder = resolveLabel(field.placeholder || '', resolvedPlaceholderKey);
                 }
                 control.value = values[field.key] !== undefined ? String(values[field.key]) : '';
                 control.addEventListener('input', () => {
@@ -210,9 +229,10 @@ export function openExtensionPopover(options) {
                 control.type = 'text';
                 control.id = inputId;
                 control.className = 'popup-setting-input';
-                if (field.placeholderKey) control.setAttribute('data-i18n-placeholder', field.placeholderKey);
-                if (field.placeholder || field.placeholderKey) {
-                    control.placeholder = resolveLabel(field.placeholder || '', field.placeholderKey);
+                const resolvedPlaceholderKey = resolveI18nKey(extensionId, field.placeholderKey);
+                if (resolvedPlaceholderKey) control.setAttribute('data-i18n-placeholder', resolvedPlaceholderKey);
+                if (field.placeholder || resolvedPlaceholderKey) {
+                    control.placeholder = resolveLabel(field.placeholder || '', resolvedPlaceholderKey);
                 }
                 control.value = values[field.key] !== undefined ? String(values[field.key]) : '';
                 control.addEventListener('input', () => {
@@ -228,9 +248,10 @@ export function openExtensionPopover(options) {
         container.appendChild(row);
 
         if (field.notice || field.noticeKey) {
+            const resolvedNoticeKey = resolveI18nKey(extensionId, field.noticeKey);
             const noticeEl = buildEl('div', { className: 'popup-setting-notice' });
-            if (field.noticeKey) noticeEl.setAttribute('data-i18n', field.noticeKey);
-            noticeEl.textContent = resolveLabel(field.notice || '', field.noticeKey);
+            if (resolvedNoticeKey) noticeEl.setAttribute('data-i18n', resolvedNoticeKey);
+            noticeEl.textContent = resolveLabel(field.notice || '', resolvedNoticeKey);
             container.appendChild(noticeEl);
         }
     }

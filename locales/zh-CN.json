@@ -112,8 +112,10 @@
     "visualToolModeSelect": "选择 ↖️",
     "help": "帮助",
     "helpBasic": "新手指南",
+    "helpWiki": "Wiki",
     "changelog": "更新日志",
     "about": "关于",
+    "checkUpdate": "检查更新",
     "gotoPlay": "打开Play",
     "simplayCheck": "游玩模拟",
     "simplayCheckDesc": "开启游玩模拟模式（通过模拟手势与感应区高亮检查 Slide 撞尾与配置）",
@@ -401,11 +403,17 @@
     "swPreparing": "准备下载新版本资源...",
     "swDownloading": "正在下载更新",
     "swApplyUpdate": "点击以应用更新",
+    "swCheckingUpdate": "正在检查更新...",
+    "swUpToDate": "当前已是最新版本",
+    "swUpdateAvailable": "已有可用更新，请点击右上角更新提示刷新",
+    "swCheckUpdateFailed": "检查更新失败，请检查网络连接后重试",
+    "swCheckUpdateUnsupported": "当前环境不支持检查更新",
     "storageQuotaExceeded": "本地存储空间已满，部分数据无法写入 IndexedDB。请清理缓存或删除不需要的项目。",
     "skinLoadFailed": "外观加载失败：{error}",
     "projectLoadFailed": "载入项目失败：{error}",
     "easterEggUnlocked": "✨ 神秘设置「???」已解锁！",
-    "flagDemo": "功能开关运作正常"
+    "flagDemo": "功能开关运作正常",
+    "settingKeyCopied": "已复制设置键名：{key}"
   },
   "quickPanel": {
     "middle": "取消",
@@ -450,7 +458,8 @@
       "editorDisplay": "编辑器显示",
       "visualEditor": "可视化编辑器",
       "pairSync": "同步与配对",
-      "majdataView": "MajdataView 连接"
+      "majdataView": "MajdataView 连接",
+      "devAssist": "开发辅助"
     },
     "items": {
       "skin": "音符外观",
@@ -470,7 +479,7 @@
       "enableVideo": "启用背景视频",
       "rotateStars": "星星旋转",
       "slideArrowHideBySensor": "滑星依感应器消失",
-      "majdataMineSlide": "Majdata mine slide 模式",
+      "majdataMineSlide": "Mine Slide 随星星消除",
       "showOutline": "显示判定线",
       "showTapHold": "显示 Tap / Hold",
       "showTouch": "显示 Touch",
@@ -484,7 +493,7 @@
       "SfxVolume": "音效音量",
       "sfxVolumes": "个别音效音量",
       "playHoldEnd": "播放 Hold 结尾音效",
-      "minePlayAnswer": "mine 音符播放 answer 音效",
+      "minePlayAnswer": "Mine 音符播放正解音",
       "readyBeat": "播放预备拍",
       "useRenderedSfx": "使用预渲染音效",
       "autocomplete": "编辑器自动补齐括号",
@@ -570,7 +579,9 @@
       "previewMergeChainSlides": "合并连锁 Slide 为单一线段",
       "timeDisplayCapsuleHoverOpacity": "悬浮时间胶囊悬停透明度",
       "miniPreviewZoomPosition": "预览轨道缩放按钮位置",
-      "pairServerUrl": "配对服务器地址"
+      "pairServerUrl": "配对服务器地址",
+      "showSettingKeys": "显示设置键名",
+      "showSettingKeysTooltip": "在各设置项与下拉选项下方显示对应设置键名与值，辅助扩展开发；点击键名可复制。"
     },
     "itemTooltips": {
       "judgePolicy": "宽松：放宽大 P (Critical Perfect) 判定窗口，补偿低帧率或模拟采样误差。\n严格：采用街机 1 帧基准判定。",
@@ -769,7 +780,8 @@
       "incompleteAudioChunks": "音频传输不完整，请重新同步",
       "transferFailed": "数据传输失败，请重新同步"
     },
-    "gridDivisionCustom": "自订"
+    "gridDivisionCustom": "自订",
+    "copyKeyHint": "点击复制设置键名"
   },
   "popup": {
     "restorePlayDefaults": "恢复默认值",

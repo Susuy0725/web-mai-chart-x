@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { simpleToast } from '../helper.js';
 import { normalizeHexColor } from '../core/themeManager.js';
 import { buildEl } from '../core/dom.js';
 
@@ -192,15 +193,75 @@ function createSettingTooltipIcon(tooltipText) {
     return infoBtn;
 }
 
-function populateLabelWithTooltip(targetEl, labelText, tooltipText) {
-    if (!tooltipText) {
-        targetEl.textContent = labelText;
+/**
+ * 建立可點擊複製設定鍵名的小灰字提示
+ * @param {string} settingKey
+ * @returns {HTMLSpanElement}
+ */
+function createSettingKeyHint(settingKey) {
+    const hintTitle = t('settings.copyKeyHint');
+    const keyEl = buildEl('span', {
+        className: 'popup-setting-key-hint',
+        textContent: settingKey,
+        title: hintTitle,
+        'role': 'button',
+        'tabindex': '0',
+        'aria-label': `${hintTitle}: ${settingKey}`,
+    });
+
+    const copyKey = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(settingKey);
+            simpleToast({
+                content: t('toast.settingKeyCopied', { key: settingKey }),
+                type: 'info',
+                timeout: 1500,
+            });
+        } catch {
+            // 剪貼簿權限受限時靜默略過
+        }
+    };
+
+    keyEl.addEventListener('click', copyKey);
+    keyEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            copyKey(e);
+        }
+    });
+
+    return keyEl;
+}
+
+function populateLabelWithTooltip(targetEl, labelText, tooltipText, settingKey = '') {
+    if (!settingKey) {
+        if (!tooltipText) {
+            targetEl.textContent = labelText;
+            return;
+        }
+        targetEl.classList.add('popup-setting-label-with-info');
+        const textSpan = buildEl('span', { textContent: labelText });
+        targetEl.appendChild(textSpan);
+        targetEl.appendChild(createSettingTooltipIcon(tooltipText));
         return;
     }
-    targetEl.classList.add('popup-setting-label-with-info');
-    const textSpan = buildEl('span', { textContent: labelText });
-    targetEl.appendChild(textSpan);
-    targetEl.appendChild(createSettingTooltipIcon(tooltipText));
+
+    targetEl.classList.add('popup-setting-label-stack');
+    const mainEl = buildEl('span', { className: 'popup-setting-label-main' });
+    if (tooltipText) {
+        mainEl.classList.add('popup-setting-label-with-info');
+        const textSpan = buildEl('span', { textContent: labelText });
+        mainEl.appendChild(textSpan);
+        mainEl.appendChild(createSettingTooltipIcon(tooltipText));
+    } else {
+        mainEl.textContent = labelText;
+    }
+    targetEl.appendChild(mainEl);
+    targetEl.appendChild(createSettingKeyHint(settingKey));
 }
 
 /**
@@ -209,17 +270,19 @@ function populateLabelWithTooltip(targetEl, labelText, tooltipText) {
  * @param {HTMLElement} element
  * @param {Object} [options={}]
  * @param {string} [options.tooltip='']
+ * @param {string} [options.settingKey='']
  * @returns {HTMLDivElement}
  */
 export function createSettingRow(labelText, element, options = {}) {
     const tooltipText = (options && typeof options.tooltip === 'string') ? options.tooltip : '';
+    const settingKey = (options && typeof options.settingKey === 'string') ? options.settingKey.trim() : '';
     const row = buildEl('div', { className: 'popup-setting-row' });
 
     // 1. Checkbox
     if (element.type === 'checkbox') {
         const wrapper = buildEl('label', { className: 'popup-setting-wrapper' });
         const text = buildEl('span', { className: 'popup-setting-text' });
-        populateLabelWithTooltip(text, labelText, tooltipText);
+        populateLabelWithTooltip(text, labelText, tooltipText, settingKey);
         wrapper.appendChild(text);
         wrapper.appendChild(element);
         row.appendChild(wrapper);
@@ -230,7 +293,7 @@ export function createSettingRow(labelText, element, options = {}) {
     if (element.type === 'range') {
         const wrapper = buildEl('div', { className: 'popup-setting-wrapper popup-setting-wrapper-range' });
         const text = buildEl('span', { className: 'popup-setting-text' });
-        populateLabelWithTooltip(text, labelText, tooltipText);
+        populateLabelWithTooltip(text, labelText, tooltipText, settingKey);
 
         if (element._resetBtn) {
             const header = buildEl('div', { className: 'popup-setting-range-header' });
@@ -251,7 +314,7 @@ export function createSettingRow(labelText, element, options = {}) {
 
         const header = buildEl('div', { className: 'popup-setting-object-header' });
         const titleSpan = document.createElement('span');
-        populateLabelWithTooltip(titleSpan, labelText, tooltipText);
+        populateLabelWithTooltip(titleSpan, labelText, tooltipText, settingKey);
         const arrowSpan = buildEl('span', { className: 'popup-setting-arrow-icon', textContent: '▼' });
         header.appendChild(titleSpan);
         header.appendChild(arrowSpan);
@@ -272,7 +335,7 @@ export function createSettingRow(labelText, element, options = {}) {
     // 4. Color Wrap
     if (element.classList && element.classList.contains('popup-setting-color-wrap')) {
         const label = buildEl('label', { className: 'popup-setting-label' });
-        populateLabelWithTooltip(label, labelText, tooltipText);
+        populateLabelWithTooltip(label, labelText, tooltipText, settingKey);
         row.appendChild(label);
         row.appendChild(element);
         return row;
@@ -290,7 +353,7 @@ export function createSettingRow(labelText, element, options = {}) {
 
     // 6. 一般 Number / Dropdown / Text
     const label = buildEl('label', { className: 'popup-setting-label' });
-    populateLabelWithTooltip(label, labelText, tooltipText);
+    populateLabelWithTooltip(label, labelText, tooltipText, settingKey);
     if (!element.classList.contains('popup-setting-dropdown') &&
         !element.classList.contains('popup-setting-input') &&
         !element.classList.contains('popup-setting-color-wrap') &&
@@ -735,6 +798,8 @@ export function createSettingDropdown(value, rawOpts = [], extraClassName = '') 
             o.value = o.textContent = String(opt);
             if (opt == value) o.selected = true;
         }
+        o.dataset.settingLabel = o.textContent;
+        o.dataset.settingValue = o.value;
         select.appendChild(o);
     });
     return select;

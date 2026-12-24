@@ -6,6 +6,12 @@ let isDownloading = false;
 let currentProgress = 0;
 let mockFlowTimer = null;
 let mockCompleteTimer = null;
+let swRegistration = null;
+let isCheckingUpdate = false;
+
+function isReleaseHost() {
+    return self.location.hostname === 'susuy0725.github.io';
+}
 
 function getSwUpdateCapsule() {
     return document.getElementById('swUpdateCapsule');
@@ -182,10 +188,73 @@ export function mockSwUpdateFlow() {
 }
 window.mockSwUpdateFlow = mockSwUpdateFlow;
 
+export async function checkForAppUpdate() {
+    if (!('serviceWorker' in navigator) || !isReleaseHost()) {
+        return { status: 'unsupported' };
+    }
+
+    if (hasCompletedPrompt) {
+        showSwUpdateComplete();
+        return { status: 'ready' };
+    }
+
+    if (isDownloading) {
+        return { status: 'downloading' };
+    }
+
+    if (isCheckingUpdate) {
+        return { status: 'checking' };
+    }
+
+    const reg = swRegistration || await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+        return { status: 'unsupported' };
+    }
+    swRegistration = reg;
+
+    if (reg.waiting) {
+        showSwUpdateComplete();
+        return { status: 'ready' };
+    }
+
+    if (reg.installing) {
+        return { status: 'downloading' };
+    }
+
+    isCheckingUpdate = true;
+    const prevActive = reg.active;
+    let foundUpdate = false;
+    const handleUpdateFound = () => {
+        foundUpdate = true;
+    };
+    reg.addEventListener('updatefound', handleUpdateFound);
+
+    try {
+        await reg.update();
+
+        if (hasCompletedPrompt || Boolean(reg.waiting)) {
+            showSwUpdateComplete();
+            return { status: 'ready' };
+        }
+
+        if (foundUpdate || isDownloading || Boolean(reg.installing) || (prevActive && reg.active !== prevActive)) {
+            return { status: 'update-found' };
+        }
+
+        return { status: 'up-to-date' };
+    } catch (err) {
+        console.warn('Service worker manual update check failed:', err);
+        return { status: 'error', error: err };
+    } finally {
+        reg.removeEventListener('updatefound', handleUpdateFound);
+        isCheckingUpdate = false;
+    }
+}
+
 export function initServiceWorker() {
     bindSwUpdateCapsule();
 
-    const isRelease = self.location.hostname === 'susuy0725.github.io';
+    const isRelease = isReleaseHost();
 
     if (!isRelease) {
         if ('serviceWorker' in navigator) {
@@ -228,6 +297,7 @@ export function initServiceWorker() {
 
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
             .then((reg) => {
+                swRegistration = reg;
                 console.log('Service worker registered:', reg);
 
                 if (reg.waiting && hasExistingController) {

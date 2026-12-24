@@ -112,8 +112,10 @@
     "visualToolModeSelect": "選択 ↖️",
     "help": "ヘルプ",
     "helpBasic": "ビギナーズガイド",
+    "helpWiki": "Wiki",
     "changelog": "更新履歴",
     "about": "このアプリについて",
+    "checkUpdate": "アップデートを確認",
     "gotoPlay": "Playを起動する",
     "simplayCheck": "プレイシミュレーション",
     "simplayCheckDesc": "プレイシミュレーションモードを切り替え（スライドの終点衝突や配置の違和感をセンサー強調と判定で確認）",
@@ -401,11 +403,17 @@
     "swPreparing": "リソースのダウンロードを準備中...",
     "swDownloading": "アップデートをダウンロード中",
     "swApplyUpdate": "クリックして更新を適用",
+    "swCheckingUpdate": "アップデートを確認中...",
+    "swUpToDate": "最新バージョンです",
+    "swUpdateAvailable": "アップデートが利用可能です。右上の更新通知をクリックして再読み込みしてください。",
+    "swCheckUpdateFailed": "アップデートの確認に失敗しました。ネットワーク接続を確認してもう一度お試しください。",
+    "swCheckUpdateUnsupported": "現在の環境ではアップデートの確認に対応していません",
     "storageQuotaExceeded": "ローカルストレージの容量上限に達したため、一部のデータを IndexedDB に保存できませんでした。キャッシュや不要なプロジェクトを削除してください。",
     "skinLoadFailed": "スキンの読み込みに失敗しました：{error}",
     "projectLoadFailed": "プロジェクトの読み込みに失敗しました：{error}",
     "easterEggUnlocked": "✨ 隠し設定「???」がアンロックされました！",
-    "flagDemo": "機能フラグは正常に動作しています"
+    "flagDemo": "機能フラグは正常に動作しています",
+    "settingKeyCopied": "設定キー名をコピーしました：{key}"
   },
   "quickPanel": {
     "middle": "キャンセル",
@@ -450,7 +458,8 @@
       "editorDisplay": "エディター表示",
       "visualEditor": "ビジュアルエディター",
       "pairSync": "同期とペアリング",
-      "majdataView": "MajdataView 接続"
+      "majdataView": "MajdataView 接続",
+      "devAssist": "開発補助"
     },
     "items": {
       "skin": "ノーツの外観",
@@ -470,7 +479,7 @@
       "enableVideo": "背景動画を有効化",
       "rotateStars": "スターの回転",
       "slideArrowHideBySensor": "センサーによるスライド矢印消去",
-      "majdataMineSlide": "Majdata mine slide モード",
+      "majdataMineSlide": "Mine Slideを星に合わせて消去",
       "showOutline": "判定ラインを表示",
       "showTapHold": "Tap / Hold を表示",
       "showTouch": "Touch を表示",
@@ -484,7 +493,7 @@
       "SfxVolume": "SFX音量",
       "sfxVolumes": "各効果音の音量",
       "playHoldEnd": "Hold終端の効果音を再生",
-      "minePlayAnswer": "MineノーツでAnswer音を再生",
+      "minePlayAnswer": "Mineノーツでアンサー音を再生",
       "readyBeat": "予備拍を再生",
       "useRenderedSfx": "事前レンダリング効果音を使用",
       "autocomplete": "エディタの括弧自動補完",
@@ -570,7 +579,9 @@
       "previewMergeChainSlides": "チェーン Slide を 1 本の線で表示",
       "timeDisplayCapsuleHoverOpacity": "フローティング時間カプセルのホバー不透明度",
       "miniPreviewZoomPosition": "プレビュー軌道のズームボタン位置",
-      "pairServerUrl": "ペアリングサーバーURL"
+      "pairServerUrl": "ペアリングサーバーURL",
+      "showSettingKeys": "設定キー名を表示",
+      "showSettingKeysTooltip": "各設定項目とドロップダウン選択肢の下に対応するキー名と値を表示します。キー名をクリックするとコピーできます。"
     },
     "itemTooltips": {
       "judgePolicy": "緩和：Critical Perfect の判定幅を広げ、低フレームレートや模擬サンプリング誤差を補正します。\n厳格：アーケードの 1 フレーム基準で判定します。",
@@ -769,7 +780,8 @@
       "incompleteAudioChunks": "音声データの転送が不完全です。再度同期してください",
       "transferFailed": "データ転送に失敗しました。もう一度同期してください"
     },
-    "gridDivisionCustom": "カスタマイズ"
+    "gridDivisionCustom": "カスタマイズ",
+    "copyKeyHint": "クリックして設定キー名をコピー"
   },
   "popup": {
     "restorePlayDefaults": "初期値に戻す",

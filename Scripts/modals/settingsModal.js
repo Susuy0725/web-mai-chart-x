@@ -63,6 +63,18 @@ export function openSettingsModal(options = {}) {
         }
     };
     const container = buildEl('div', { className: 'popup-setting-container' });
+    const supportsBaseSelect = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('appearance', 'base-select');
+    const syncSettingKeysVisibility = (enabled) => {
+        const isOn = Boolean(enabled);
+        container.classList.toggle('show-setting-keys', isOn);
+        if (!supportsBaseSelect) {
+            container.querySelectorAll('.popup-setting-dropdown option[data-setting-value]').forEach((opt) => {
+                const baseLabel = opt.dataset.settingLabel ?? opt.textContent;
+                const val = opt.dataset.settingValue;
+                opt.textContent = (isOn && val !== undefined && val !== '') ? `${baseLabel} [${val}]` : baseLabel;
+            });
+        }
+    };
 
     // 左側導覽列 (Tabs)
     const sidebar = buildEl('div', { className: 'popup-setting-sidebar' });
@@ -125,6 +137,9 @@ export function openSettingsModal(options = {}) {
     const commitSetting = (targetRef, targetKey, value, item, { save = true } = {}) => {
         const committedValue = assignSettingValue(targetRef, targetKey, value, item?.type, item?.def);
         appContext.setSetting(targetKey, committedValue);
+        if (targetKey === 'showSettingKeys') {
+            syncSettingKeysVisibility(committedValue);
+        }
         if (item?.apply) {
             try {
                 item.apply(committedValue);
@@ -672,7 +687,7 @@ export function openSettingsModal(options = {}) {
 
                     const subLabelKey = item.subLabels?.[subKey] || `${labelPrefix}.${subKey}`;
                     const subLabel = t(subLabelKey);
-                    const subRow = createRow(subLabel !== subLabelKey ? subLabel : subKey, subSlider);
+                    const subRow = createRow(subLabel !== subLabelKey ? subLabel : subKey, subSlider, { settingKey: `${targetKey}.${subKey}` });
                     el.appendChild(subRow);
                 });
 
@@ -792,7 +807,7 @@ export function openSettingsModal(options = {}) {
 
                     el._subRefs[subKey] = colorInput;
 
-                    const subRow = createRow(subLabel, colorInput);
+                    const subRow = createRow(subLabel, colorInput, { settingKey: `${targetKey}.${subKey}` });
                     el.appendChild(subRow);
                 });
 
@@ -845,10 +860,14 @@ export function openSettingsModal(options = {}) {
                 });
             }
 
+            const settingKey = (item.type !== 'button' && typeof targetKey === 'string' && targetKey.trim())
+                ? targetKey.trim()
+                : '';
             const rowEl = item.type === 'keybindings'
                 ? el
                 : createRow(t(item.label), el, {
                     tooltip: item.tooltip ? t(item.tooltip) : '',
+                    settingKey,
                 });
 
             inputRefs[item.id] = {
@@ -868,6 +887,7 @@ export function openSettingsModal(options = {}) {
     });
 
     syncConditionalRows();
+    syncSettingKeysVisibility(Boolean(settings.showSettingKeys));
 
     const unsubscribeLayoutReset = eventBus.on(EVENTS.LAYOUT_RESET, () => {
         const heightRef = inputRefs.miniPreviewHeight;
@@ -959,6 +979,7 @@ export function openSettingsModal(options = {}) {
                     });
 
                     syncConditionalRows();
+                    syncSettingKeysVisibility(Boolean(settings.showSettingKeys));
                     if (setEditorCss) setEditorCss();
                     if (draw) draw();
                     if (saveSettingsDebounce) saveSettingsDebounce();

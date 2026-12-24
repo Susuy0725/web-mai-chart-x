@@ -94,6 +94,9 @@ function copySlideState(from, to) {
     to.hideStar = from.hideStar;
     to.judgeResult = from.judgeResult;
     to._slideJudged = from._slideJudged;
+    to.lastStayTime = from.lastStayTime;
+    to._judgeDisplayTime = from._judgeDisplayTime;
+    to._judgeVisualDisplayTime = from._judgeVisualDisplayTime;
     to._judgeSettleTime = from._judgeSettleTime;
     to._judgeEffectSpawned = from._judgeEffectSpawned;
     to._mineTouched = from._mineTouched;

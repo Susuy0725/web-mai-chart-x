@@ -45,7 +45,14 @@ import { runInitModal } from './core/init.js';
 import { SecondaryWindowManager } from './features/secondaryWindow.js';
 import { PlaybackController } from './features/playbackController.js';
 import { frameProfiler } from './core/frameProfiler.js';
-import { initFileHandlers, saveProjectFilesToIDB } from './features/fileHandler.js';
+import { initFileHandlers, saveProjectFilesToIDB, decideImportTarget } from './features/fileHandler.js';
+import {
+    DIRECT_EDIT_KEYS,
+    isDirectEditSupported,
+    syncDirectEditKey,
+    clearDirectEditMeta,
+    triggerOpenDirectFolder,
+} from './services/directEdit.js';
 import { initQuickPanel } from './features/quickPanel.js';
 import { openHelpModal } from './modals/helpModal.js';
 import { openAboutModal } from './modals/aboutModal.js';
@@ -135,8 +142,16 @@ function revokeBlobUrls() {
 let replacingProjectId = null;
 const isCurrentProjectReplacing = () => replacingProjectId !== null && replacingProjectId === currentProjectId;
 
-// 專案命名空間化的讀寫包裝
-const projSet = (key, value) => isCurrentProjectReplacing() ? Promise.resolve(false) : idbSetProject(currentProjectId, key, value);
+// 專案命名空間化的讀寫包裝（啟用直接編輯模式時，同步將譜面與素材寫回已連結的本機資料夾）
+const projSet = (key, value) => {
+    if (isCurrentProjectReplacing()) return Promise.resolve(false);
+    const projectId = currentProjectId;
+    const idbPromise = idbSetProject(projectId, key, value);
+    if (isFeatureEnabled('directEdit') && isDirectEditSupported() && DIRECT_EDIT_KEYS.includes(key)) {
+        syncDirectEditKey(projectId, key, value).catch(() => { });
+    }
+    return idbPromise;
+};
 const projGet = (key) => idbGetProject(currentProjectId, key);
 
 window.popupWindow = popupWindow;
@@ -6670,7 +6685,7 @@ async function loadProject(projectId) {
  * @param {string|null} targetId - 要覆寫的專案，null 表示建立新專案
  * @param {() => Promise<string>} write - 執行寫入並回傳專案 ID
  */
-async function writeProjectAndLoad(targetId, write) {
+async function writeProjectAndLoad(targetId, write, { afterWrite } = {}) {
     const openedId = currentProjectId;
     playbackEngine?.stop();
     await flushProjectEdits();
@@ -6679,11 +6694,18 @@ async function writeProjectAndLoad(targetId, write) {
     replacingProjectId = targetId;
     try {
         projectId = await write();
+        if (typeof afterWrite === 'function') {
+            await afterWrite(projectId);
+        } else if (targetId && isFeatureEnabled('directEdit')) {
+            // 明確以其他資料夾／壓縮檔覆寫既有專案時，解除原本的直接編輯連結以避免誤覆寫舊資料夾
+            await clearDirectEditMeta(projectId);
+        }
     } finally {
         replacingProjectId = null;
     }
     // 寫入期間使用者已切換到其他專案時，不打斷目前的編輯
     if (currentProjectId === openedId) await loadProject(projectId);
+    return projectId;
 }
 
 /**
@@ -6691,12 +6713,13 @@ async function writeProjectAndLoad(targetId, write) {
  * @param {FileList|File[]|Object} files - 本機檔案，或 JSZip 的 files 物件
  * @param {string} name - 譜面未標示標題時使用的名稱
  * @param {string|null} targetId - 要覆寫的專案，null 表示建立新專案
+ * @param {{ afterWrite?: (projectId: string) => Promise<void> }} [options]
  */
-function importProjectFiles(files, name, targetId) {
+function importProjectFiles(files, name, targetId, options) {
     return writeProjectAndLoad(targetId, async () => {
         const { projectId } = await saveProjectFilesToIDB(files, name, targetId, { replaceMissing: true });
         return projectId;
-    });
+    }, options);
 }
 
 /**
@@ -6743,6 +6766,10 @@ if (projectManagerButton) {
 async function _init() {
     await i18nReady;
     applyFeatureVisibility();
+    document.querySelector('[data-buttonAction="openDirectFolder"]')?.addEventListener('click', () => {
+        if (!isFeatureEnabled('directEdit')) return;
+        triggerOpenDirectFolder(getProjectImportCtx(), { decideImportTarget });
+    });
     document.querySelector('[data-buttonAction="flagDemo"]')?.addEventListener('click', () => {
         simpleToast({ content: t('toast.flagDemo'), type: 'success', timeout: 2000 });
     });

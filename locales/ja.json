@@ -63,6 +63,7 @@
     "fileAddVideo": "動画を追加",
     "fileImportFromVideo": "動画からインポート",
     "fileReadMaidata": "maidataを読み込む",
+    "fileOpenDirectFolder": "フォルダを直接編集",
     "tools": "ツール",
     "toolsGetNowNoteIndex": "カーソルを再生ヘッドに移動",
     "toolsGetCursorNoteIndex": "再生ヘッドをカーソルに移動",
@@ -324,6 +325,12 @@
     "projectReloaded": "現在のプロジェクトを再読み込みしました",
     "noProjectToReload": "再読み込みできるプロジェクトが見つかりません",
     "projectReloadFailed": "プロジェクトの再読み込みに失敗しました",
+    "directEditUnsupported": "このブラウザはローカルフォルダの直接編集に対応していません（Chrome / Edge など File System Access API 対応のデスクトップブラウザが必要です）",
+    "directEditOpened": "直接編集フォルダ「{name}」を開きました",
+    "directEditPermissionDenied": "フォルダの読み書き権限が取得できませんでした",
+    "directEditUnlinked": "フォルダの直接編集リンクを解除しました",
+    "directEditWriteFailed": "ローカルファイル「{name}」の書き込みに失敗しました",
+    "directEditNeedReauth": "フォルダ「{name}」への直接保存には再認証が必要です。プロジェクト管理から再読み込みしてください",
     "playDefaultsRestored": "プレイ設定を初期値に戻しました。",
     "loadingAssetsWait": "素材を読み込み中、しばらくお待ちください...",
     "playbackStartFailed": "再生を開始できませんでした。もう一度お試しください。",
@@ -704,6 +711,10 @@
       "pairSync": {
         "name": "同期とペアリング",
         "desc": "エディターと Play ページに同期ペアリングボタンとペアリングサーバー設定を表示します"
+      },
+      "directEdit": {
+        "name": "直接編集モード",
+        "desc": "対応ブラウザ（Chrome / Edge など）でローカルフォルダ内の譜面や素材を直接開き、リアルタイムで書き戻します"
       }
     },
     "renderResolutionOpts": {
@@ -1064,6 +1075,12 @@
       "exportBtn": "エクスポート",
       "importBtn": "プロジェクトをインポート",
       "importFolder": "フォルダをインポート",
+      "openDirectFolder": "直接編集フォルダ",
+      "directEditBadge": "直接編集",
+      "directEditLinked": "リンク中のフォルダ: {name}",
+      "directEditReauth": "再認証してフォルダから再読み込み",
+      "directEditUnlink": "フォルダリンクを解除",
+      "directEditReloaded": "フォルダ「{name}」から再読み込みしました",
       "importZip": "Zipをインポート",
       "newBlankProject": "新規プロジェクト",
       "loadBtn": "読み込み",

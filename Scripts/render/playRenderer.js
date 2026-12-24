@@ -322,6 +322,16 @@ export class SimaiRenderer extends BaseSimaiRenderer {
 
     shouldSkipSlideStar(s) {
         const tail = s.chainTail || s;
+        if (this.isSlideWaitingForJudgeDisplay(tail)) {
+            // 參照 MajdataViewX SlideUpdateJob：實際判定後仍在 lastStayTime 停留期間時，
+            // 依目前時間保留對應區段的引導星（含抵達終點後停留至判定顯示當下）
+            const startT = s.time + (s.slideDelay ?? 0);
+            const endT = startT + (s.slideDuration ?? 0);
+            const isFirst = Boolean(s.firstSlide || !s.prevSlide);
+            const isTail = s === tail;
+            const inWindow = (this.globalTime >= startT || isFirst) && (this.globalTime < endT || isTail);
+            return !inWindow;
+        }
         return !!(s.hideStar || tail.slideFinish || s.chainFinished);
     }
 

@@ -34,7 +34,7 @@ const SIM_MUTABLE_KEYS = [
     '_simplayUseButton', '_startEffectPlayed', '_endEffectPlayed', '_slideStartPlayed',
     '_answerSoundPlayed', '_holdEndAnswerPlayed', '_hanabiSoundPlayed', '_riserActive',
     'slideProgress', 'slideFinish', 'chainFinished', 'hideStar', '_slideJudged',
-    '_judgeEffectSpawned', '_judgeSettleTime', 'judgeResult', '_lastSimStepIdx',
+    '_judgeEffectSpawned', 'lastStayTime', '_judgeDisplayTime', '_judgeVisualDisplayTime', '_judgeSettleTime', 'judgeResult', '_lastSimStepIdx',
     '_singleAreaTriggered', 'judgeQueue', 'judgeQueues', '_fullJudgeQueue',
     '_fullJudgeQueues', '_totalAreasCount', 'prevSlide', 'nextSlide', 'chainLeader',
     'chainTail', 'chainList', 'headNote', 'touchGroup', '_slideGroup',

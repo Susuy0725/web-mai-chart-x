@@ -929,6 +929,9 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                     note.hideStar = true;
                     note._slideJudged = true;
                     note._judgeEffectSpawned = true;
+                    note.lastStayTime = 0;
+                    note._judgeDisplayTime = endTargetT;
+                    note._judgeVisualDisplayTime = endTargetT;
                     note._judgeSettleTime = endTargetT;
                     note.slideProgress = note.isMine ? 0 : 1;
                     note._startEffectPlayed = true;
@@ -947,6 +950,9 @@ export function resetNotesForSeek(datas, targetGlobalTime, {
                 note.hideStar = false;
                 note._slideJudged = false;
                 note._judgeEffectSpawned = false;
+                note.lastStayTime = null;
+                note._judgeDisplayTime = null;
+                note._judgeVisualDisplayTime = null;
                 note._judgeSettleTime = null;
                 note.judgeResult = null;
                 note._simplayAutoCompleted = false;
@@ -1897,19 +1903,31 @@ export function updateManualPlayState({
                 if (note.isMine) {
                     note._mineTouched = true;
                     note._mineBarsHidden = true;
+                    note.lastStayTime = 0;
+                    note._judgeDisplayTime = globalTime;
+                    note._judgeVisualDisplayTime = visualGlobalTime;
                     note._judgeSettleTime = globalTime;
                     note.judgeResult = evaluateSlideGrade(globalTime - judgeTiming, note);
                     note._judgeEffectSpawned = true;
                     emitJudgeFx(note, note.judgeResult);
                 } else {
-                    note._judgeSettleTime = Math.max(globalTime, minDelayTiming);
                     const diffSec = (isAuto && simplayPerfect) ? 0 : (globalTime - judgeTiming);
                     note.judgeResult = evaluateSlideGrade(diffSec, note);
+                    // 參照 MajdataViewX SlideUpdateJob / SlideData：
+                    // 實際滑完後延遲 lastStayTime (= slideDuration * tableConst) 再隱藏星頭、顯示判定、播 Break 結尾音並結算；
+                    // 若超出自然 LateGood 視窗（diffSec > GOOD_AREA_SEC），則取消延遲（lastStayTime = 0）立刻顯示。
+                    const stayDelay = (diffSec > JUDGE_WINDOWS.SLIDE.GOOD_AREA_SEC) ? 0 : Math.max(0, lastWaitTimeSec);
+                    const displayTiming = globalTime + stayDelay;
+                    note.lastStayTime = stayDelay;
+                    note._judgeDisplayTime = displayTiming;
+                    note._judgeVisualDisplayTime = visualGlobalTime + stayDelay;
+                    note._judgeSettleTime = displayTiming;
                 }
             }
 
             if (!note.isMine && isGroupPartEnd && note._slideJudged && !note._judgeEffectSpawned) {
-                if (globalTime >= minDelayTiming) {
+                const displayTiming = Number.isFinite(note._judgeDisplayTime) ? note._judgeDisplayTime : minDelayTiming;
+                if (globalTime >= displayTiming - 1e-6) {
                     note._judgeEffectSpawned = true;
                     emitJudgeFx(note, note.judgeResult);
                     if (note.isBreak && !note._endEffectPlayed && note.judgeResult && note.judgeResult.grade !== 'MISS') {
@@ -1929,6 +1947,9 @@ export function updateManualPlayState({
                         if (globalTime >= judgeTiming) {
                             note._slideJudged = true;
                             note._mineBarsHidden = true;
+                            note.lastStayTime = Math.max(0, endTiming - globalTime);
+                            note._judgeDisplayTime = endTiming;
+                            note._judgeVisualDisplayTime = visualGlobalTime + note.lastStayTime;
                             note._judgeSettleTime = endTiming;
                             note.judgeResult = makeCriticalPerfectResult(note);
                             if (settings.majdataMineSlide) {
@@ -1985,6 +2006,9 @@ export function updateManualPlayState({
                 if (isTail) {
                     if (!note._slideJudged) {
                         note._slideJudged = true;
+                        note.lastStayTime = 0;
+                        note._judgeDisplayTime = tooLateTiming;
+                        note._judgeVisualDisplayTime = visualGlobalTime;
                         note._judgeSettleTime = tooLateTiming;
                         const queueRemaining = getMaxQueueLength(queues);
                         const allParentsFinished = !note.prevSlide || note.prevSlide.slideFinish;
@@ -2024,6 +2048,9 @@ export function updateManualPlayState({
                 } else {
                     if (!tail._slideJudged) {
                         tail._slideJudged = true;
+                        tail.lastStayTime = 0;
+                        tail._judgeDisplayTime = tooLateTiming;
+                        tail._judgeVisualDisplayTime = visualGlobalTime;
                         tail._judgeSettleTime = tooLateTiming;
                         tail.judgeResult = {
                             grade: 'MISS',
@@ -2182,7 +2209,8 @@ export function evaluatePlayFrameScoreAndBuckets({
                     if (note.time < minUnsettledTime) minUnsettledTime = note.time;
                     return true;
                 }
-            } else if (((!note.slideFinish && !note._slideJudged && scoreNow <= tooLateTiming) || (note.slideFinish && scoreNow < minDelayTiming))) {
+            } else if ((!note.slideFinish && !note._slideJudged && scoreNow <= tooLateTiming)
+                || (note.slideFinish && (!note._slideJudged || (!note._judgeEffectSpawned && scoreNow < (note._judgeDisplayTime ?? minDelayTiming))))) {
                 if (note.time < minUnsettledTime) minUnsettledTime = note.time;
                 return true;
             }
@@ -2530,7 +2558,11 @@ export function evaluatePlayFrameScoreAndBuckets({
 
             const endTargetT = note.time + skipT;
             const endNoteT = endTargetT - globalTime;
-            if (endNoteT <= lookAhead && !note._endEffectPlayed) {
+            const isSlideWaitingLastStay = (noteType === 'slide')
+                && Number.isFinite(note._judgeDisplayTime)
+                && !note._judgeEffectSpawned
+                && scoreNow < note._judgeDisplayTime;
+            if (endNoteT <= lookAhead && !note._endEffectPlayed && !isSlideWaitingLastStay) {
                 const shouldPlayEndSound =
                     (noteType === "slide" && note.lastSlide && note.isBreak && (note.slideFinish || (note.slideProgress ?? 0) >= 0.5)) ||
                     (note.holdDuration !== undefined && noteType !== "tap" && settings.playHoldEnd !== false && (note._holdPressed || note.holdFinish) && (!note.judgeResult || note.judgeResult.grade !== 'MISS'));
@@ -2579,7 +2611,14 @@ export function evaluatePlayFrameScoreAndBuckets({
                 const tail = note.chainTail || note;
                 const isMajdataMineDone = Boolean(note.isMine && settings.majdataMineSlide && globalTime >= note.time + (note.slideDelay ?? 0) + (note.slideDuration ?? 0));
                 const isFinished = tail.slideFinish || note.chainFinished || isMajdataMineDone;
-                if (!isFinished) {
+                // 參照 MajdataViewX SlideUpdateJob：實際已判定但尚在 lastStayTime 停留期間時，
+                // 需留在渲染桶內保留引導星顯示，直到判定文字顯示當下才消失；軌道仍由渲染器依完成狀態立即隱藏
+                const isWaitingJudgeDisplay = isFinished && !note.isMine && !isMajdataMineDone
+                    && Boolean(tail._slideJudged || tail.judgeResult)
+                    && !tail._judgeEffectSpawned
+                    && Number.isFinite(tail._judgeDisplayTime)
+                    && scoreNow < tail._judgeDisplayTime;
+                if (!isFinished || isWaitingJudgeDisplay) {
                     buckets.slide.push(note);
                 }
             } else if (noteType === 'hold' || noteType === 'tap') {

@@ -6,7 +6,15 @@ import { getDriveMeta, setDriveMeta, checkFileStillValid } from '../services/dri
 import { ensureSignedIn } from '../services/driveAuth.js';
 import { uploadFile } from '../services/driveApi.js';
 import { createTransferProgress, TransferTask, bindTaskToProgress } from '../services/transferProgress.js';
-import { buildProjectZipById, triggerImportFolder, triggerImportZip } from '../features/fileHandler.js';
+import { buildProjectZipById, decideImportTarget, triggerImportFolder, triggerImportZip } from '../features/fileHandler.js';
+import { isFeatureEnabled } from '../core/featureFlags.js';
+import {
+    isDirectEditSupported,
+    getDirectEditMeta,
+    clearDirectEditMeta,
+    triggerOpenDirectFolder,
+    reauthorizeAndReloadDirectEdit,
+} from '../services/directEdit.js';
 import { buildEl } from '../core/dom.js';
 
 /**
@@ -273,6 +281,21 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                 coverContainer.appendChild(cloudBadge);
             }
 
+            // 直接編輯資料夾徽章標籤（僅在啟用實驗功能時顯示）
+            const directMeta = isFeatureEnabled('directEdit') ? await getDirectEditMeta(proj.id) : null;
+            if (thisRenderVersion !== activeRenderVersion) return;
+
+            if (directMeta?.dirHandle) {
+                const directBadge = document.createElement('div');
+                const folderName = directMeta.folderName || directMeta.dirHandle.name || '';
+                directBadge.title = t('popup.projectManager.directEditLinked', { name: folderName });
+                directBadge.className = driveMeta?.driveFileId
+                    ? 'drive-badge drive-badge--direct pm-badge-cloud-left pm-badge-direct-stacked'
+                    : 'drive-badge drive-badge--direct pm-badge-cloud-left';
+                directBadge.innerHTML = `<span class="material-symbols-outlined" translate="no">folder_open</span><span>${t('popup.projectManager.directEditBadge')}</span>`;
+                coverContainer.appendChild(directBadge);
+            }
+
             card.appendChild(coverContainer);
 
             // 下方資訊區
@@ -309,6 +332,27 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
                     startProjectUpload(proj, card, getFileHandlerCtx);
                 }, uploadVariant);
                 btnRow.appendChild(uploadBtn);
+            }
+
+            if (directMeta?.dirHandle && isDirectEditSupported()) {
+                const reloadDirectBtn = makeIconButton('sync', t('popup.projectManager.directEditReauth'), async () => {
+                    if (activeUploads.has(proj.id)) return;
+                    if (typeof getFileHandlerCtx !== 'function') {
+                        simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
+                        return;
+                    }
+                    await reauthorizeAndReloadDirectEdit(proj.id, getFileHandlerCtx());
+                    triggerAllListRefresh();
+                }, 'drive-file-btn--download');
+                btnRow.appendChild(reloadDirectBtn);
+
+                const unlinkDirectBtn = makeIconButton('link_off', t('popup.projectManager.directEditUnlink'), async () => {
+                    if (activeUploads.has(proj.id)) return;
+                    await clearDirectEditMeta(proj.id);
+                    triggerAllListRefresh();
+                    simpleToast({ content: t('toast.directEditUnlinked'), type: 'info', timeout: 1600 });
+                }, 'drive-file-btn--download');
+                btnRow.appendChild(unlinkDirectBtn);
             }
 
             // 重新命名按鈕
@@ -458,6 +502,25 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         }
         triggerAllListRefresh();
     };
+
+    if (isFeatureEnabled('directEdit') && isDirectEditSupported()) {
+        const openDirectFolderBtn = buildEl('button', {
+            type: 'button',
+            className: 'drive-signout-btn',
+            textContent: t('popup.projectManager.openDirectFolder'),
+        });
+        openDirectFolderBtn.onclick = () => {
+            if (typeof getFileHandlerCtx !== 'function') {
+                simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
+                return;
+            }
+            triggerOpenDirectFolder(getFileHandlerCtx(), {
+                decideImportTarget,
+                onComplete: () => triggerAllListRefresh()
+            });
+        };
+        localToolBar.appendChild(openDirectFolderBtn);
+    }
 
     localToolBar.append(importFolderBtn, importZipBtn, newBlankBtn);
 

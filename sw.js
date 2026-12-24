@@ -74,6 +74,7 @@ const ASSETS = [
     './Scripts/services/driveAuth.js',
     './Scripts/services/driveOpenWith.js',
     './Scripts/services/driveSync.js',
+    './Scripts/services/directEdit.js',
     './Scripts/services/transferProgress.js',
     './Scripts/core/appContext.js',
     './Scripts/core/aspectRatio.js',

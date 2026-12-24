@@ -19,7 +19,7 @@ const SKIP_NOTE_RUNTIME_KEYS = new Set([
     'judgeResult', '_headJudge', '_settledCommitted', '_missReported', '_mineTouched',
     '_startEffectPlayed', '_endEffectPlayed', '_slideStartPlayed', '_answerSoundPlayed',
     '_holdEndAnswerPlayed', '_hanabiSoundPlayed', '_riserActive', '_judgeEffectSpawned',
-    '_judgeSettleTime', '_slideJudged', '_simplayAutoCompleted', '_simplayUseButton',
+    'lastStayTime', '_judgeDisplayTime', '_judgeVisualDisplayTime', '_judgeSettleTime', '_slideJudged', '_simplayAutoCompleted', '_simplayUseButton',
     '_lastSimStepIdx', '_singleAreaTriggered', '_lastQueued',
     'triggered', 'triggeredTime', 'headTriggered', 'unlocked', 'slideFinish', 'chainFinished',
     'hideStar', 'slideProgress', 'isHolding', '_holdPressed', 'holdFinish',

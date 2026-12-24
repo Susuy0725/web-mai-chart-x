@@ -38,6 +38,12 @@ export const FEATURE_FLAGS = Object.freeze([
         descKey: 'settings.featureFlags.pairSync.desc',
         expires: '2027-03-31',
     },
+    {
+        id: 'directEdit',
+        nameKey: 'settings.featureFlags.directEdit.name',
+        descKey: 'settings.featureFlags.directEdit.desc',
+        expires: '2027-06-30',
+    },
 ]);
 
 const isRegistered = (id) => FEATURE_FLAGS.some((flag) => flag.id === id);

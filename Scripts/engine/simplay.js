@@ -193,7 +193,7 @@ export class SimulatedPlayController {
         virtualFinger = true,
         virtualFingerRadius = 3.6,
         unlockHoldLock = false,
-        assist = true, // 示範用輔助：擊打誤差歸零、Slide 逾時自動補完；無理檢測須關閉以取得真實判定
+        assist = true, // 示範用輔助：套用 Tap/Hold/Touch 的 forcePerfect / randomOffset；Slide 維持真實判定不強制補完
         slideGroups = null, // 相同的 Slide 共用一根手指，見 slideGroups.js
     }) {
         const hitDiffOverride = (lateSec) => (assist ? (forcePerfect ? 0 : lateSec + randomOffset) : null);
@@ -369,9 +369,9 @@ export class SimulatedPlayController {
                     if (note.slideFinish) {
                         return;
                     }
-                    // 無輔助時只要手指已滑到前段終點就接續下一段，前段是否完成交由判定引擎決定
+                    // 只要手指已滑到前段終點就接續下一段，前段是否完成交由判定引擎決定
                     if (note.prevSlide && !note.prevSlide.slideFinish
-                        && (assist || !this._slidePaceMap.get(note.prevSlide)?.arrived)) {
+                        && !this._slidePaceMap.get(note.prevSlide)?.arrived) {
                         return;
                     }
 
@@ -392,7 +392,7 @@ export class SimulatedPlayController {
                     const arriveEndTime = Math.max(0.001, isGroupPartEnd ? (slideDuration * (1 - tableConst)) : slideDuration);
                     const touchHoldEnd = isGroupPartEnd ? 0.08 : 0.02;
                     const starSlideT = slideT - slideOffset;
-                    const effectiveSlideT = (assist || starSlideT < 0)
+                    const effectiveSlideT = (starSlideT < 0)
                         ? starSlideT
                         : this._paceSlideFinger(note, starSlideT, arriveEndTime, globalTime);
 
@@ -578,19 +578,6 @@ export class SimulatedPlayController {
                             }
                         }
                     }
-
-                    if (assist && effectiveSlideT >= arriveEndTime + touchHoldEnd && !note.slideFinish) {
-                        let hadRemaining = false;
-                        for (let b = 0; b < queues.length; b++) {
-                            if (queues[b].length > 0) {
-                                hadRemaining = true;
-                                queues[b].length = 0;
-                            }
-                        }
-                        if (hadRemaining) {
-                            note._simplayAutoCompleted = true;
-                        }
-                    }
                 }
             }
         };
@@ -623,7 +610,7 @@ export class SimulatedPlayController {
             const sn = this._activeSlides[sIdx];
             const paced = (slideGroups && sn._slideGroup) ? sn._slideGroup.rep : sn;
             const sOff = !forcePerfect ? Math.max(0, this._slideOffsetMap.get(paced.chainLeader || paced) || 0) : 0;
-            const sEnd = sn.time + (sn.slideDelay ?? 0) + (sn.slideDuration ?? 0) + ((sn.lastSlide || !sn.nextSlide) ? 0.08 : 0.02) + sOff + (assist ? 0.1 : 0.7); // 無輔助時保留到判定窗結束，讓晚到的手指滑完
+            const sEnd = sn.time + (sn.slideDelay ?? 0) + (sn.slideDuration ?? 0) + ((sn.lastSlide || !sn.nextSlide) ? 0.08 : 0.02) + sOff + 0.7; // 保留到判定窗結束，讓晚到的手指滑完
             if (sn.slideFinish || sn.isMine || globalTime > sEnd) {
                 this._activeSlideSet.delete(sn);
                 this._activeSlides.splice(sIdx, 1);
@@ -656,7 +643,7 @@ export class SimulatedPlayController {
             const slideDelay = note.slideDelay ?? 0;
             const slideDuration = note.slideDuration ?? 0;
             const touchHoldEnd = (note.lastSlide || !note.nextSlide) ? 0.08 : 0.02;
-            const slideSpanExt = (!forcePerfect && noteType === 'slide') ? 0.8 : 0.1;
+            const slideSpanExt = (noteType === 'slide') ? 0.8 : 0.1;
             const maxActiveSpan = isHoldNote
                 ? Math.max(note.holdDuration ?? 0, touchDur) + 0.1
                 : (noteType === 'slide' ? (slideDelay + slideDuration + touchHoldEnd + slideSpanExt) : (touchDur + 0.1));

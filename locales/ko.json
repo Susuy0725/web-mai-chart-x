@@ -63,6 +63,7 @@
     "fileAddVideo": "영상 추가",
     "fileImportFromVideo": "영상에서 가져오기",
     "fileReadMaidata": "maidata 읽기",
+    "fileOpenDirectFolder": "폴더 직접 편집",
     "tools": "기능/도구",
     "toolsGetNowNoteIndex": "커서를 재생 위치로 이동",
     "toolsGetCursorNoteIndex": "재생 위치를 커서로 이동",
@@ -324,6 +325,12 @@
     "projectReloaded": "현재 프로젝트를 다시 불러왔습니다",
     "noProjectToReload": "다시 불러올 프로젝트를 찾을 수 없습니다",
     "projectReloadFailed": "프로젝트를 다시 불러오지 못했습니다",
+    "directEditUnsupported": "이 브라우저는 로컬 폴더 직접 편집을 지원하지 않습니다 (Chrome / Edge 등 File System Access API를 지원하는 데스크톱 브라우저가 필요합니다)",
+    "directEditOpened": "직접 편집 폴더 \"{name}\"을(를) 열었습니다",
+    "directEditPermissionDenied": "폴더 읽기/쓰기 권한이 거부되었습니다",
+    "directEditUnlinked": "폴더 직접 편집 연결을 해제했습니다",
+    "directEditWriteFailed": "로컬 파일 \"{name}\" 쓰기에 실패했습니다",
+    "directEditNeedReauth": "폴더 \"{name}\"에 직접 저장하려면 재인증이 필요합니다. 프로젝트 관리자에서 다시 불러오세요",
     "playDefaultsRestored": "플레이 설정을 기본값으로 복원했습니다.",
     "loadingAssetsWait": "소재 로딩 중, 잠시만 기다려주세요...",
     "playbackStartFailed": "재생을 시작할 수 없습니다. 다시 시도해 주세요.",
@@ -704,6 +711,10 @@
       "pairSync": {
         "name": "동기화 및 페어링",
         "desc": "편집기와 Play 페이지에 동기화 페어링 버튼 및 페어링 서버 설정을 표시합니다"
+      },
+      "directEdit": {
+        "name": "직접 편집 모드",
+        "desc": "지원 브라우저(Chrome / Edge 등)에서 로컬 폴더의 채보와 리소스를 직접 열고 실시간으로 저장합니다"
       }
     },
     "renderResolutionOpts": {
@@ -1064,6 +1075,12 @@
       "exportBtn": "내보내기",
       "importBtn": "프로젝트 가져오기",
       "importFolder": "폴더 가져오기",
+      "openDirectFolder": "직접 편집 폴더",
+      "directEditBadge": "직접 편집",
+      "directEditLinked": "연결된 로컬 폴더: {name}",
+      "directEditReauth": "재인증 및 폴더에서 다시 불러오기",
+      "directEditUnlink": "폴더 연결 해제",
+      "directEditReloaded": "폴더 \"{name}\"에서 다시 불러왔습니다",
       "importZip": "압축 파일 가져오기",
       "newBlankProject": "새 프로젝트",
       "loadBtn": "불러오기",

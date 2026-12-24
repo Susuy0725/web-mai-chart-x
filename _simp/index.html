@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Web mai Chart X - 簡易備援編輯器</title>
+    <style>
+        :root {
+            --bg: #0f141c;
+            --surface: #171e29;
+            --surface-2: #1f2937;
+            --border: #2c384a;
+            --text: #e6edf3;
+            --text-sub: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --danger: #f87171;
+            --warn: #fbbf24;
+            --ok: #34d399;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+            overflow: hidden;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 10px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--accent);
+            margin-right: 4px;
+            white-space: nowrap;
+        }
+
+        .spacer {
+            flex: 1 1 auto;
+            min-width: 8px;
+        }
+
+        button,
+        select,
+        input[type="text"],
+        input[type="number"] {
+            background: var(--surface-2);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 12.5px;
+            line-height: 1.2;
+            outline: none;
+        }
+
+        button {
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.12s, border-color 0.12s;
+        }
+
+        button:hover {
+            background: #293548;
+            border-color: #3f5069;
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: var(--accent);
+            color: #082032;
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+
+        button.primary:hover {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+        }
+
+        button.active {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        select {
+            max-width: 220px;
+        }
+
+        a.btn-link {
+            color: var(--text-sub);
+            text-decoration: none;
+            font-size: 12.5px;
+            padding: 5px 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        a.btn-link:hover {
+            color: var(--text);
+            border-color: #4b5e7a;
+        }
+
+        .subbar {
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            background: #131923;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+        }
+
+        .subbar.open {
+            display: flex;
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 8px;
+            width: 100%;
+        }
+
+        .meta-field {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .meta-field label {
+            color: var(--text-sub);
+            font-size: 11px;
+        }
+
+        .meta-field input {
+            width: 100%;
+        }
+
+        .editor-wrap {
+            flex: 1 1 auto;
+            min-height: 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #editor {
+            flex: 1 1 auto;
+            width: 100%;
+            min-height: 0;
+            border: none;
+            outline: none;
+            resize: none;
+            padding: 12px 14px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            tab-size: 4;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        #editor.nowrap {
+            white-space: pre;
+            word-break: normal;
+            overflow-x: auto;
+        }
+
+        .bottombar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+
+        .bottombar audio {
+            height: 30px;
+            max-width: 320px;
+            flex: 1 1 200px;
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--ok);
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+
+        .status-dot.dirty {
+            background: var(--warn);
+        }
+
+        .status-msg {
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 340px;
+        }
+
+        .status-msg.error {
+            color: var(--danger);
+        }
+
+        .status-msg.warn {
+            color: var(--warn);
+        }
+
+        .status-msg.ok {
+            color: var(--ok);
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 640px) {
+            select {
+                max-width: 150px;
+            }
+
+            .bottombar audio {
+                max-width: 100%;
+                width: 100%;
+                order: -1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="toolbar">
+        <span class="brand">簡易備援編輯器</span>
+        <select id="projectSelect" title="選擇本地專案 (SimaiEditorDB)"></select>
+        <select id="diffSelect" title="切換難度">
+            <option value="1">1: Easy</option>
+            <option value="2">2: Basic</option>
+            <option value="3">3: Advanced</option>
+            <option value="4">4: Expert</option>
+            <option value="5" selected>5: Master</option>
+            <option value="6">6: Re:Master</option>
+            <option value="7">7: U•TA•GE</option>
+        </select>
+        <button type="button" id="saveBtn" class="primary" title="儲存至瀏覽器專案資料庫 (Ctrl+S)">儲存</button>
+        <button type="button" id="openFileBtn" title="從本機開啟 maidata.txt">開啟檔案</button>
+        <button type="button" id="exportBtn" title="匯出完整 maidata.txt">匯出</button>
+        <button type="button" id="metaToggleBtn" title="顯示或隱藏譜面資訊欄位">資訊</button>
+        <button type="button" id="findToggleBtn" title="尋找與取代 (Ctrl+F)">搜尋</button>
+        <button type="button" id="wrapBtn" class="active" title="切換自動換行（超長單行譜面建議關閉）">換行</button>
+        <button type="button" id="fontDownBtn" title="縮小字體">A-</button>
+        <button type="button" id="fontUpBtn" title="放大字體">A+</button>
+        <div class="spacer"></div>
+        <a class="btn-link" href="../" title="返回主編輯器">返回主編輯器</a>
+    </header>
+
+    <section id="metaBar" class="subbar" aria-label="譜面資訊">
+        <div class="meta-grid">
+            <div class="meta-field">
+                <label for="metaTitle">標題 (title)</label>
+                <input type="text" id="metaTitle" data-meta-key="title">
+            </div>
+            <div class="meta-field">
+                <label for="metaArtist">作者 (artist)</label>
+                <input type="text" id="metaArtist" data-meta-key="artist">
+            </div>
+            <div class="meta-field">
+                <label for="metaWholeBpm">基準 BPM (wholebpm)</label>
+                <input type="text" id="metaWholeBpm" data-meta-key="wholebpm">
+            </div>
+            <div class="meta-field">
+                <label for="metaFirst">偏移秒數 (first)</label>
+                <input type="text" id="metaFirst" data-meta-key="first">
+            </div>
+            <div class="meta-field">
+                <label for="metaLv">目前難度等級 (lv)</label>
+                <input type="text" id="metaLv" data-diff-key="lv">
+            </div>
+            <div class="meta-field">
+                <label for="metaDes">目前難度譜師 (des)</label>
+                <input type="text" id="metaDes" data-diff-key="des">
+            </div>
+        </div>
+    </section>
+
+    <section id="findBar" class="subbar" aria-label="尋找與取代">
+        <input type="text" id="findInput" placeholder="尋找..." style="width:180px;">
+        <button type="button" id="findNextBtn">下一個</button>
+        <input type="text" id="replaceInput" placeholder="取代為..." style="width:180px;">
+        <button type="button" id="replaceBtn">取代</button>
+        <button type="button" id="replaceAllBtn">全部取代</button>
+        <button type="button" id="findCloseBtn">關閉</button>
+    </section>
+
+    <main class="editor-wrap">
+        <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off"
+            placeholder="在此輸入 Simai 譜面內容，或由上方選擇專案 / 開啟 maidata.txt..."></textarea>
+    </main>
+
+    <footer class="bottombar">
+        <audio id="bgmPlayer" controls preload="metadata"></audio>
+        <button type="button" id="loadAudioBtn" title="載入本機音訊供簡易試聽">載入音訊</button>
+        <span id="dirtyIndicator"><span id="dirtyDot" class="status-dot"></span><span id="dirtyLabel">已儲存</span></span>
+        <span id="statsLabel" class="mono">0 字元 · 1 行 · 0 逗號</span>
+        <div class="spacer"></div>
+        <span id="statusMsg" class="status-msg"></span>
+    </footer>
+
+    <input type="file" id="hiddenFileInput" class="hidden" accept=".txt,.simai,text/plain">
+    <input type="file" id="hiddenAudioInput" class="hidden" accept="audio/*">
+
+    <script>
+        (() => {
+            'use strict';
+
+            const DB_NAME = 'SimaiEditorDB';
+            const STORE_NAME = 'editorState';
+            const PROJECT_LIST_KEY = '__project_list__';
+            const LAST_PROJECT_KEY = 'simai_lastProjectId';
+            const DIFF_LABELS = {
+                1: '1: Easy',
+                2: '2: Basic',
+                3: '3: Advanced',
+                4: '4: Expert',
+                5: '5: Master',
+                6: '6: Re:Master',
+                7: '7: U•TA•GE',
+            };
+
+            const els = {
+                projectSelect: document.getElementById('projectSelect'),
+                diffSelect: document.getElementById('diffSelect'),
+                saveBtn: document.getElementById('saveBtn'),
+                openFileBtn: document.getElementById('openFileBtn'),
+                exportBtn: document.getElementById('exportBtn'),
+                metaToggleBtn: document.getElementById('metaToggleBtn'),
+                findToggleBtn: document.getElementById('findToggleBtn'),
+                wrapBtn: document.getElementById('wrapBtn'),
+                fontDownBtn: document.getElementById('fontDownBtn'),
+                fontUpBtn: document.getElementById('fontUpBtn'),
+                metaBar: document.getElementById('metaBar'),
+                findBar: document.getElementById('findBar'),
+                findInput: document.getElementById('findInput'),
+                replaceInput: document.getElementById('replaceInput'),
+                findNextBtn: document.getElementById('findNextBtn'),
+                replaceBtn: document.getElementById('replaceBtn'),
+                replaceAllBtn: document.getElementById('replaceAllBtn'),
+                findCloseBtn: document.getElementById('findCloseBtn'),
+                editor: document.getElementById('editor'),
+                bgmPlayer: document.getElementById('bgmPlayer'),
+                loadAudioBtn: document.getElementById('loadAudioBtn'),
+                dirtyDot: document.getElementById('dirtyDot'),
+                dirtyLabel: document.getElementById('dirtyLabel'),
+                statsLabel: document.getElementById('statsLabel'),
+                statusMsg: document.getElementById('statusMsg'),
+                hiddenFileInput: document.getElementById('hiddenFileInput'),
+                hiddenAudioInput: document.getElementById('hiddenAudioInput'),
+                metaTitle: document.getElementById('metaTitle'),
+                metaArtist: document.getElementById('metaArtist'),
+                metaWholeBpm: document.getElementById('metaWholeBpm'),
+                metaFirst: document.getElementById('metaFirst'),
+                metaLv: document.getElementById('metaLv'),
+                metaDes: document.getElementById('metaDes'),
+            };
+
+            let dbPromise = null;
+            let projects = [];
+            let currentProjectId = null;
+            let currentDiff = 5;
+            let maidata = {};
+            let isDirty = false;
+            let fontSize = 14;
+            let bgmObjectUrl = null;
+            let statusTimer = null;
+            let statsTimer = null;
+
+            function setStatus(text, type = '') {
+                els.statusMsg.textContent = text || '';
+                els.statusMsg.className = type ? `status-msg ${type}` : 'status-msg';
+                if (statusTimer) clearTimeout(statusTimer);
+                if (text) {
+                    statusTimer = setTimeout(() => {
+                        els.statusMsg.textContent = '';
+                        els.statusMsg.className = 'status-msg';
+                    }, 3500);
+                }
+            }
+
+            function setDirty(dirty) {
+                isDirty = Boolean(dirty);
+                els.dirtyDot.classList.toggle('dirty', isDirty);
+                els.dirtyLabel.textContent = isDirty ? '未儲存' : '已儲存';
+            }
+
+            function projKey(projectId, key) {
+                return `proj_${projectId}_${key}`;
+            }
+
+            function isSerializedBlobRecord(value) {
+                return Boolean(
+                    value &&
+                    typeof value === 'object' &&
+                    value.__wmcxBlob === true &&
+                    (value.buffer instanceof ArrayBuffer || ArrayBuffer.isView(value.buffer))
+                );
+            }
+
+            function deserializeValue(value) {
+                if (!isSerializedBlobRecord(value)) return value;
+                const rawBuffer = value.buffer instanceof ArrayBuffer
+                    ? value.buffer
+                    : value.buffer.buffer.slice(value.buffer.byteOffset, value.buffer.byteOffset + value.buffer.byteLength);
+                const type = typeof value.type === 'string' ? value.type : '';
+                return new Blob([rawBuffer], { type });
+            }
+
+            function openDB() {
+                if (dbPromise) return dbPromise;
+                dbPromise = new Promise((resolve, reject) => {
+                    if (typeof indexedDB === 'undefined') {
+                        reject(new Error('瀏覽器不支援 IndexedDB'));
+                        return;
+                    }
+                    let settled = false;
+                    const timer = setTimeout(() => {
+                        if (settled) return;
+                        settled = true;
+                        reject(new Error('開啟 IndexedDB 逾時'));
+                    }, 3000);
+                    const done = (fn, val) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        fn(val);
+                    };
+                    const req = indexedDB.open(DB_NAME);
+                    req.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains(STORE_NAME)) {
+                            db.createObjectStore(STORE_NAME);
+                        }
+                    };
+                    req.onsuccess = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains(STORE_NAME)) {
+                            const nextVersion = db.version + 1;
+                            db.close();
+                            const up = indexedDB.open(DB_NAME, nextVersion);
+                            up.onupgradeneeded = (ue) => {
+                                const udb = ue.target.result;
+                                if (!udb.objectStoreNames.contains(STORE_NAME)) {
+                                    udb.createObjectStore(STORE_NAME);
+                                }
+                            };
+                            up.onsuccess = (ue) => done(resolve, ue.target.result);
+                            up.onerror = () => done(reject, up.error);
+                            return;
+                        }
+                        done(resolve, db);
+                    };
+                    req.onerror = () => done(reject, req.error);
+                });
+                return dbPromise;
+            }
+
+            async function idbGet(key) {
+                const db = await openDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const req = tx.objectStore(STORE_NAME).get(key);
+                    req.onsuccess = () => resolve(deserializeValue(req.result));
+                    req.onerror = () => reject(req.error);
+                });
+            }
+
+            async function idbSet(key, value) {
+                const db = await openDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const req = tx.objectStore(STORE_NAME).put(value, key);
+                    req.onsuccess = () => resolve(true);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+
+            async function idbTouchProject(projectId, title) {
+                const db = await openDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    const req = store.get(PROJECT_LIST_KEY);
+                    req.onsuccess = () => {
+                        const list = Array.isArray(req.result) ? req.result : [];
+                        const item = list.find(p => p && p.id === projectId);
+                        if (item) {
+                            item.updatedAt = Date.now();
+                            if (title && title.trim()) item.name = title.trim();
+                            store.put(list, PROJECT_LIST_KEY);
+                        }
+                    };
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+
+            function parseMaidata(text) {
+                const result = {};
+                const src = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+                const re = /(?:^|\n)&([a-zA-Z0-9_]+)=/g;
+                const matches = [];
+                let m;
+                while ((m = re.exec(src)) !== null) {
+                    const valueStart = m.index + m[0].length;
+                    matches.push({ key: m[1], matchStart: m.index, valueStart });
+                }
+                if (matches.length === 0) {
+                    result['inote_' + currentDiff] = src;
+                    return result;
+                }
+                for (let i = 0; i < matches.length; i++) {
+                    const cur = matches[i];
+                    const nextStart = i + 1 < matches.length ? matches[i + 1].matchStart : src.length;
+                    result[cur.key] = src.slice(cur.valueStart, nextStart);
+                }
+                return result;
+            }
+
+            function serializeMaidata(data) {
+                if (!data || typeof data !== 'object') return '';
+                const entries = Object.entries(data)
+                    .filter(([, value]) => value !== null && value !== undefined && String(value).trim().length > 0)
+                    .map(([key, value]) => `${key}=${value}`);
+                return entries.length > 0 ? '&' + entries.join('\n&') : '';
+            }
+
+            function syncMetaInputs() {
+                els.metaTitle.value = maidata.title ?? '';
+                els.metaArtist.value = maidata.artist ?? '';
+                els.metaWholeBpm.value = maidata.wholebpm ?? '';
+                els.metaFirst.value = maidata.first ?? '';
+                els.metaLv.value = maidata['lv_' + currentDiff] ?? '';
+                els.metaDes.value = maidata['des_' + currentDiff] ?? '';
+            }
+
+            function syncDiffOptions() {
+                for (const opt of els.diffSelect.options) {
+                    const d = Number(opt.value);
+                    const hasData = /\S/.test(String(maidata['inote_' + d] || ''));
+                    const base = DIFF_LABELS[d] || opt.value;
+                    opt.textContent = hasData ? `${base} •` : base;
+                }
+            }
+
+            function updateStats() {
+                const val = els.editor.value;
+                const len = val.length;
+                let lines = 1;
+                let commas = 0;
+                for (let i = 0; i < len; i++) {
+                    const ch = val.charCodeAt(i);
+                    if (ch === 10) lines++;
+                    else if (ch === 44) commas++;
+                }
+                els.statsLabel.textContent = `${len.toLocaleString()} 字元 · ${lines.toLocaleString()} 行 · ${commas.toLocaleString()} 逗號`;
+            }
+
+            function scheduleStats() {
+                if (statsTimer) clearTimeout(statsTimer);
+                statsTimer = setTimeout(() => {
+                    statsTimer = null;
+                    updateStats();
+                }, 120);
+            }
+
+            function setBgmSource(blobOrUrl) {
+                if (bgmObjectUrl) {
+                    try { URL.revokeObjectURL(bgmObjectUrl); } catch (_) { }
+                    bgmObjectUrl = null;
+                }
+                if (blobOrUrl instanceof Blob) {
+                    bgmObjectUrl = URL.createObjectURL(blobOrUrl);
+                    els.bgmPlayer.src = bgmObjectUrl;
+                } else if (typeof blobOrUrl === 'string' && blobOrUrl) {
+                    els.bgmPlayer.src = blobOrUrl;
+                } else {
+                    els.bgmPlayer.removeAttribute('src');
+                    els.bgmPlayer.load();
+                }
+            }
+
+            function commitCurrentEditorToMaidata() {
+                maidata['inote_' + currentDiff] = els.editor.value;
+            }
+
+            function renderEditorFromMaidata() {
+                els.editor.value = maidata['inote_' + currentDiff] ?? '';
+                els.diffSelect.value = String(currentDiff);
+                syncMetaInputs();
+                syncDiffOptions();
+                updateStats();
+            }
+
+            async function loadProject(projectId) {
+                currentProjectId = projectId || null;
+                if (!currentProjectId) {
+                    maidata = {};
+                    setBgmSource(null);
+                    renderEditorFromMaidata();
+                    setDirty(false);
+                    return;
+                }
+                try {
+                    const [storedMaidata, storedDiff, storedBgm] = await Promise.all([
+                        idbGet(projKey(currentProjectId, 'maidata')),
+                        idbGet(projKey(currentProjectId, 'now_difficulty')),
+                        idbGet(projKey(currentProjectId, 'resource_bgm')),
+                    ]);
+                    maidata = (storedMaidata && typeof storedMaidata === 'object') ? { ...storedMaidata } : {};
+                    const parsedDiff = Number(storedDiff);
+                    currentDiff = (parsedDiff >= 1 && parsedDiff <= 7) ? parsedDiff : 5;
+                    setBgmSource(storedBgm || null);
+                    renderEditorFromMaidata();
+                    setDirty(false);
+                    setStatus('已載入專案', 'ok');
+                } catch (err) {
+                    console.error('[BackupEditor] 載入專案失敗:', err);
+                    setStatus('載入專案失敗：' + (err?.message || err), 'error');
+                }
+            }
+
+            async function refreshProjectList() {
+                els.projectSelect.replaceChildren();
+                try {
+                    const list = await idbGet(PROJECT_LIST_KEY);
+                    projects = Array.isArray(list) ? list.filter(p => p && p.id) : [];
+                    projects.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                } catch (err) {
+                    console.warn('[BackupEditor] 無法讀取 IndexedDB 專案清單:', err);
+                    projects = [];
+                }
+
+                if (projects.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = '無本機專案（可開啟檔案）';
+                    els.projectSelect.appendChild(opt);
+                    els.saveBtn.disabled = true;
+                    return;
+                }
+
+                els.saveBtn.disabled = false;
+                for (const p of projects) {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.name || '未命名專案';
+                    els.projectSelect.appendChild(opt);
+                }
+
+                let lastId = null;
+                try { lastId = localStorage.getItem(LAST_PROJECT_KEY); } catch (_) { }
+                const targetId = projects.some(p => p.id === lastId) ? lastId : projects[0].id;
+                els.projectSelect.value = targetId;
+                await loadProject(targetId);
+            }
+
+            async function saveCurrentProject() {
+                commitCurrentEditorToMaidata();
+                if (!currentProjectId) {
+                    exportMaidata();
+                    return;
+                }
+                try {
+                    await idbSet(projKey(currentProjectId, 'maidata'), maidata);
+                    await idbSet(projKey(currentProjectId, 'now_difficulty'), currentDiff);
+                    await idbTouchProject(currentProjectId, maidata.title);
+                    try { localStorage.setItem(LAST_PROJECT_KEY, currentProjectId); } catch (_) { }
+                    syncDiffOptions();
+                    setDirty(false);
+                    setStatus('已儲存至 IndexedDB', 'ok');
+                } catch (err) {
+                    console.error('[BackupEditor] 儲存失敗:', err);
+                    setStatus('儲存失敗：' + (err?.message || err), 'error');
+                }
+            }
+
+            function exportMaidata() {
+                commitCurrentEditorToMaidata();
+                const content = serializeMaidata(maidata);
+                const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'maidata.txt';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                setStatus('已匯出 maidata.txt', 'ok');
+            }
+
+            function confirmDiscardIfDirty() {
+                return !isDirty || confirm('尚有未儲存的變更，確定要捨棄並繼續嗎？');
+            }
+
+            function findNext(fromStart = false) {
+                const needle = els.findInput.value;
+                if (!needle) return;
+                const haystack = els.editor.value;
+                const start = fromStart ? 0 : els.editor.selectionEnd;
+                let idx = haystack.indexOf(needle, start);
+                if (idx === -1 && start > 0) {
+                    idx = haystack.indexOf(needle, 0);
+                }
+                if (idx === -1) {
+                    setStatus('找不到符合內容', 'warn');
+                    return;
+                }
+                els.editor.focus();
+                els.editor.setSelectionRange(idx, idx + needle.length);
+            }
+
+            // 事件綁定
+            els.projectSelect.addEventListener('change', async () => {
+                if (!confirmDiscardIfDirty()) {
+                    els.projectSelect.value = currentProjectId || '';
+                    return;
+                }
+                await loadProject(els.projectSelect.value);
+            });
+
+            els.diffSelect.addEventListener('change', () => {
+                commitCurrentEditorToMaidata();
+                currentDiff = Number(els.diffSelect.value) || 5;
+                renderEditorFromMaidata();
+            });
+
+            els.editor.addEventListener('input', () => {
+                setDirty(true);
+                scheduleStats();
+            });
+
+            for (const input of [els.metaTitle, els.metaArtist, els.metaWholeBpm, els.metaFirst]) {
+                input.addEventListener('input', () => {
+                    maidata[input.dataset.metaKey] = input.value;
+                    setDirty(true);
+                });
+            }
+
+            for (const input of [els.metaLv, els.metaDes]) {
+                input.addEventListener('input', () => {
+                    maidata[`${input.dataset.diffKey}_${currentDiff}`] = input.value;
+                    setDirty(true);
+                });
+            }
+
+            els.saveBtn.addEventListener('click', saveCurrentProject);
+            els.exportBtn.addEventListener('click', exportMaidata);
+
+            els.openFileBtn.addEventListener('click', () => {
+                if (!confirmDiscardIfDirty()) return;
+                els.hiddenFileInput.value = '';
+                els.hiddenFileInput.click();
+            });
+
+            els.hiddenFileInput.addEventListener('change', async () => {
+                const file = els.hiddenFileInput.files?.[0];
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    maidata = parseMaidata(text);
+                    const firstPopulated = [5, 4, 3, 2, 1, 6, 7].find(d => /\S/.test(String(maidata['inote_' + d] || '')));
+                    if (firstPopulated) currentDiff = firstPopulated;
+                    renderEditorFromMaidata();
+                    setDirty(true);
+                    setStatus(`已開啟 ${file.name}（尚未寫回專案）`, 'warn');
+                } catch (err) {
+                    setStatus('讀取檔案失敗：' + (err?.message || err), 'error');
+                }
+            });
+
+            els.loadAudioBtn.addEventListener('click', () => {
+                els.hiddenAudioInput.value = '';
+                els.hiddenAudioInput.click();
+            });
+
+            els.hiddenAudioInput.addEventListener('change', () => {
+                const file = els.hiddenAudioInput.files?.[0];
+                if (!file) return;
+                setBgmSource(file);
+                setStatus(`已載入音訊：${file.name}`, 'ok');
+            });
+
+            els.metaToggleBtn.addEventListener('click', () => {
+                const open = els.metaBar.classList.toggle('open');
+                els.metaToggleBtn.classList.toggle('active', open);
+            });
+
+            els.findToggleBtn.addEventListener('click', () => {
+                const open = els.findBar.classList.toggle('open');
+                els.findToggleBtn.classList.toggle('active', open);
+                if (open) els.findInput.focus();
+            });
+
+            els.findCloseBtn.addEventListener('click', () => {
+                els.findBar.classList.remove('open');
+                els.findToggleBtn.classList.remove('active');
+                els.editor.focus();
+            });
+
+            els.findNextBtn.addEventListener('click', () => findNext(false));
+            els.findInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    findNext(false);
+                }
+            });
+
+            els.replaceBtn.addEventListener('click', () => {
+                const needle = els.findInput.value;
+                if (!needle) return;
+                const { selectionStart, selectionEnd, value } = els.editor;
+                if (value.slice(selectionStart, selectionEnd) === needle) {
+                    els.editor.setRangeText(els.replaceInput.value, selectionStart, selectionEnd, 'select');
+                    setDirty(true);
+                    scheduleStats();
+                }
+                findNext(false);
+            });
+
+            els.replaceAllBtn.addEventListener('click', () => {
+                const needle = els.findInput.value;
+                if (!needle) return;
+                const parts = els.editor.value.split(needle);
+                const count = parts.length - 1;
+                if (count === 0) {
+                    setStatus('找不到符合內容', 'warn');
+                    return;
+                }
+                els.editor.value = parts.join(els.replaceInput.value);
+                setDirty(true);
+                updateStats();
+                setStatus(`已取代 ${count} 處`, 'ok');
+            });
+
+            els.wrapBtn.addEventListener('click', () => {
+                const isNoWrap = els.editor.classList.toggle('nowrap');
+                els.wrapBtn.classList.toggle('active', !isNoWrap);
+            });
+
+            els.fontDownBtn.addEventListener('click', () => {
+                fontSize = Math.max(10, fontSize - 1);
+                els.editor.style.fontSize = fontSize + 'px';
+            });
+
+            els.fontUpBtn.addEventListener('click', () => {
+                fontSize = Math.min(28, fontSize + 1);
+                els.editor.style.fontSize = fontSize + 'px';
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                    const key = e.key.toLowerCase();
+                    if (key === 's') {
+                        e.preventDefault();
+                        saveCurrentProject();
+                    } else if (key === 'f') {
+                        e.preventDefault();
+                        els.findBar.classList.add('open');
+                        els.findToggleBtn.classList.add('active');
+                        els.findInput.focus();
+                        els.findInput.select();
+                    }
+                }
+            });
+
+            window.addEventListener('beforeunload', (e) => {
+                if (!isDirty) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
+
+            refreshProjectList();
+        })();
+    </script>
+</body>
+
+</html>

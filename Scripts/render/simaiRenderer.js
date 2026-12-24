@@ -1751,6 +1751,26 @@ export class SimaiRenderer {
         return info;
     }
 
+    getSlideJudgeDisplayTime(note) {
+        if (!note) return NaN;
+        if (Number.isFinite(note._judgeVisualDisplayTime)) {
+            return note._judgeVisualDisplayTime;
+        }
+        if (Number.isFinite(note._judgeDisplayTime)) {
+            return note._judgeDisplayTime;
+        }
+        return NaN;
+    }
+
+    isSlideWaitingForJudgeDisplay(note) {
+        if (!note || note.isMine || !note.slideFinish) return false;
+        const isTail = Boolean(note.lastSlide || !note.nextSlide);
+        if (!isTail || (!note.judgeResult && !note._slideJudged)) return false;
+        if (note._judgeEffectSpawned) return false;
+        const displayTime = this.getSlideJudgeDisplayTime(note);
+        return Number.isFinite(displayTime) && this.globalTime < displayTime;
+    }
+
     /**
      * 觸發單次打擊判定文字與圖片特效 (globalTime driven)
      * @param {Object} note 擊中的音符
@@ -1799,10 +1819,17 @@ export class SimaiRenderer {
         }
 
         const { isBreak, grade, breakScoreValue, text } = this.resolveJudgeEffectInfo(note, judgeResult);
-        const startTime = (triggerTime !== null && triggerTime !== undefined) ? triggerTime : this.globalTime;
-        const duration = noteType === 'slide' ? 0.3 : 0.2; // 300, 200 ms
-
         const isSlide = (noteType === 'slide');
+        const spawnTime = (triggerTime !== null && triggerTime !== undefined) ? triggerTime : this.globalTime;
+        let startTime = spawnTime;
+        // 非 Mine Slide 依 lastStayTime 延遲模型對齊至表現結算時刻 (_judgeVisualDisplayTime / _judgeDisplayTime)
+        if (isSlide && !note.isMine && judgeResult) {
+            const displayTime = this.getSlideJudgeDisplayTime(note);
+            if (Number.isFinite(displayTime) && displayTime > startTime) {
+                startTime = displayTime;
+            }
+        }
+        const duration = isSlide ? 0.3 : 0.2; // 300, 200 ms
 
         const applyEffectFields = (target) => {
             target.note = note;
@@ -1813,6 +1840,7 @@ export class SimaiRenderer {
             target.breakScoreValue = breakScoreValue;
             target.subGrade = judgeResult ? judgeResult.subGrade : null;
             target.grade = grade;
+            target.spawnTime = spawnTime;
             target.startTime = startTime;
             target.duration = duration;
             target.x = x;
@@ -1883,7 +1911,15 @@ export class SimaiRenderer {
         this.judgeEffects.push(newEffect);
 
         if (this.judgeEffects.length > 25) {
-            const evicted = this.judgeEffects.shift();
+            // 優先汰換已開始顯示的最舊特效，避免等待理論判定時間顯示的 Slide 判定被提前擠掉
+            let evictIdx = 0;
+            for (let i = 0; i < this.judgeEffects.length; i++) {
+                if (this.globalTime >= this.judgeEffects[i].startTime) {
+                    evictIdx = i;
+                    break;
+                }
+            }
+            const evicted = this.judgeEffects.splice(evictIdx, 1)[0];
             if (evicted && this._judgeEffectPool && this._judgeEffectPool.length < 32) {
                 evicted.note = null;
                 evicted.wPaths = null;
@@ -2047,9 +2083,10 @@ export class SimaiRenderer {
         for (let i = len - 1; i >= 0; i--) {
             const eff = effects[i];
             const elapsed = now - eff.startTime;
+            const spawnTime = Number.isFinite(eff.spawnTime) ? eff.spawnTime : eff.startTime;
             const isSlide = eff.noteType === 'slide';
-            // 若時間已超過持續時間，或使用者大幅快退 (超過 0.2 秒)，標記待回收
-            if (elapsed > eff.duration || elapsed < -0.2) {
+            // 若時間已超過持續時間，或使用者大幅快退至觸發時間之前 (超過 0.2 秒)，標記待回收
+            if (elapsed > eff.duration || now < spawnTime - 0.2) {
                 eff._expired = true;
                 hasExpired = true;
                 continue;
@@ -5816,7 +5853,10 @@ export class SimaiRenderer {
         if (p.totalLength < 1e-4) return false;
 
         const sz = Math.min(1, 1 - (noteT + slideDelay) / slideDelay);
-        const isShown = noteT <= 0 && (!s.hideHead || sz >= 1) && (displaySlideProgress < 1 || (s.lastSlide && !s.slideFinish));
+        const isTail = Boolean(s.lastSlide || !s.nextSlide);
+        const isShown = noteT <= 0
+            && (!s.hideHead || sz >= 1)
+            && (displaySlideProgress < 1 || (isTail && (!s.slideFinish || this.isSlideWaitingForJudgeDisplay(s))));
         if (!isShown) return false;
 
         const colorInfo = s.color ? parseNoteColor(s.color) : null;

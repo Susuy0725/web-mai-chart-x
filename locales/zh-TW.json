@@ -63,6 +63,7 @@
     "fileAddVideo": "加入影片",
     "fileImportFromVideo": "從影片匯入",
     "fileReadMaidata": "讀取maidata",
+    "fileOpenDirectFolder": "直接編輯資料夾",
     "tools": "功能/工具",
     "toolsGetNowNoteIndex": "游標移至播放頭",
     "toolsGetCursorNoteIndex": "播放頭移至游標",
@@ -324,6 +325,12 @@
     "projectReloaded": "已重新載入目前專案",
     "noProjectToReload": "找不到可重新載入的專案",
     "projectReloadFailed": "重新載入專案失敗",
+    "directEditUnsupported": "此瀏覽器不支援直接編輯本機資料夾（需使用 Chrome / Edge 等支援 File System Access API 的桌面瀏覽器）",
+    "directEditOpened": "已開啟直接編輯資料夾「{name}」",
+    "directEditPermissionDenied": "未取得資料夾讀寫權限",
+    "directEditUnlinked": "已解除資料夾直接編輯連結",
+    "directEditWriteFailed": "寫入本機檔案「{name}」失敗",
+    "directEditNeedReauth": "資料夾「{name}」需要重新授權才能直接寫回檔案，請到專案總管點擊重新同步",
     "playDefaultsRestored": "遊玩設定已還原為預設值。",
     "loadingAssetsWait": "素材載入中，請稍候...",
     "playbackStartFailed": "無法開始播放，請再試一次",
@@ -704,6 +711,10 @@
       "pairSync": {
         "name": "同步與配對",
         "desc": "顯示編輯器與 Play 頁面的同步配對按鈕與配對伺服器設定"
+      },
+      "directEdit": {
+        "name": "直接編輯模式",
+        "desc": "在支援的瀏覽器（如 Chrome / Edge）中直接開啟並即時寫回本機資料夾內的譜面與素材檔案"
       }
     },
     "renderResolutionOpts": {
@@ -1064,6 +1075,12 @@
       "exportBtn": "匯出",
       "importBtn": "匯入專案",
       "importFolder": "匯入資料夾",
+      "openDirectFolder": "直接編輯資料夾",
+      "directEditBadge": "直接編輯",
+      "directEditLinked": "已連結本機資料夾：{name}",
+      "directEditReauth": "重新授權並從資料夾重載",
+      "directEditUnlink": "解除資料夾連結",
+      "directEditReloaded": "已從資料夾「{name}」重新載入",
       "importZip": "匯入壓縮檔",
       "newBlankProject": "新建專案",
       "loadBtn": "載入",

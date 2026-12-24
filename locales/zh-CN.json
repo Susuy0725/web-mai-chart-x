@@ -63,6 +63,7 @@
     "fileAddVideo": "加入视频",
     "fileImportFromVideo": "从视频导入",
     "fileReadMaidata": "读取maidata",
+    "fileOpenDirectFolder": "直接编辑文件夹",
     "tools": "功能/工具",
     "toolsGetNowNoteIndex": "光标移至播放头",
     "toolsGetCursorNoteIndex": "播放头移至光标",
@@ -324,6 +325,12 @@
     "projectReloaded": "已重新加载当前项目",
     "noProjectToReload": "找不到可重新加载的项目",
     "projectReloadFailed": "重新加载项目失败",
+    "directEditUnsupported": "此浏览器不支持直接编辑本地文件夹（需使用 Chrome / Edge 等支持 File System Access API 的桌面浏览器）",
+    "directEditOpened": "已打开直接编辑文件夹“{name}”",
+    "directEditPermissionDenied": "未取得文件夹读写权限",
+    "directEditUnlinked": "已解除文件夹直接编辑链接",
+    "directEditWriteFailed": "写入本地文件“{name}”失败",
+    "directEditNeedReauth": "文件夹“{name}”需要重新授权才能直接写回文件，请到项目总管点击重新同步",
     "playDefaultsRestored": "游玩设置已恢复为默认值。",
     "loadingAssetsWait": "素材加载中，请稍候...",
     "playbackStartFailed": "无法开始播放，请再试一次",
@@ -704,6 +711,10 @@
       "pairSync": {
         "name": "同步与配对",
         "desc": "显示编辑器与 Play 页面的同步配对按钮与配对服务器设置"
+      },
+      "directEdit": {
+        "name": "直接编辑模式",
+        "desc": "在支持的浏览器（如 Chrome / Edge）中直接打开并实时写回本地文件夹内的谱面与素材文件"
       }
     },
     "renderResolutionOpts": {
@@ -1064,6 +1075,12 @@
       "exportBtn": "导出",
       "importBtn": "导入项目",
       "importFolder": "导入文件夹",
+      "openDirectFolder": "直接编辑文件夹",
+      "directEditBadge": "直接编辑",
+      "directEditLinked": "已链接本地文件夹：{name}",
+      "directEditReauth": "重新授权并从文件夹重载",
+      "directEditUnlink": "解除文件夹链接",
+      "directEditReloaded": "已从文件夹“{name}”重新加载",
       "importZip": "导入压缩包",
       "newBlankProject": "新建项目",
       "loadBtn": "加载",

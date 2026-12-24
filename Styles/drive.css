@@ -340,6 +340,12 @@
     border: none;
 }
 
+.drive-badge--direct {
+    background: var(--popup-accent);
+    color: var(--accent-contrast-text, #ffffff);
+    border: none;
+}
+
 .drive-badge--cloud {
     background: var(--popup-accent);
     color: var(--accent-contrast-text, #ffffff);
@@ -473,6 +479,10 @@
 .pm-badge-cloud-left .material-symbols-outlined {
     font-size: 12px;
     line-height: 1;
+}
+
+.pm-badge-direct-stacked {
+    top: 28px;
 }
 
 .pm-card-body {

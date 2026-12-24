@@ -63,6 +63,7 @@
     "fileAddVideo": "Add Video",
     "fileImportFromVideo": "Import from Video",
     "fileReadMaidata": "Load maidata",
+    "fileOpenDirectFolder": "Direct Edit Folder",
     "tools": "Tools",
     "toolsGetNowNoteIndex": "Move Cursor to Playhead",
     "toolsGetCursorNoteIndex": "Move Playhead to Cursor",
@@ -324,6 +325,12 @@
     "projectReloaded": "Reloaded current project",
     "noProjectToReload": "No project available to reload",
     "projectReloadFailed": "Failed to reload project",
+    "directEditUnsupported": "Direct folder editing is not supported in this browser (requires a desktop browser with File System Access API such as Chrome or Edge)",
+    "directEditOpened": "Opened direct edit folder \"{name}\"",
+    "directEditPermissionDenied": "Read/write permission for the folder was denied",
+    "directEditUnlinked": "Unlinked direct edit folder",
+    "directEditWriteFailed": "Failed to write local file \"{name}\"",
+    "directEditNeedReauth": "Folder \"{name}\" needs re-authorization to write changes back. Click reload in Project Manager.",
     "playDefaultsRestored": "Play settings restored to their defaults.",
     "loadingAssetsWait": "Loading assets, please wait...",
     "playbackStartFailed": "Couldn't start playback. Please try again.",
@@ -704,6 +711,10 @@
       "pairSync": {
         "name": "Sync & Pairing",
         "desc": "Shows sync pairing buttons and pair server settings in the editor and Play page"
+      },
+      "directEdit": {
+        "name": "Direct Edit Mode",
+        "desc": "Directly open and save chart and asset files inside a local folder on supported browsers (e.g. Chrome / Edge)"
       }
     },
     "renderResolutionOpts": {
@@ -1064,6 +1075,12 @@
       "exportBtn": "Export",
       "importBtn": "Import Project",
       "importFolder": "Import Folder",
+      "openDirectFolder": "Open Folder (Direct)",
+      "directEditBadge": "Direct Edit",
+      "directEditLinked": "Linked local folder: {name}",
+      "directEditReauth": "Re-authorize and reload from folder",
+      "directEditUnlink": "Unlink folder",
+      "directEditReloaded": "Reloaded from folder \"{name}\"",
       "importZip": "Import Zip",
       "newBlankProject": "New Project",
       "loadBtn": "Load",

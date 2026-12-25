@@ -594,7 +594,25 @@ function schedulePopupHistoryReconcile() {
 // 彈窗開啟時仍需維持可操作的 body 子元素
 const POPUP_INERT_EXEMPT = 'script, style, dialog, #hint-container, .wmc-welcome-overlay, [data-popup-no-inert]';
 const _popupBackdrops = [];
+const _popupCloseHandlers = new WeakMap();
+let _popupEscapeListenerBound = false;
 let _popupInertElements = new Set();
+
+function ensurePopupEscapeListener() {
+    if (_popupEscapeListenerBound || typeof window === 'undefined') return;
+    _popupEscapeListenerBound = true;
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        if (_popupBackdrops.length === 0) return;
+        if (document.querySelector('dialog[open], .wmc-welcome-overlay')) return;
+        const topBackdrop = _popupBackdrops[_popupBackdrops.length - 1];
+        const closeFn = topBackdrop ? _popupCloseHandlers.get(topBackdrop) : null;
+        if (typeof closeFn === 'function') {
+            e.preventDefault();
+            closeFn();
+        }
+    });
+}
 
 /**
  * 將最上層彈窗之前的元素設為 inert，避免背景被反白、選取或聚焦。
@@ -782,10 +800,16 @@ export function popupWindow({
 
     const closePopup = () => closePopupInternal(false);
 
+    if (!unclosable) {
+        _popupCloseHandlers.set(backdrop, closePopup);
+        ensurePopupEscapeListener();
+    }
+
     const closePopupInternal = (fromHistoryBack = false) => {
         if (closed) return;
         closed = true;
         ctx.isClosed = true;
+        _popupCloseHandlers.delete(backdrop);
 
         // 不等關閉動畫結束就解除背景 inert，讓呼叫端可立即聚焦編輯器
         const backdropIdx = _popupBackdrops.indexOf(backdrop);

@@ -4703,11 +4703,177 @@ function closeSubmenu(menuTitle) {
         menuTitle._hoverCloseTimer = null;
     }
     menuTitle.classList.remove('open');
+    menuTitle.setAttribute('aria-expanded', 'false');
     delete menuTitle.dataset.hoverOpen;
     const submenu = getSubmenuElement(menuTitle);
     if (submenu) {
         // 保留在 utilityContainerEl 中，避免搬移 DOM 中斷關閉動畫
         submenu.classList.remove('open');
+    }
+}
+
+function getVisibleMenuItems(container) {
+    if (!container) return [];
+    const isDropdownContent = container.classList.contains('utilityDropdown-content');
+    const candidates = container.querySelectorAll('.utilityButton[tabindex="0"]');
+    const items = [];
+    for (const el of candidates) {
+        if (isDropdownContent && el.closest('.utilitySubmenu')) continue;
+        if (el.classList.contains('disabled')) continue;
+        if (el.getAttribute('aria-disabled') === 'true') continue;
+        if (el.closest('[hidden]')) continue;
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        items.push(el);
+    }
+    return items;
+}
+
+function focusFirstMenuItem(container) {
+    const items = getVisibleMenuItems(container);
+    if (items.length > 0) {
+        items[0].focus();
+    }
+}
+
+function focusLastMenuItem(container) {
+    const items = getVisibleMenuItems(container);
+    if (items.length > 0) {
+        items[items.length - 1].focus();
+    }
+}
+
+function focusNextToolbarControlAfter(triggerBtn) {
+    if (!triggerBtn) return false;
+    const list = [];
+    if (topUtilityBtnsEl) {
+        const candidates = topUtilityBtnsEl.querySelectorAll('[tabindex="0"], button:not(:disabled), input:not(:disabled), select:not(:disabled)');
+        for (const el of candidates) {
+            if (el.closest('.utilityDropdown-content, .utilitySubmenu')) continue;
+            if (el.classList.contains('disabled')) continue;
+            if (el.getAttribute('aria-disabled') === 'true') continue;
+            if (el.closest('[hidden]')) continue;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            list.push(el);
+        }
+    }
+    if (utilityContainerEl) {
+        const extras = utilityContainerEl.querySelectorAll('#swUpdateCapsule, .warnbtn');
+        for (const el of extras) {
+            if (el.classList.contains('disabled')) continue;
+            if (el.getAttribute('aria-disabled') === 'true') continue;
+            if (el.closest('[hidden]')) continue;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+            list.push(el);
+        }
+    }
+    const idx = list.indexOf(triggerBtn);
+    if (idx !== -1 && idx + 1 < list.length) {
+        list[idx + 1].focus();
+        return true;
+    }
+    return false;
+}
+
+function handleMenuNavigationKeydown(event, container, { triggerBtn = null, parentMenuTitle = null, parentContent = null } = {}) {
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    const items = getVisibleMenuItems(container);
+    if (items.length === 0) return;
+    const current = event.target instanceof HTMLElement ? event.target.closest('.utilityButton[tabindex="0"]') : null;
+    const idx = current ? items.indexOf(current) : -1;
+    if (idx === -1) return;
+
+    switch (event.key) {
+        case 'ArrowDown':
+            event.preventDefault();
+            event.stopPropagation();
+            items[(idx + 1) % items.length].focus();
+            break;
+        case 'ArrowUp':
+            event.preventDefault();
+            event.stopPropagation();
+            items[(idx - 1 + items.length) % items.length].focus();
+            break;
+        case 'Home':
+            event.preventDefault();
+            event.stopPropagation();
+            items[0].focus();
+            break;
+        case 'End':
+            event.preventDefault();
+            event.stopPropagation();
+            items[items.length - 1].focus();
+            break;
+        case 'ArrowRight':
+            if (!parentMenuTitle && current.classList.contains('utilityMenuTitle')) {
+                event.preventDefault();
+                event.stopPropagation();
+                openSubmenu(current, container, false);
+                const sub = getSubmenuElement(current);
+                if (sub) {
+                    requestAnimationFrame(() => focusFirstMenuItem(sub));
+                }
+            }
+            break;
+        case 'ArrowLeft':
+            if (parentMenuTitle) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeSubmenu(parentMenuTitle);
+                parentMenuTitle.focus();
+            }
+            break;
+        case 'Tab':
+            if (!event.shiftKey) {
+                if (!parentMenuTitle && current.classList.contains('utilityMenuTitle') && current.classList.contains('open')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const sub = getSubmenuElement(current);
+                    focusFirstMenuItem(sub);
+                } else if (idx < items.length - 1) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    items[idx + 1].focus();
+                } else if (parentMenuTitle && parentContent) {
+                    closeSubmenu(parentMenuTitle);
+                    const parentItems = getVisibleMenuItems(parentContent);
+                    const pIdx = parentItems.indexOf(parentMenuTitle);
+                    if (pIdx !== -1 && pIdx + 1 < parentItems.length) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        parentItems[pIdx + 1].focus();
+                    } else {
+                        closeAllDropdowns();
+                        if (focusNextToolbarControlAfter(triggerBtn)) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                        }
+                    }
+                } else {
+                    closeAllDropdowns();
+                    if (focusNextToolbarControlAfter(triggerBtn)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                }
+            } else if (idx > 0) {
+                event.preventDefault();
+                event.stopPropagation();
+                items[idx - 1].focus();
+            } else if (parentMenuTitle) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeSubmenu(parentMenuTitle);
+                parentMenuTitle.focus();
+            } else if (triggerBtn) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeAllDropdowns();
+                triggerBtn.focus();
+            }
+            break;
     }
 }
 
@@ -4861,6 +5027,14 @@ function ensureSubmenuListeners(menuTitle, submenu) {
             closeSubmenu(menuTitle);
         }, 100);
     });
+
+    submenu.addEventListener('keydown', (event) => {
+        handleMenuNavigationKeydown(event, submenu, {
+            triggerBtn: submenu._parentContent?._triggerBtn || null,
+            parentMenuTitle: menuTitle,
+            parentContent: submenu._parentContent || null
+        });
+    });
 }
 
 function openSubmenu(menuTitle, content, byHover = false) {
@@ -4872,12 +5046,14 @@ function openSubmenu(menuTitle, content, byHover = false) {
     }
 
     closeSubmenusInContent(content, menuTitle);
+    submenu._parentContent = content;
     ensureSubmenuListeners(menuTitle, submenu);
 
     if (byHover && !menuTitle.classList.contains('open')) {
         menuTitle.dataset.hoverOpen = 'true';
     }
     menuTitle.classList.add('open');
+    menuTitle.setAttribute('aria-expanded', 'true');
     if (utilityContainerEl && submenu.parentElement !== utilityContainerEl) {
         utilityContainerEl.appendChild(submenu);
         // 剛搬移進 portal 容器時需強制重排，確保初始隱藏樣式生效後再觸發過渡動畫
@@ -4890,6 +5066,10 @@ function openSubmenu(menuTitle, content, byHover = false) {
 function closeAllDropdowns() {
     utilityDropdowns.forEach((d) => {
         d.classList.remove('open');
+        const btn = d.querySelector('.utilityDropdown-btn');
+        if (btn) {
+            btn.setAttribute('aria-expanded', 'false');
+        }
         const content = d._dropdownContent || d.querySelector('.utilityDropdown-content');
         if (content) {
             closeSubmenusInContent(content);
@@ -4960,6 +5140,8 @@ utilityDropdowns.forEach((utilityDropdown) => {
     if (!utilityDropdownBtn || !content) return;
 
     utilityDropdown._dropdownContent = content;
+    content._triggerBtn = utilityDropdownBtn;
+    utilityDropdownBtn.setAttribute('aria-expanded', 'false');
 
     // 初始化時即掛載到外層 utilityContainerEl（避免開關當下搬移 DOM 導致 CSS transition 失效）
     if (utilityContainerEl && content.parentElement !== utilityContainerEl) {
@@ -4967,6 +5149,7 @@ utilityDropdowns.forEach((utilityDropdown) => {
     }
 
     content.querySelectorAll('.utilityMenuTitle').forEach((menuTitle) => {
+        menuTitle.setAttribute('aria-expanded', 'false');
         const sub = getSubmenuElement(menuTitle);
         if (utilityContainerEl && sub && sub.parentElement !== utilityContainerEl) {
             utilityContainerEl.appendChild(sub);
@@ -4980,12 +5163,30 @@ utilityDropdowns.forEach((utilityDropdown) => {
         closeAllDropdowns();
         if (!isOpen) {
             utilityDropdown.classList.add('open');
+            utilityDropdownBtn.setAttribute('aria-expanded', 'true');
             if (utilityContainerEl && content.parentElement !== utilityContainerEl) {
                 utilityContainerEl.appendChild(content);
                 void content.offsetWidth;
             }
             positionDropdownContent(utilityDropdown);
             content.classList.add('open');
+            if (event.detail === 0) {
+                requestAnimationFrame(() => focusFirstMenuItem(content));
+            }
+        }
+    });
+
+    utilityDropdownBtn.addEventListener('keydown', (event) => {
+        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!utilityDropdown.classList.contains('open')) return;
+        if ((event.key === 'Tab' && !event.shiftKey) || event.key === 'ArrowDown') {
+            event.preventDefault();
+            event.stopPropagation();
+            focusFirstMenuItem(content);
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            event.stopPropagation();
+            focusLastMenuItem(content);
         }
     });
 
@@ -5030,17 +5231,24 @@ utilityDropdowns.forEach((utilityDropdown) => {
     });
 
     content.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        if (event.target.closest('.utilitySubmenu .utilityButton')) return;
-        const menuTitle = event.target.closest('.utilityMenuTitle');
-        if (!menuTitle || !content.contains(menuTitle)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (menuTitle.classList.contains('open')) {
-            closeSubmenu(menuTitle);
-        } else {
-            openSubmenu(menuTitle, content, false);
+        if (event.key === 'Enter' || event.key === ' ') {
+            if (event.target.closest('.utilitySubmenu .utilityButton')) return;
+            const menuTitle = event.target.closest('.utilityMenuTitle');
+            if (!menuTitle || !content.contains(menuTitle)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (menuTitle.classList.contains('open')) {
+                closeSubmenu(menuTitle);
+            } else {
+                openSubmenu(menuTitle, content, false);
+                const submenu = getSubmenuElement(menuTitle);
+                if (submenu) {
+                    requestAnimationFrame(() => focusFirstMenuItem(submenu));
+                }
+            }
+            return;
         }
+        handleMenuNavigationKeydown(event, content, { triggerBtn: utilityDropdownBtn });
     });
 
     content.addEventListener('mouseover', (event) => {
@@ -5067,6 +5275,43 @@ utilityDropdowns.forEach((utilityDropdown) => {
 document.addEventListener('click', () => {
     closeAllDropdowns();
 });
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (document.querySelector('.popup-backdrop, .popup-window, .wmc-welcome-overlay, [role="dialog"], dialog[open]')) return;
+    const openMenuTitle = document.querySelector('.utilityMenuTitle.open');
+    if (openMenuTitle) {
+        event.preventDefault();
+        closeSubmenu(openMenuTitle);
+        openMenuTitle.focus();
+        return;
+    }
+    const openDropdown = document.querySelector('.utilityDropdown.open');
+    if (openDropdown) {
+        event.preventDefault();
+        const btn = openDropdown.querySelector('.utilityDropdown-btn');
+        closeAllDropdowns();
+        btn?.focus();
+    }
+});
+
+// 統一處理主介面內非原生按鈕元素的 Enter 與 Space 確認鍵操作
+const appRootEl = document.getElementById('app');
+if (appRootEl) {
+    appRootEl.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const target = e.target;
+        if (!(target instanceof HTMLElement)) return;
+        const tag = target.tagName;
+        if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+        const activator = target.closest('[role="button"], .visual-tool-group label[tabindex="0"], .palette-item[tabindex="0"]');
+        if (!activator || activator !== target) return;
+        if (activator.classList.contains('disabled') || activator.getAttribute('aria-disabled') === 'true' || activator.hasAttribute('disabled')) return;
+        e.preventDefault();
+        activator.click();
+    });
+}
 
 editorInput.addEventListener('scroll', () => {
     syncHighlightLayerScroll();
@@ -5794,6 +6039,7 @@ const setSpeedPopoverOpen = (open) => {
     speedControlButton.classList.toggle('is-active', isOpen);
     speedControlButton.setAttribute('aria-expanded', String(isOpen));
     speedPopover.setAttribute('aria-hidden', String(!isOpen));
+    speedPopover.inert = !isOpen;
     if (isOpen && speedPopoverInput) {
         speedPopoverInput.value = formatSpeedPopoverValue(settings.playbackSpeed);
     }
@@ -5837,6 +6083,7 @@ if (speedControlButton && speedPopover) {
                 speedPopoverInput.value = formatSpeedPopoverValue(settings.playbackSpeed);
                 speedPopoverInput.blur();
                 setSpeedPopoverOpen(false);
+                speedControlButton.focus();
             }
         });
 
@@ -5863,6 +6110,7 @@ if (speedControlButton && speedPopover) {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && speedPopover.classList.contains('is-open')) {
             setSpeedPopoverOpen(false);
+            speedControlButton.focus();
         }
     });
 }

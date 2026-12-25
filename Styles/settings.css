@@ -118,6 +118,12 @@
     opacity: 0.85;
 }
 
+.popup-setting-section-title.popup-setting-section-collapsible:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
 .popup-setting-section-chevron {
     font-size: 16px !important;
     line-height: 1;
@@ -332,6 +338,12 @@
 
 .popup-setting-object-header:hover {
     color: var(--popup-title-color, #ffffff);
+}
+
+.popup-setting-object-header:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: 2px;
+    border-radius: 6px;
 }
 
 .popup-setting-arrow-icon {

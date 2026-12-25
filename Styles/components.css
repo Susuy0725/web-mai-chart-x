@@ -771,9 +771,15 @@
         display: none;
     }
 
-    select option:hover {
+    select option:hover,
+    select option:focus-visible {
         background-color: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
         color: var(--ui-text, #ffffff);
+    }
+
+    select option:focus-visible {
+        outline: 2px solid var(--accent-color, #4499ee);
+        outline-offset: -2px;
     }
 
     select option:checked {
@@ -781,7 +787,8 @@
         color: var(--ui-text, #ffffff);
     }
 
-    select option:checked:hover {
+    select option:checked:hover,
+    select option:checked:focus-visible {
         background-color: color-mix(in srgb, var(--accent-color, #4499ee) 45%, transparent);
         color: var(--ui-text, #ffffff);
     }

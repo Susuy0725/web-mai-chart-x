@@ -182,6 +182,11 @@ function createSettingTooltipIcon(tooltipText) {
             isPinned = !isPinned;
             syncVisibility();
         } else if (e.key === 'Escape') {
+            const wasOpen = isPinned || isHovered || isFocused;
+            if (wasOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
             isPinned = false;
             isHovered = false;
             isFocused = false;
@@ -312,19 +317,37 @@ export function createSettingRow(labelText, element, options = {}) {
     if (element.dataset && element.dataset.type === 'object-container') {
         row.className = 'popup-setting-row popup-setting-row-object';
 
-        const header = buildEl('div', { className: 'popup-setting-object-header' });
+        const header = buildEl('div', {
+            className: 'popup-setting-object-header',
+            'role': 'button',
+            'tabindex': '0',
+            'aria-expanded': 'false',
+        });
         const titleSpan = document.createElement('span');
         populateLabelWithTooltip(titleSpan, labelText, tooltipText, settingKey);
-        const arrowSpan = buildEl('span', { className: 'popup-setting-arrow-icon', textContent: '▼' });
+        const arrowSpan = buildEl('span', {
+            className: 'popup-setting-arrow-icon',
+            'aria-hidden': 'true',
+            textContent: '▼',
+        });
         header.appendChild(titleSpan);
         header.appendChild(arrowSpan);
 
         const subBody = element;
         subBody.className = 'popup-setting-subbody';
 
-        header.addEventListener('click', () => {
+        const toggle = () => {
             const isExpanded = subBody.classList.toggle('open');
-            header.querySelector('.popup-setting-arrow-icon').classList.toggle('expanded', isExpanded);
+            arrowSpan.classList.toggle('expanded', isExpanded);
+            header.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        };
+        header.addEventListener('click', toggle);
+        header.addEventListener('keydown', (e) => {
+            if (e.target !== header) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggle();
+            }
         });
 
         row.appendChild(header);

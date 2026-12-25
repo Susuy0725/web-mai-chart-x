@@ -1002,6 +1002,12 @@ body.layout-vertical.panels-swapped.editor-hidden #canvasContainer {
     font-family: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
 }
 
+.utilityButton select:focus-visible {
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: -2px;
+    border-radius: 5px;
+}
+
 @supports not (appearance: base-select) {
     .utilityButton select option {
         background: var(--main-color, #202020);
@@ -1203,7 +1209,8 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
 }
 
 #panelSplitter.toolbar-active,
-#panelSplitter.dragging {
+#panelSplitter.dragging,
+#panelSplitter:focus-within {
     z-index: 100;
 }
 
@@ -1246,7 +1253,8 @@ body.layout-vertical #panelSplitter.snapped.dragging::after {
     transform: translate(-50%, -50%) scale(0.92);
 }
 
-#panelSplitter.toolbar-active .splitter-toolbar {
+#panelSplitter.toolbar-active .splitter-toolbar,
+#panelSplitter:focus-within .splitter-toolbar {
     opacity: 1;
     pointer-events: auto;
     transform: translate(-50%, -50%) scale(1);

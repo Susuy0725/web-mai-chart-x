@@ -14,7 +14,6 @@ import {
     isLowResolutionMode,
 } from './settingNormalizers.js';
 import {
-    DEFAULT_QUICK_PANEL_ACTIONS,
     normalizeQuickPanelActions,
 } from './quickPanelConfig.js';
 
@@ -108,7 +107,7 @@ export const defaultSettings = {
     showUI: false,
     showUIPosition: 'top-left',
     enableQuickPanel: true,
-    quickPanelActions: [...DEFAULT_QUICK_PANEL_ACTIONS],
+    quickPanelActions: normalizeQuickPanelActions(null),
     richHanabi: true,
     previewAudioVisualMode: 'waveform', // 'off' | 'waveform' | 'spectrogram'
     previewWaveformColor: '#888888',
@@ -823,7 +822,7 @@ export const settingsConfig = [
                 type: 'quick-panel',
                 label: 'settings.items.quickPanelActions',
                 visibleWhen: (s) => s.enableQuickPanel !== false,
-                def: [...DEFAULT_QUICK_PANEL_ACTIONS],
+                def: normalizeQuickPanelActions(null),
             },
             {
                 id: 'seekStepSeconds',
@@ -1085,7 +1084,7 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
     if (Array.isArray(parsedSettings?.quickPanelActions)) {
         merged.quickPanelActions = normalizeQuickPanelActions(parsedSettings.quickPanelActions);
     } else {
-        merged.quickPanelActions = [...DEFAULT_QUICK_PANEL_ACTIONS];
+        merged.quickPanelActions = normalizeQuickPanelActions(null);
     }
 
     let hasNewKeys = false;

@@ -52,10 +52,10 @@
                 <span class="material-symbols-outlined" translate="no">fullscreen</span>
             </button>
             <span class="toolbar-separator" aria-hidden="true"></span>
-            <button type="button" class="splitter-toolbar-btn" data-buttonAction="openProject"
-                data-i18n-title="menu.fileProjectManager" data-i18n-aria-label="menu.fileProjectManager" title="專案總管"
-                aria-label="專案總管">
-                <span class="material-symbols-outlined" translate="no">topic</span>
+            <button type="button" id="playMenuBtn" class="splitter-toolbar-btn popup-action-dropdown-trigger"
+                popovertarget="playMenuPopover" aria-haspopup="menu" aria-controls="playMenuPopover" aria-expanded="false"
+                data-i18n-title="a11y.mainMenu" data-i18n-aria-label="a11y.mainMenu" title="主選單" aria-label="主選單">
+                <span class="material-symbols-outlined" translate="no">menu</span>
             </button>
             <button type="button" class="splitter-toolbar-btn" data-buttonAction="reloadProject"
                 data-i18n-title="menu.reloadProject" data-i18n-aria-label="menu.reloadProject" title="重新載入目前專案"
@@ -67,15 +67,22 @@
                 <select id="playDifficulty" data-i18n-aria-label="menu.changeDifficulty" aria-label="難度"
                     disabled></select>
             </label>
-            <button type="button" class="splitter-toolbar-btn" data-buttonAction="connection" data-feature="pairSync"
-                hidden data-i18n-title="settings.connection.syncView" data-i18n-aria-label="settings.connection.syncView"
-                title="設定同步檢視" aria-label="設定同步檢視">
-                <span class="material-symbols-outlined" translate="no">devices</span>
-            </button>
-            <button type="button" class="splitter-toolbar-btn" data-buttonAction="settings"
-                data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="設定" aria-label="設定">
-                <span class="material-symbols-outlined" translate="no">settings</span>
-            </button>
+        </div>
+        <div id="playMenuPopover" class="popup-action-dropdown-menu" popover="auto">
+            <div class="popup-action-dropdown-list" role="menu" aria-labelledby="playMenuBtn">
+                <button type="button" class="popup-action-dropdown-item" role="menuitem" data-buttonAction="openProject"
+                    data-i18n-aria-label="menu.fileProjectManager" aria-label="專案總管">
+                    <span data-i18n="menu.fileProjectManager">專案總管</span>
+                </button>
+                <button type="button" class="popup-action-dropdown-item" role="menuitem" data-buttonAction="connection"
+                    data-feature="pairSync" hidden data-i18n-aria-label="settings.connection.syncView" aria-label="同步播放">
+                    <span data-i18n="settings.connection.syncView">同步播放</span>
+                </button>
+                <button type="button" class="popup-action-dropdown-item" role="menuitem" data-buttonAction="settings"
+                    data-i18n-aria-label="menu.settings" aria-label="設定">
+                    <span data-i18n="menu.settings">設定</span>
+                </button>
+            </div>
         </div>
         <button type="button" id="showPlayToolbar" hidden aria-controls="playToolbar" aria-expanded="false"
             data-i18n-title="visualToolbar.expandToolbar" data-i18n-aria-label="visualToolbar.expandToolbar"

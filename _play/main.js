@@ -79,6 +79,8 @@ const _pc = document.getElementById("playControls");
 const playToolbar = document.getElementById("playToolbar");
 const hideToolbarBtn = document.getElementById("hidePlayToolbar");
 const showToolbarBtn = document.getElementById("showPlayToolbar");
+const playMenuBtn = document.getElementById("playMenuBtn");
+const playMenuPopover = document.getElementById("playMenuPopover");
 
 function getControlButton(action) {
     const btn = document.querySelector(`#app [data-buttonAction="${action}"]`);
@@ -350,7 +352,118 @@ resize();
 
 window.addEventListener('resize', resize);
 
+const supportsPlayMenuPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+const supportsPlayMenuAnchor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('position-area: block-end');
+
+function isPlayMenuOpen() {
+    if (!playMenuPopover) return false;
+    return supportsPlayMenuPopover
+        ? playMenuPopover.matches(':popover-open')
+        : playMenuPopover.classList.contains('is-open');
+}
+
+function positionPlayMenuFallback() {
+    if (!playMenuBtn || !playMenuPopover || !isPlayMenuOpen()) return;
+    if (supportsPlayMenuPopover && supportsPlayMenuAnchor) return;
+    const rect = playMenuBtn.getBoundingClientRect();
+    const menuWidth = playMenuPopover.offsetWidth || 140;
+    const top = Math.round(rect.bottom + 4);
+    const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
+    const left = Math.min(Math.max(8, Math.round(rect.left)), maxLeft);
+    playMenuPopover.style.top = `${top}px`;
+    playMenuPopover.style.left = `${left}px`;
+}
+
+function setPlayMenuOpen(open) {
+    if (!playMenuBtn || !playMenuPopover) return;
+    if (supportsPlayMenuPopover) {
+        if (open) {
+            if (!isPlayMenuOpen()) playMenuPopover.showPopover();
+        } else if (isPlayMenuOpen()) {
+            playMenuPopover.hidePopover();
+        }
+        return;
+    }
+    playMenuPopover.classList.toggle('is-open', open);
+    playMenuBtn.setAttribute('aria-expanded', String(open));
+    if (open) positionPlayMenuFallback();
+}
+
+function getVisiblePlayMenuItems() {
+    if (!playMenuPopover) return [];
+    return [...playMenuPopover.querySelectorAll('.popup-action-dropdown-item:not([hidden])')];
+}
+
+if (playMenuBtn && playMenuPopover) {
+    if (supportsPlayMenuPopover) {
+        playMenuPopover.addEventListener('toggle', (event) => {
+            const open = event.newState === 'open';
+            playMenuBtn.setAttribute('aria-expanded', String(open));
+            if (open && !supportsPlayMenuAnchor) {
+                positionPlayMenuFallback();
+            }
+        });
+    } else {
+        playMenuPopover.removeAttribute('popover');
+        playMenuBtn.addEventListener('click', () => setPlayMenuOpen(!isPlayMenuOpen()));
+        document.addEventListener('pointerdown', (event) => {
+            if (isPlayMenuOpen() && !playMenuBtn.contains(event.target) && !playMenuPopover.contains(event.target)) {
+                setPlayMenuOpen(false);
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && isPlayMenuOpen()) {
+                setPlayMenuOpen(false);
+                playMenuBtn.focus();
+            }
+        });
+    }
+    playMenuBtn.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setPlayMenuOpen(true);
+            getVisiblePlayMenuItems()[0]?.focus();
+        }
+    });
+    playMenuPopover.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setPlayMenuOpen(false);
+            playMenuBtn.focus();
+            return;
+        }
+        if (event.key === 'Tab') {
+            setPlayMenuOpen(false);
+            return;
+        }
+        const items = getVisiblePlayMenuItems();
+        if (!items.length) return;
+        const idx = items.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            items[(idx + 1) % items.length].focus();
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            items[(idx - 1 + items.length) % items.length].focus();
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            items[0].focus();
+        } else if (event.key === 'End') {
+            event.preventDefault();
+            items[items.length - 1].focus();
+        }
+    });
+    playToolbar?.addEventListener('scroll', () => {
+        if (isPlayMenuOpen()) setPlayMenuOpen(false);
+    }, { passive: true });
+    window.addEventListener('resize', () => {
+        if (isPlayMenuOpen() && !supportsPlayMenuAnchor) positionPlayMenuFallback();
+    });
+}
+
 function setToolbarCollapsed(collapsed) {
+    if (collapsed) setPlayMenuOpen(false);
     playToolbar.inert = collapsed;
     showToolbarBtn.hidden = !collapsed;
     (collapsed ? showToolbarBtn : hideToolbarBtn).focus({ preventScroll: true });
@@ -426,9 +539,12 @@ const syncManager = isFeatureEnabled('pairSync') ? new SyncManager({
     })
 }) : null;
 if (connectionBtn && syncManager) {
-    connectionBtn.addEventListener('click', () => syncManager.openSyncModal({
-        onBeforeConnect: () => audioManager.ensureContextSync()
-    }));
+    connectionBtn.addEventListener('click', () => {
+        setPlayMenuOpen(false);
+        syncManager.openSyncModal({
+            onBeforeConnect: () => audioManager.ensureContextSync()
+        });
+    });
 }
 
 const speedControlButton = getControlButton("speed");
@@ -834,6 +950,7 @@ if (hideShowBtn) {
 if (projectBtn) {
     projectBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        setPlayMenuOpen(false);
         openProjectManager({
             getCurrentProjectId: () => currentProjectId,
             loadProject,
@@ -877,6 +994,7 @@ if (reloadProjectBtn) {
 if (settingsBtn) {
     settingsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        setPlayMenuOpen(false);
         openSettings();
     });
 }

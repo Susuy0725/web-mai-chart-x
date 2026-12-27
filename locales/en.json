@@ -435,7 +435,19 @@
       "moveDown": "Move down",
       "remove": "Remove",
       "categoryExtensions": "Extensions",
-      "missingExtension": "Unloaded extension command: {id}"
+      "missingExtension": "Unloaded extension command: {id}",
+      "paramFollowSetting": "Use setting",
+      "actionLabels": {
+        "speedUp": "Speed Up",
+        "speedDown": "Speed Down",
+        "rotateClockwise": "Rotate Clockwise",
+        "rotateCounterClockwise": "Rotate Counter-Clockwise"
+      },
+      "paramLabels": {
+        "speedDelta": "Step",
+        "seekSeconds": "Jump duration",
+        "rotateAngle": "Angle"
+      }
     }
   },
   "settings": {
@@ -776,7 +788,7 @@
       "joinBtn": "Join Room",
       "joining": "Joining...",
       "manualPushed": "Project sent to mobile",
-      "modalDesc": "Enter the room code below on another device to connect.",
+      "modalDesc": "Enter the room code below in Web mai Chart X Play to connect.",
       "pairCode": "Room Code",
       "pairCodePlaceholder": "Enter 6-digit room code",
       "promptGenCode": "Click the button below to start pairing",
@@ -785,7 +797,7 @@
       "statusConnected": "Connected",
       "statusConnecting": "Status: Connecting...",
       "syncRole": "Sync Role",
-      "syncView": "Sync View Settings",
+      "syncView": "Sync Playback",
       "toastConnected": "P2P direct connection established!",
       "toastPairCodeReady": "Room code {code} is ready, enter on the other device",
       "transferAudio": "Syncing audio...",
@@ -1460,10 +1472,10 @@
     "matchCase": "Match Case",
     "useRegex": "Use Regular Expression",
     "replacedAllCount": "Replaced {count} occurrences",
-    "toastToggleBkSelection": "Toggled Break (bk) status for selection",
-    "toastToggleBkFull": "Toggled Break (bk) status for all text",
-    "toastToggleExSelection": "Toggled EX (ex) status for selection",
-    "toastToggleExFull": "Toggled EX (ex) status for all text"
+    "toastToggleBkSelection": "Toggled Break status for selection",
+    "toastToggleBkFull": "Toggled Break status for all text",
+    "toastToggleExSelection": "Toggled EX status for selection",
+    "toastToggleExFull": "Toggled EX status for all text"
   },
   "subdivision": {
     "title": "Division Conversion",
@@ -1731,6 +1743,7 @@
       "playbackStop": "Stop Playback",
       "playbackSpeedUp": "Speed Up (+0.25x)",
       "playbackSpeedDown": "Speed Down (-0.25x)",
+      "playbackSpeedReset": "Reset Playback Speed",
       "playbackSeekBackward": "Seek Backward",
       "playbackSeekForward": "Seek Forward",
       "jumpToCursor": "Jump Playhead to Cursor",
@@ -1741,8 +1754,8 @@
       "editUndo": "Undo",
       "editRedo": "Redo",
       "editFormat": "Format Document",
-      "editToggleBk": "Toggle / Add Break (bk)",
-      "editToggleEx": "Toggle / Add EX (ex)",
+      "editToggleBk": "Toggle / Add Break",
+      "editToggleEx": "Toggle / Add EX",
       "editRotateClockwise": "Rotate Clockwise 45°",
       "editRotateCounterClockwise": "Rotate Counter-Clockwise 45°",
       "editRotate180": "Full Flip",

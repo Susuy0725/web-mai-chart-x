@@ -1872,7 +1872,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     transition: background-color 0.12s ease-out, color 0.12s ease-out, scale 0.12s ease-out;
 }
 
-.quick-panel-item .material-symbols-outlined {
+.quick-panel-item > .material-symbols-outlined,
+.quick-panel-item .qp-icon-composite > .material-symbols-outlined:not(.qp-icon-badge) {
     font-size: 22px;
     line-height: 1;
     display: flex;
@@ -1904,6 +1905,16 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     background: var(--main-color, #131313);
     color: currentColor;
     pointer-events: none;
+}
+
+.qp-icon-badge.is-icon {
+    right: 2px;
+    bottom: 1px;
+    font-family: 'Material Symbols Outlined';
+    font-size: 12px;
+    font-weight: 400;
+    padding: 0;
+    border-radius: 9999px;
 }
 
 .qp-icon-text {

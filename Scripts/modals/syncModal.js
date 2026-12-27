@@ -178,13 +178,13 @@ export function openSyncModal(syncManager, options = {}) {
 
     const desc = document.createElement('div');
     desc.className = 'wmcx-sync-desc';
-    desc.textContent = t('settings.connection.modalDesc') || '請在另一台裝置輸入以下房間號碼以建立同步連線';
+    desc.textContent = t('settings.connection.modalDesc') || '請在 Web mai Chart X Play 輸入以下房間號碼以建立同步連線';
     if (isLockedHost) {
         container.appendChild(desc);
     }
 
     const roleSelect = document.createElement('select');
-    roleSelect.className = 'popup-setting-dropdown wmcx-sync-role-select';
+    roleSelect.className = 'popup-setting-dropdown';
 
     const optClient = document.createElement('option');
     optClient.value = 'client';
@@ -443,7 +443,7 @@ export function openSyncModal(syncManager, options = {}) {
     };
 
     const applyModalLocale = () => {
-        desc.textContent = t('settings.connection.modalDesc') || '請在另一台裝置輸入以下房間號碼以建立同步連線';
+        desc.textContent = t('settings.connection.modalDesc') || '請在 Web mai Chart X Play 輸入以下房間號碼以建立同步連線';
         if (roleLabel) roleLabel.textContent = t('settings.connection.syncRole') || '同步角色';
         optClient.textContent = t('settings.connection.roleReceiver') || '接收端';
         optHost.textContent = t('settings.connection.roleSender') || '發起端';
@@ -454,7 +454,7 @@ export function openSyncModal(syncManager, options = {}) {
         pushProjectBtn.textContent = t('settings.connection.btnManualPush') || '同步資料';
         const titleEl = popup?.backdrop?.querySelector?.('.popup-title') || container.closest?.('.popup-window')?.querySelector?.('.popup-title');
         if (titleEl && (options.titleKey || !options.title)) {
-            titleEl.textContent = (options.titleKey ? t(options.titleKey) : t('settings.connection.syncView')) || '設定同步檢視';
+            titleEl.textContent = (options.titleKey ? t(options.titleKey) : t('settings.connection.syncView')) || '同步播放';
         }
     };
 
@@ -518,7 +518,7 @@ export function openSyncModal(syncManager, options = {}) {
     });
 
     popup = popupWindow({
-        title: (options.titleKey ? t(options.titleKey) : options.title) || t('settings.connection.syncView') || '設定同步檢視',
+        title: (options.titleKey ? t(options.titleKey) : options.title) || t('settings.connection.syncView') || '同步播放',
         customContent: container,
         width: 400,
         maxWidth: '90%',

@@ -1909,7 +1909,8 @@
     transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.popup-setting-qp-node .material-symbols-outlined {
+.popup-setting-qp-node > .material-symbols-outlined,
+.popup-setting-qp-node .qp-icon-composite > .material-symbols-outlined:not(.qp-icon-badge) {
     font-size: 18px;
     line-height: 1;
     pointer-events: none;
@@ -1917,6 +1918,10 @@
 
 .popup-setting-qp-node .qp-icon-badge {
     background: var(--popup-background);
+}
+
+.popup-setting-qp-node .qp-icon-badge.is-icon {
+    font-size: 11px;
 }
 
 .popup-setting-qp-node .qp-icon-text {
@@ -1965,13 +1970,36 @@
 
 .popup-setting-qp-row {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    gap: 6px;
     padding: 6px 8px;
     border-radius: var(--popup-radius-md, 6px);
     border: 1px solid var(--popup-border);
     background: var(--popup-background);
     transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.popup-setting-qp-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.popup-setting-qp-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding-top: 6px;
+    border-top: 1px solid var(--popup-border);
+}
+
+.popup-setting-qp-sub-label {
+    font-size: 12px;
+    color: var(--popup-text-sub);
+    white-space: nowrap;
 }
 
 .popup-setting-qp-row.is-highlighted {
@@ -1984,9 +2012,17 @@
     min-width: 0;
 }
 
-.popup-setting-qp-select:focus-visible {
+.popup-setting-qp-select:focus-visible,
+.popup-setting-qp-param:focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: 2px;
+}
+
+.popup-setting-qp-param {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 84px;
+    max-width: 140px;
 }
 
 .popup-setting-qp-row-actions {
@@ -2041,17 +2077,15 @@
 }
 
 @media (max-width: 640px) {
-    .popup-setting-qp-row {
+    .popup-setting-qp-main {
         flex-wrap: wrap;
         gap: 6px;
     }
 
-    .popup-setting-qp-select {
-        flex: 1 1 120px;
-    }
-
     .popup-setting-qp-row-actions {
-        margin-left: auto;
+        order: -1;
+        flex: 0 0 100%;
+        justify-content: flex-end;
     }
 }
 

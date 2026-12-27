@@ -435,7 +435,19 @@
       "moveDown": "아래로 이동",
       "remove": "제거",
       "categoryExtensions": "확장 프로그램",
-      "missingExtension": "로드되지 않은 확장 명령: {id}"
+      "missingExtension": "로드되지 않은 확장 명령: {id}",
+      "paramFollowSetting": "설정 따름",
+      "actionLabels": {
+        "speedUp": "재생 속도 빠르게",
+        "speedDown": "재생 속도 느리게",
+        "rotateClockwise": "시계 방향 회전",
+        "rotateCounterClockwise": "반시계 방향 회전"
+      },
+      "paramLabels": {
+        "speedDelta": "조절 폭",
+        "seekSeconds": "이동 시간",
+        "rotateAngle": "회전 각도"
+      }
     }
   },
   "settings": {
@@ -776,7 +788,7 @@
       "joinBtn": "연결 참여",
       "joining": "참여 중…",
       "manualPushed": "프로젝트를 전송했습니다",
-      "modalDesc": "다른 기기의 플레이어에 아래 방 번호를 입력하세요.",
+      "modalDesc": "Web mai Chart X Play에 아래 방 번호를 입력하세요.",
       "pairCode": "방 번호",
       "pairCodePlaceholder": "6자리 방 번호를 입력하세요",
       "promptGenCode": "아래 버튼을 눌러 페어링을 시작하세요",
@@ -785,7 +797,7 @@
       "statusConnected": "연결됨",
       "statusConnecting": "상태: 연결 중…",
       "syncRole": "동기화 역할",
-      "syncView": "기기 동기화",
+      "syncView": "동기화 재생",
       "toastConnected": "P2P 연결을 설정했습니다",
       "toastPairCodeReady": "다른 기기에 방 번호 {code}을(를) 입력하세요",
       "transferAudio": "오디오 동기화 중",
@@ -1460,10 +1472,10 @@
     "matchCase": "대소문자 구분",
     "useRegex": "정규식 사용",
     "replacedAllCount": "{count}개 항목을 바꿨습니다",
-    "toastToggleBkSelection": "선택 영역의 Break (bk) 상태를 전환했습니다",
-    "toastToggleBkFull": "전체 Break (bk) 상태를 전환했습니다",
-    "toastToggleExSelection": "선택 영역의 EX (ex) 상태를 전환했습니다",
-    "toastToggleExFull": "전체 EX (ex) 상태를 전환했습니다"
+    "toastToggleBkSelection": "선택 영역의 Break 상태를 전환했습니다",
+    "toastToggleBkFull": "전체 Break 상태를 전환했습니다",
+    "toastToggleExSelection": "선택 영역의 EX 상태를 전환했습니다",
+    "toastToggleExFull": "전체 EX 상태를 전환했습니다"
   },
   "subdivision": {
     "title": "박자 분할 변환",
@@ -1731,6 +1743,7 @@
       "playbackStop": "재생 정지",
       "playbackSpeedUp": "재생 속도 빠르게 (+0.25x)",
       "playbackSpeedDown": "재생 속도 느리게 (-0.25x)",
+      "playbackSpeedReset": "재생 속도 초기화",
       "playbackSeekBackward": "뒤로 건너뛰기",
       "playbackSeekForward": "앞으로 건너뛰기",
       "jumpToCursor": "재생 위치를 커서로 이동",
@@ -1741,8 +1754,8 @@
       "editUndo": "실행 취소",
       "editRedo": "다시 실행",
       "editFormat": "채보 서식 지정",
-      "editToggleBk": "Break (bk) 전환 / 추가",
-      "editToggleEx": "EX (ex) 전환 / 추가",
+      "editToggleBk": "Break 전환 / 추가",
+      "editToggleEx": "EX 전환 / 추가",
       "editRotateClockwise": "시계 방향 45° 회전",
       "editRotateCounterClockwise": "반시계 방향 45° 회전",
       "editRotate180": "전체 반전",

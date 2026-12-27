@@ -435,7 +435,19 @@
       "moveDown": "下移",
       "remove": "移除",
       "categoryExtensions": "擴充程式",
-      "missingExtension": "已卸載擴充指令：{id}"
+      "missingExtension": "已卸載擴充指令：{id}",
+      "paramFollowSetting": "跟隨設定",
+      "actionLabels": {
+        "speedUp": "加速播放",
+        "speedDown": "減速播放",
+        "rotateClockwise": "順時針旋轉",
+        "rotateCounterClockwise": "逆時針旋轉"
+      },
+      "paramLabels": {
+        "speedDelta": "調整幅度",
+        "seekSeconds": "跳轉秒數",
+        "rotateAngle": "旋轉角度"
+      }
     }
   },
   "settings": {
@@ -776,7 +788,7 @@
       "joinBtn": "手動加入連線",
       "joining": "加入中...",
       "manualPushed": "已發送專案至手機",
-      "modalDesc": "請在另一台裝置輸入以下房間號碼以建立同步連線",
+      "modalDesc": "請在 Web mai Chart X Play 輸入以下房間號碼以建立同步連線",
       "pairCode": "房間號碼",
       "pairCodePlaceholder": "請輸入 6 位數房間號碼",
       "promptGenCode": "點擊下方按鈕開始配對",
@@ -785,7 +797,7 @@
       "statusConnected": "已連線",
       "statusConnecting": "狀態：正在連線...",
       "syncRole": "同步角色",
-      "syncView": "設定同步檢視",
+      "syncView": "同步播放",
       "toastConnected": "已成功建立 P2P 直連！",
       "toastPairCodeReady": "房間號碼 {code} 已就緒，請在另一端輸入",
       "transferAudio": "正在同步音源...",
@@ -1460,10 +1472,10 @@
     "matchCase": "區分大小寫",
     "useRegex": "使用正規表示式",
     "replacedAllCount": "已取代 {count} 處",
-    "toastToggleBkSelection": "已切換選取範圍的 Break (bk) 狀態",
-    "toastToggleBkFull": "已切換全文的 Break (bk) 狀態",
-    "toastToggleExSelection": "已切換選取範圍的 EX (ex) 狀態",
-    "toastToggleExFull": "已切換全文的 EX (ex) 狀態"
+    "toastToggleBkSelection": "已切換選取範圍的 Break 狀態",
+    "toastToggleBkFull": "已切換全文的 Break 狀態",
+    "toastToggleExSelection": "已切換選取範圍的 EX 狀態",
+    "toastToggleExFull": "已切換全文的 EX 狀態"
   },
   "subdivision": {
     "title": "切分轉換",
@@ -1731,6 +1743,7 @@
       "playbackStop": "停止播放",
       "playbackSpeedUp": "加速播放 (+0.25x)",
       "playbackSpeedDown": "減速播放 (-0.25x)",
+      "playbackSpeedReset": "重設播放速度",
       "playbackSeekBackward": "時間軸倒退",
       "playbackSeekForward": "時間軸快進",
       "jumpToCursor": "播放頭移至游標",
@@ -1741,8 +1754,8 @@
       "editUndo": "復原",
       "editRedo": "重做",
       "editFormat": "格式化文件",
-      "editToggleBk": "切換 / 加入 Break (bk)",
-      "editToggleEx": "切換 / 加入 EX (ex)",
+      "editToggleBk": "切換 / 加入 Break",
+      "editToggleEx": "切換 / 加入 EX",
       "editRotateClockwise": "順時針旋轉 45°",
       "editRotateCounterClockwise": "逆時針旋轉 45°",
       "editRotate180": "全反轉",

@@ -6539,6 +6539,7 @@ const KEYBINDING_HANDLERS = {
         const sp = Math.max(0.25, (settings.playbackSpeed || 1) - 0.25);
         setPlaybackSpeed(sp);
     },
+    'playback.speedReset': () => setPlaybackSpeed(1),
     'playback.seekBackward': () => {
         const rawStep = Number(settings.seekStepSeconds);
         const step = (Number.isFinite(rawStep) && rawStep > 0) ? rawStep : 5;
@@ -6630,7 +6631,9 @@ const KEYBINDING_HANDLERS = {
     },
 };
 
-function executeQuickPanelAction(actionId) {
+function executeQuickPanelAction(actionOrEntry) {
+    const actionId = typeof actionOrEntry === 'string' ? actionOrEntry : actionOrEntry?.id;
+    const rawParam = typeof actionOrEntry === 'object' && actionOrEntry !== null ? actionOrEntry.param : undefined;
     if (!actionId || typeof actionId !== 'string') return;
     if (actionId.startsWith(QUICK_PANEL_EXT_PREFIX)) {
         const cmdId = actionId.slice(QUICK_PANEL_EXT_PREFIX.length);
@@ -6642,6 +6645,50 @@ function executeQuickPanelAction(actionId) {
     const def = KEYBINDING_DEF_MAP.get(actionId);
     if (!def) return;
     if (def.visualOnly && !isVisualMode()) return;
+
+    switch (actionId) {
+        case 'playback.speedUp': {
+            const delta = Number(rawParam);
+            const step = Number.isFinite(delta) && delta > 0 ? delta : 0.25;
+            const sp = Math.min(4.0, Math.round(((settings.playbackSpeed || 1) + step) * 100) / 100);
+            setPlaybackSpeed(sp);
+            return;
+        }
+        case 'playback.speedDown': {
+            const delta = Number(rawParam);
+            const step = Number.isFinite(delta) && delta > 0 ? delta : 0.25;
+            const sp = Math.max(0.05, Math.round(((settings.playbackSpeed || 1) - step) * 100) / 100);
+            setPlaybackSpeed(sp);
+            return;
+        }
+        case 'playback.seekForward': {
+            const sec = rawParam && rawParam !== 'default' ? Number(rawParam) : Number(settings.seekStepSeconds);
+            const step = Number.isFinite(sec) && sec > 0 ? sec : 5;
+            const cur = playbackEngine?.realTime ?? realTime ?? 0;
+            updateVisualTime(cur + step);
+            return;
+        }
+        case 'playback.seekBackward': {
+            const sec = rawParam && rawParam !== 'default' ? Number(rawParam) : Number(settings.seekStepSeconds);
+            const step = Number.isFinite(sec) && sec > 0 ? sec : 5;
+            const cur = playbackEngine?.realTime ?? realTime ?? 0;
+            updateVisualTime(cur - step);
+            return;
+        }
+        case 'edit.rotateClockwise': {
+            const steps = Number(rawParam);
+            rotateSelection(Number.isInteger(steps) && steps >= 1 && steps <= 3 ? steps : 1);
+            return;
+        }
+        case 'edit.rotateCounterClockwise': {
+            const steps = Number(rawParam);
+            rotateSelection(-(Number.isInteger(steps) && steps >= 1 && steps <= 3 ? steps : 1));
+            return;
+        }
+        default:
+            break;
+    }
+
     const handler = KEYBINDING_HANDLERS[actionId];
     if (typeof handler === 'function') {
         handler();

@@ -91,11 +91,6 @@
     line-height: 1.6;
 }
 
-.wmcx-sync-role-select {
-    padding: 6px 10px;
-    border-radius: var(--popup-radius-sm, 4px);
-}
-
 .wmcx-sync-panel {
     display: flex;
     flex-direction: column;

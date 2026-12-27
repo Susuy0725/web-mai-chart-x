@@ -435,7 +435,19 @@
       "moveDown": "下移",
       "remove": "移除",
       "categoryExtensions": "扩展程序",
-      "missingExtension": "已卸载扩展指令：{id}"
+      "missingExtension": "已卸载扩展指令：{id}",
+      "paramFollowSetting": "跟随设置",
+      "actionLabels": {
+        "speedUp": "加速播放",
+        "speedDown": "减速播放",
+        "rotateClockwise": "顺时针旋转",
+        "rotateCounterClockwise": "逆时针旋转"
+      },
+      "paramLabels": {
+        "speedDelta": "调整幅度",
+        "seekSeconds": "跳转秒数",
+        "rotateAngle": "旋转角度"
+      }
     }
   },
   "settings": {
@@ -776,7 +788,7 @@
       "joinBtn": "加入连接",
       "joining": "正在加入…",
       "manualPushed": "项目已发送",
-      "modalDesc": "请在另一台设备的播放器中输入下方的房间号。",
+      "modalDesc": "请在 Web mai Chart X Play 中输入下方的房间号。",
       "pairCode": "房间号",
       "pairCodePlaceholder": "请输入 6 位数房间号",
       "promptGenCode": "点击下方按钮开始配对",
@@ -785,7 +797,7 @@
       "statusConnected": "已连接",
       "statusConnecting": "状态：正在连接…",
       "syncRole": "同步角色",
-      "syncView": "设备同步",
+      "syncView": "同步播放",
       "toastConnected": "已建立点对点连接",
       "toastPairCodeReady": "房间号 {code} 已就绪，请在另一台设备上输入",
       "transferAudio": "正在同步音频",
@@ -1460,10 +1472,10 @@
     "matchCase": "区分大小写",
     "useRegex": "使用正则表达式",
     "replacedAllCount": "已替换 {count} 处",
-    "toastToggleBkSelection": "已切换选取范围的 Break (bk) 状态",
-    "toastToggleBkFull": "已切换全文的 Break (bk) 状态",
-    "toastToggleExSelection": "已切换选取范围的 EX (ex) 状态",
-    "toastToggleExFull": "已切换全文的 EX (ex) 状态"
+    "toastToggleBkSelection": "已切换选取范围的 Break 状态",
+    "toastToggleBkFull": "已切换全文的 Break 状态",
+    "toastToggleExSelection": "已切换选取范围的 EX 状态",
+    "toastToggleExFull": "已切换全文的 EX 状态"
   },
   "subdivision": {
     "title": "切分转换",
@@ -1731,6 +1743,7 @@
       "playbackStop": "停止播放",
       "playbackSpeedUp": "加速播放 (+0.25x)",
       "playbackSpeedDown": "减速播放 (-0.25x)",
+      "playbackSpeedReset": "重置播放速度",
       "playbackSeekBackward": "时间轴后退",
       "playbackSeekForward": "时间轴快进",
       "jumpToCursor": "播放头移至光标",
@@ -1741,8 +1754,8 @@
       "editUndo": "撤销",
       "editRedo": "重做",
       "editFormat": "格式化文档",
-      "editToggleBk": "切换 / 添加 Break (bk)",
-      "editToggleEx": "切换 / 添加 EX (ex)",
+      "editToggleBk": "切换 / 添加 Break",
+      "editToggleEx": "切换 / 添加 EX",
       "editRotateClockwise": "顺时针旋转 45°",
       "editRotateCounterClockwise": "逆时针旋转 45°",
       "editRotate180": "全翻转",

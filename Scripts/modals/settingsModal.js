@@ -19,9 +19,12 @@ import {
     normalizeShortcut,
 } from '../core/keybindings.js';
 import {
+    QUICK_PANEL_MIN_ITEMS,
     QUICK_PANEL_MAX_ITEMS,
     DEFAULT_QUICK_PANEL_ACTIONS,
     normalizeQuickPanelActions,
+    normalizeQuickPanelEntry,
+    getQuickPanelParamConfig,
     getQuickPanelSlotPosition,
     getQuickPanelActionMeta,
     getQuickPanelActionGroups,
@@ -471,12 +474,13 @@ export function openSettingsModal(options = {}) {
         const panel = buildEl('div', { className: 'popup-setting-qp-panel' });
         let workingList = normalizeQuickPanelActions(initialValue);
         let highlightedIndex = -1;
-        panel.value = [...workingList];
+        panel.value = workingList.map((entry) => ({ ...entry }));
 
         const syncValue = (notify = true) => {
-            panel.value = [...workingList];
+            const copy = workingList.map((entry) => ({ ...entry }));
+            panel.value = copy;
             if (notify && typeof onChange === 'function') {
-                onChange([...workingList]);
+                onChange(copy.map((entry) => ({ ...entry })));
             }
         };
 
@@ -507,17 +511,18 @@ export function openSettingsModal(options = {}) {
 
         addBtn.addEventListener('click', () => {
             if (workingList.length >= QUICK_PANEL_MAX_ITEMS) return;
-            const nextCandidate = DEFAULT_QUICK_PANEL_ACTIONS.find((id) => !workingList.includes(id))
-                || KEYBINDING_DEFINITIONS[0]?.id;
-            if (!nextCandidate) return;
-            workingList.push(nextCandidate);
+            const usedIds = new Set(workingList.map((entry) => entry.id));
+            const nextDefault = DEFAULT_QUICK_PANEL_ACTIONS.find((entry) => !usedIds.has(entry.id));
+            const nextEntry = normalizeQuickPanelEntry(nextDefault ? nextDefault.id : 'playback.toggle');
+            if (!nextEntry) return;
+            workingList.push(nextEntry);
             highlightedIndex = workingList.length - 1;
             syncValue();
             render();
         });
 
         resetBtn.addEventListener('click', () => {
-            workingList = [...DEFAULT_QUICK_PANEL_ACTIONS];
+            workingList = normalizeQuickPanelActions(null);
             highlightedIndex = -1;
             syncValue();
             render();
@@ -569,6 +574,44 @@ export function openSettingsModal(options = {}) {
                 }
             });
             return select;
+        };
+
+        const buildParamRow = (actionId, currentParam, rowIndex, onParamChange, onFocus) => {
+            const paramCfg = getQuickPanelParamConfig(actionId);
+            if (!paramCfg) return null;
+            const subRow = buildEl('div', { className: 'popup-setting-qp-sub' });
+            const selectId = `qp-param-${rowIndex}`;
+            const labelEl = buildEl('label', {
+                className: 'popup-setting-qp-sub-label',
+                for: selectId,
+                textContent: t(paramCfg.paramLabelKey),
+            });
+            const select = buildEl('select', {
+                id: selectId,
+                className: 'popup-setting-dropdown popup-setting-qp-param',
+            });
+            const selectedVal = currentParam !== undefined ? String(currentParam) : paramCfg.defaultValue;
+            paramCfg.options.forEach((opt) => {
+                const optionEl = buildEl('option', {
+                    value: opt.value,
+                    textContent: opt.labelKey ? t(opt.labelKey) : opt.label,
+                });
+                if (opt.value === selectedVal) {
+                    optionEl.selected = true;
+                }
+                select.appendChild(optionEl);
+            });
+            select.addEventListener('change', () => {
+                if (typeof onParamChange === 'function') {
+                    onParamChange(select.value);
+                }
+            });
+            if (typeof onFocus === 'function') {
+                select.addEventListener('focus', onFocus);
+            }
+            subRow.appendChild(labelEl);
+            subRow.appendChild(select);
+            return subRow;
         };
 
         const createIconBtn = (iconName, label, disabled, onClick) => {
@@ -635,27 +678,31 @@ export function openSettingsModal(options = {}) {
 
             // 2. 清單
             listEl.replaceChildren();
+            const setRowHighlight = (idx) => {
+                if (highlightedIndex === idx) return;
+                highlightedIndex = idx;
+                previewEl.querySelectorAll('.popup-setting-qp-node').forEach((n, nIdx) => {
+                    n.classList.toggle('is-highlighted', nIdx === idx);
+                });
+                listEl.querySelectorAll('.popup-setting-qp-row').forEach((r, rIdx) => {
+                    r.classList.toggle('is-highlighted', rIdx === idx);
+                });
+            };
+
             for (let i = 0; i < count; i++) {
-                const actionId = workingList[i];
+                const entry = workingList[i];
                 const rowClasses = ['popup-setting-qp-row'];
                 if (i === highlightedIndex) rowClasses.push('is-highlighted');
 
-                const selectEl = buildActionSelect(actionId, (nextId) => {
-                    workingList[i] = nextId;
+                const selectEl = buildActionSelect(entry.id, (nextId) => {
+                    const normalized = normalizeQuickPanelEntry(nextId);
+                    if (!normalized) return;
+                    workingList[i] = normalized;
                     highlightedIndex = i;
                     syncValue();
                     render();
                 });
-                selectEl.addEventListener('focus', () => {
-                    if (highlightedIndex === i) return;
-                    highlightedIndex = i;
-                    previewEl.querySelectorAll('.popup-setting-qp-node').forEach((n, idx) => {
-                        n.classList.toggle('is-highlighted', idx === i);
-                    });
-                    listEl.querySelectorAll('.popup-setting-qp-row').forEach((r, idx) => {
-                        r.classList.toggle('is-highlighted', idx === i);
-                    });
-                });
+                selectEl.addEventListener('focus', () => setRowHighlight(i));
 
                 const actionsWrap = buildEl('div', { className: 'popup-setting-qp-row-actions' });
                 actionsWrap.appendChild(createIconBtn('keyboard_arrow_up', t('quickPanel.custom.moveUp'), i === 0, () => {
@@ -672,7 +719,8 @@ export function openSettingsModal(options = {}) {
                     syncValue();
                     render();
                 }));
-                actionsWrap.appendChild(createIconBtn('close_small', t('quickPanel.custom.remove'), false, () => {
+                actionsWrap.appendChild(createIconBtn('close_small', t('quickPanel.custom.remove'), count <= QUICK_PANEL_MIN_ITEMS, () => {
+                    if (workingList.length <= QUICK_PANEL_MIN_ITEMS) return;
                     workingList.splice(i, 1);
                     if (highlightedIndex === i) highlightedIndex = -1;
                     else if (highlightedIndex > i) highlightedIndex -= 1;
@@ -680,12 +728,28 @@ export function openSettingsModal(options = {}) {
                     render();
                 }));
 
+                const mainRow = buildEl('div', { className: 'popup-setting-qp-main' });
+                mainRow.appendChild(selectEl);
+                mainRow.appendChild(actionsWrap);
+
                 const rowEl = buildEl('div', {
                     className: rowClasses.join(' '),
                     'data-index': String(i),
                 });
-                rowEl.appendChild(selectEl);
-                rowEl.appendChild(actionsWrap);
+                rowEl.appendChild(mainRow);
+
+                const paramRowEl = buildParamRow(entry.id, entry.param, i, (nextParam) => {
+                    const normalized = normalizeQuickPanelEntry({ id: entry.id, param: nextParam });
+                    if (!normalized) return;
+                    workingList[i] = normalized;
+                    highlightedIndex = i;
+                    syncValue();
+                    render();
+                }, () => setRowHighlight(i));
+                if (paramRowEl) {
+                    rowEl.appendChild(paramRowEl);
+                }
+
                 listEl.appendChild(rowEl);
             }
         };
@@ -714,7 +778,7 @@ export function openSettingsModal(options = {}) {
             } else if (ref.type === 'object' || ref.type === 'color-object' || ref.type === 'keybindings') {
                 snapshot[ref.key] = { ...ref.el.value };
             } else if (ref.type === 'quick-panel') {
-                snapshot[ref.key] = Array.isArray(ref.el.value) ? [...ref.el.value] : [];
+                snapshot[ref.key] = normalizeQuickPanelActions(ref.el.value);
             } else {
                 snapshot[ref.key] = ref.el.value;
             }
@@ -1215,8 +1279,8 @@ export function openSettingsModal(options = {}) {
                             if (ref.el._updateDisplay) ref.el._updateDisplay();
                         } else if (ref.type === 'quick-panel') {
                             const resetActions = normalizeQuickPanelActions(ref.def);
-                            ref.el.value = [...resetActions];
-                            ref.ref[ref.key] = [...resetActions];
+                            ref.el.value = resetActions.map((entry) => ({ ...entry }));
+                            ref.ref[ref.key] = resetActions.map((entry) => ({ ...entry }));
                             if (ref.el._updateDisplay) ref.el._updateDisplay();
                         } else {
                             ref.el.value = ref.def;

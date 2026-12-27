@@ -137,10 +137,10 @@ export function initQuickPanel({
     }
 
     // 執行選取項目對應的操作
-    function executeAction(actionId) {
-        if (!actionId) return;
+    function executeAction(actionEntry) {
+        if (!actionEntry) return;
         if (typeof onExecuteAction === 'function') {
-            onExecuteAction(actionId);
+            onExecuteAction(actionEntry);
         }
     }
 
@@ -276,11 +276,11 @@ export function initQuickPanel({
         const modifierReleased = isModifier || isCtrlOrCmdReleased || isShiftReleased;
 
         if (modifierReleased) {
-            const actionId = (activeIndex >= 0 && activeIndex < activeActions.length)
+            const actionEntry = (activeIndex >= 0 && activeIndex < activeActions.length)
                 ? activeActions[activeIndex]
-                : '';
+                : null;
             hideQuickPanel();
-            executeAction(actionId);
+            executeAction(actionEntry);
         }
     }
 

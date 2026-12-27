@@ -255,6 +255,12 @@ export const KEYBINDING_DEFINITIONS = [
         allowRepeat: true,
     },
     {
+        id: 'playback.speedReset',
+        category: 'playback',
+        labelKey: 'keybindings.actions.playbackSpeedReset',
+        defaultShortcut: '',
+    },
+    {
         id: 'playback.seekBackward',
         category: 'playback',
         labelKey: 'keybindings.actions.playbackSeekBackward',

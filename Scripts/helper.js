@@ -1866,3 +1866,303 @@ export function formatCapsuleTime(sec) {
     const rem = (s % 60).toFixed(2).padStart(5, '0');
     return `${String(m).padStart(2, '0')}:${rem}`;
 }
+
+let actionDropdownSeq = 0;
+
+/**
+ * 建立共用的按鈕觸發動作下拉選單。
+ * 支援原生 Popover API、Invoker Commands 與 CSS Anchor Positioning，並於舊瀏覽器提供座標定位與鍵盤導覽備援。
+ * @param {Object} options
+ * @param {string} options.label - 觸發按鈕文字
+ * @param {string} [options.buttonClass] - 觸發按鈕額外樣式類別
+ * @param {Array<{ label: string, disabled?: boolean, onClick?: () => void }>} [options.items] - 選單項目
+ * @param {string} [options.ariaLabel] - 觸發按鈕無障礙名稱
+ */
+export function createActionDropdown({
+    label,
+    buttonClass = 'popup-btn popup-btn-secondary',
+    items = [],
+    ariaLabel = '',
+}) {
+    actionDropdownSeq += 1;
+    const idPrefix = `popup-action-dropdown-${actionDropdownSeq}`;
+    const triggerId = `${idPrefix}-trigger`;
+    const menuId = `${idPrefix}-menu`;
+
+    const supportsPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+    const supportsInvoker = typeof HTMLButtonElement !== 'undefined' && 'commandForElement' in HTMLButtonElement.prototype;
+    const supportsAnchor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('position-area: block-end');
+    const supportsFocusGroup = 'focusGroup' in HTMLElement.prototype;
+
+    const wrapper = buildEl('div', { className: 'popup-action-dropdown-wrap' });
+
+    const triggerProps = {
+        type: 'button',
+        id: triggerId,
+        className: `${buttonClass} popup-action-dropdown-trigger`.trim(),
+        textContent: label,
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+    };
+    if (ariaLabel) {
+        triggerProps['aria-label'] = ariaLabel;
+    }
+    const trigger = buildEl('button', triggerProps);
+
+    const menu = buildEl('div', {
+        id: menuId,
+        className: 'popup-action-dropdown-menu',
+    });
+
+    const list = buildEl('div', {
+        className: 'popup-action-dropdown-list',
+        'aria-labelledby': triggerId,
+    });
+    list.setAttribute('focusgroup', 'menu nomemory');
+    if (!supportsFocusGroup) {
+        list.setAttribute('role', 'menu');
+    }
+
+    let enterOnOpen = false;
+    let pointerDownOnTrigger = false;
+    let fallbackListenersBound = false;
+    let outsideListenerBound = false;
+
+    const getEnabledItems = () =>
+        Array.from(list.querySelectorAll('.popup-action-dropdown-item')).filter((el) => !el.disabled);
+
+    const focusFirstItem = () => {
+        const first = getEnabledItems()[0];
+        if (first) first.focus({ preventScroll: true });
+    };
+
+    const isOpen = () => {
+        if (supportsPopover) {
+            return menu.matches(':popover-open');
+        }
+        return menu.classList.contains('is-open');
+    };
+
+    const positionFallback = () => {
+        if (!isOpen()) return;
+        const margin = 8;
+        const gap = 4;
+        const triggerRect = trigger.getBoundingClientRect();
+        const menuRect = menu.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        const spaceBelow = vh - triggerRect.bottom - gap - margin;
+        const spaceAbove = triggerRect.top - gap - margin;
+        let top;
+        if (menuRect.height <= spaceBelow || spaceBelow >= spaceAbove) {
+            top = Math.min(vh - margin - menuRect.height, triggerRect.bottom + gap);
+        } else {
+            top = Math.max(margin, triggerRect.top - gap - menuRect.height);
+        }
+
+        const maxLeft = Math.max(margin, vw - margin - menuRect.width);
+        const left = Math.min(maxLeft, Math.max(margin, triggerRect.left));
+
+        menu.style.top = `${Math.round(top)}px`;
+        menu.style.left = `${Math.round(left)}px`;
+    };
+
+    const bindFallbackPositionListeners = () => {
+        if (fallbackListenersBound) return;
+        fallbackListenersBound = true;
+        window.addEventListener('resize', positionFallback);
+        window.addEventListener('scroll', positionFallback, true);
+    };
+
+    const unbindFallbackPositionListeners = () => {
+        if (!fallbackListenersBound) return;
+        fallbackListenersBound = false;
+        window.removeEventListener('resize', positionFallback);
+        window.removeEventListener('scroll', positionFallback, true);
+    };
+
+    const onOutsidePointerDown = (event) => {
+        if (!wrapper.contains(event.target)) {
+            close();
+        }
+    };
+
+    const bindOutsideListener = () => {
+        if (outsideListenerBound) return;
+        outsideListenerBound = true;
+        document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    };
+
+    const unbindOutsideListener = () => {
+        if (!outsideListenerBound) return;
+        outsideListenerBound = false;
+        document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+    };
+
+    const close = () => {
+        if (supportsPopover) {
+            if (isOpen()) {
+                menu.hidePopover();
+            }
+            return;
+        }
+        menu.classList.remove('is-open');
+        trigger.setAttribute('aria-expanded', 'false');
+        unbindFallbackPositionListeners();
+        unbindOutsideListener();
+        enterOnOpen = false;
+    };
+
+    const openFallback = (fromKeyboard) => {
+        menu.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+        positionFallback();
+        bindFallbackPositionListeners();
+        bindOutsideListener();
+        if (fromKeyboard) {
+            focusFirstItem();
+        }
+    };
+
+    for (const item of items) {
+        const itemBtn = buildEl('button', {
+            type: 'button',
+            className: 'popup-action-dropdown-item',
+            textContent: item.label,
+            disabled: Boolean(item.disabled),
+        });
+        if (!supportsFocusGroup) {
+            itemBtn.setAttribute('role', 'menuitem');
+        }
+        itemBtn.addEventListener('click', () => {
+            close();
+            if (typeof item.onClick === 'function') {
+                item.onClick();
+            }
+        });
+        list.appendChild(itemBtn);
+    }
+
+    menu.appendChild(list);
+    wrapper.append(trigger, menu);
+
+    const onTriggerPointerDown = () => {
+        pointerDownOnTrigger = true;
+    };
+    const onTriggerPointerCancel = () => {
+        pointerDownOnTrigger = false;
+    };
+    const onTriggerClick = () => {
+        const fromKeyboard = !pointerDownOnTrigger;
+        pointerDownOnTrigger = false;
+        if (supportsPopover) {
+            if (fromKeyboard && !isOpen()) {
+                enterOnOpen = true;
+            }
+            return;
+        }
+        if (isOpen()) {
+            close();
+        } else {
+            openFallback(fromKeyboard);
+        }
+    };
+    const onTriggerKeydown = (event) => {
+        if (event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        if (isOpen()) {
+            focusFirstItem();
+            return;
+        }
+        if (supportsPopover) {
+            enterOnOpen = true;
+            trigger.click();
+        } else {
+            openFallback(true);
+        }
+    };
+
+    const onListKeydown = (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+            trigger.focus({ preventScroll: true });
+            return;
+        }
+        if (event.key === 'Tab') {
+            close();
+            return;
+        }
+        if (supportsFocusGroup) return;
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        const enabled = getEnabledItems();
+        if (enabled.length === 0) return;
+        const current = enabled.indexOf(document.activeElement);
+        let nextIndex = 0;
+        if (event.key === 'Home') {
+            nextIndex = 0;
+        } else if (event.key === 'End') {
+            nextIndex = enabled.length - 1;
+        } else if (event.key === 'ArrowDown') {
+            nextIndex = current < 0 ? 0 : (current + 1) % enabled.length;
+        } else {
+            nextIndex = current < 0 ? enabled.length - 1 : (current - 1 + enabled.length) % enabled.length;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        enabled[nextIndex].focus({ preventScroll: true });
+    };
+
+    const onMenuToggle = (event) => {
+        if (event.newState === 'open') {
+            trigger.setAttribute('aria-expanded', 'true');
+            if (!supportsAnchor) {
+                positionFallback();
+                bindFallbackPositionListeners();
+            }
+            if (enterOnOpen) {
+                enterOnOpen = false;
+                focusFirstItem();
+            }
+        } else {
+            trigger.setAttribute('aria-expanded', 'false');
+            unbindFallbackPositionListeners();
+            enterOnOpen = false;
+        }
+    };
+
+    if (supportsPopover) {
+        menu.setAttribute('popover', 'auto');
+        if (supportsInvoker) {
+            trigger.setAttribute('commandfor', menuId);
+            trigger.setAttribute('command', 'toggle-popover');
+        } else {
+            trigger.setAttribute('popovertarget', menuId);
+        }
+        menu.addEventListener('toggle', onMenuToggle);
+    }
+
+    trigger.addEventListener('pointerdown', onTriggerPointerDown);
+    trigger.addEventListener('pointercancel', onTriggerPointerCancel);
+    trigger.addEventListener('click', onTriggerClick);
+    trigger.addEventListener('keydown', onTriggerKeydown);
+    list.addEventListener('keydown', onListKeydown);
+
+    const destroy = () => {
+        close();
+        unbindFallbackPositionListeners();
+        unbindOutsideListener();
+        if (supportsPopover) {
+            menu.removeEventListener('toggle', onMenuToggle);
+        }
+        trigger.removeEventListener('pointerdown', onTriggerPointerDown);
+        trigger.removeEventListener('pointercancel', onTriggerPointerCancel);
+        trigger.removeEventListener('click', onTriggerClick);
+        trigger.removeEventListener('keydown', onTriggerKeydown);
+        list.removeEventListener('keydown', onListKeydown);
+    };
+
+    return { wrapper, trigger, menu, close, destroy };
+}

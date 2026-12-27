@@ -1,5 +1,5 @@
 import { projectList, projectCreate, projectDelete, projectRename, idbGetProject } from '../indexDB.js';
-import { popupWindow, simpleToast } from '../helper.js';
+import { popupWindow, simpleToast, createActionDropdown } from '../helper.js';
 import { t } from '../i18n.js';
 import { buildDriveTab } from './driveManager.js';
 import { getDriveMeta, setDriveMeta, checkFileStillValid } from '../services/driveSync.js';
@@ -451,35 +451,36 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
 
     const localToolBar = buildEl('div', { className: 'drive-account-bar pm-local-toolbar' });
 
-    const importFolderBtn = buildEl('button', {
-        type: 'button',
-        className: 'drive-signout-btn',
-        textContent: t('popup.projectManager.importFolder'),
+    const importDropdown = createActionDropdown({
+        label: t('popup.projectManager.importBtn'),
+        buttonClass: 'drive-signout-btn',
+        items: [
+            {
+                label: t('popup.projectManager.importFolder'),
+                onClick: () => {
+                    if (typeof getFileHandlerCtx !== 'function') {
+                        simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
+                        return;
+                    }
+                    triggerImportFolder(getFileHandlerCtx(), {
+                        onComplete: () => triggerAllListRefresh()
+                    });
+                },
+            },
+            {
+                label: t('popup.projectManager.importZip'),
+                onClick: () => {
+                    if (typeof getFileHandlerCtx !== 'function') {
+                        simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
+                        return;
+                    }
+                    triggerImportZip(getFileHandlerCtx(), {
+                        onComplete: () => triggerAllListRefresh()
+                    });
+                },
+            },
+        ],
     });
-    importFolderBtn.onclick = () => {
-        if (typeof getFileHandlerCtx !== 'function') {
-            simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
-            return;
-        }
-        triggerImportFolder(getFileHandlerCtx(), {
-            onComplete: () => triggerAllListRefresh()
-        });
-    };
-
-    const importZipBtn = buildEl('button', {
-        type: 'button',
-        className: 'drive-signout-btn',
-        textContent: t('popup.projectManager.importZip'),
-    });
-    importZipBtn.onclick = () => {
-        if (typeof getFileHandlerCtx !== 'function') {
-            simpleToast({ content: t('popup.projectManager.fileHandlerNotReady'), type: 'error' });
-            return;
-        }
-        triggerImportZip(getFileHandlerCtx(), {
-            onComplete: () => triggerAllListRefresh()
-        });
-    };
 
     const newBlankBtn = buildEl('button', {
         type: 'button',
@@ -522,7 +523,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         localToolBar.appendChild(openDirectFolderBtn);
     }
 
-    localToolBar.append(importFolderBtn, importZipBtn, newBlankBtn);
+    localToolBar.append(importDropdown.wrapper, newBlankBtn);
 
     const localContainer = buildEl('div', { className: 'project-manager-grid popup-list' });
     buildList(localContainer);
@@ -591,6 +592,7 @@ export function openProjectManager({ getCurrentProjectId, loadProject, getFileHa
         width: 760,
         maxWidth: 840,
         onClose: () => {
+            importDropdown.destroy();
             window.removeEventListener('wmc:project-changed', onProjectChanged);
         },
         buttons: []

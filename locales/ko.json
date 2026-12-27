@@ -391,6 +391,7 @@
     "renderFailed": "렌더링 실패: {error}",
     "moveMouseToOpen": "마우스를 움직여 빠른 패널에 접근하세요!",
     "quickPanelDisabled": "빠른 패널이 활성화되어 있지 않습니다. 설정에서 활성화해 주세요!",
+    "quickPanelEmpty": "빠른 패널에 설정된 항목이 없습니다",
     "swUpdating": "오프라인 업데이트를 다운로드하는 중...",
     "swUpdated": "버전 업데이트가 준비되었습니다!",
     "swUpdateDetail": "캐시가 업데이트되었습니다. 새 버전을 적용하려면 새로고침해 주세요",
@@ -425,7 +426,17 @@
     "up-left": "180도 회전",
     "up-right": "다시 실행",
     "down-left": "커서 위치의 노트로 이동",
-    "down-right": "실행 취소"
+    "down-right": "실행 취소",
+    "custom": {
+      "addItem": "항목 추가",
+      "resetDefault": "기본값으로 복원",
+      "empty": "설정된 항목이 없습니다. 아래 버튼을 눌러 추가하세요.",
+      "moveUp": "위로 이동",
+      "moveDown": "아래로 이동",
+      "remove": "제거",
+      "categoryExtensions": "확장 프로그램",
+      "missingExtension": "로드되지 않은 확장 명령: {id}"
+    }
   },
   "settings": {
     "title": "설정",
@@ -511,6 +522,7 @@
       "miniPreviewHeight": "미리보기 트랙 높이",
       "timeDisplayCapsule": "플로팅 캡슐 표시",
       "enableQuickPanel": "빠른 패널 활성화",
+      "quickPanelActions": "빠른 패널 항목 설정",
       "simplayPerfect": "모의 입력에 정확한 판정 타이밍 적용",
       "simplayTouchFirst": "모의 입력에 내부 터치 패널 우선 사용",
       "simplayUnlockHoldLock": "다른 난이도에서도 홀드 버튼 잠금 해제",
@@ -1733,7 +1745,7 @@
       "editToggleEx": "EX (ex) 전환 / 추가",
       "editRotateClockwise": "시계 방향 45° 회전",
       "editRotateCounterClockwise": "반시계 방향 45° 회전",
-      "editRotate180": "180° 회전",
+      "editRotate180": "전체 반전",
       "editFlipVertical": "상하 반전",
       "editFlipHorizontal": "좌우 반전",
       "editSubdivision": "박자 분할 변환",

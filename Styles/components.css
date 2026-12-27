@@ -740,6 +740,31 @@
         }
     }
 
+    select optgroup {
+        margin: 0;
+        padding: 0;
+        border: none;
+        background: transparent;
+    }
+
+    select optgroup + optgroup {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid var(--ui-border, rgba(255, 255, 255, 0.08));
+    }
+
+    select optgroup legend {
+        padding: 4px 10px;
+        margin: 0 0 2px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: 0.04em;
+        color: var(--ui-text-muted, rgba(255, 255, 255, 0.5));
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
     select option {
         padding: 0 8px 0 10px;
         border: none;

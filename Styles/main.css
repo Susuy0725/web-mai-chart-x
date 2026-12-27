@@ -1846,15 +1846,8 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     overflow: visible;
 }
 
-/* 八向環形圓角矩形按鈕，樣式參照 .visual-collapse-btn */
-#select-up,
-#select-down,
-#select-left,
-#select-right,
-#select-up-left,
-#select-up-right,
-#select-down-left,
-#select-down-right {
+/* 動態環形圓角矩形按鈕，從 0 度正右方順時針自動平分 360 度 */
+.quick-panel-item {
     position: absolute;
     top: 0;
     left: 0;
@@ -1879,54 +1872,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     transition: background-color 0.12s ease-out, color 0.12s ease-out, scale 0.12s ease-out;
 }
 
-#select-up {
-    --qp-x: 0px;
-    --qp-y: -62px;
-}
-
-#select-up-right {
-    --qp-x: 44px;
-    --qp-y: -44px;
-}
-
-#select-right {
-    --qp-x: 62px;
-    --qp-y: 0px;
-}
-
-#select-down-right {
-    --qp-x: 44px;
-    --qp-y: 44px;
-}
-
-#select-down {
-    --qp-x: 0px;
-    --qp-y: 62px;
-}
-
-#select-down-left {
-    --qp-x: -44px;
-    --qp-y: 44px;
-}
-
-#select-left {
-    --qp-x: -62px;
-    --qp-y: 0px;
-}
-
-#select-up-left {
-    --qp-x: -44px;
-    --qp-y: -44px;
-}
-
-#select-up span,
-#select-down span,
-#select-left span,
-#select-right span,
-#select-up-left span,
-#select-up-right span,
-#select-down-left span,
-#select-down-right span {
+.quick-panel-item .material-symbols-outlined {
     font-size: 22px;
     line-height: 1;
     display: flex;
@@ -1935,24 +1881,54 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     pointer-events: none;
 }
 
-/* 隱藏原中心圓點 */
-#center {
-    display: none;
+.qp-icon-composite {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.qp-icon-badge {
+    position: absolute;
+    right: 3px;
+    bottom: 2px;
+    font-family: 'mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 1px 2px;
+    border-radius: 3px;
+    background: var(--main-color, #131313);
+    color: currentColor;
+    pointer-events: none;
+}
+
+.qp-icon-text {
+    font-family: 'mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    pointer-events: none;
 }
 
 /* 選中時反白回饋 */
-.quick-panel[data-active-dir="up"] #select-up,
-.quick-panel[data-active-dir="down"] #select-down,
-.quick-panel[data-active-dir="left"] #select-left,
-.quick-panel[data-active-dir="right"] #select-right,
-.quick-panel[data-active-dir="up-left"] #select-up-left,
-.quick-panel[data-active-dir="up-right"] #select-up-right,
-.quick-panel[data-active-dir="down-left"] #select-down-left,
-.quick-panel[data-active-dir="down-right"] #select-down-right {
+.quick-panel-item.is-active {
     background-color: var(--ui-text, #ffffff);
     color: var(--main-color, #131313);
     scale: 1.1;
     z-index: 3;
+}
+
+.quick-panel-item.is-active .qp-icon-badge {
+    background: var(--ui-text, #ffffff);
+}
+
+.quick-panel-item.is-disabled {
+    opacity: 0.45;
 }
 
 /* 快速面板底部功能名稱膠囊，樣式參照 .time-display-capsule */
@@ -1980,6 +1956,7 @@ body.layout-vertical #panelSplitter.is-locked .splitter-toolbar-handle {
     contain: layout style;
 }
 
+.quick-panel-label[data-active="false"],
 .quick-panel-label[data-dir="middle"] {
     display: none;
 }

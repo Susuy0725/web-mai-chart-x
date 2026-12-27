@@ -15,7 +15,8 @@ import {
 import { createSettingsSync, applySyncedSettingsPatch } from './core/settingsSync.js';
 import { applyThemeSettings, applyThemeFromBackup, onThemeChange, DEFAULT_THEME_MODE, DEFAULT_ACCENT_COLOR } from './core/themeManager.js';
 import { readBootPrefs, writeBootPrefs, syncBootPrefsFromSettings } from './core/bootCache.js';
-import { resolveKeybindingMatch } from './core/keybindings.js';
+import { resolveKeybindingMatch, KEYBINDING_DEF_MAP } from './core/keybindings.js';
+import { QUICK_PANEL_EXT_PREFIX } from './core/quickPanelConfig.js';
 export { defaultSettings };
 import {
     LAYOUT_DIRECTIONS,
@@ -2029,12 +2030,8 @@ initQuickPanel({
     settings,
     getSettings: () => settings,
     isInitComplete: () => isInitComplete,
-    onRotateSelection: (dir) => rotateSelection(dir),
-    onFlipVertical: () => flipVertical(),
-    onFlipHorizontal: () => flipHorizontal(),
-    redoButton,
-    undoButton,
-    getCursorNoteIndex
+    isVisualMode: () => isVisualMode(),
+    onExecuteAction: (actionId) => executeQuickPanelAction(actionId),
 });
 
 const scale = 0.98;
@@ -6632,6 +6629,24 @@ const KEYBINDING_HANDLERS = {
         adjustEditorFontSize(defaultSettings.editorFontSize ?? EDITOR_FONT_SIZE_DEFAULT);
     },
 };
+
+function executeQuickPanelAction(actionId) {
+    if (!actionId || typeof actionId !== 'string') return;
+    if (actionId.startsWith(QUICK_PANEL_EXT_PREFIX)) {
+        const cmdId = actionId.slice(QUICK_PANEL_EXT_PREFIX.length);
+        if (cmdId && commandRegistry.has(cmdId)) {
+            commandRegistry.execute(cmdId);
+        }
+        return;
+    }
+    const def = KEYBINDING_DEF_MAP.get(actionId);
+    if (!def) return;
+    if (def.visualOnly && !isVisualMode()) return;
+    const handler = KEYBINDING_HANDLERS[actionId];
+    if (typeof handler === 'function') {
+        handler();
+    }
+}
 
 window.addEventListener('keydown', (e) => {
     if (!isInitComplete || e.isComposing || e.defaultPrevented) return;

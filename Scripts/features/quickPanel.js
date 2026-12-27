@@ -1,44 +1,48 @@
 import { simpleToast } from '../helper.js';
 import { t } from '../i18n.js';
 import { buildEl } from '../core/dom.js';
+import { commandRegistry } from '../core/commandRegistry.js';
+import {
+    normalizeQuickPanelActions,
+    getQuickPanelSlotPosition,
+    resolveQuickPanelIndex,
+    getQuickPanelActionMeta,
+    appendQuickPanelIcon,
+} from '../core/quickPanelConfig.js';
+
+const QUICK_PANEL_RADIUS = 62;
+const QUICK_PANEL_DEAD_ZONE = 20;
 
 /**
  * 初始化手勢輪盤面板 (Quick Panel)
  * @param {Object} options
  * @param {HTMLElement} options.quickPanel
- * @param {Object} options.settings
- * @param {Function} options.isInitComplete - 回傳 boolean
- * @param {Function} options.onRotateSelection - (dir) => void
- * @param {Function} options.onFlipVertical - () => void
- * @param {Function} options.onFlipHorizontal - () => void
- * @param {HTMLElement} options.redoButton
- * @param {HTMLElement} options.undoButton
- * @param {HTMLElement} options.getCursorNoteIndex
+ * @param {Object} [options.settings]
  * @param {Function} [options.getSettings] - 動態取得最新設定
+ * @param {Function|boolean} options.isInitComplete - 回傳 boolean
+ * @param {Function} [options.isVisualMode] - 回傳目前是否為視覺編輯模式
+ * @param {Function} [options.onExecuteAction] - (actionId) => void
  */
 export function initQuickPanel({
     quickPanel,
     settings,
     getSettings,
     isInitComplete,
-    onRotateSelection,
-    onFlipVertical,
-    onFlipHorizontal,
-    redoButton,
-    undoButton,
-    getCursorNoteIndex
+    isVisualMode,
+    onExecuteAction,
 }) {
     if (!quickPanel) return;
 
     let isCtrlShiftPressed = false;
-    let directionOfPointer = 'middle'; // middle, left, right, up, down, up-left, up-right, down-left, down-right
+    let activeActions = [];
+    let activeIndex = -1;
+    let itemEls = [];
     let positionOfQuickPanel = { x: 0, y: 0 };
     let positionOfPointer = {
         x: typeof window !== 'undefined' ? Math.round(window.innerWidth / 2) : 0,
         y: typeof window !== 'undefined' ? Math.round(window.innerHeight / 2) : 0,
         moved: false
     };
-    let dirBuffer = '';
 
     const quickPanelLabel = document.getElementById('quick-panel-label') || (() => {
         const el = buildEl('div', { id: 'quick-panel-label', className: 'quick-panel-label' });
@@ -47,146 +51,115 @@ export function initQuickPanel({
         return el;
     })();
 
-    // 取得方向對應的多語系標籤
-    function getDirectionLabel(dir) {
-        if (!dir || dir === 'middle') {
-            return t("quickPanel.middle") || "取消";
-        }
-        const labelKey = `quickPanel.${dir}`;
-        const translated = t(labelKey);
-        if (translated && translated !== labelKey) return translated;
-
-        const fallbacks = {
-            'up': '上下反轉',
-            'down': '左右反轉',
-            'left': '逆時針旋轉',
-            'right': '順時針旋轉',
-            'up-left': '180度旋轉',
-            'up-right': '重作',
-            'down-left': '跳轉至游標音符',
-            'down-right': '復原'
-        };
-        return fallbacks[dir] || dir;
-    }
-
-    function updateLabel(dir) {
-        if (!quickPanelLabel) return;
-        if (!dir || dir === 'middle') {
-            quickPanelLabel.textContent = '';
-            quickPanelLabel.setAttribute('data-dir', 'middle');
-            quickPanelLabel.style.display = 'none';
-            return;
-        }
-        quickPanelLabel.textContent = getDirectionLabel(dir);
-        quickPanelLabel.setAttribute('data-dir', dir);
-        quickPanelLabel.style.display = 'inline-flex';
-    }
-
-    // 關閉並重置面板狀態
-    function hideQuickPanel() {
-        isCtrlShiftPressed = false;
-        if (quickPanel) {
-            quickPanel.style.display = 'none';
-            quickPanel.removeAttribute('data-active-dir');
-        }
-        if (quickPanelLabel) {
-            quickPanelLabel.style.display = 'none';
-        }
-        dirBuffer = '';
-        directionOfPointer = 'middle';
-    }
-
-    // 執行選取方向對應的操作
-    function executeAction(dir) {
-        switch (dir) {
-            case 'right':
-                if (typeof onRotateSelection === 'function') onRotateSelection(1);
-                break;
-            case 'left':
-                if (typeof onRotateSelection === 'function') onRotateSelection(-1);
-                break;
-            case 'up':
-                if (typeof onFlipVertical === 'function') onFlipVertical();
-                break;
-            case 'down':
-                if (typeof onFlipHorizontal === 'function') onFlipHorizontal();
-                break;
-            case 'up-left':
-                if (typeof onRotateSelection === 'function') onRotateSelection(4);
-                break;
-            case 'up-right':
-                if (redoButton && typeof redoButton.click === 'function') redoButton.click();
-                break;
-            case 'down-left':
-                if (getCursorNoteIndex && typeof getCursorNoteIndex.click === 'function') getCursorNoteIndex.click();
-                break;
-            case 'down-right':
-                if (undoButton && typeof undoButton.click === 'function') undoButton.click();
-                break;
-            case 'middle':
-            default:
-                // 中心死區，取消不執行
-                break;
-        }
-    }
-
-    // 1. 滑鼠 / 指標移動事件：負責更新位置與即時計算方向
-    function updatePointerPosition(event) {
-        positionOfPointer.moved = true;
-        positionOfPointer.x = event.clientX;
-        positionOfPointer.y = event.clientY;
-
-        // 當 Ctrl+Shift 被按住且面板存在時，計算相對方向
-        if (isCtrlShiftPressed && quickPanel) {
-            const dx = positionOfPointer.x - positionOfQuickPanel.x;
-            const dy = positionOfPointer.y - positionOfQuickPanel.y;
-            const distanceSq = dx * dx + dy * dy;
-
-            let currentDirection = "";
-
-            if (distanceSq < 400) {
-                // 半徑 20px 內為中心死區（適配 38px 中心圓）
-                currentDirection = "middle";
-            } else {
-                const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-                if (angle > -22.5 && angle <= 22.5) {
-                    currentDirection = "right";
-                } else if (angle > 22.5 && angle <= 67.5) {
-                    currentDirection = "down-right";
-                } else if (angle > 67.5 && angle <= 112.5) {
-                    currentDirection = "down";
-                } else if (angle > 112.5 && angle <= 157.5) {
-                    currentDirection = "down-left";
-                } else if (angle > 157.5 || angle <= -157.5) {
-                    currentDirection = "left";
-                } else if (angle > -157.5 && angle <= -112.5) {
-                    currentDirection = "up-left";
-                } else if (angle > -112.5 && angle <= -67.5) {
-                    currentDirection = "up";
-                } else if (angle > -67.5 && angle <= -22.5) {
-                    currentDirection = "up-right";
-                }
-            }
-
-            // 方向改變時更新屬性與下方標籤
-            if (dirBuffer !== currentDirection) {
-                dirBuffer = currentDirection;
-                directionOfPointer = currentDirection;
-                quickPanel.setAttribute('data-active-dir', directionOfPointer);
-                updateLabel(directionOfPointer);
-            }
-        }
-    }
-
-    document.addEventListener('mousemove', updatePointerPosition, { passive: true });
-    document.addEventListener('pointermove', updatePointerPosition, { passive: true });
-
     function resolveCurrentSettings() {
         if (typeof getSettings === 'function') {
             return getSettings() || {};
         }
         return settings || {};
     }
+
+    function resolveVisualMode() {
+        return typeof isVisualMode === 'function' ? Boolean(isVisualMode()) : false;
+    }
+
+    function updateLabel(index) {
+        if (!quickPanelLabel) return;
+        if (index < 0 || index >= activeActions.length) {
+            quickPanelLabel.textContent = '';
+            quickPanelLabel.setAttribute('data-active', 'false');
+            quickPanelLabel.style.display = 'none';
+            return;
+        }
+        const meta = getQuickPanelActionMeta(activeActions[index], { t, commandRegistry });
+        quickPanelLabel.textContent = meta.label;
+        quickPanelLabel.setAttribute('data-active', 'true');
+        quickPanelLabel.style.display = 'inline-flex';
+    }
+
+    function setActiveIndex(nextIndex) {
+        if (nextIndex === activeIndex) return;
+        if (activeIndex >= 0 && itemEls[activeIndex]) {
+            itemEls[activeIndex].classList.remove('is-active');
+        }
+        activeIndex = nextIndex;
+        if (activeIndex >= 0 && itemEls[activeIndex]) {
+            itemEls[activeIndex].classList.add('is-active');
+            quickPanel.setAttribute('data-active-index', String(activeIndex));
+        } else {
+            quickPanel.removeAttribute('data-active-index');
+        }
+        updateLabel(activeIndex);
+    }
+
+    function renderQuickPanelItems(actions) {
+        quickPanel.replaceChildren();
+        itemEls = [];
+        const visualMode = resolveVisualMode();
+        const count = actions.length;
+
+        for (let i = 0; i < count; i++) {
+            const actionId = actions[i];
+            const meta = getQuickPanelActionMeta(actionId, { t, commandRegistry });
+            const { x, y } = getQuickPanelSlotPosition(i, count, QUICK_PANEL_RADIUS);
+            const isDisabled = !meta.exists || (meta.visualOnly && !visualMode);
+
+            const itemEl = buildEl('div', {
+                className: isDisabled ? 'quick-panel-item is-disabled' : 'quick-panel-item',
+                role: 'button',
+                tabindex: '0',
+                'data-index': String(i),
+                'aria-label': meta.label,
+            });
+            appendQuickPanelIcon(itemEl, meta);
+            itemEl.style.setProperty('--qp-x', `${x}px`);
+            itemEl.style.setProperty('--qp-y', `${y}px`);
+
+            quickPanel.appendChild(itemEl);
+            itemEls.push(itemEl);
+        }
+    }
+
+    // 關閉並重置面板狀態
+    function hideQuickPanel() {
+        isCtrlShiftPressed = false;
+        activeIndex = -1;
+        activeActions = [];
+        itemEls = [];
+        if (quickPanel) {
+            quickPanel.style.display = 'none';
+            quickPanel.removeAttribute('data-active-index');
+        }
+        if (quickPanelLabel) {
+            quickPanelLabel.textContent = '';
+            quickPanelLabel.setAttribute('data-active', 'false');
+            quickPanelLabel.style.display = 'none';
+        }
+    }
+
+    // 執行選取項目對應的操作
+    function executeAction(actionId) {
+        if (!actionId) return;
+        if (typeof onExecuteAction === 'function') {
+            onExecuteAction(actionId);
+        }
+    }
+
+    // 1. 滑鼠 / 指標移動事件：負責更新位置與即時計算扇區索引
+    function updatePointerPosition(event) {
+        positionOfPointer.moved = true;
+        positionOfPointer.x = event.clientX;
+        positionOfPointer.y = event.clientY;
+
+        if (isCtrlShiftPressed && quickPanel) {
+            const dx = positionOfPointer.x - positionOfQuickPanel.x;
+            const dy = positionOfPointer.y - positionOfQuickPanel.y;
+            const nextIndex = resolveQuickPanelIndex(dx, dy, activeActions.length, QUICK_PANEL_DEAD_ZONE);
+            setActiveIndex(nextIndex);
+        }
+    }
+
+    document.addEventListener('mousemove', updatePointerPosition, { passive: true });
+    document.addEventListener('pointermove', updatePointerPosition, { passive: true });
 
     function hasActiveModal() {
         return !!(
@@ -220,6 +193,13 @@ export function initQuickPanel({
         const isCtrlOrCmd = isMac ? (e.ctrlKey || e.metaKey) : e.ctrlKey;
         const isShift = e.shiftKey;
 
+        // 若在按住過程中按了 Escape，則取消並關閉（須優先於 Ctrl+Shift 持續按住檢查）
+        if (isCtrlShiftPressed && e.key === 'Escape') {
+            e.preventDefault();
+            hideQuickPanel();
+            return;
+        }
+
         // 當按下 Ctrl + Shift 時
         if (isCtrlOrCmd && isShift) {
             const currentSettings = resolveCurrentSettings();
@@ -227,8 +207,8 @@ export function initQuickPanel({
             if (currentSettings.enableQuickPanel === false) {
                 if (!isCtrlShiftPressed) {
                     simpleToast({
-                        content: t("toast.quickPanelDisabled"),
-                        type: "info",
+                        content: t('toast.quickPanelDisabled'),
+                        type: 'info',
                     });
                 }
                 return;
@@ -237,14 +217,27 @@ export function initQuickPanel({
             if (!isCtrlShiftPressed) {
                 if (!positionOfPointer.moved && positionOfPointer.x === 0 && positionOfPointer.y === 0) {
                     simpleToast({
-                        content: t("toast.moveMouseToOpen"),
-                        type: "info",
+                        content: t('toast.moveMouseToOpen'),
+                        type: 'info',
+                    });
+                    return;
+                }
+
+                const actions = normalizeQuickPanelActions(currentSettings.quickPanelActions);
+                if (actions.length === 0) {
+                    simpleToast({
+                        content: t('toast.quickPanelEmpty'),
+                        type: 'info',
                     });
                     return;
                 }
 
                 isCtrlShiftPressed = true;
                 e.preventDefault();
+
+                activeActions = actions;
+                activeIndex = -1;
+                renderQuickPanelItems(actions);
 
                 // 鎖定當前滑鼠位置為 QuickPanel 的中心點
                 positionOfQuickPanel.x = positionOfPointer.x;
@@ -254,24 +247,14 @@ export function initQuickPanel({
                 quickPanel.style.left = positionOfPointer.x + 'px';
                 quickPanel.style.top = positionOfPointer.y + 'px';
                 quickPanel.style.display = 'block';
+                quickPanel.removeAttribute('data-active-index');
 
                 // 定位面板下方功能標籤，未選中時由 updateLabel 維持隱藏
                 if (quickPanelLabel) {
                     quickPanelLabel.style.left = positionOfPointer.x + 'px';
                     quickPanelLabel.style.top = (positionOfPointer.y + 94) + 'px';
-                    updateLabel('middle');
+                    updateLabel(-1);
                 }
-
-                // 初始化狀態為 middle
-                dirBuffer = 'middle';
-                directionOfPointer = 'middle';
-                quickPanel.setAttribute('data-active-dir', 'middle');
-            }
-        } else if (isCtrlShiftPressed) {
-            // 若在按住過程中按了 Escape，則取消並關閉
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                hideQuickPanel();
             }
         }
     }
@@ -293,9 +276,11 @@ export function initQuickPanel({
         const modifierReleased = isModifier || isCtrlOrCmdReleased || isShiftReleased;
 
         if (modifierReleased) {
-            const actionDir = directionOfPointer;
+            const actionId = (activeIndex >= 0 && activeIndex < activeActions.length)
+                ? activeActions[activeIndex]
+                : '';
             hideQuickPanel();
-            executeAction(actionDir);
+            executeAction(actionId);
         }
     }
 

@@ -391,6 +391,7 @@
     "renderFailed": "Rendering failed: {error}",
     "moveMouseToOpen": "Move your mouse to access quick panel!",
     "quickPanelDisabled": "Quick panel is disabled. Please enable it in Settings!",
+    "quickPanelEmpty": "No actions configured for the quick panel",
     "swUpdating": "Downloading offline update...",
     "swUpdated": "Update ready!",
     "swUpdateDetail": "Cache updated. Please reload to apply latest version.",
@@ -425,7 +426,17 @@
     "up-left": "Rotate 180°",
     "up-right": "Redo",
     "down-left": "Jump to Cursor Note",
-    "down-right": "Undo"
+    "down-right": "Undo",
+    "custom": {
+      "addItem": "Add action",
+      "resetDefault": "Reset to default",
+      "empty": "No actions configured. Click the button below to add one.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "categoryExtensions": "Extensions",
+      "missingExtension": "Unloaded extension command: {id}"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -511,6 +522,7 @@
       "miniPreviewHeight": "Preview Track Height",
       "timeDisplayCapsule": "Floating Capsule Display",
       "enableQuickPanel": "Enable Quick Panel",
+      "quickPanelActions": "Quick panel actions",
       "simplayPerfect": "Use perfect timing for simulated input",
       "simplayTouchFirst": "Prefer inner touch for simulated input",
       "simplayUnlockHoldLock": "Unlock hold key lock on other difficulties",
@@ -1733,7 +1745,7 @@
       "editToggleEx": "Toggle / Add EX (ex)",
       "editRotateClockwise": "Rotate Clockwise 45°",
       "editRotateCounterClockwise": "Rotate Counter-Clockwise 45°",
-      "editRotate180": "Rotate 180°",
+      "editRotate180": "Full Flip",
       "editFlipVertical": "Flip Vertical",
       "editFlipHorizontal": "Flip Horizontal",
       "editSubdivision": "Division Conversion",

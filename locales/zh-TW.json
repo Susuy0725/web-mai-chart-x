@@ -391,6 +391,7 @@
     "renderFailed": "渲染失敗：{error}",
     "moveMouseToOpen": "移動你的滑鼠來存取快捷面板!",
     "quickPanelDisabled": "快速面板未啟用，請至設定中開啟！",
+    "quickPanelEmpty": "快速面板尚未設定任何選項",
     "swUpdating": "正在下載離線更新...",
     "swUpdated": "版本更新已就緒！",
     "swUpdateDetail": "快取已更新，請重新整理以套用最新版本",
@@ -425,7 +426,17 @@
     "up-left": "180度旋轉",
     "up-right": "重作",
     "down-left": "跳轉至游標音符",
-    "down-right": "復原"
+    "down-right": "復原",
+    "custom": {
+      "addItem": "新增選項",
+      "resetDefault": "還原預設",
+      "empty": "尚未設定任何選項，請點擊下方按鈕新增",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "remove": "移除",
+      "categoryExtensions": "擴充程式",
+      "missingExtension": "已卸載擴充指令：{id}"
+    }
   },
   "settings": {
     "title": "設定",
@@ -511,6 +522,7 @@
       "miniPreviewHeight": "預覽軌道高度",
       "timeDisplayCapsule": "懸浮膠囊顯示",
       "enableQuickPanel": "啟用快速面板",
+      "quickPanelActions": "快速面板選項配置",
       "simplayPerfect": "模擬輸入採用完美判定",
       "simplayTouchFirst": "模擬輸入內框優先",
       "simplayUnlockHoldLock": "解開其他難度按鍵鎖",
@@ -1733,7 +1745,7 @@
       "editToggleEx": "切換 / 加入 EX (ex)",
       "editRotateClockwise": "順時針旋轉 45°",
       "editRotateCounterClockwise": "逆時針旋轉 45°",
-      "editRotate180": "旋轉 180°",
+      "editRotate180": "全反轉",
       "editFlipVertical": "上下反轉",
       "editFlipHorizontal": "左右反轉",
       "editSubdivision": "切分轉換",

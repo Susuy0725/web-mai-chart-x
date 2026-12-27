@@ -13,6 +13,10 @@ import {
     resolveRenderDPR,
     isLowResolutionMode,
 } from './settingNormalizers.js';
+import {
+    DEFAULT_QUICK_PANEL_ACTIONS,
+    normalizeQuickPanelActions,
+} from './quickPanelConfig.js';
 
 export {
     normalizeTimeDisplayCapsuleMode,
@@ -104,6 +108,7 @@ export const defaultSettings = {
     showUI: false,
     showUIPosition: 'top-left',
     enableQuickPanel: true,
+    quickPanelActions: [...DEFAULT_QUICK_PANEL_ACTIONS],
     richHanabi: true,
     previewAudioVisualMode: 'waveform', // 'off' | 'waveform' | 'spectrogram'
     previewWaveformColor: '#888888',
@@ -814,6 +819,13 @@ export const settingsConfig = [
                 id: 'enableQuickPanel', type: 'checkbox', label: 'settings.items.enableQuickPanel', def: defaultSettings.enableQuickPanel
             },
             {
+                id: 'quickPanelActions',
+                type: 'quick-panel',
+                label: 'settings.items.quickPanelActions',
+                visibleWhen: (s) => s.enableQuickPanel !== false,
+                def: [...DEFAULT_QUICK_PANEL_ACTIONS],
+            },
+            {
                 id: 'seekStepSeconds',
                 type: 'number',
                 label: 'settings.items.seekStepSeconds',
@@ -1068,6 +1080,12 @@ export function normalizeAndMigrateSettings(parsedSettings, { defaults = default
             ...base.customKeybindings,
             ...(parsedSettings?.customKeybindings || {}),
         };
+    }
+
+    if (Array.isArray(parsedSettings?.quickPanelActions)) {
+        merged.quickPanelActions = normalizeQuickPanelActions(parsedSettings.quickPanelActions);
+    } else {
+        merged.quickPanelActions = [...DEFAULT_QUICK_PANEL_ACTIONS];
     }
 
     let hasNewKeys = false;

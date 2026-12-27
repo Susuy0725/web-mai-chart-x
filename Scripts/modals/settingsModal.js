@@ -18,6 +18,16 @@ import {
     findConflictingAction,
     normalizeShortcut,
 } from '../core/keybindings.js';
+import {
+    QUICK_PANEL_MAX_ITEMS,
+    DEFAULT_QUICK_PANEL_ACTIONS,
+    normalizeQuickPanelActions,
+    getQuickPanelSlotPosition,
+    getQuickPanelActionMeta,
+    getQuickPanelActionGroups,
+    appendQuickPanelIcon,
+} from '../core/quickPanelConfig.js';
+import { commandRegistry } from '../core/commandRegistry.js';
 
 import {
     createSettingSectionTitle, createCollapsibleSettingGroup, createSettingRow, createSettingRangeInput,
@@ -457,6 +467,239 @@ export function openSettingsModal(options = {}) {
         return panel;
     };
 
+    const createQuickPanelEditor = (initialValue, onChange) => {
+        const panel = buildEl('div', { className: 'popup-setting-qp-panel' });
+        let workingList = normalizeQuickPanelActions(initialValue);
+        let highlightedIndex = -1;
+        panel.value = [...workingList];
+
+        const syncValue = (notify = true) => {
+            panel.value = [...workingList];
+            if (notify && typeof onChange === 'function') {
+                onChange([...workingList]);
+            }
+        };
+
+        const previewWrap = buildEl('div', { className: 'popup-setting-qp-preview-wrap' });
+        const previewEl = buildEl('div', { className: 'popup-setting-qp-preview' });
+        const previewEmptyEl = buildEl('div', {
+            className: 'popup-empty popup-setting-qp-empty',
+            textContent: t('quickPanel.custom.empty'),
+        });
+        previewWrap.appendChild(previewEl);
+        previewWrap.appendChild(previewEmptyEl);
+        panel.appendChild(previewWrap);
+
+        const listEl = buildEl('div', { className: 'popup-setting-qp-list' });
+        panel.appendChild(listEl);
+
+        const footerEl = buildEl('div', { className: 'popup-setting-qp-footer' });
+        const addBtn = buildEl('button', {
+            type: 'button',
+            className: 'popup-btn popup-btn-secondary popup-btn-sm',
+            textContent: t('quickPanel.custom.addItem'),
+        });
+        const resetBtn = buildEl('button', {
+            type: 'button',
+            className: 'popup-btn popup-btn-secondary popup-btn-sm',
+            textContent: t('quickPanel.custom.resetDefault'),
+        });
+
+        addBtn.addEventListener('click', () => {
+            if (workingList.length >= QUICK_PANEL_MAX_ITEMS) return;
+            const nextCandidate = DEFAULT_QUICK_PANEL_ACTIONS.find((id) => !workingList.includes(id))
+                || KEYBINDING_DEFINITIONS[0]?.id;
+            if (!nextCandidate) return;
+            workingList.push(nextCandidate);
+            highlightedIndex = workingList.length - 1;
+            syncValue();
+            render();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            workingList = [...DEFAULT_QUICK_PANEL_ACTIONS];
+            highlightedIndex = -1;
+            syncValue();
+            render();
+        });
+
+        footerEl.appendChild(addBtn);
+        footerEl.appendChild(resetBtn);
+        panel.appendChild(footerEl);
+
+        const buildActionSelect = (selectedId, onSelect) => {
+            const select = buildEl('select', {
+                className: 'popup-setting-dropdown popup-setting-dropdown-block popup-setting-qp-select',
+            });
+            const groups = getQuickPanelActionGroups({ t, commandRegistry });
+            let foundSelected = false;
+
+            groups.forEach((group) => {
+                const optgroup = buildEl('optgroup', { label: group.label });
+                if (supportsBaseSelect) {
+                    optgroup.appendChild(buildEl('legend', { textContent: group.label }));
+                }
+                group.items.forEach((opt) => {
+                    const optionEl = buildEl('option', {
+                        value: opt.id,
+                        textContent: opt.label,
+                    });
+                    if (opt.id === selectedId) {
+                        optionEl.selected = true;
+                        foundSelected = true;
+                    }
+                    optgroup.appendChild(optionEl);
+                });
+                select.appendChild(optgroup);
+            });
+
+            if (!foundSelected && selectedId) {
+                const missingMeta = getQuickPanelActionMeta(selectedId, { t, commandRegistry });
+                const missingOpt = buildEl('option', {
+                    value: selectedId,
+                    textContent: missingMeta.label,
+                });
+                missingOpt.selected = true;
+                select.prepend(missingOpt);
+            }
+
+            select.addEventListener('change', () => {
+                if (typeof onSelect === 'function') {
+                    onSelect(select.value);
+                }
+            });
+            return select;
+        };
+
+        const createIconBtn = (iconName, label, disabled, onClick) => {
+            const btn = buildEl('button', {
+                type: 'button',
+                className: 'popup-setting-qp-icon-btn',
+                title: label,
+                'aria-label': label,
+                disabled: Boolean(disabled),
+            });
+            btn.appendChild(buildEl('span', {
+                className: 'material-symbols-outlined',
+                translate: 'no',
+                textContent: iconName,
+            }));
+            btn.addEventListener('click', onClick);
+            return btn;
+        };
+
+        const render = () => {
+            const count = workingList.length;
+            addBtn.disabled = count >= QUICK_PANEL_MAX_ITEMS;
+
+            // 1. 預覽圓盤
+            previewEl.replaceChildren();
+            if (count === 0) {
+                previewEl.style.display = 'none';
+                previewEmptyEl.style.display = '';
+            } else {
+                previewEl.style.display = '';
+                previewEmptyEl.style.display = 'none';
+
+                previewEl.appendChild(buildEl('div', { className: 'popup-setting-qp-ring' }));
+                previewEl.appendChild(buildEl('div', { className: 'popup-setting-qp-center' }));
+
+                for (let i = 0; i < count; i++) {
+                    const actionId = workingList[i];
+                    const meta = getQuickPanelActionMeta(actionId, { t, commandRegistry });
+                    const { x, y } = getQuickPanelSlotPosition(i, count, 62);
+                    const nodeClasses = ['popup-setting-qp-node'];
+                    if (i === highlightedIndex) nodeClasses.push('is-highlighted');
+                    if (!meta.exists) nodeClasses.push('is-missing');
+
+                    const nodeBtn = buildEl('button', {
+                        type: 'button',
+                        className: nodeClasses.join(' '),
+                        title: meta.label,
+                        'aria-label': meta.label,
+                    });
+                    appendQuickPanelIcon(nodeBtn, meta);
+                    nodeBtn.style.setProperty('--qp-x', `${x}px`);
+                    nodeBtn.style.setProperty('--qp-y', `${y}px`);
+                    nodeBtn.addEventListener('click', () => {
+                        highlightedIndex = i;
+                        render();
+                        const targetRow = listEl.querySelector(`.popup-setting-qp-row[data-index="${i}"]`);
+                        const selectEl = targetRow?.querySelector('select');
+                        targetRow?.scrollIntoView?.({ block: 'nearest' });
+                        selectEl?.focus?.();
+                    });
+                    previewEl.appendChild(nodeBtn);
+                }
+            }
+
+            // 2. 清單
+            listEl.replaceChildren();
+            for (let i = 0; i < count; i++) {
+                const actionId = workingList[i];
+                const rowClasses = ['popup-setting-qp-row'];
+                if (i === highlightedIndex) rowClasses.push('is-highlighted');
+
+                const selectEl = buildActionSelect(actionId, (nextId) => {
+                    workingList[i] = nextId;
+                    highlightedIndex = i;
+                    syncValue();
+                    render();
+                });
+                selectEl.addEventListener('focus', () => {
+                    if (highlightedIndex === i) return;
+                    highlightedIndex = i;
+                    previewEl.querySelectorAll('.popup-setting-qp-node').forEach((n, idx) => {
+                        n.classList.toggle('is-highlighted', idx === i);
+                    });
+                    listEl.querySelectorAll('.popup-setting-qp-row').forEach((r, idx) => {
+                        r.classList.toggle('is-highlighted', idx === i);
+                    });
+                });
+
+                const actionsWrap = buildEl('div', { className: 'popup-setting-qp-row-actions' });
+                actionsWrap.appendChild(createIconBtn('keyboard_arrow_up', t('quickPanel.custom.moveUp'), i === 0, () => {
+                    if (i <= 0) return;
+                    [workingList[i - 1], workingList[i]] = [workingList[i], workingList[i - 1]];
+                    highlightedIndex = i - 1;
+                    syncValue();
+                    render();
+                }));
+                actionsWrap.appendChild(createIconBtn('keyboard_arrow_down', t('quickPanel.custom.moveDown'), i === count - 1, () => {
+                    if (i >= count - 1) return;
+                    [workingList[i], workingList[i + 1]] = [workingList[i + 1], workingList[i]];
+                    highlightedIndex = i + 1;
+                    syncValue();
+                    render();
+                }));
+                actionsWrap.appendChild(createIconBtn('close_small', t('quickPanel.custom.remove'), false, () => {
+                    workingList.splice(i, 1);
+                    if (highlightedIndex === i) highlightedIndex = -1;
+                    else if (highlightedIndex > i) highlightedIndex -= 1;
+                    syncValue();
+                    render();
+                }));
+
+                const rowEl = buildEl('div', {
+                    className: rowClasses.join(' '),
+                    'data-index': String(i),
+                });
+                rowEl.appendChild(selectEl);
+                rowEl.appendChild(actionsWrap);
+                listEl.appendChild(rowEl);
+            }
+        };
+
+        panel._updateDisplay = () => {
+            workingList = normalizeQuickPanelActions(panel.value);
+            highlightedIndex = -1;
+            render();
+        };
+
+        render();
+        return panel;
+    };
+
     const inputRefs = {};
     let popupCtx = null;
 
@@ -470,6 +713,8 @@ export function openSettingsModal(options = {}) {
                 snapshot[ref.key] = isNaN(ref.el.value) ? ref.el.value : parseFloat(ref.el.value);
             } else if (ref.type === 'object' || ref.type === 'color-object' || ref.type === 'keybindings') {
                 snapshot[ref.key] = { ...ref.el.value };
+            } else if (ref.type === 'quick-panel') {
+                snapshot[ref.key] = Array.isArray(ref.el.value) ? [...ref.el.value] : [];
             } else {
                 snapshot[ref.key] = ref.el.value;
             }
@@ -826,6 +1071,12 @@ export function openSettingsModal(options = {}) {
                     commitSetting(targetRef, targetKey, nextMap, item);
                 });
             }
+            // --- F3. 處理自訂快速面板輪盤 (Quick Panel) ---
+            else if (item.type === 'quick-panel') {
+                el = createQuickPanelEditor(currentVal, (nextList) => {
+                    commitSetting(targetRef, targetKey, nextList, item);
+                });
+            }
             // --- E. 處理 Button ---
             else if (item.type === 'button') {
                 el = document.createElement('button');
@@ -863,7 +1114,7 @@ export function openSettingsModal(options = {}) {
             const settingKey = (item.type !== 'button' && typeof targetKey === 'string' && targetKey.trim())
                 ? targetKey.trim()
                 : '';
-            const rowEl = item.type === 'keybindings'
+            const rowEl = (item.type === 'keybindings' || item.type === 'quick-panel')
                 ? el
                 : createRow(t(item.label), el, {
                     tooltip: item.tooltip ? t(item.tooltip) : '',
@@ -961,6 +1212,11 @@ export function openSettingsModal(options = {}) {
                             const resetBindings = { ...(ref.def || {}) };
                             ref.el.value = resetBindings;
                             ref.ref[ref.key] = { ...resetBindings };
+                            if (ref.el._updateDisplay) ref.el._updateDisplay();
+                        } else if (ref.type === 'quick-panel') {
+                            const resetActions = normalizeQuickPanelActions(ref.def);
+                            ref.el.value = [...resetActions];
+                            ref.ref[ref.key] = [...resetActions];
                             if (ref.el._updateDisplay) ref.el._updateDisplay();
                         } else {
                             ref.el.value = ref.def;

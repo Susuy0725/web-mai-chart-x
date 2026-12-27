@@ -391,6 +391,7 @@
     "renderFailed": "レンダリング失敗: {error}",
     "moveMouseToOpen": "マウスを動かしてクイックパネルにアクセスします！",
     "quickPanelDisabled": "クイックパネルが無効です。設定で有効にしてください！",
+    "quickPanelEmpty": "クイックパネルに項目が設定されていません",
     "swUpdating": "オフライン更新をダウンロード中...",
     "swUpdated": "アップデートの準備が完了しました！",
     "swUpdateDetail": "キャッシュが更新されました。再読み込みして適用してください。",
@@ -425,7 +426,17 @@
     "up-left": "180度回転",
     "up-right": "やり直し",
     "down-left": "カーソル位置へ移動",
-    "down-right": "元に戻す"
+    "down-right": "元に戻す",
+    "custom": {
+      "addItem": "項目を追加",
+      "resetDefault": "初期値に戻す",
+      "empty": "項目が設定されていません。下のボタンから追加してください。",
+      "moveUp": "上へ移動",
+      "moveDown": "下へ移動",
+      "remove": "削除",
+      "categoryExtensions": "拡張機能",
+      "missingExtension": "未読み込みの拡張コマンド: {id}"
+    }
   },
   "settings": {
     "title": "設定",
@@ -511,6 +522,7 @@
       "miniPreviewHeight": "プレビュー軌道の高さ",
       "timeDisplayCapsule": "フローティングカプセル表示",
       "enableQuickPanel": "クイックパネルを有効にする",
+      "quickPanelActions": "クイックパネルの項目設定",
       "simplayPerfect": "模擬入力を判定時刻に合わせる",
       "simplayTouchFirst": "模擬入力で内パネルを優先する",
       "simplayUnlockHoldLock": "他難易度でもホールドのボタンロックを解除",
@@ -1733,7 +1745,7 @@
       "editToggleEx": "EX (ex) を切替 / 追加",
       "editRotateClockwise": "時計回りに 45° 回転",
       "editRotateCounterClockwise": "反時計回りに 45° 回転",
-      "editRotate180": "180° 回転",
+      "editRotate180": "全反転",
       "editFlipVertical": "上下反転",
       "editFlipHorizontal": "左右反転",
       "editSubdivision": "拍分割変換",

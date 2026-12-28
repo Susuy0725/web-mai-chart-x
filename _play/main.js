@@ -352,21 +352,14 @@ resize();
 
 window.addEventListener('resize', resize);
 
-const supportsPlayMenuPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
-const supportsPlayMenuAnchor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('position-area: block-end');
-
 function isPlayMenuOpen() {
-    if (!playMenuPopover) return false;
-    return supportsPlayMenuPopover
-        ? playMenuPopover.matches(':popover-open')
-        : playMenuPopover.classList.contains('is-open');
+    return Boolean(playMenuPopover?.classList.contains('open'));
 }
 
-function positionPlayMenuFallback() {
+function positionPlayMenu() {
     if (!playMenuBtn || !playMenuPopover || !isPlayMenuOpen()) return;
-    if (supportsPlayMenuPopover && supportsPlayMenuAnchor) return;
     const rect = playMenuBtn.getBoundingClientRect();
-    const menuWidth = playMenuPopover.offsetWidth || 140;
+    const menuWidth = playMenuPopover.offsetWidth || 135;
     const top = Math.round(rect.bottom + 4);
     const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
     const left = Math.min(Math.max(8, Math.round(rect.left)), maxLeft);
@@ -376,48 +369,31 @@ function positionPlayMenuFallback() {
 
 function setPlayMenuOpen(open) {
     if (!playMenuBtn || !playMenuPopover) return;
-    if (supportsPlayMenuPopover) {
-        if (open) {
-            if (!isPlayMenuOpen()) playMenuPopover.showPopover();
-        } else if (isPlayMenuOpen()) {
-            playMenuPopover.hidePopover();
-        }
-        return;
-    }
-    playMenuPopover.classList.toggle('is-open', open);
+    playMenuPopover.classList.toggle('open', open);
+    playMenuPopover.inert = !open;
+    playMenuPopover.setAttribute('aria-hidden', String(!open));
     playMenuBtn.setAttribute('aria-expanded', String(open));
-    if (open) positionPlayMenuFallback();
+    if (open) positionPlayMenu();
 }
 
 function getVisiblePlayMenuItems() {
     if (!playMenuPopover) return [];
-    return [...playMenuPopover.querySelectorAll('.popup-action-dropdown-item:not([hidden])')];
+    return [...playMenuPopover.querySelectorAll('.utilityButton:not([hidden])')];
 }
 
 if (playMenuBtn && playMenuPopover) {
-    if (supportsPlayMenuPopover) {
-        playMenuPopover.addEventListener('toggle', (event) => {
-            const open = event.newState === 'open';
-            playMenuBtn.setAttribute('aria-expanded', String(open));
-            if (open && !supportsPlayMenuAnchor) {
-                positionPlayMenuFallback();
-            }
-        });
-    } else {
-        playMenuPopover.removeAttribute('popover');
-        playMenuBtn.addEventListener('click', () => setPlayMenuOpen(!isPlayMenuOpen()));
-        document.addEventListener('pointerdown', (event) => {
-            if (isPlayMenuOpen() && !playMenuBtn.contains(event.target) && !playMenuPopover.contains(event.target)) {
-                setPlayMenuOpen(false);
-            }
-        });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && isPlayMenuOpen()) {
-                setPlayMenuOpen(false);
-                playMenuBtn.focus();
-            }
-        });
-    }
+    playMenuBtn.addEventListener('click', () => setPlayMenuOpen(!isPlayMenuOpen()));
+    document.addEventListener('pointerdown', (event) => {
+        if (isPlayMenuOpen() && !playMenuBtn.contains(event.target) && !playMenuPopover.contains(event.target)) {
+            setPlayMenuOpen(false);
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isPlayMenuOpen()) {
+            setPlayMenuOpen(false);
+            playMenuBtn.focus();
+        }
+    });
     playMenuBtn.addEventListener('keydown', (event) => {
         if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -458,7 +434,7 @@ if (playMenuBtn && playMenuPopover) {
         if (isPlayMenuOpen()) setPlayMenuOpen(false);
     }, { passive: true });
     window.addEventListener('resize', () => {
-        if (isPlayMenuOpen() && !supportsPlayMenuAnchor) positionPlayMenuFallback();
+        if (isPlayMenuOpen()) positionPlayMenu();
     });
 }
 

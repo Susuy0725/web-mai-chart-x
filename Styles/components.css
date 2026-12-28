@@ -981,6 +981,198 @@
     }
 }
 
+/* --- 共用工具列下拉選單 --- */
+.utilityDropdown {
+    display: flex;
+    align-items: center;
+    padding-bottom: 5px;
+    margin-bottom: -5px;
+}
+
+.utilityDropdown.open .utilityDropdown-content,
+.utilityDropdown-content.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scaleY(1);
+}
+
+.utilityDropdown-content {
+    display: flex;
+    position: fixed;
+    background-color: var(--main-color);
+    min-width: 135px;
+    max-height: calc(100dvh - var(--utility-height, var(--toolbar-height, 40px)) - 8px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    contain: layout paint;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    box-shadow: var(--ui-shadow-menu);
+    z-index: 1100;
+    border: 1px solid var(--button-outline);
+    border-radius: 18px;
+    padding: 5px;
+    flex-direction: column;
+    gap: 2px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform-origin: top left;
+    transform: translateY(-12px) scaleY(0.75);
+    transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0.16s;
+}
+
+.utilitySubmenu {
+    display: flex;
+    position: fixed;
+    top: var(--submenu-top, 0);
+    left: var(--submenu-left, 100%);
+    min-width: 155px;
+    max-height: calc(100dvh - var(--utility-height, var(--toolbar-height, 40px)) - 8px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    contain: layout paint;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    background-color: var(--main-color);
+    border: 1px solid var(--button-outline);
+    border-radius: 18px;
+    padding: 5px;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: var(--ui-shadow-menu);
+    z-index: 1110;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform-origin: top left;
+    transform: var(--submenu-transform-closed, translateX(-4px) scale(0.97));
+    transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0.16s;
+}
+
+.utilityDropdown-content .utilityButton,
+.utilitySubmenu .utilityButton {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    padding: 0 8px 0 10px;
+    border: none;
+    background: transparent;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    white-space: nowrap;
+    color: var(--ui-text, rgba(255, 255, 255, 0.92));
+    cursor: pointer;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.utilityDropdown-content .utilityButton:hover,
+.utilitySubmenu .utilityButton:hover {
+    background-color: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
+    color: var(--ui-text, #ffffff);
+}
+
+.utilityDropdown-content .utilityButton:focus-visible,
+.utilitySubmenu .utilityButton:focus-visible {
+    background-color: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
+    outline: 2px solid var(--accent-color, #4499ee);
+    outline-offset: -2px;
+}
+
+.utilityDropdown-content .utilityButton:active:not(.disabled):not(:disabled),
+.utilitySubmenu .utilityButton:active:not(.disabled):not(:disabled) {
+    background-color: var(--ui-hover-strong-bg, rgba(255, 255, 255, 0.14));
+}
+
+.utilityDropdown-content .utilityMenuTitle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    cursor: default;
+    overflow: visible;
+}
+
+.utilityDropdown-content .utilityMenuTitle .utilityMenuArrow {
+    margin-left: auto;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: var(--ui-text-muted, rgba(255, 255, 255, 0.45));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    font-variation-settings: 'FILL' 1, 'wght' 350, 'GRAD' 0, 'opsz' 16;
+    transform: rotate(var(--submenu-arrow-rotate, 0deg));
+    transition: color 0.12s ease, transform 0.16s ease;
+}
+
+.utilityDropdown-content .utilityMenuTitle:hover .utilityMenuArrow {
+    color: var(--ui-text, rgba(255, 255, 255, 0.95));
+}
+
+.utilityDropdown-content .utilityMenuTitle.open .utilityMenuArrow {
+    color: var(--ui-text, rgba(255, 255, 255, 0.95));
+    transform: rotate(var(--submenu-arrow-rotate-open, 0deg));
+}
+
+.utilityDropdown-content .utilityMenuTitle.open .utilitySubmenu,
+.utilitySubmenu.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate(0, 0) scale(1);
+}
+
+.utilitySubmenu .utilityButton {
+    white-space: nowrap;
+}
+
+.utilityDropdown-content hr,
+.utilitySubmenu hr {
+    width: 100%;
+    margin: 3px 0;
+    flex-shrink: 0;
+    border: none;
+    border-top: 1px solid var(--ui-border, rgba(255, 255, 255, 0.08));
+}
+
+.utilityDropdown-content *,
+.utilitySubmenu * {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
 /* --- 共用動作下拉選單（按鈕觸發） --- */
 .popup-action-dropdown-wrap {
     display: contents;
@@ -1076,8 +1268,10 @@
         opacity: 1;
         translate: 0 0;
         transition-duration: 0.1s;
+    }
 
-        @starting-style {
+    @starting-style {
+        .popup-action-dropdown-menu[popover]:popover-open {
             opacity: 0;
             translate: 0 -4px;
         }
@@ -1085,15 +1279,19 @@
 }
 
 .popup-action-dropdown-item {
+    appearance: none;
+    -webkit-appearance: none;
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 8px;
     width: 100%;
     height: 30px;
+    margin: 0;
     padding: 0 10px;
     border: none;
     border-radius: 11px;
-    background: transparent;
+    background-color: transparent;
     color: var(--ui-text);
     font-family: inherit;
     font-size: 13px;
@@ -1102,6 +1300,7 @@
     white-space: nowrap;
     cursor: pointer;
     box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
     transition: background-color 0.12s ease, color 0.12s ease;
 }
 

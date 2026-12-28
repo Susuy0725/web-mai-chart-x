@@ -48,13 +48,13 @@ function buildCenterPoints(mirror) {
 }
 
 /**
- * 內圈感應區多邊形（A1~A8、B1~B8、D1~D8、E1~E8、C1、C2）。陣列順序即命中優先序。
+ * 內圈感應區多邊形（B1~B8、E1~E8、A1~A8、D1~D8、C1、C2）。陣列順序即命中優先序（先 A 再 D，避免跨編號不對稱）。
  * @type {ReadonlyArray<{ id: string, type: string, points: number[][] }>}
  */
 export const SENSOR_POLYGONS = Object.freeze((() => {
     const list = [];
-    for (let i = 1; i <= 8; i++) {
-        for (const type of ['B', 'E', 'A', 'D']) {
+    for (const type of ['B', 'E', 'A', 'D']) {
+        for (let i = 1; i <= 8; i++) {
             list.push(Object.freeze({ id: `${type}${i}`, type, points: buildSensorPoints(type, i) }));
         }
     }

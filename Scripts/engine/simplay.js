@@ -60,6 +60,8 @@ export class SimulatedPlayController {
         this._activeSlides = [];
         this._activeSlideSet = new Set();
         this._holdingTouchSet = new Set();
+        this._slideReleasedThisTick = new Set();
+        this._pinnedSensorsThisTick = new Set();
         this._lastGlobalTime = -Infinity;
     }
 
@@ -79,6 +81,8 @@ export class SimulatedPlayController {
         this._activeSlides.length = 0;
         this._activeSlideSet.clear();
         this._holdingTouchSet.clear();
+        this._slideReleasedThisTick.clear();
+        this._pinnedSensorsThisTick.clear();
         this._lastGlobalTime = -Infinity;
     }
 
@@ -162,8 +166,13 @@ export class SimulatedPlayController {
     _paceSlideFinger(note, slideT, arriveEndTime, globalTime) {
         const pace = this._slidePaceMap.get(note);
         if (!pace) {
-            this._slidePaceMap.set(note, { fingerT: 0, globalTime, arrived: false });
+            this._slidePaceMap.set(note, { fingerT: 0, globalTime, arrived: false, holdOneTick: false, pendingHit: false });
             return 0;
+        }
+        if (pace.holdOneTick) {
+            pace.holdOneTick = false;
+            pace.globalTime = globalTime;
+            return pace.fingerT;
         }
         const dt = Math.max(0, globalTime - pace.globalTime);
         if (pace.arrived) {
@@ -198,6 +207,8 @@ export class SimulatedPlayController {
     }) {
         const hitDiffOverride = (lateSec) => (assist ? (forcePerfect ? 0 : lateSec + randomOffset) : null);
         this.activeSensors.clear();
+        this._slideReleasedThisTick.clear();
+        this._pinnedSensorsThisTick.clear();
         this.virtualFingers.length = 0;
         this.slideQueue.length = 0;
         if (!playing || timeControlSliding) return;
@@ -252,6 +263,7 @@ export class SimulatedPlayController {
                     : (noteUseButton ? (note._kSensor || (note._kSensor = 'K' + note.pos)) : (note._aSensor || (note._aSensor = 'A' + note.pos)));
                 if (noteT <= 0 && -noteT <= touchDur) {
                     this.activeSensors.add(sensorId);
+                    this._pinnedSensorsThisTick.add(sensorId);
 
                     if (vfEnabled) {
                         const pos = this._getFingerPos(note, noteUseButton, isTouch);
@@ -266,7 +278,10 @@ export class SimulatedPlayController {
                         if (!isBtnFinger && vfRadius > 0) {
                             const covered = getSensorsInRadius(pos.x, pos.y, vfRadius);
                             if (covered) {
-                                for (const s of covered) this.activeSensors.add(s);
+                                for (const s of covered) {
+                                    this.activeSensors.add(s);
+                                    this._pinnedSensorsThisTick.add(s);
+                                }
                             }
                         }
                     }
@@ -297,6 +312,7 @@ export class SimulatedPlayController {
 
                 if (noteT <= 0 && -noteT <= holdEnd) {
                     this.activeSensors.add(sensorId);
+                    this._pinnedSensorsThisTick.add(sensorId);
 
                     if (vfEnabled) {
                         const pos = this._getFingerPos(note, holdUseButton, isTouch);
@@ -311,7 +327,10 @@ export class SimulatedPlayController {
                         if (!isBtnFinger && vfRadius > 0) {
                             const covered = getSensorsInRadius(pos.x, pos.y, vfRadius);
                             if (covered) {
-                                for (const s of covered) this.activeSensors.add(s);
+                                for (const s of covered) {
+                                    this.activeSensors.add(s);
+                                    this._pinnedSensorsThisTick.add(s);
+                                }
                             }
                         }
                     }
@@ -340,7 +359,9 @@ export class SimulatedPlayController {
                 const isHeadPart = (note.firstSlide || !note.prevSlide) && !note.hideHead && !note.noHead && !note.isHeadless;
                 const slideT = -noteT - slideDelay;
                 if (isHeadPart && noteT <= 0 && -noteT <= touchDur) {
-                    this.activeSensors.add(useButton ? (note._kSensor || (note._kSensor = 'K' + note.pos)) : (note._aSensor || (note._aSensor = 'A' + note.pos)));
+                    const headSensorId = useButton ? (note._kSensor || (note._kSensor = 'K' + note.pos)) : (note._aSensor || (note._aSensor = 'A' + note.pos));
+                    this.activeSensors.add(headSensorId);
+                    this._pinnedSensorsThisTick.add(headSensorId);
                     if (vfEnabled && slideT <= 0) {
                         const headPos = this._getFingerPos(note, useButton, false);
                         this.virtualFingers.push({
@@ -353,7 +374,10 @@ export class SimulatedPlayController {
                         if (!useButton && vfRadius > 0) {
                             const covered = getSensorsInRadius(headPos.x, headPos.y, vfRadius);
                             if (covered) {
-                                for (const s of covered) this.activeSensors.add(s);
+                                for (const s of covered) {
+                                    this.activeSensors.add(s);
+                                    this._pinnedSensorsThisTick.add(s);
+                                }
                             }
                         }
                     }
@@ -446,6 +470,11 @@ export class SimulatedPlayController {
                                     prevSet = new Set();
                                     this._slideCircleSensorsMap.set(note, prevSet);
                                 }
+                                for (const s of prevSet) {
+                                    if (!sampledSensors.has(s)) {
+                                        this._slideReleasedThisTick.add(s);
+                                    }
+                                }
                                 for (const s of sampledSensors) {
                                     this.activeSensors.add(s);
                                     if (!prevSet.has(s) && onHit) {
@@ -502,9 +531,32 @@ export class SimulatedPlayController {
                                     : (note._fullJudgeQueue || repQueue);
                                 const repPath = getSlideBranchPath(note, repBranchIdx, branchCount);
                                 const repState = getSlideStepState(repFullQ, repPath, progress);
+                                const pace = this._slidePaceMap.get(note);
 
-                                if (note._lastSimStepIdx !== repState.curIdx) {
+                                // 跨區時空出一格放開上一區，避免交叉滑星互相按住對方的不可跳過感應區
+                                if (note._lastSimStepIdx !== undefined && repState.curIdx > note._lastSimStepIdx) {
+                                    const prevStepIdx = note._lastSimStepIdx;
+                                    for (let b = 0; b < branchCount; b++) {
+                                        const queue = queues[b];
+                                        const fullQ = (note._fullJudgeQueues && note._fullJudgeQueues[b]) ? note._fullJudgeQueues[b] : (note._fullJudgeQueue || queue);
+                                        const prevArea = fullQ?.[prevStepIdx];
+                                        if (prevArea?.areas) {
+                                            for (let s = 0; s < prevArea.areas.length; s++) {
+                                                this._slideReleasedThisTick.add(prevArea.areas[s]);
+                                            }
+                                        }
+                                    }
                                     note._lastSimStepIdx = repState.curIdx;
+                                    if (pace) {
+                                        pace.holdOneTick = true;
+                                        pace.pendingHit = true;
+                                    }
+                                    return;
+                                }
+
+                                if (note._lastSimStepIdx !== repState.curIdx || pace?.pendingHit) {
+                                    note._lastSimStepIdx = repState.curIdx;
+                                    if (pace) pace.pendingHit = false;
                                     if (onHit) {
                                         for (let b = 0; b < branchCount; b++) {
                                             const queue = queues[b];
@@ -531,7 +583,7 @@ export class SimulatedPlayController {
                                     const branchTotal = fullQ.length;
                                     const processedCount = branchTotal - queue.length;
                                     const bPath = getSlideBranchPath(note, b, branchCount);
-                                    const { curIdx, frac } = (b === repBranchIdx)
+                                    const { curIdx } = (b === repBranchIdx)
                                         ? repState
                                         : getSlideStepState(fullQ, bPath, progress);
 
@@ -540,26 +592,6 @@ export class SimulatedPlayController {
                                         if (currentArea && currentArea.areas) {
                                             for (let s = 0; s < currentArea.areas.length; s++) {
                                                 this.activeSensors.add(currentArea.areas[s]);
-                                            }
-                                        }
-                                    }
-
-                                    if (progress < 1.0 && curIdx > 0 && frac < 0.35) {
-                                        if (curIdx - 1 >= processedCount) {
-                                            const prevArea = fullQ[curIdx - 1];
-                                            if (prevArea && prevArea.areas) {
-                                                for (let s = 0; s < prevArea.areas.length; s++) {
-                                                    this.activeSensors.add(prevArea.areas[s]);
-                                                }
-                                            }
-                                        }
-                                    } else if (progress < 1.0 && curIdx < branchTotal - 2 && frac > 0.65) {
-                                        if (curIdx + 1 >= processedCount) {
-                                            const nextArea = fullQ[curIdx + 1];
-                                            if (nextArea && nextArea.areas) {
-                                                for (let s = 0; s < nextArea.areas.length; s++) {
-                                                    this.activeSensors.add(nextArea.areas[s]);
-                                                }
                                             }
                                         }
                                     }
@@ -674,6 +706,16 @@ export class SimulatedPlayController {
             }
 
             processNote(note);
+        }
+
+        // 若有滑星在本格離開某個仍被其他滑星重疊按住的感應區，短暫放開一格再於下格恢復觸發，
+        // 避免互相交叉的滑星彼此鎖死對方的不可跳過感應區（不影響 Hold／Tap／Touch）
+        if (this._slideReleasedThisTick.size > 0) {
+            for (const s of this._slideReleasedThisTick) {
+                if (!this._pinnedSensorsThisTick.has(s)) {
+                    this.activeSensors.delete(s);
+                }
+            }
         }
     }
 }

@@ -447,7 +447,8 @@
         "speedDelta": "Step",
         "seekSeconds": "Jump duration",
         "rotateAngle": "Angle"
-      }
+      },
+      "paramOpenModal": "Open dialog"
     }
   },
   "settings": {

@@ -58,6 +58,78 @@ function getWarningMessage(type) {
     }
 }
 
+const QUICK_SUBDIVISION_RATIOS = Object.freeze({
+    '2x': Object.freeze([2, 1]),
+    '4x': Object.freeze([4, 1]),
+    '1/2': Object.freeze([1, 2]),
+    '1/4': Object.freeze([1, 4]),
+});
+
+/**
+ * 依預設倍率直接執行切分轉換（有選取區段時僅轉換選取並還原標頭，未選取時轉換全文）。
+ * @param {string} preset - '2x' | '4x' | '1/2' | '1/4'
+ * @param {Object} options
+ * @param {HTMLTextAreaElement} options.editorInput
+ * @param {Function} [options.applyHighlight]
+ * @param {Function} [options.recordEditorHistory]
+ * @param {Function} [options.inputDebounce]
+ * @returns {boolean} 是否實際套用了變更
+ */
+export function applyQuickSubdivisionPreset(preset, {
+    editorInput,
+    applyHighlight,
+    recordEditorHistory,
+    inputDebounce
+} = {}) {
+    const ratio = QUICK_SUBDIVISION_RATIOS[preset];
+    if (!ratio || !editorInput) return false;
+
+    const fullText = editorInput.value || '';
+    const selStart = editorInput.selectionStart;
+    const selEnd = editorInput.selectionEnd;
+    const hasSelection = selStart !== selEnd && selEnd > selStart;
+    const workingText = hasSelection ? fullText.slice(selStart, selEnd) : fullText;
+    const activeDivision = hasSelection ? detectDivisionBefore(fullText, selStart) : 4;
+    const [num, den] = ratio;
+
+    const res = scaleSimaiDivision(workingText, num, den, {
+        activeDivision,
+        insertHeader: true,
+        restoreHeader: hasSelection,
+        mergeConflictNotes: false
+    });
+    if (!res.changed && res.result === workingText) {
+        return false;
+    }
+
+    if (hasSelection) {
+        const newFull = `${fullText.slice(0, selStart)}${res.result}${fullText.slice(selEnd)}`;
+        editorInput.value = newFull;
+        editorInput.setSelectionRange(selStart, selStart + res.result.length);
+    } else {
+        editorInput.value = res.result;
+        editorInput.setSelectionRange(0, 0);
+    }
+
+    if (typeof applyHighlight === 'function') {
+        applyHighlight(editorInput.value);
+    }
+    if (typeof recordEditorHistory === 'function') {
+        recordEditorHistory();
+    }
+    if (typeof inputDebounce === 'function') {
+        inputDebounce();
+    }
+
+    simpleToast({
+        content: t('subdivision.appliedToast'),
+        type: 'success',
+        timeout: 1800
+    });
+    editorInput.focus();
+    return true;
+}
+
 /**
  * 開啟切分細分與轉換工具彈窗
  * @param {Object} options

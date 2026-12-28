@@ -447,7 +447,8 @@
         "speedDelta": "调整幅度",
         "seekSeconds": "跳转秒数",
         "rotateAngle": "旋转角度"
-      }
+      },
+      "paramOpenModal": "打开窗口"
     }
   },
   "settings": {

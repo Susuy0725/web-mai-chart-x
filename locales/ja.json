@@ -447,7 +447,8 @@
         "speedDelta": "変更幅",
         "seekSeconds": "移動秒数",
         "rotateAngle": "回転角度"
-      }
+      },
+      "paramOpenModal": "ウィンドウを開く"
     }
   },
   "settings": {

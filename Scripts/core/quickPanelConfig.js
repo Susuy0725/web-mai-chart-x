@@ -91,6 +91,17 @@ export const QUICK_PANEL_ACTION_PARAMS = Object.freeze({
             { value: '3', label: '135°' },
         ]),
     }),
+    'edit.subdivision': Object.freeze({
+        defaultValue: 'modal',
+        paramLabelKey: 'subdivision.scaleLabel',
+        options: Object.freeze([
+            { value: 'modal', labelKey: 'quickPanel.custom.paramOpenModal', hideInDisplay: true },
+            { value: '2x', label: '2x', badge: '2x' },
+            { value: '4x', label: '4x', badge: '4x' },
+            { value: '1/2', label: '1/2', badge: '1/2' },
+            { value: '1/4', label: '1/4', badge: '1/4' },
+        ]),
+    }),
 });
 
 /**
@@ -154,7 +165,7 @@ export const QUICK_PANEL_ACTION_ICONS = Object.freeze({
     'edit.rotate180': { icon: 'sync' },
     'edit.flipVertical': { icon: 'swap_vert' },
     'edit.flipHorizontal': { icon: 'swap_horiz' },
-    'edit.subdivision': { icon: 'grid_on' },
+    'edit.subdivision': { text: '{×}' },
 });
 
 const DEFAULT_ICON_SPEC = Object.freeze({ icon: 'touch_app', badge: '', badgeIcon: '', text: '' });
@@ -183,6 +194,21 @@ export function appendQuickPanelIcon(container, meta) {
     const badge = typeof meta?.badge === 'string' ? meta.badge : '';
 
     if (text) {
+        if (badge) {
+            const wrap = buildEl('span', { className: 'qp-icon-composite' });
+            wrap.appendChild(buildEl('span', {
+                className: 'qp-icon-text',
+                translate: 'no',
+                textContent: text,
+            }));
+            wrap.appendChild(buildEl('span', {
+                className: 'qp-icon-badge',
+                translate: 'no',
+                textContent: badge,
+            }));
+            container.appendChild(wrap);
+            return;
+        }
         container.appendChild(buildEl('span', {
             className: 'qp-icon-text',
             translate: 'no',
@@ -408,6 +434,7 @@ export function getQuickPanelActionMeta(actionOrEntry, { t, commandRegistry } = 
         const paramCfg = getQuickPanelParamConfig(actionId);
         let label = typeof t === 'function' ? t(def.labelKey) : def.id;
         let param;
+        let paramBadge = '';
         if (paramCfg) {
             param = normalizeQuickPanelParam(actionId, rawParam);
             const baseLabel = paramCfg.baseLabelKey && typeof t === 'function'
@@ -420,12 +447,17 @@ export function getQuickPanelActionMeta(actionOrEntry, { t, commandRegistry } = 
             label = (opt && !opt.hideInDisplay && optLabel)
                 ? `${baseLabel} ${optLabel}`
                 : baseLabel;
+            if (opt && typeof opt.badge === 'string') {
+                paramBadge = opt.badge;
+            }
         }
+        const iconSpec = resolveIconSpec(QUICK_PANEL_ACTION_ICONS[actionId]);
         return {
             id: actionId,
             ...(param !== undefined ? { param } : {}),
             label,
-            ...resolveIconSpec(QUICK_PANEL_ACTION_ICONS[actionId]),
+            ...iconSpec,
+            ...(paramBadge ? { badge: paramBadge } : {}),
             visualOnly: Boolean(def.visualOnly),
             isExtension: false,
             exists: true,

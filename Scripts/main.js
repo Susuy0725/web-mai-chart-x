@@ -94,7 +94,7 @@ import { initEditorAutocomplete } from './features/editorAutocomplete.js';
 import { toggleNoteFlag, handleToggleBkEx, applySelectedRotation, applyVerticalFlip, applyHorizontalFlip } from './features/noteModifier.js';
 import { showWelcomeModal } from './modals/welcomeModal.js';
 import { showLegalUpdateModal } from './modals/legalUpdateModal.js';
-import { openSubdivisionModal } from './modals/subdivisionModal.js';
+import { openSubdivisionModal, applyQuickSubdivisionPreset } from './modals/subdivisionModal.js';
 import { handleFormatDocument, formatDocument } from './features/formatter.js';
 import { configureInlineVideo } from './core/dom.js';
 export { toggleNoteFlag };
@@ -6683,6 +6683,19 @@ function executeQuickPanelAction(actionOrEntry) {
         case 'edit.rotateCounterClockwise': {
             const steps = Number(rawParam);
             rotateSelection(-(Number.isInteger(steps) && steps >= 1 && steps <= 3 ? steps : 1));
+            return;
+        }
+        case 'edit.subdivision': {
+            if (rawParam && rawParam !== 'modal') {
+                applyQuickSubdivisionPreset(rawParam, {
+                    editorInput,
+                    applyHighlight,
+                    recordEditorHistory,
+                    inputDebounce,
+                });
+            } else {
+                openSubdivisionModal({ editorInput, applyHighlight, recordEditorHistory, inputDebounce });
+            }
             return;
         }
         default:

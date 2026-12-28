@@ -447,7 +447,8 @@
         "speedDelta": "조절 폭",
         "seekSeconds": "이동 시간",
         "rotateAngle": "회전 각도"
-      }
+      },
+      "paramOpenModal": "창 열기"
     }
   },
   "settings": {

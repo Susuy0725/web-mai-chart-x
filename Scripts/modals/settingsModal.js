@@ -471,14 +471,17 @@ export function openSettingsModal(options = {}) {
     };
 
     const createQuickPanelEditor = (initialValue, onChange) => {
+        const wrapper = buildEl('div');
+        wrapper.dataset.type = 'object-container';
         const panel = buildEl('div', { className: 'popup-setting-qp-panel' });
+        wrapper.appendChild(panel);
         let workingList = normalizeQuickPanelActions(initialValue);
         let highlightedIndex = -1;
-        panel.value = workingList.map((entry) => ({ ...entry }));
+        wrapper.value = workingList.map((entry) => ({ ...entry }));
 
         const syncValue = (notify = true) => {
             const copy = workingList.map((entry) => ({ ...entry }));
-            panel.value = copy;
+            wrapper.value = copy;
             if (notify && typeof onChange === 'function') {
                 onChange(copy.map((entry) => ({ ...entry })));
             }
@@ -754,14 +757,14 @@ export function openSettingsModal(options = {}) {
             }
         };
 
-        panel._updateDisplay = () => {
-            workingList = normalizeQuickPanelActions(panel.value);
+        wrapper._updateDisplay = () => {
+            workingList = normalizeQuickPanelActions(wrapper.value);
             highlightedIndex = -1;
             render();
         };
 
         render();
-        return panel;
+        return wrapper;
     };
 
     const inputRefs = {};
@@ -1178,7 +1181,7 @@ export function openSettingsModal(options = {}) {
             const settingKey = (item.type !== 'button' && typeof targetKey === 'string' && targetKey.trim())
                 ? targetKey.trim()
                 : '';
-            const rowEl = (item.type === 'keybindings' || item.type === 'quick-panel')
+            const rowEl = item.type === 'keybindings'
                 ? el
                 : createRow(t(item.label), el, {
                     tooltip: item.tooltip ? t(item.tooltip) : '',

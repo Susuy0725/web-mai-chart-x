@@ -534,7 +534,7 @@
       "miniPreviewHeight": "Preview Track Height",
       "timeDisplayCapsule": "Floating Capsule Display",
       "enableQuickPanel": "Enable Quick Panel",
-      "quickPanelActions": "Quick panel actions",
+      "quickPanelActions": "Customize quick panel",
       "simplayPerfect": "Use perfect timing for simulated input",
       "simplayTouchFirst": "Prefer inner touch for simulated input",
       "simplayUnlockHoldLock": "Unlock hold key lock on other difficulties",

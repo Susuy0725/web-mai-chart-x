@@ -1052,7 +1052,7 @@ function createDebugPanel() {
         const rx = ((e.clientX - rect.left) * dpr - canvas.width * 0.5) / p;
         const ry = ((e.clientY - rect.top) * dpr - canvas.height * 0.5) / p;
         const centerR = Math.hypot(rx, ry);
-        const outerRingStart = (scaleBase * 0.889 / 2) * 1.05;
+        const outerRingStart = innerCirleBase;
         let sensor = null;
         if (centerR >= outerRingStart) {
             sensor = activeRenderer.getSensorIdAtPoint?.(rx, ry) || null;

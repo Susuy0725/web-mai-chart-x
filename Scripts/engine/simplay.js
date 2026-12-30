@@ -62,6 +62,7 @@ export class SimulatedPlayController {
         this._holdingTouchSet = new Set();
         this._slideReleasedThisTick = new Set();
         this._pinnedSensorsThisTick = new Set();
+        this._deferredSlides = [];
         this._lastGlobalTime = -Infinity;
     }
 
@@ -83,6 +84,7 @@ export class SimulatedPlayController {
         this._holdingTouchSet.clear();
         this._slideReleasedThisTick.clear();
         this._pinnedSensorsThisTick.clear();
+        this._deferredSlides.length = 0;
         this._lastGlobalTime = -Infinity;
     }
 
@@ -159,15 +161,40 @@ export class SimulatedPlayController {
     }
 
     /**
+     * 檢查滑星目前的隊首區是否不可跳過、尚未完成，且其感應區仍被非滑星音符（Tap／Touch／Hold／滑星頭）佔用。
+     * @param {Array<Array<Object>>} queues
+     * @returns {boolean}
+     */
+    _isSlideBlockedByPinnedSensor(queues) {
+        for (let b = 0; b < queues.length; b++) {
+            const queue = queues[b];
+            if (!queue || queue.length < 2) continue;
+            const first = queue[0];
+            if (!first || first.isSkippable || first.isFinished || !first.areas) continue;
+            for (let i = 0; i < first.areas.length; i++) {
+                if (this._pinnedSensorsThisTick.has(first.areas[i])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * 無輔助模式的劃星步調：每格最多前進一個判定區，避免手指在兩次取樣之間跨過整區。
      * 跟不上星星時只會晚到，是否仍在容許範圍由判定引擎決定。
+     * @param {boolean} [holdPos=false] 隊首不可跳區仍被非滑星佔用時，暫停推進並停在原區
      * @returns {number} 手指在該段星星上的時間位置（秒）
      */
-    _paceSlideFinger(note, slideT, arriveEndTime, globalTime) {
+    _paceSlideFinger(note, slideT, arriveEndTime, globalTime, holdPos = false) {
         const pace = this._slidePaceMap.get(note);
         if (!pace) {
             this._slidePaceMap.set(note, { fingerT: 0, globalTime, arrived: false, holdOneTick: false, pendingHit: false });
             return 0;
+        }
+        if (holdPos) {
+            pace.globalTime = globalTime;
+            return pace.fingerT;
         }
         if (pace.holdOneTick) {
             pace.holdOneTick = false;
@@ -209,6 +236,7 @@ export class SimulatedPlayController {
         this.activeSensors.clear();
         this._slideReleasedThisTick.clear();
         this._pinnedSensorsThisTick.clear();
+        this._deferredSlides.length = 0;
         this.virtualFingers.length = 0;
         this.slideQueue.length = 0;
         if (!playing || timeControlSliding) return;
@@ -416,9 +444,10 @@ export class SimulatedPlayController {
                     const arriveEndTime = Math.max(0.001, isGroupPartEnd ? (slideDuration * (1 - tableConst)) : slideDuration);
                     const touchHoldEnd = isGroupPartEnd ? 0.08 : 0.02;
                     const starSlideT = slideT - slideOffset;
+                    const waitOnPinned = vfEnabled && starSlideT >= 0 && this._isSlideBlockedByPinnedSensor(queues);
                     const effectiveSlideT = (starSlideT < 0)
                         ? starSlideT
-                        : this._paceSlideFinger(note, starSlideT, arriveEndTime, globalTime);
+                        : this._paceSlideFinger(note, starSlideT, arriveEndTime, globalTime, waitOnPinned);
 
                     if (effectiveSlideT >= 0 && effectiveSlideT <= arriveEndTime + touchHoldEnd) {
                         this.slideQueue.push(note);
@@ -637,7 +666,7 @@ export class SimulatedPlayController {
             }
         }
 
-        // 先處理已移出掃描游標的長 Slide（避免長 Slide 阻塞 _scanCursor 造成 O(N) 重複掃描）
+        // 先收集已移出掃描游標的長 Slide，待非滑星（Tap／Touch／Hold）皆登記完佔用感應區後再統一推進
         for (let sIdx = this._activeSlides.length - 1; sIdx >= 0; sIdx--) {
             const sn = this._activeSlides[sIdx];
             const paced = (slideGroups && sn._slideGroup) ? sn._slideGroup.rep : sn;
@@ -647,7 +676,7 @@ export class SimulatedPlayController {
                 this._activeSlideSet.delete(sn);
                 this._activeSlides.splice(sIdx, 1);
             } else {
-                processNote(sn);
+                this._deferredSlides.push(sn);
             }
         }
 
@@ -705,7 +734,16 @@ export class SimulatedPlayController {
                 }
             }
 
-            processNote(note);
+            if (noteType === 'slide') {
+                this._deferredSlides.push(note);
+            } else {
+                processNote(note);
+            }
+        }
+
+        // 所有非滑星音符已登記 _pinnedSensorsThisTick，此時再執行滑星推進
+        for (let sIdx = 0; sIdx < this._deferredSlides.length; sIdx++) {
+            processNote(this._deferredSlides[sIdx]);
         }
 
         // 若有滑星在本格離開某個仍被其他滑星重疊按住的感應區，短暫放開一格再於下格恢復觸發，

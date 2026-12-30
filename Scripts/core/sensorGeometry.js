@@ -7,7 +7,7 @@
 
 import { innerCirleBase } from './chartGeometry.js';
 
-const OUTER_KEY_MIN_R = innerCirleBase * 1.05;
+export const OUTER_KEY_MIN_R = innerCirleBase;
 const OUTER_KEY_MAX_R = innerCirleBase * 2.8;
 const OUTER_FALLBACK_MIN_R = innerCirleBase * 0.95;
 /** 邊線容許寬度的一半：A 區較寬，其餘區域較窄 */
@@ -15,6 +15,8 @@ const EDGE_HALF_WIDTH_A = 7.5;
 const EDGE_HALF_WIDTH = 1.5;
 /** 與 Canvas 預設 miterLimit 相同 */
 const MITER_LIMIT = 10;
+/** A / D 判定區域向外延伸倍數（覆蓋至 OUTER_KEY_MAX_R，不影響顯示用多邊形） */
+const HIT_OUTER_RADIUS_MULT = 2.6;
 
 const SENSOR_SHAPES = {
     A: [[0.31, 1.0], [0.31, 0.65], [0.15, 0.6]],
@@ -23,14 +25,16 @@ const SENSOR_SHAPES = {
     E: [[0, 0.7], [0.29, 0.585], [0, 0.437]],
 };
 
-function buildSensorPoints(type, index) {
+function buildSensorPoints(type, index, outerRadiusMult = null) {
     // A/B 以按鍵為中心，D/E 位於相鄰按鍵之間
     const base = (type === 'A' || type === 'B') ? index - 2.5 : index - 3;
     const half = SENSOR_SHAPES[type];
     const len = half.length;
     const points = [];
     for (let j = 0; j < len * 2; j++) {
-        const [offset, radiusMult] = (j < len) ? half[j] : half[len * 2 - 1 - j];
+        const idx = (j < len) ? j : (len * 2 - 1 - j);
+        const [offset, baseRadiusMult] = half[idx];
+        const radiusMult = (outerRadiusMult !== null && idx === 0) ? outerRadiusMult : baseRadiusMult;
         const angle = (base - (j < len ? offset : -offset)) * (Math.PI / 4);
         const radius = innerCirleBase * radiusMult * 1.135;
         points.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
@@ -49,6 +53,7 @@ function buildCenterPoints(mirror) {
 
 /**
  * 內圈感應區多邊形（B1~B8、E1~E8、A1~A8、D1~D8、C1、C2）。陣列順序即命中優先序（先 A 再 D，避免跨編號不對稱）。
+ * 僅供渲染顯示與基礎幾何參考；A / D 的實際判定範圍於 {@link HIT_SHAPES} 向外延伸至邊緣。
  * @type {ReadonlyArray<{ id: string, type: string, points: number[][] }>}
  */
 export const SENSOR_POLYGONS = Object.freeze((() => {
@@ -127,7 +132,10 @@ function isInsidePolygon(points, x, y) {
 }
 
 const HIT_SHAPES = SENSOR_POLYGONS.map(({ id, type, points }) => {
-    const edges = buildEdgePieces(points, type === 'A' ? EDGE_HALF_WIDTH_A : EDGE_HALF_WIDTH);
+    const hitPoints = (type === 'A' || type === 'D')
+        ? buildSensorPoints(type, parseInt(id.slice(1), 10), HIT_OUTER_RADIUS_MULT)
+        : points;
+    const edges = buildEdgePieces(hitPoints, type === 'A' ? EDGE_HALF_WIDTH_A : EDGE_HALF_WIDTH);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const piece of edges) {
         for (const [px, py] of piece) {
@@ -137,7 +145,7 @@ const HIT_SHAPES = SENSOR_POLYGONS.map(({ id, type, points }) => {
             if (py > maxY) maxY = py;
         }
     }
-    return { id: type[0] === 'C' ? 'C' : id, isD: type === 'D', points, edges, minX, minY, maxX, maxY };
+    return { id: type[0] === 'C' ? 'C' : id, isD: type === 'D', points: hitPoints, edges, minX, minY, maxX, maxY };
 });
 
 function isInBounds(shape, x, y) {
@@ -161,7 +169,8 @@ function getOuterKeyNumber(x, y) {
  */
 export function getSensorAtPoint(x, y, ignoreD = false, outerPrefix = 'A') {
     const r = Math.hypot(x, y);
-    if (r >= OUTER_KEY_MIN_R && r <= OUTER_KEY_MAX_R) {
+    if (r > OUTER_KEY_MAX_R) return null;
+    if (outerPrefix === 'K' && r >= OUTER_KEY_MIN_R) {
         return outerPrefix + getOuterKeyNumber(x, y);
     }
 
@@ -180,8 +189,8 @@ export function getSensorAtPoint(x, y, ignoreD = false, outerPrefix = 'A') {
         }
     }
 
-    if (r >= OUTER_FALLBACK_MIN_R && r < OUTER_KEY_MIN_R) {
-        return 'A' + getOuterKeyNumber(x, y);
+    if (r >= OUTER_FALLBACK_MIN_R) {
+        return outerPrefix + getOuterKeyNumber(x, y);
     }
     return null;
 }

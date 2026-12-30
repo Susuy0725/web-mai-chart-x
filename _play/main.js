@@ -783,7 +783,7 @@ function getSensorsFromPointer(e) {
     const radiusSpec = resolvePlayZoneRadii(settings, e, dpr, p);
 
     const centerR = Math.hypot(rx, ry);
-    const outerRingStart = (scaleBase * 0.889 / 2) * 1.05;
+    const outerRingStart = scaleBase * 0.889 / 2;
     if (centerR >= outerRingStart) {
         const keyId = renderer.getSensorIdAtPoint(rx, ry);
         return keyId ? new Set([keyId]) : new Set();

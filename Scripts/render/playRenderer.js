@@ -4,6 +4,9 @@ import {
     innerCirleBase,
 } from '../core/chartGeometry.js';
 import {
+    OUTER_KEY_MIN_R,
+} from '../core/sensorGeometry.js';
+import {
     getTouchPaths,
 } from './renderPrimitives.js';
 
@@ -371,7 +374,7 @@ export class SimaiRenderer extends BaseSimaiRenderer {
         ctx.restore();
 
         // 2. 外鍵延伸區域高亮 (1~8)：僅在實體按鍵 K1~K8 觸發時亮起，不與內框 A1~A8 連動
-        const outerR1 = innerCirleBase * 1.05;
+        const outerR1 = OUTER_KEY_MIN_R;
         const outerR2 = innerCirleBase * 1.28;
         for (let i = 1; i <= 8; i++) {
             if (activeSensors.has('K' + i)) {
